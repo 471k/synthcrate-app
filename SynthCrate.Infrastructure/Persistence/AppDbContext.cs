@@ -96,7 +96,7 @@ public class AppDbContext(
 
         builder.Entity<SavedPortfolioImage>(b =>
         {
-            b.ToTable("SavedPortfolioImages");
+            b.ToTable("saved_portfolio_images");
             b.HasKey(s => s.Id);
             b.Property(s => s.SavedAt).IsRequired();
             // One save per user per image — enforced by unique index
@@ -208,7 +208,7 @@ public class AppDbContext(
 
         builder.Entity<ConductReport>(entity =>
         {
-            entity.ToTable("ConductReports");
+            entity.ToTable("conduct_reports");
             entity.HasKey(r => r.Id);
 
             entity.Property(r => r.Category).HasConversion<string>().HasMaxLength(32).IsRequired();
@@ -228,5 +228,10 @@ public class AppDbContext(
             entity.HasIndex(r => r.ArtistId);
             entity.HasIndex(r => r.Status);
         });
+
+        // Last, so it sees every table: snake_case names everywhere (Phi, 2026-11-27). The framework map goes first so
+        // Identity gets readable names instead of the naive asp_net_* conversion.
+        TableNaming.MapFrameworkTables(builder);
+        TableNaming.ApplySnakeCase(builder);
     }
 }

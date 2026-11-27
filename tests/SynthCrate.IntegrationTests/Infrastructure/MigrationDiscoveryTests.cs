@@ -46,7 +46,7 @@ public class MigrationDiscoveryTests
 
         discovered.Should().HaveCount(MigrationTypes.Length,
             "every Migration class in the assembly must be one EF Core discovers and would apply");
-        discovered.Should().Contain("20261126003949_InitialBaseline");
+        discovered.Should().Contain("20261127170553_InitialBaseline");
     }
 
     [Fact]

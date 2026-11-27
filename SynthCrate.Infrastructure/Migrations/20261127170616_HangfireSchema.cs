@@ -7,6 +7,8 @@ namespace SynthCrate.Infrastructure.Migrations
     /// <summary>
     /// Carried over unchanged from the template's 20260904203339_AddHangfireSchema when the extraction
     /// (2026-11-25) replaced the 111 inherited migrations with a fresh baseline.
+    /// Re-added unchanged when the baseline was regenerated with snake_case table names (pre-run cleanup P3,
+    /// 2026-11-27): the Up and Down bodies below are the previous file's, verbatim.
     ///
     /// Creates the Hangfire job-storage schema directly, instead of relying on
     /// Hangfire.MySqlStorage 2.0.3's own installer (now disabled via

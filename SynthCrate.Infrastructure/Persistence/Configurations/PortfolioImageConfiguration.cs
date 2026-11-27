@@ -6,7 +6,7 @@ namespace SynthCrate.Infrastructure.Persistence.Configurations;
 
 public class PortfolioImageConfiguration : AuditedEntityConfiguration<PortfolioImage>
 {
-    protected override string TableName => "PortfolioImages";
+    protected override string TableName => "portfolio_images";
 
     public override void Configure(EntityTypeBuilder<PortfolioImage> builder)
     {

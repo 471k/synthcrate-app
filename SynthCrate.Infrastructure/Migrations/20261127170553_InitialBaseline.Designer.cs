@@ -12,8 +12,8 @@ using SynthCrate.Infrastructure.Persistence;
 namespace SynthCrate.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261126004023_HangfireSchema")]
-    partial class HangfireSchema
+    [Migration("20261127170553_InitialBaseline")]
+    partial class InitialBaseline
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -41,7 +41,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataProtectionKeys");
+                    b.ToTable("data_protection_keys", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -67,7 +67,7 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("RoleNameIndex");
 
-                    b.ToTable("AspNetRoles", (string)null);
+                    b.ToTable("roles", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -92,7 +92,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetRoleClaims", (string)null);
+                    b.ToTable("role_claims", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>
@@ -156,7 +156,7 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
-                    b.ToTable("AspNetUsers", (string)null);
+                    b.ToTable("users", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
@@ -181,7 +181,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserClaims", (string)null);
+                    b.ToTable("user_claims", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
@@ -203,7 +203,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserLogins", (string)null);
+                    b.ToTable("user_logins", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
@@ -218,7 +218,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetUserRoles", (string)null);
+                    b.ToTable("user_roles", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
@@ -237,7 +237,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
-                    b.ToTable("AspNetUserTokens", (string)null);
+                    b.ToTable("user_tokens", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.Artist", b =>
@@ -300,6 +300,7 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasDatabaseName("ix_artists_email");
 
                     b.HasIndex("Slug")
+                        .IsUnique()
                         .HasDatabaseName("ix_artists_slug");
 
                     b.HasIndex("UserId")
@@ -351,7 +352,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("TargetType", "TargetId");
 
-                    b.ToTable("AuditLogEntries");
+                    b.ToTable("audit_log_entries");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.ConductReport", b =>
@@ -406,7 +407,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("Status");
 
-                    b.ToTable("ConductReports", (string)null);
+                    b.ToTable("conduct_reports", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.ExchangeRate", b =>
@@ -482,7 +483,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("FeedbackReportId");
 
-                    b.ToTable("FeedbackMessages");
+                    b.ToTable("feedback_messages");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.FeedbackReport", b =>
@@ -541,7 +542,7 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("SubmitterUserId");
 
-                    b.ToTable("FeedbackReports");
+                    b.ToTable("feedback_reports");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.HelpSearchLog", b =>
@@ -762,12 +763,12 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("Id")
-                        .HasName("pk_PortfolioImages");
+                        .HasName("pk_portfolio_images");
 
                     b.HasIndex("ArtistId")
                         .HasDatabaseName("ix_portfolio_images_artist_id");
 
-                    b.ToTable("PortfolioImages", (string)null);
+                    b.ToTable("portfolio_images", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.PromoCode", b =>
@@ -949,7 +950,7 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasIndex("AuthorUserId", "PortfolioImageId")
                         .IsUnique();
 
-                    b.ToTable("Reviews");
+                    b.ToTable("reviews");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.SavedPortfolioImage", b =>
@@ -974,7 +975,7 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasIndex("UserId", "PortfolioImageId")
                         .IsUnique();
 
-                    b.ToTable("SavedPortfolioImages", (string)null);
+                    b.ToTable("saved_portfolio_images", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.SocialAccountLink", b =>
@@ -1227,7 +1228,7 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasIndex("StudioId", "Provider")
                         .IsUnique();
 
-                    b.ToTable("StudioCredentialRefs");
+                    b.ToTable("studio_credential_refs");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.Subscription", b =>
@@ -1690,7 +1691,7 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasIndex("UserId", "Role")
                         .IsUnique();
 
-                    b.ToTable("UserOnboardingStates");
+                    b.ToTable("user_onboarding_states");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
