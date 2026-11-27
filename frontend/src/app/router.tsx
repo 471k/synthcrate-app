@@ -1,0 +1,262 @@
+import { useEffect } from "react";
+import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
+import type { Location } from "react-router-dom";
+import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
+import { BillingPage, SubscribePage } from "@/features/billing";
+import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
+import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
+import { NotificationLogListPage } from "@/features/notifications";
+import {
+  AdminDashboardPage,
+  PlanManagementPage,
+  PlanEditPage,
+  SubscriptionOversightPage,
+  PlatformReferralPage,
+  HelpInsightsPage,
+  AuditLogPage,
+  LiveTrafficPage,
+} from "@/features/platform";
+import { FeedbackInboxPage } from "@/features/feedback";
+import { ArtistPortfolioPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
+import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
+import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
+import { ClientLayout } from "@/layouts/ClientLayout";
+import { ArtistLayout } from "@/layouts/ArtistLayout";
+import { OwnerLayout } from "@/layouts/OwnerLayout";
+import { AdminLayout } from "@/layouts/AdminLayout";
+import { Role } from "@/shared/types/roles";
+import { FEATURES } from "@/shared/config/features";
+import { logout } from "@/features/auth/authSlice";
+import { clearSessionExpired } from "@/features/ui/uiSlice";
+import { useAppDispatch, useAppSelector } from "./hooks";
+
+// The login page, told where to come back to (LoginPage honours ?redirect= after sign-in), so a
+// link from an email or a bookmark still opens its page once the person has signed in.
+export function loginPathFor(location: Pick<Location, "pathname" | "search">, reason?: string): string {
+  const params = new URLSearchParams();
+  if (reason) params.set("reason", reason);
+  const target = location.pathname + location.search;
+  if (location.pathname !== "/" && !location.pathname.startsWith("/login")) params.set("redirect", target);
+  const query = params.toString();
+  return query ? `/login?${query}` : "/login";
+}
+
+export function RoleGuard({ allowedRoles }: { allowedRoles: Role[] }) {
+  const role = useAppSelector((s) => s.auth.role);
+  const location = useLocation();
+
+  if (!role) return <Navigate to={loginPathFor(location)} replace />;
+  if (!allowedRoles.includes(role)) return <Navigate to={getRoleRedirectPath(role)} replace />;
+
+  return <Outlet />;
+}
+
+// The home each role lands on.
+export function getRoleRedirectPath(role: Role): string {
+  switch (role) {
+    // Interim homes after the extraction (2026-11-25): the template's were the client's bookings, the
+    // artist's Today page and the owner dashboard, all removed with the tattoo domain. The risk-areas
+    // run gives listeners and creators real homes.
+    case Role.Listener: return "/discover";
+    case Role.Creator: return "/artists/me";
+    case Role.LabelManager: return "/artists/me";
+    case Role.Admin: return "/platform";
+  }
+}
+
+function IndexRedirect() {
+  const role = useAppSelector((s) => s.auth.role);
+  // Unauthenticated root visit now lands on the public Home surface (PENA-102)
+  // instead of being bounced straight into /discover. Authenticated users still
+  // go to their role home.
+  if (!role) return <HomePage />;
+  return <Navigate to={getRoleRedirectPath(role)} replace />;
+}
+
+// Any URL no route matches gets a real "Page not found" instead of a silent redirect, so a broken
+// link is visible and the user chooses where to go next.
+function NotFoundRoute() {
+  const role = useAppSelector((s) => s.auth.role);
+  if (!role) return <NotFoundPage homePath="/" homeLabel="Go to the home page" showDiscover />;
+  return <NotFoundPage homePath={getRoleRedirectPath(role)} homeLabel="Back to SynthCrate" />;
+}
+
+export function AppRoot() {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const sessionExpired = useAppSelector((s) => s.ui.sessionExpired);
+
+  useEffect(() => {
+    if (sessionExpired) {
+      dispatch(clearSessionExpired());
+      dispatch(logout());
+      navigate(loginPathFor(location, "session_expired"), { replace: true });
+    }
+  }, [sessionExpired, location, dispatch, navigate]);
+
+
+  return (
+    <>
+      <Outlet />
+    </>
+  );
+}
+
+function AppLayout() {
+  const role = useAppSelector((s) => s.auth.role);
+  switch (role) {
+    case Role.LabelManager:  return <OwnerLayout />;
+    case Role.Creator: return <ArtistLayout />;
+    case Role.Listener: return <ClientLayout />;
+    case Role.Admin: return <AdminLayout />;
+    default:          return <Outlet />;
+  }
+}
+
+export const routes = [
+  { path: "/login",           element: <LoginPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password",  element: <ResetPasswordPage /> },
+  { path: "/verify-email",    element: <VerifyEmailPage /> },
+  { path: "/confirm-change-email", element: <ConfirmChangeEmailPage /> },
+  // The template's /register was studio registration (removed with the studios feature in the
+  // extraction, 2026-11-25); /register is listener sign-up and /creator-register creator sign-up.
+  { path: "/register",        element: <ClientRegisterPage /> },
+  { path: "/client-register", element: <Navigate to="/register" replace /> },
+  // Direct creator sign-up (P2, Phi 2026-11-25).
+  { path: "/creator-register", element: <CreatorRegisterPage /> },
+  { path: "/discover",        element: <DiscoverPage /> },
+  { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+
+  // ── Public policy / legal surfaces ───────────────────────────────────────────
+  { path: "/privacy",         element: <PrivacyPolicyPage /> },
+  { path: "/terms",           element: <TermsOfServicePage /> },
+  { path: "/refund-policy",   element: <RefundPolicyPage /> },
+  { path: "/contact",         element: <ContactPage /> },
+  { path: "/features",        element: <FeaturesPage /> },
+  { path: "/pricing",         element: <PricingPage /> },
+  { path: "/faq",             element: <FaqPage /> },
+
+  {
+    path: "/",
+    element: <AppRoot />,
+    children: [
+      { index: true, element: <IndexRedirect /> },
+      {
+        element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              // ── Admin platform ─────────────────────────────────────────────
+              {
+                path: "platform",
+                element: <RoleGuard allowedRoles={[Role.Admin]} />,
+                children: [
+                  { index: true,               element: <ErrorBoundary><AdminDashboardPage /></ErrorBoundary> },
+                  { path: "traffic",           element: <ErrorBoundary><LiveTrafficPage /></ErrorBoundary> },
+                  {
+                    path: "plans",
+                    children: [
+                      { index: true,        element: <ErrorBoundary><PlanManagementPage /></ErrorBoundary> },
+                      { path: "new",        element: <ErrorBoundary><PlanEditPage /></ErrorBoundary> },
+                      { path: ":planId/edit", element: <ErrorBoundary><PlanEditPage /></ErrorBoundary> },
+                    ],
+                  },
+                  // Dormant modules: routed only when the module's switch is on (shared/config/features.ts).
+                  ...(FEATURES.billing
+                    ? [{ path: "subscriptions", element: <ErrorBoundary><SubscriptionOversightPage /></ErrorBoundary> }]
+                    : []),
+                  ...(FEATURES.referrals
+                    ? [{ path: "referrals", element: <ErrorBoundary><PlatformReferralPage /></ErrorBoundary> }]
+                    : []),
+                  { path: "feedback",          element: <ErrorBoundary><FeedbackInboxPage /></ErrorBoundary> },
+                  { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
+                  { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
+                  { path: "conduct-reports",   element: <ErrorBoundary><ConductReportInboxPage /></ErrorBoundary> },
+                ],
+              },
+
+              // ── Shared: artists ─────────────────────────────────────────────
+              {
+                path: "artists",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [
+                  { index: true, element: <Navigate to="me" replace /> },
+                  { path: "me", element: <ErrorBoundary><MyArtistProfileRedirect /></ErrorBoundary> },
+                  { path: ":id", element: <ErrorBoundary><ArtistDetailPage /></ErrorBoundary> },
+                ],
+              },
+
+              // ── Owner: promo codes (dormant, behind FEATURES.promoCodes) ────
+              ...(FEATURES.promoCodes ? [{
+                path: "promo-codes",
+                element: <RoleGuard allowedRoles={[Role.LabelManager, Role.Admin]} />,
+                children: [
+                  { index: true, element: <ErrorBoundary><PromoCodeListPage /></ErrorBoundary> },
+                  { path: "new", element: <ErrorBoundary><CreatePromoCodePage /></ErrorBoundary> },
+                  { path: ":id", element: <ErrorBoundary><PromoCodeDetailPage /></ErrorBoundary> },
+                ],
+              }] : []),
+
+              // ── Notifications log ───────────────────────────────────────────
+              {
+                path: "notifications",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><NotificationLogListPage /></ErrorBoundary> }],
+              },
+
+              // ── Owner: billing (dormant, behind FEATURES.billing) ───────────
+              ...(FEATURES.billing ? [{
+                path: "billing",
+                element: <RoleGuard allowedRoles={[Role.LabelManager, Role.Admin]} />,
+                children: [
+                  { index: true, element: <ErrorBoundary><BillingPage /></ErrorBoundary> },
+                  { path: "subscribe", element: <ErrorBoundary><SubscribePage /></ErrorBoundary> },
+                ],
+              }] : []),
+
+              // ── Owner + Artist: conduct reports ─────────────────────────────
+              {
+                path: "conduct-reports",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager]} />,
+                children: [
+                  { index: true, element: <ErrorBoundary><ConductReportsPage /></ErrorBoundary> },
+                ],
+              },
+
+              // ── Auth: account settings ───────────────────────────────────────
+              {
+                path: "account/change-password",
+                element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><ChangePasswordPage /></ErrorBoundary> }],
+              },
+              {
+                path: "account/change-email",
+                element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><RequestChangeEmailPage /></ErrorBoundary> }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  { path: "*", element: <NotFoundRoute /> },
+];
+
+// S03: a record opened from far down a list used to open its detail page scrolled to the same depth, and
+// going back lost the list position. ScrollRestoration starts each new page at the top and puts a page you
+// return to (browser back) where you left it. It needs a data router, so it wraps the real router only;
+// tests mount `routes` and AppRoot directly.
+function ScrollRestorationRoot() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
+
+export const router = createBrowserRouter([{ element: <ScrollRestorationRoot />, children: routes }]);

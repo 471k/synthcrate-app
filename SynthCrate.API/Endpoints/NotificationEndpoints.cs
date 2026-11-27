@@ -1,0 +1,31 @@
+using MediatR;
+using SynthCrate.Application.Notifications.Queries;
+using SynthCrate.Contracts.Requests;
+using SynthCrate.Contracts.Responses;
+
+namespace SynthCrate.API.Endpoints;
+
+public static class NotificationEndpoints
+{
+    public static void MapNotificationEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder group = app.MapGroup("/api/v1/notifications")
+            .RequireAuthorization();
+
+        group.MapGet("/", GetNotifications).RequireAuthorization("ListenerAndAbove");
+    }
+
+    private static async Task<IResult> GetNotifications(
+        Guid? recipientId,
+        string? channel,
+        DateTime? from,
+        DateTime? to,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        List<NotificationLogResponse> result = await mediator.Send(
+            new GetNotificationsQuery(recipientId, channel, from, to), ct);
+        return Results.Ok(result);
+    }
+
+}

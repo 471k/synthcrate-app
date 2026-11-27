@@ -1,0 +1,334 @@
+# Frontend Instructions — React 19 + Redux Toolkit
+
+> Load this file when working on anything inside `frontend/`.
+
+Rewritten in the extraction (2026-11-26) for the shell that remains: the template's tattoo-studio features
+(bookings, schedule, clients, designs, forms, deposits and payments, studios), its tenant header and its studio
+SignalR groups are gone, and so are the rules that only applied to them.
+
+---
+
+## Project Layout
+
+```
+frontend/src/
+├── app/
+│   ├── store.ts                root Redux store
+│   ├── router.tsx              React Router setup + role guards (exports `routes` for tests)
+│   └── hooks.ts                typed useAppDispatch / useAppSelector
+│
+├── features/                   one folder per domain
+│   ├── artists/                the creator's profile, portfolio and social tab (artistsApi.ts)
+│   ├── auth/  public/  reviews/  social/  notifications/  feedback/  conduct-reports/
+│   ├── help/                   Help content, search, tours (helpContent.ts, tours/)
+│   ├── platform/               the admin back office (platformApi.ts)
+│   └── billing/  promo-codes/  dormant: routed only when their switch is on
+│
+├── shared/
+│   ├── api/baseQuery.ts        the one base query: auth header, refresh, session expiry
+│   ├── config/features.ts      build-time mirror of the backend's feature switches
+│   ├── components/             Button, DataTable, NavDrawer, AppSidebar, ...
+│   ├── hooks/                  useSignalR, useCurrentUser, usePermission, ...
+│   ├── utils/                  formatDate, formatCurrency, cn()
+│   └── types/                  global TypeScript types (roles.ts, navItem.ts)
+│
+└── layouts/
+    ├── ClientLayout.tsx        the listener's shell
+    ├── ArtistLayout.tsx        the creator's shell (menu from artistNavSections.tsx)
+    ├── OwnerLayout.tsx         the dormant label manager's shell
+    └── AdminLayout.tsx
+```
+
+The layout file names are the template's; the roles they serve were renamed (`Role` in `shared/types/roles.ts`).
+
+---
+
+## Navigation (sidebar)
+
+Every role layout renders the same vertical, Cloudflare-style sidebar. Do not hand-roll a top nav in a layout,
+and do not add a flat `NavItem[]` — add entries to the layout's `NavSection[]`.
+
+```
+shared/types/navItem.ts            NavItem (link) · NavGroup (expandable, has children) · NavSection (labelled block)
+shared/components/SidebarNav.tsx   renders sections + groups; `collapsed` = icon rail, `touch` = 44px rows
+shared/components/AppSidebar.tsx   desktop (lg+) sticky, scrollable aside; Collapse button + Ctrl/Cmd+B; persists "sidebar-collapsed"
+shared/components/NavDrawer.tsx    below lg: hamburger + Sheet rendering the same SidebarNav
+shared/hooks/useNavShell.ts        drawer open state + onboarding-tour reveal (pass to HelpMenu.onBeforeTourStep)
+shared/utils/navSections.ts        withNavBadges / pruneNavSections / flattenNavItems / active-route helpers
+layouts/artistNavSections.tsx      the creator's menu
+```
+
+Rules when adding a menu item:
+
+- Put it in the category it belongs to (a `NavGroup` for 2+ related pages, a plain `NavItem` for a
+  standalone destination) under a labelled `NavSection`. Keep the most-used destinations top-level.
+- Layout header is a fixed `h-14`; `AppSidebar` sticks at `top-14` and is `100vh - 3.5rem` tall. Keep both in sync.
+- A link that needs an onboarding-tour target keeps its `tourId` (`<role>-<thing>-nav`). The sidebar
+  opens the group / expands the rail for that step automatically — the `-nav"]` selector suffix is
+  what triggers it, so don't rename that convention.
+- Live counts go through `withNavBadges(sections, { "<Item label>": count })`; a folded group shows
+  the sum of its children.
+- `end: true` on any item whose href is a prefix of a sibling's (e.g. `/platform` vs `/platform/plans`),
+  otherwise both highlight.
+- **A link to a dormant module's page is spread in only when its switch is on** (`...(FEATURES.billing ? [...] : [])`),
+  like the route itself. A link to a page with no route is a bug: the extraction found the admin menu still
+  linking to the deleted Studios and Reports pages.
+
+---
+
+## Feature switches (dormant modules)
+
+The backend maps a dormant module's endpoints only when `Features:<Module>:Enabled` is true (architecture.md,
+"Feature switches"). `shared/config/features.ts` mirrors that at build time:
+
+```typescript
+export const FEATURES = {
+  billing:    on(import.meta.env.VITE_FEATURES_BILLING),
+  payments:   on(import.meta.env.VITE_FEATURES_PAYMENTS),
+  promoCodes: on(import.meta.env.VITE_FEATURES_PROMOCODES),
+  referrals:  on(import.meta.env.VITE_FEATURES_REFERRALS),
+} as const;   // "true" turns one on; anything else, or unset, is off
+```
+
+- A dormant module's routes, nav entries, tour steps and queries are behind its flag. A query that would call an
+  unmapped endpoint is skipped (`useGetSubscriptionQuery(undefined, { skip: !FEATURES.billing })`).
+- There is no config endpoint, so the server and the build are kept in step by deployment configuration: turn a
+  module on in both. A test that needs a module on mocks the module (`vi.mock("@/shared/config/features", ...)`).
+- `app/__tests__/router.test.tsx` pins that no dormant route is registered while the switches are off.
+
+---
+
+## Redux Store Structure
+
+```typescript
+// app/store.ts
+reducer: {
+  auth: authReducer, ui: uiReducer, notifications: notificationsReducer,
+  // one RTK Query reducer per api slice: authApi, artistsApi, filesApi, publicApi, savedImagesApi, reviewsApi,
+  // socialApi, notificationsApi, feedbackApi, conductReportsApi, helpApi, onboardingApi, platformApi,
+  // and the dormant billingApi, promoCodesApi
+}
+```
+
+The store resets every API cache when the signed-in user changes, so one person's data never shows for the next.
+
+Always use typed hooks from `app/hooks.ts`, never raw `useDispatch`/`useSelector`.
+
+---
+
+## RTK Query Pattern
+
+One `createApi` call per domain, in `features/<domain>/<domain>Api.ts`, always on the shared `baseQuery`
+(`shared/api/baseQuery.ts`), which adds the bearer token, refreshes it, and handles an expired session. Never write
+a second `fetchBaseQuery`.
+
+```typescript
+// features/artists/artistsApi.ts
+export const artistsApi = createApi({
+  reducerPath: "artistsApi",
+  baseQuery,
+  tagTypes: ["Artist"],
+  endpoints: (builder) => ({
+    getMyArtist: builder.query<ArtistResponse, void>({
+      query: () => "artists/me",
+      providesTags: ["Artist"],
+    }),
+  }),
+});
+```
+
+---
+
+## Auth Slice
+
+```typescript
+// features/auth/authSlice.ts
+interface AuthState {
+  user:                User | null;
+  token:               string | null;
+  refreshToken:        string | null;
+  role:                Role | null;
+  pendingReferralCode: string | null;   // dormant Referrals
+}
+```
+
+There is no tenant id: the token carries no tenant claim, and no request sends an `X-Tenant-Id` header.
+
+---
+
+## Role-Based Route Guards
+
+```typescript
+// app/router.tsx: each section of the app sits behind a RoleGuard
+{ path: "platform", element: <RoleGuard allowedRoles={[Role.Admin]} />, children: [...] },
+{ path: "artists",  element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager, Role.Admin]} />, children: [...] },
+
+// The home each role lands on (getRoleRedirectPath), interim until the risk-areas run builds real ones:
+// listener      → /discover
+// creator       → /artists/me
+// label_manager → /artists/me
+// admin         → /platform
+
+// shared/hooks/usePermission.ts — use this for conditional UI rendering
+export function usePermission(requiredRole: Role): boolean
+```
+
+A route guard decides who may open a page; what rows they see is the server's ownership rule.
+
+## Admin Feature Slice
+
+All admin platform data lives in `features/platform/` (`platformApi`). The always-on pages are the platform
+overview, Live Traffic, the audit log, Help insights and plan management; Feedback and Conduct Reports have their
+own feature folders. The subscription, revenue and referral pages there are dormant (Billing, Referrals).
+
+Do NOT add admin platform queries to `billingApi` — keep them in `platformApi`.
+
+---
+
+## SignalR Hook
+
+```typescript
+// shared/hooks/useSignalR.ts: no arguments; the server puts the connection in its user's group on connect
+export function useSignalR() {
+  // connects to /hubs/notification and refreshes the notification cache on "NotificationReceived"
+}
+```
+
+Handlers must have a block body: a single-expression arrow returns dispatch's value, which SignalR's client
+tries to send back as an invocation result. Support threads (`useSupportHub`) and Live Traffic open their own
+hubs.
+
+---
+
+## Money formatting (dormant pages only)
+
+Only the dormant billing and promo-code pages show money. They format it with `formatCurrency`/`MoneyInput`
+(`shared/utils/formatCurrency.ts`, `shared/components/ui/money-input.tsx`); never hard-code a currency or a
+locale in a component. The template's per-studio currency rules, deposit and payment UI (`PaymentMethodSelector`,
+the POK checkout widget, cash deposits) went with the tattoo domain; monetization will set SynthCrate's own.
+
+**Environment variables (never hardcoded in source):**
+
+```
+VITE_PUBLIC_URL               — the site's own address (canonical links, og:image); localhost when unset (E1)
+VITE_CONTACT_EMAIL            — the contact address; unset sends contact links to /contact (E4)
+VITE_FEATURES_<MODULE>        — dormant module switches, see "Feature switches"
+VITE_GOOGLE_CLIENT_ID / VITE_APPLE_CLIENT_ID — OAuth sign-in; the Apple button shows only when it is set
+```
+
+They go in `.env.local` (gitignored). A `.env.example` with placeholder values is committed.
+
+---
+
+## Typography, radius and breakpoints
+
+**Fonts.** The body family is **DM Sans** (`--font-sans`, `font-sans`); the SynthCrate wordmark is
+**Bodoni Moda 700** through its own token `--font-wordmark` (`font-wordmark`), whose one consumer is
+`shared/components/Wordmark.tsx`. Use `<Wordmark />` wherever the product name is a brand mark. Never put
+Bodoni in `--font-sans` and never use `font-wordmark` anywhere else: docs/03 says ornamental lettering is
+for the wordmark only, and `shared/__tests__/typography.test.tsx` fails on a second consumer. Fraunces is
+gone entirely.
+
+- **Only the faces the scale names load:** DM Sans 400/500/600 and Bodoni Moda 700, as self-hosted woff2
+  in `public/fonts/` with their OFL licence files beside them (docs/11; see `public/fonts/README.md`).
+  There is no 700 DM Sans face: `font-bold` resolves to the 600 face. If the scale ever names 700, add
+  the face deliberately. There are no italic faces, so `italic` renders a synthesised oblique.
+- **No third-party font origin** (Google Fonts was removed), so a future Content-Security-Policy needs no
+  `font-src` exception.
+- `index.html` preloads only `dm-sans-400.woff2`.
+
+**Radius.** Every corner is **3px**: this is **our mapping and a known divergence from the prototype**,
+not the package's rule as written. The four-role CSS gives 3px only to buttons and inputs, and leaves
+panels, badges, dialogs and notices square. In
+Tailwind v4, `--radius` only reaches the bare `rounded` utility and the toast variable.
+`rounded-sm/-md/-lg/-xl` read Tailwind's own `--radius-*` scale, so those are set to 3px as well.
+`rounded-xs` stays 2px, as the inner corner of a control nested in a 3px box. `rounded-full` is a shape
+(pills, avatars, dots) and is unchanged.
+
+**Breakpoints: two sets, each with its own job.**
+
+| Variant | Width | Job |
+|---|---|---|
+| `sm:` / `md:` / `lg:` | 640 / 768 / 1024 | **The shared shell** (sidebar, header, drawer), unchanged. The JS in `shouldOpenNavDrawerForTourStep.ts` and `OnboardingTour.tsx` hard-codes 640 and 1024 to match. |
+| `page-sm:` / `page-md:` / `page-lg:` | 420 / 800 / 1100 | **Page content** from the After Hours four-role CSS. The prototype writes them as max-width queries, so `max-page-md:` (below 800) is the direct translation of "below 800px it stacks". |
+
+docs/03 says to keep the existing shared shell and use the four-role values as content-driven page
+breakpoints, so `lg` still means 1024. **The token JSON's 720/1050 are legacy metadata: never use them.**
+
+**Which set new code uses:** `page-*` for any page-level layout band (when a page's columns stack, where a
+page's grid changes). `sm:` / `md:` / `lg:` only for the shell, or inside a component that has its own
+reason to differ from the page, and say that reason in a comment.
+
+**Authenticated pages.** The rule: a page's
+columns stack below 800 (`sm:grid-cols-N` → `page-md:grid-cols-N`, and title/actions rows likewise); a side
+column joins at 1100 (`lg:` → `page-lg:`), so **a 1024–1099px window gets the stacked layout**; a small control
+pair goes side by side at 420 (`page-sm:`). Deliberately left on the shell scale: page header and scope-bar
+gutters (`px-4 sm:px-6`, which must line up with the shell header's own gutter), anything inside a fixed-width
+card (the viewport is the wrong measure there), sheet widths (the sheet primitive's own), and component-internal
+layout (`DataTable`'s card/table switch, `ConnectionRow`).
+
+**The public product pages follow the same rule** (the creator's public page, Discover, the portfolio feed), so a
+visitor sees the same column count on a creator's work signed in or out. Left on the shell scale there: the image
+lightboxes' split (`md:`, sized to the dialog's own `max-w-3xl` = 768px, not to the page) and the horizontal
+scrollers' gutter bleed (`-mx-4 px-4 sm:mx-0 sm:px-0`). **The marketing pages stay out** (pricing, features,
+legal).
+
+**Target sizes: 44px and 46px are project targets, not WCAG.** docs/03 sets frequent controls at a
+46px minimum height, with 44px as a comfortable-target project goal. WCAG 2.2 AA (2.5.8) is **24x24 CSS px
+with spacing exceptions** (docs/08). Never describe 44 or 46 as a WCAG or AA requirement in a comment, PR
+or test name. Check width and spacing too, not height alone.
+
+---
+
+## Component Rules
+
+- One component per file. File name matches component name.
+- No inline styles. Tailwind only.
+- Use `shadcn/ui` primitives before writing a custom component.
+- Never fetch data inside a component — use RTK Query hooks.
+- Never access Redux state outside of components/hooks — no store imports in utilities.
+- Export components as named exports, not default (easier refactoring).
+
+### Component states (slice 6a)
+
+The 8 states (default, hover, focus-visible, pressed/selected, disabled-with-explanation, loading, error, settled
+success) live in the shared primitives, so use them rather than re-creating them:
+
+- **A control that can't be used right now says why:** `<Button disabledReason="...">`. It stays focusable and the
+  reason shows on hover and keyboard focus and is read as its description. A `title` is not a reason (no keyboard,
+  no touch). If you can't give a reason, don't disable the control: leave it out, or let it refuse with a message.
+- **A running action:** `<Button loading>`, not `disabled={isLoading}`. Disabling a focused button drops keyboard
+  focus to the page; `loading` keeps it and refuses repeat clicks.
+- **A field in error:** set `aria-invalid` on `Input`/`Textarea`/`SelectTrigger` and it looks invalid by itself.
+- **Announcing a status:** `LiveAnnouncement` only, mounted before its text changes. Announce what the person caused,
+  once, politely; never announce a ticking value on every tick (pass a message that changes only at thresholds).
+  For a list's result count after a search or filter, use `useResultCountAnnouncement`.
+- Selected state (`aria-pressed`/`aria-selected`) stays the caller's styling: several toggles switch variant on it.
+
+---
+
+## Testing "X never appears before Y"
+
+A test that asserts something is never shown before something else (a first paint, a flash of the wrong state) can use neither `findBy*` nor a plain assertion straight after `render()`. Both see the screen after effects have run: `findBy*` retries until it matches, and RTL wraps `render()` in `act()`, which flushes effects before it returns. Either would pass on a page that does flash. Record the first commit instead, from a `useLayoutEffect` in a probe component mounted after the component under test, and assert on what it captured (the template's `FirstCommitProbe` did this; it went with the payment page it tested and can be restored from the seed commit). Prove the probe works with a mutation check: make the page show X on its first render only, and check the test fails.
+
+---
+
+## TypeScript Rules
+
+- `strict: true` in `tsconfig.json` — no exceptions.
+- No `any`. Use `unknown` and narrow.
+- All API response shapes typed in `shared/types/` or co-located in the feature.
+- Const objects + type aliases for roles and status values — never raw strings in logic.
+- Do NOT use TypeScript `enum` — the project has `erasableSyntaxOnly: true` in tsconfig which disallows enums.
+
+```typescript
+// shared/types/roles.ts
+export const Role = {
+  Listener:     "listener",
+  Creator:      "creator",
+  LabelManager: "label_manager",
+  Admin:        "admin",
+} as const;
+
+export type Role = (typeof Role)[keyof typeof Role];
+```

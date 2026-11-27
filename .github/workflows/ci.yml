@@ -1,0 +1,468 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend — build, format, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore "SynthCrate.slnx"
+
+      - name: Format check (no changes allowed)
+        run: dotnet format "SynthCrate.slnx" --verify-no-changes --verbosity diagnostic
+        # Blocking as of the `chore: run dotnet format baseline` commit — the repo-wide
+        # whitespace/CRLF/charset baseline fix that made this gate clean.
+
+      - name: Build (Release)
+        run: dotnet build "SynthCrate.slnx" --configuration Release --no-restore
+
+      - name: Architecture fitness tests (fail fast, visible)
+        run: >
+          dotnet test tests/SynthCrate.UnitTests/SynthCrate.UnitTests.csproj
+          --configuration Release --no-build
+          --filter "FullyQualifiedName~ArchitectureTests"
+        # ADR-0001 Consequence 3 (PENA-106): fails the build if a platform-balance-ledger /
+        # payout-queue-shaped type is introduced (Law 55/2020 Art. 4(g) no-commingling posture).
+        # These also run inside the full Unit tests step below; broken out here as a distinct,
+        # fast, visible check so a reviewer sees the fitness gate without scanning the full run.
+
+      - name: Start MySQL 8.4 (matches docker-compose.yml exactly)
+        run: |
+          docker run -d --name ci-mysql \
+            -e MYSQL_ROOT_PASSWORD=root \
+            -e MYSQL_DATABASE=synthcrate_test \
+            -p 3306:3306 \
+            mysql:8.4 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+          echo "Waiting for MySQL to accept connections..."
+          # A single successful `mysqladmin ping` isn't enough: on a fresh volume, MySQL's
+          # own entrypoint boots a throwaway "temporary server" to run init scripts, and
+          # that temp server also answers ping before it's torn down for the real one to
+          # start — a bare "ping once, break" loop can catch that narrow window and then
+          # fail the immediately-following check. Require two pings a couple of seconds
+          # apart so a catch-then-teardown can't pass as "ready" by accident.
+          ready=false
+          for i in $(seq 1 60); do
+            if docker exec ci-mysql mysqladmin ping -uroot -proot --silent 2>/dev/null; then
+              sleep 2
+              if docker exec ci-mysql mysqladmin ping -uroot -proot --silent 2>/dev/null; then
+                echo "MySQL is ready."
+                ready=true
+                break
+              fi
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            echo "MySQL did not become ready in time"; docker logs ci-mysql; exit 1
+          fi
+        # Deliberately a `docker run` step, not a GitHub Actions `services:` block — the
+        # declarative `services:` syntax cannot pass the `--character-set-server` /
+        # `--collation-server` startup flags docker-compose.yml uses, and DatabaseFixture.cs
+        # connects to 127.0.0.1:3306 directly (not a service-network hostname), so a plain
+        # `docker run` with -p 3306:3306 is the closer match to local dev.
+
+      - name: Unit tests
+        run: >
+          dotnet test tests/SynthCrate.UnitTests/SynthCrate.UnitTests.csproj
+          --configuration Release --no-build
+          --logger "trx;LogFileName=unit-tests.trx"
+          --collect:"XPlat Code Coverage"
+
+      - name: Integration tests
+        run: >
+          dotnet test tests/SynthCrate.IntegrationTests/SynthCrate.IntegrationTests.csproj
+          --configuration Release --no-build
+          --logger "trx;LogFileName=integration-tests.trx"
+          --collect:"XPlat Code Coverage"
+        # No Stripe/Resend/Twilio/Redis secrets are set here on purpose — every external
+        # service is NSubstitute-mocked at the handler level. Do not pre-provision unused
+        # secrets against rule 4's "secrets never in source" spirit.
+
+      - name: Stop MySQL
+        if: always()
+        run: docker rm -f ci-mysql || true
+
+      - name: Publish test results
+        uses: dorny/test-reporter@v3
+        if: always()
+        with:
+          name: Backend test results
+          path: "**/*.trx"
+          reporter: dotnet-trx
+          fail-on-error: true
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: "**/coverage.cobertura.xml"
+          retention-days: 14
+
+  frontend:
+    name: Frontend — lint, typecheck, build, unit test, e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Enable pnpm (pinned version — must match frontend/Dockerfile)
+        run: corepack enable && corepack prepare pnpm@11.5.1 --activate
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Install (frozen lockfile)
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        working-directory: frontend
+        run: pnpm lint
+        # Blocking as of the `fix(frontend): resolve react-hooks/set-state-in-effect
+        # lint errors` commit — the 6 pre-existing findings that made this gate
+        # non-blocking are fixed.
+
+      - name: Typecheck + build
+        working-directory: frontend
+        run: pnpm build
+        # `pnpm build` runs `tsc -b && vite build` — this is both the TypeScript strict-mode
+        # gate (rule 6: no `any`, explicit types) and a build-breakage gate in one step.
+
+      - name: Unit / component tests
+        working-directory: frontend
+        run: pnpm test --coverage
+        env:
+          # PaymentMethodSelector reads import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
+          # directly and falls back to a "no key configured" UI path when it's unset,
+          # which 3 of its tests don't expect. Locally this is supplied by a
+          # gitignored frontend/.env.local that doesn't exist in CI — reproduced the
+          # failure locally by removing it, confirmed this placeholder (same one
+          # docker-build already uses) fixes it. Caught by this pipeline's first
+          # real run, not assumed.
+          VITE_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+        # @vitest/coverage-v8 added as a devDependency for this — vitest.config had no
+        # coverage provider configured. This is the one new-package exception explicitly
+        # sanctioned for coverage visibility.
+        # Deliberately `pnpm test --coverage`, NOT `pnpm test -- --coverage`: verified
+        # locally that this pnpm version forwards a literal `--` token through to the
+        # underlying command instead of stripping it as a separator, so `-- --coverage`
+        # actually runs `vitest run "--" "--coverage"` — vitest silently treats both as
+        # inert positional test-file filters and coverage never activates (all tests still
+        # run and pass, just with no coverage report and no error, which is exactly the
+        # kind of "looks fine, isn't" gate this CI setup exists to catch elsewhere).
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E tests
+        working-directory: frontend
+        run: pnpm test:e2e
+        env:
+          CI: true
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 14
+
+      # A flaky test fails its first attempt and passes on retry, so the job is green and the step above never
+      # runs. test-results/ only holds output from failed attempts (first-attempt traces kept on failure,
+      # screenshots on failure, error context), so it's empty on a clean run and nothing is uploaded.
+      - name: Upload failed-attempt traces (failures and flakes)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-failed-attempts
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  docker-build:
+    name: Docker images build (no push)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: SynthCrate.API/Dockerfile
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: false
+          # Loaded into the local Docker daemon (not pushed) so the next step can run it.
+          load: true
+          tags: synthcrate-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+          build-args: |
+            VITE_STRIPE_PUBLISHABLE_KEY=pk_test_placeholder
+            VITE_CONTACT_EMAIL=support@example.invalid
+            VITE_GOOGLE_CLIENT_ID=placeholder
+            VITE_APPLE_CLIENT_ID=placeholder
+            VITE_PUBLIC_URL=http://localhost:8081
+        # Placeholder build-args only — this job proves the image *builds* and that its nginx
+        # behaves (next step); it does not produce anything that gets pushed or deployed. No
+        # registry credentials, no `push: true` — that's out-of-scope CD work.
+
+      # nginx was previously never exercised by CI: Playwright runs against `pnpm dev` (Vite) and this
+      # job only built the image, so a broken frontend/nginx.conf.template (or a routing/robots-header
+      # regression) would first surface in the production deploy. This runs the real image and asserts
+      # the behaviour that matters. There is no backend here (BACKEND_HOST=127.0.0.1, a dead port), so
+      # proxied paths answer 502 — enough to prove they are proxied and not answered by the SPA.
+      - name: Smoke-test the frontend image's nginx
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=http://localhost:8081
+          docker run -d --name fe -p 8081:8080 -e BACKEND_HOST=127.0.0.1 -e BACKEND_PORT=9 synthcrate-frontend:ci
+          fail() { echo "SMOKE FAIL: $1"; docker logs fe 2>&1 | tail -30; docker rm -f fe >/dev/null 2>&1 || true; exit 1; }
+          up=0; for i in $(seq 1 30); do if curl -fsS -o /dev/null "$B/"; then up=1; break; fi; sleep 1; done
+          [ "$up" = 1 ] || fail "the container never started serving (nginx config invalid?)"
+          docker exec fe nginx -t || fail "nginx -t"
+          # Capture into variables and match with here-strings: `curl | grep -q` under pipefail can
+          # fail intermittently (grep exits on first match, curl gets a broken pipe).
+          body_has() { local out; out=$(curl -fsS "$B$1") || fail "GET $1 failed"; grep -qF -- "$2" <<<"$out" || fail "$3"; }
+          has_header() { local out; out=$(curl -sI "$B$1" | tr -d '\r'); grep -qi -- "$2" <<<"$out"; }
+          # Per-route metadata is in the raw HTML (frontend/scripts/prerender-meta.ts), the home page and
+          # unknown/dynamic routes fall through to the SPA shell (index.html carries &amp; in its title).
+          body_has /pricing '<title>Pricing — SynthCrate</title>' "/pricing must carry its own <title>"
+          body_has /discover '<title>Discover — SynthCrate</title>' "/discover must carry its own <title>"
+          body_has / 'booking &amp; studio management' "/ must keep the default title"
+          body_has /s/some-studio 'id="root"' "/s/:slug must fall through to the SPA shell"
+          # The default shell is served for every dynamic route, so it must NOT carry a canonical (a "/"
+          # canonical would tell crawlers each studio/artist page duplicates the home page).
+          out=$(curl -fsS "$B/s/some-studio"); if grep -qi 'rel="canonical"' <<<"$out"; then fail "/s/:slug raw HTML must not carry a canonical"; fi
+          body_has /pricing 'rel="canonical" href="http://localhost:8081/pricing"' "/pricing must carry its canonical on the build's VITE_PUBLIC_URL"
+          # Private routes are noindex (case-insensitive, query string included); public ones carry no header.
+          for r in /dashboard /Dashboard '/dashboard?tab=1' /login /my-studios /platform /embed/x; do
+            has_header "$r" '^x-robots-tag: noindex, nofollow' || fail "$r must be noindex"
+          done
+          for r in / /pricing /faq /discover /s/some-studio /artist/some-artist; do
+            if has_header "$r" '^x-robots-tag'; then fail "$r must not carry X-Robots-Tag"; fi
+          done
+          # The sitemap is proxied to the API (no backend here => 502); the SPA fallback would answer 200.
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$B/sitemap.xml")
+          [ "$code" != 200 ] || fail "/sitemap.xml was answered by the SPA (200); it must be proxied to the API"
+          body_has /robots.txt 'Disallow: /api/' "robots.txt content"
+          # Crawler-shell routing (search-visibility Phase 5): a bot UA on /s/:slug or /artist/:slug is
+          # handed to @seo_shell and proxied to the API (no backend here => not 200/SPA); an ordinary
+          # browser UA on the same URL still gets the plain SPA shell.
+          bot_code=$(curl -s -A "facebookexternalhit/1.1" -o /dev/null -w '%{http_code}' "$B/s/some-studio")
+          [ "$bot_code" != 200 ] || fail "a bot User-Agent on /s/:slug must not get the 200 SPA shell"
+          out=$(curl -s -A "Mozilla/5.0" "$B/s/some-studio"); grep -qF 'id="root"' <<<"$out" || fail "a normal User-Agent on /s/:slug must still get the SPA shell"
+          out=$(curl -s -A "facebookexternalhit/1.1" -D - -o /dev/null "$B/artist/some-artist" | tr -d '\r'); grep -qi '^vary: user-agent' <<<"$out" || fail "/artist/:slug bot response must vary on User-Agent"
+          docker rm -f fe
+
+  guardrails:
+    name: Non-negotiable-rules guardrails
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      # gitleaks-action needs `pull-requests: read` to list a PR's commits when
+      # triggered by the `pull_request` event — the workflow-level `contents: read`
+      # alone 403s with "Resource not accessible by integration" (caught by the real
+      # PR run this workflow was verified against, not assumed).
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history — gitleaks needs it to scan past commits, not just HEAD
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Enforces rule 4 ("secrets never in source"). If this fires on a false positive
+        # (e.g. a Stripe test-mode fixture key), add a `.gitleaksignore` entry with a
+        # comment explaining why it's safe — don't disable the whole job.
+
+      - name: No Console.WriteLine / console.log in production code
+        run: |
+          set -e
+          echo "Checking backend for Console.WriteLine outside tests..."
+          if grep -rn "Console\.WriteLine" \
+               --include="*.cs" \
+               SynthCrate.API SynthCrate.Application SynthCrate.Domain \
+               SynthCrate.Infrastructure SynthCrate.Contracts; then
+            echo "::error::Console.WriteLine found in production code — use Serilog (rule 5)."
+            exit 1
+          fi
+          echo "Checking frontend for console.log outside tests..."
+          if grep -rn "console\.log" \
+               --include="*.ts" --include="*.tsx" \
+               frontend/src \
+             | grep -v -E "\.test\.|\.spec\.|/e2e/"; then
+            echo "::error::console.log found in production frontend code (rule 5)."
+            exit 1
+          fi
+          echo "Clean."
+        # Verified clean against current main before wiring this blocking.
+
+      - name: Unprotected-endpoint heuristic
+        run: |
+          set -e
+          echo "Scanning for Map* endpoint registrations missing .RequireAuthorization()/.AllowAnonymous()..."
+          python3 - <<'PYEOF'
+          import re, sys, pathlib
+
+          violations = []
+          map_pattern = re.compile(r'(\w+)\.Map(Get|Post|Put|Patch|Delete)\s*\(')
+          # A route group declaration may chain its own .RequireAuthorization()/
+          # .AllowAnonymous() at the `app.MapGroup(...)` call itself (e.g.
+          # PlatformEndpoints.cs, SavedImagesEndpoints.cs) rather than on every
+          # individual Map call in that group — that's a real, legitimate pattern in
+          # this codebase, not an unprotected endpoint. Track guarded group variables
+          # separately so this heuristic doesn't false-positive on them.
+          group_decl_pattern = re.compile(r'\b(\w+)\s*=\s*app\.MapGroup\s*\([^;]*?;', re.DOTALL)
+
+          for path in pathlib.Path("SynthCrate.API").rglob("*Endpoints.cs"):
+              text = path.read_text()
+
+              guarded_groups = set()
+              for gm in group_decl_pattern.finditer(text):
+                  var_name = gm.group(1)
+                  decl_text = gm.group(0)
+                  if "RequireAuthorization" in decl_text or "AllowAnonymous" in decl_text:
+                      guarded_groups.add(var_name)
+
+              for m in map_pattern.finditer(text):
+                  var_name = m.group(1)
+                  window = text[m.end(): m.end() + 300]
+                  if "RequireAuthorization" in window or "AllowAnonymous" in window:
+                      continue
+                  if var_name in guarded_groups:
+                      continue
+                  line_no = text[:m.start()].count("\n") + 1
+                  violations.append(f"{path}:{line_no}")
+
+          if violations:
+              print("::error::Endpoints missing .RequireAuthorization()/.AllowAnonymous() — rule 2:")
+              for v in violations:
+                  print(f"  {v}")
+              sys.exit(1)
+          print("Clean.")
+          PYEOF
+        # Verified clean against current main (with the group-level-guard tracking above —
+        # the version from the original prompt's draft false-positived on
+        # PlatformEndpoints.cs, SavedImagesEndpoints.cs and FeedbackEndpoints.cs, all of
+        # which guard at the group level by real, existing codebase convention).
+
+  help-sync:
+    name: Help stays in sync (CLAUDE.md rule 7)
+    runs-on: ubuntu-latest
+    # Separate job from `guardrails` on purpose: this is a heuristic did-you-update-the-docs
+    # gate (biased to false positives, reviewer-overridable), not a hard security guardrail.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # need the merge base to diff the PR's changed files
+
+      - name: Check user-facing changes updated Help
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -e
+
+          if [ -n "$BASE_SHA" ]; then
+            RANGE="$BASE_SHA...HEAD"
+          else
+            RANGE="HEAD~1...HEAD"   # push event: compare against the previous commit
+          fi
+
+          CHANGED=$(git diff --name-only "$RANGE")
+          echo "Changed files in $RANGE:"
+          echo "$CHANGED"
+
+          # Paths whose changes are user-facing enough that Help should usually change with them.
+          # Bias toward false positives (per PENA-107) — a reviewer overrides with [skip-help-sync].
+          GATED='^(frontend/src/features/(payments|forms|billing|studios|clients)/|SynthCrate\.Application/(Payments|ConsentForms|Billing|Clients)/|SynthCrate\.Domain/Entities/(ConsentForm|ConsentTemplate|ClientProfile|Payment)\.cs)'
+          # The three Help surfaces that must stay aligned (rule 7).
+          HELP='^(frontend/src/features/help/helpContent\.ts|frontend/public/user-manual/index\.html|frontend/src/features/help/tours/)'
+
+          if ! echo "$CHANGED" | grep -qE "$GATED"; then
+            echo "No gated user-facing paths changed — nothing to check."
+            exit 0
+          fi
+
+          if echo "$CHANGED" | grep -qE "$HELP"; then
+            echo "Gated paths changed AND a Help surface was updated. OK."
+            exit 0
+          fi
+
+          # For pull_request events, actions/checkout resolves HEAD to a synthetic
+          # merge commit (refs/pull/N/merge) whose message GitHub generates itself
+          # ("Merge <sha> into <sha>") — never the PR branch's actual last commit,
+          # so a [skip-help-sync] marker placed there was never actually seen.
+          # github.event.pull_request.head.sha is the PR's real tip commit; fall
+          # back to HEAD for push events, where no synthetic merge exists.
+          #
+          # BUT a push to main from a merged PR is a real merge commit whose own message is just
+          # "Merge pull request #N from ..." — the marker lives on the PR branch's tip commit, which
+          # is that merge commit's SECOND parent (the same commit the pull_request run honoured).
+          # Reading only HEAD meant no [skip-help-sync] override could ever pass after merge: the PR
+          # was green, main went red, and CD (gated on CI) silently skipped the deploy (PR #177).
+          MARKER_SHA="$HEAD_SHA"
+          if [ -z "$MARKER_SHA" ]; then
+            if git rev-parse -q --verify "HEAD^2" > /dev/null 2>&1; then
+              MARKER_SHA="HEAD^2"
+            else
+              MARKER_SHA="HEAD"
+            fi
+          fi
+          if git log -1 --format='%B' "$MARKER_SHA" | grep -q '\[skip-help-sync\]'; then
+            echo "Gated paths changed without a Help update, but [skip-help-sync] override is"
+            echo "present in the latest commit message. Allowing (reviewer's call)."
+            exit 0
+          fi
+
+          echo "::error::A user-facing path changed but no Help surface (helpContent.ts /"
+          echo "::error::user-manual/index.html / tours) was updated (CLAUDE.md rule 7)."
+          echo "Fix one of:"
+          echo "  1. update the relevant Help surface(s) in the same change, or"
+          echo "  2. if the change genuinely has no user-visible surface, add [skip-help-sync]"
+          echo "     to the latest commit message with a one-line justification."
+          exit 1

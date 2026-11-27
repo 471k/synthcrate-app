@@ -1,0 +1,31 @@
+# Hosts and addresses are placeholders (<app-host>, <apex-host>, <staging-host>, <grafana-host>, <ops-email>)
+# until SynthCrate hosting is decided (extraction E3/E4). Nothing in k8s/ is applied; CD is disabled.
+# Production sets GeoIp:* here; staging has its own identical copy in
+# k8s/overlays/staging/api-config-patch.yaml (added 2026-09-25). The PVC + CronJob that keep these
+# paths populated (geoip-pvc.yaml/geoip-cronjob.yaml/geoip-volume-patch.yaml) exist per overlay.
+# With the paths unset, GeoIpService degrades to always-null gracefully rather than erroring —
+# see that class's own doc comment and docs/claude/architecture.md's "K8s .mmdb population"
+# Decisions Log entry.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: synthcrate-api-config
+  namespace: synthcrate
+data:
+  GeoIp__DatabasePath: "/data/geoip/GeoLite2-City.mmdb"
+  GeoIp__AsnDatabasePath: "/data/geoip/GeoLite2-ASN.mmdb"
+  # POK card deposits — THE GO-LIVE SWITCH (blockers doc C-2 + C-13), done in two deploys
+  # (docs/infra/pok-go-live-runbook.md), each only on Phi's explicit go:
+  #   step 1 (2026-10-26): Pok__BaseUrl "https://api.pokpay.io" + Pok__WebhookCallbackBaseUrl
+  #                        "https://<app-host>"; card deposits still off
+  #   step 2 (2026-10-26): Payments__CardDepositsEnabled "true", together with the "Connect POK" tour step
+  # POK keys are per environment: studios connected against POK staging must reconnect with production
+  # keys. Never point Pok__BaseUrl back at staging from here on; to stop card deposits in an emergency,
+  # set Payments__CardDepositsEnabled back to "false" (runbook "Emergency: turn card deposits off").
+  Pok__BaseUrl: "https://api.pokpay.io"
+  Pok__WebhookCallbackBaseUrl: "https://<app-host>"
+  Payments__CardDepositsEnabled: "true"
+  # Saved cards (backlog C-9): on since 2026-10-31, after a real card was saved, charged with the saved card and
+  # refunded against POK production with an ordinary E-payments key. Only takes effect while card deposits are
+  # on (PokPaymentProvider ANDs the two); to turn saved cards off alone, set this back to "false".
+  Payments__SavedCardsEnabled: "true"

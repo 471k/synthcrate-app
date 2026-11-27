@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: synthcrate-api
+  namespace: synthcrate
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: synthcrate-api
+  template:
+    metadata:
+      labels:
+        app: synthcrate-api
+    spec:
+      # AppArmor: Unconfined (24 Nov 2026). On kernel 7.0.0-43 the containerd default profile
+      # (cri-containerd.apparmor.d) denies a process signalling its own threads. The .NET runtime suspends a
+      # running thread for a GC by sending it SIGRTMIN, and treats a refused send as fatal (PROCAbort), so the
+      # process dies with exit 139 - every exit-139 crash since 21 Nov, 16 of 16 matched in the kernel log
+      # (claude-shared handoffs/code-tracked-exit139-crashes-2026-11-22.md section 0k). The container still runs
+      # as the non-root appuser with no effective capabilities. Revisit when Ubuntu ships a kernel that no longer
+      # denies same-process signals, or replace with a Localhost profile that allows them.
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
+      # The preStop pause (10 s) plus .NET's own graceful shutdown must fit inside this.
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: api
+          # Keep serving for 10 s after Kubernetes starts removing the pod from the Service, so
+          # the frontend's nginx and kube-proxy stop sending it requests before Kestrel stops
+          # listening. Without it each rollout dropped a request (28 Oct 2026, 22:09:10Z: nginx
+          # "connect() failed (111: Connection refused)" -> 502, plus a 15 s client timeout).
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          # Tag pinned by CD (kustomize edit set image) to the built github.sha — the
+          # base manifest's own tag is a placeholder never applied directly.
+          image: ghcr.io/471k/synthcrate-api:latest
+          # A manual `workflow_dispatch` redeploy with no new commit reuses the exact same
+          # tag string. Without `Always`, a node that already pulled that tag once (e.g. an
+          # earlier failed run) never repulls it even after a real rebuild+repush under the
+          # same tag — the node silently keeps serving stale content. Confirmed concretely
+          # for the frontend's staging build 2026-09-04; applied here too for the same
+          # tag-reuse exposure, not just where it was first observed.
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: synthcrate-api-config
+            - secretRef:
+                name: synthcrate-api-secrets
+          # The liveness probe only starts once this passes, so a slow start isn't killed half-way:
+          # on 28 Oct 2026 a new pod was still running its startup seeders ~32 s in, failed liveness
+          # three times (15 s delay + 3 x 10 s) and was restarted (exit 143). Allows up to 2 minutes.
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          # 15s matches the Dockerfile's own HEALTHCHECK --start-period=15s.
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # timeoutSeconds 3 (Kubernetes' default is 1): a fresh pod's first readiness check opens its
+          # database and Redis connections and logged one "context deadline exceeded" 503 per pod start.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              # 1000m (was 500m, 28 Oct 2026): at 500m the pod was CFS-throttled (168 throttled periods
+              # in its first ~25 min) while the node sat at ~9% CPU, stalling Redis replies past their
+              # timeout. Staging went 250m -> 750m for the same reason (staging resources-patch.yaml).
+              cpu: 1000m
+              memory: 512Mi

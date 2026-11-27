@@ -1,0 +1,111 @@
+namespace SynthCrate.Domain.Interfaces;
+
+public interface IIdentityService
+{
+    /// <summary>Creates an Identity user in <paramref name="role"/>, with the given name as a claim when provided.</summary>
+    Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(string email, string password, string role, string? firstName = null);
+
+    /// <summary>
+    /// Disables login for a user (account-erasure): locks the account out indefinitely and revokes
+    /// its refresh token so no existing or new session can authenticate. Idempotent; a no-op if no
+    /// such user exists.
+    /// </summary>
+    Task DisableLoginAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Reverses DisableLoginAsync: clears the account lockout so the user can sign in again.
+    /// Does not restore a refresh token — the user must sign in fresh with their password. No-op
+    /// if no such user exists or the account was never locked out.
+    /// </summary>
+    Task EnableLoginAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Permanently deletes the Identity user (used by the retention hard-purge). No-op if absent.</summary>
+    Task DeleteUserAsync(Guid userId, CancellationToken ct);
+    Task<(bool Success, string? Token, string? Error)> LoginAsync(string email, string password);
+    Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email);
+    /// <summary>
+    /// <paramref name="TokenInvalid"/> is true when the failure is due to the reset
+    /// token itself (missing user, malformed, or expired) rather than the new
+    /// password failing policy — ASP.NET Core Identity's token provider does not
+    /// distinguish "expired" from "malformed", so both surface the same flag.
+    /// </summary>
+    Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(string email, string token, string newPassword);
+    Task<string> CreateRefreshTokenAsync(string email);
+    Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshTokenAsync(string refreshToken);
+    Task<(bool Success, string[] Errors)> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct);
+    Task<string> GenerateEmailConfirmationTokenAsync(Guid userId);
+    Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
+    Task<bool> IsEmailConfirmedAsync(Guid userId, CancellationToken ct);
+    Task<string?> GetUserEmailAsync(Guid userId, CancellationToken ct);
+    Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct);
+
+    /// <summary>
+    /// Returns the Identity roles held by the given user (e.g. "label_manager", "creator", "listener",
+    /// "admin"). Empty if no such user exists. This app's own flows only ever assign a user
+    /// one role, but Identity itself does not prevent more than one, so callers should not
+    /// assume a single-element result.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetUserRolesAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Returns the user's given-name Identity claim (set at registration when provided),
+    /// or null if no account exists for the email or no such claim was ever set.
+    /// </summary>
+    Task<string?> GetUserDisplayNameAsync(string email, CancellationToken ct);
+
+    /// <summary>
+    /// The given-name claim of each account that still exists, keyed by user id. An id with no account
+    /// (deleted) has no key; an account with no given name maps to null. One read for the accounts, then
+    /// one claims read per account found, so callers pass a page's distinct ids, not a table.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string?>> GetAccountGivenNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+
+    /// <summary>
+    /// Replaces (or adds) the user's given-name Identity claim — the name the header shows,
+    /// baked into the JWT at login/refresh. No-op if the account does not exist. Callers decide
+    /// WHEN it is appropriate: it renames the login identity shared by every role the person holds.
+    /// </summary>
+    Task SetUserGivenNameAsync(Guid userId, string givenName, CancellationToken ct);
+
+    /// <summary>
+    /// Issues a JWT for a user identified only by their verified email address.
+    /// The caller is responsible for having already validated the OAuth ID token.
+    /// Returns an error if no account exists with that email.
+    /// </summary>
+    Task<(bool Success, string? AccessToken, string? Error)> LoginWithVerifiedEmailAsync(string email);
+
+    /// <summary>
+    /// Creates an Identity user without a password (OAuth-only account).
+    /// The caller must have already verified the user's email via an OAuth ID token.
+    /// </summary>
+    Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(
+        string email, string role, string? firstName);
+
+    /// <summary>
+    /// Verifies <paramref name="currentPassword"/> and that <paramref name="newEmail"/> is
+    /// not already in use, then issues a change-email token. The token must only ever be
+    /// delivered to the NEW address — it is the proof that the account owner controls it,
+    /// not just that they were logged in when the request was made.
+    /// </summary>
+    Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenAsync(
+        Guid userId, string currentPassword, string newEmail, CancellationToken ct);
+
+    /// <summary>
+    /// <paramref name="TokenInvalid"/> mirrors <see cref="ResetPasswordAsync"/> — true when
+    /// the failure is the token itself (missing user, malformed, expired) rather than the
+    /// new email having been claimed by someone else since the request was made
+    /// (<paramref name="EmailTaken"/>). On success, also updates the username to match the
+    /// new email — this app treats username and email as always identical (see
+    /// <see cref="CreateUserAsync"/>) — so sign-in and every email lookup stays consistent.
+    /// </summary>
+    Task<(bool Success, string[] Errors, bool TokenInvalid, bool EmailTaken)> ConfirmChangeEmailAsync(
+        Guid userId, string newEmail, string token, CancellationToken ct);
+
+    /// <summary>
+    /// Returns the email address of every Identity user currently in the given role.
+    /// Used for platform-level notices that must reach every admin account, not one
+    /// hardcoded address. Empty list if the role has no members or doesn't exist.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetEmailsInRoleAsync(string role, CancellationToken ct);
+
+}

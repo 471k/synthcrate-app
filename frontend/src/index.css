@@ -1,0 +1,394 @@
+@import "tailwindcss";
+
+/* ── Fonts (After Hours slice 5, 2026-11-18) ────────────────────────────────────────────
+   Self-hosted woff2 from the After Hours handoff package, served from public/fonts/ with
+   their SIL Open Font Licence files beside them: public/fonts/DM-Sans-OFL.txt and
+   public/fonts/Bodoni-Moda-OFL.txt (see public/fonts/README.md). docs/11 requires the
+   licence to travel with the font and only the needed faces to load, so this is exactly
+   the faces docs/03's type scale names, and no more:
+     - DM Sans 400 (body), 500 (medium labels), 600 (headings). No 700 face: a font-bold
+       request resolves to the 600 face; add 700 here deliberately if the scale ever names it.
+     - Bodoni Moda 700, for the SynthCrate wordmark ONLY, through --font-wordmark below, whose
+       one consumer is shared/components/Wordmark.tsx. Never add it to --font-sans.
+   No italic faces ship; the few `italic` uses render as the browser's synthesised oblique.
+   No third-party font origin, so a future Content-Security-Policy needs no font-src entry. */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/dm-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/dm-sans-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/dm-sans-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-700.woff2") format("woff2");
+}
+
+@theme {
+  --color-background: hsl(0 0% 100%);
+  --color-foreground: hsl(240 10% 3.9%);
+  --color-card: hsl(0 0% 100%);
+  --color-card-foreground: hsl(240 10% 3.9%);
+  --color-popover: hsl(0 0% 100%);
+  --color-popover-foreground: hsl(240 10% 3.9%);
+  --color-primary: hsl(240 5.9% 10%);
+  --color-primary-foreground: hsl(0 0% 98%);
+  --color-secondary: hsl(240 4.8% 95.9%);
+  --color-secondary-foreground: hsl(240 5.9% 10%);
+  --color-muted: hsl(240 4.8% 95.9%);
+  /* 42% lightness, not shadcn's stock 46.1% — measured 2026-09-05: at 46.1% this text
+     computes to 4.40:1 against bg-muted's own 95.9%-lightness background (just under
+     WCAG AA's 4.5:1), and 3.98:1 against the further-tinted bg-emerald-950/10 card
+     background used for e.g. MyStudiosPage's "current studio" card. 42% clears both
+     (5.10:1 and 4.62:1 respectively) with real margin. Dark mode's muted-foreground
+     already passes AA at its existing value, untouched. */
+  --color-muted-foreground: hsl(240 3.8% 42%);
+  --color-accent: hsl(240 4.8% 95.9%);
+  --color-accent-foreground: hsl(240 5.9% 10%);
+  /* 45% lightness, not shadcn's stock 60.2%: near-white text on the stock fill measured
+     3.60:1 (WCAG AA needs 4.5:1, found in docs/claude/contrast-audit-2026-09-20.md) on every
+     destructive button. 45% gives 5.19:1, and 4.70:1 in the hover state (bg-destructive/90
+     over white) — same hue and saturation, just a deeper red. Dark mode untouched (9.6:1). */
+  --color-destructive: hsl(0 84.2% 45%);
+  --color-destructive-foreground: hsl(0 0% 98%);
+  /* Text-on-background use only (error copy, alerts) — the fill above is tuned for
+     buttons/borders, and as body text on white it is lighter than this darker red. */
+  --color-destructive-text: hsl(0 74% 42%);
+  --color-border: hsl(240 5.9% 58%);
+  --color-input: hsl(240 5.9% 58%);
+  --color-ring: hsl(240 5.9% 10%);
+  /* ── Tokens added with the After Hours scope (2026-11-03). Registered here so Tailwind
+     generates their utilities; the light defaults below make every screen OUTSIDE the scope
+     render exactly as it did before they existed. Their dark defaults sit in their own
+     media block further down, so the original dark block stays untouched. ── */
+  /* Button hover. Same expression Tailwind emits for primary at 90% opacity, which is what the
+     default button used before it switched to `hover:bg-primary-hover`, so the hover is
+     unchanged outside the scope. */
+  --color-primary-hover: color-mix(in oklab, var(--color-primary) 90%, transparent);
+  /* Link / text-in-brand-colour. Same value as --color-primary outside the scope (so
+     `text-link` looks exactly like the old `text-primary`). Inside the scope it splits off,
+     because a violet that carries white text cannot also pass as text on dark charcoal. */
+  --color-link: hsl(240 5.9% 10%);
+  /* Decorative dividers ONLY. Never a control boundary — that is --color-border, which the
+     global `* { border-color }` rule below puts on every element. */
+  --color-rule: hsl(240 5.9% 90%);
+  /* Semantic status text/icons only, not fills. */
+  --color-success-text: hsl(142 72% 29%);
+  --color-warning-text: hsl(26 90% 37%);
+  /* Informational status text/icons (accessibility cleanup, 2026-11-04). Replaces the
+     hard-coded blue-500/600/700 status text colours, which measured 3.34:1 (blue-500 on white)
+     and 2.42-3.16:1 in dark mode. 7.95:1 on white; 6.65:1 on the blue-500/15 badge tint. */
+  --color-info-text: hsl(221 83% 40%);
+  /* Radius baseline 3px (docs/03). `--radius` alone only reaches the bare `rounded` utility
+     and the toast variable below; every rounded-sm/-md/-lg/-xl in the app reads Tailwind's
+     own scale, so the scale is set to the same baseline. --radius-xs stays Tailwind's 2px:
+     it is the inner corner for controls nested inside a 3px box (ArtistModeSwitcher).
+     rounded-full (pills, avatars, dots) is a shape, not a scale value, and is unchanged. */
+  --radius: 3px;
+  --radius-sm: 3px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* The wordmark's own family. Exactly one consumer (shared/components/Wordmark.tsx), so
+     "Bodoni is for the wordmark only" (docs/03) holds by construction and is greppable. */
+  --font-wordmark: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;
+  /* Page-level content breakpoints from the After Hours four-role CSS (420 / 800 / 1100).
+     Added BESIDE Tailwind's sm/md/lg, not instead of them: docs/03 says to keep the existing
+     shared shell and use these as content-driven page breakpoints, so sm (640), md (768) and
+     lg (1024) keep their meaning. Use `page-md:` (min-width 800) or `max-page-md:` (below
+     800, the prototype's max-width form). The token JSON's 720/1050 are legacy; never use
+     them. Mapping recorded in docs/claude/frontend.md. */
+  --breakpoint-page-sm: 26.25rem;
+  --breakpoint-page-md: 50rem;
+  --breakpoint-page-lg: 68.75rem;
+}
+
+/* `@theme` only registers the DEFAULT (light) token values above and generates the
+   corresponding utility classes at build time — it cannot itself be conditionally scoped.
+   Tailwind v4 silently collapses a `@theme` block nested inside `@media` into the same
+   unconditional `:root` declaration as the outer one (last one in the source wins), which
+   means an EARLIER version of this dark-mode block that wrapped its overrides in `@theme`
+   compiled to a single hardcoded dark theme for every visitor regardless of their real
+   `prefers-color-scheme` — confirmed against the actual built CSS output (`dist/assets/*.css`
+   had exactly one `--color-background` declaration, unconditionally `#09090b`) while
+   fixing the accessibility.spec.ts contrast bugs this caused, 2026-09-05. The fix: override
+   the already-registered CSS custom properties directly on `:root` inside a plain `@media`
+   block — that's normal CSS variable cascade, doesn't need `@theme` a second time, and
+   actually respects the media query at runtime. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: hsl(240 10% 3.9%);
+    --color-foreground: hsl(0 0% 98%);
+    --color-card: hsl(240 10% 3.9%);
+    --color-card-foreground: hsl(0 0% 98%);
+    --color-popover: hsl(240 10% 3.9%);
+    --color-popover-foreground: hsl(0 0% 98%);
+    --color-primary: hsl(0 0% 98%);
+    --color-primary-foreground: hsl(240 5.9% 10%);
+    --color-secondary: hsl(240 3.7% 15.9%);
+    --color-secondary-foreground: hsl(0 0% 98%);
+    --color-muted: hsl(240 3.7% 15.9%);
+    --color-muted-foreground: hsl(240 5% 64.9%);
+    --color-accent: hsl(240 3.7% 15.9%);
+    --color-accent-foreground: hsl(0 0% 98%);
+    --color-destructive: hsl(0 62.8% 30.6%);
+    --color-destructive-foreground: hsl(0 0% 98%);
+    /* Text-on-background use only — see light-mode comment above. */
+    --color-destructive-text: hsl(0 90% 65%);
+    --color-border: hsl(240 5% 40%);
+    --color-input: hsl(240 5% 40%);
+    --color-ring: hsl(240 4.9% 83.9%);
+  }
+}
+
+/* Dark defaults for the tokens added on 2026-11-03 only — kept out of the block above so
+   that block's existing declarations are byte-for-byte what they were. Same plain-`@media`
+   pattern, for the same reason. (--color-primary-hover needs no dark value: it derives from
+   --color-primary, which the block above already switches.) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-link: hsl(0 0% 98%);
+    --color-rule: hsl(240 3.7% 15.9%);
+    --color-success-text: hsl(142 69% 58%);
+    --color-warning-text: hsl(43 96% 56%);
+    --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
+  }
+}
+
+/* ── After Hours: scoped palette for the authenticated role layouts (DEC01, 2026-11-03) ──
+   The four role layouts (Client/Artist/Owner/Admin) set data-theme="after-hours" on their
+   root div. Everything else (public portfolios, marketing, embeds, sign-in) keeps the
+   palette above. This is a palette, not a forced dark mode: a light set here and a dark set
+   in the media block below, still following prefers-color-scheme (the Leaflet dark rules
+   further down depend on that).
+
+   Plain custom-property overrides on an attribute selector — NEVER a nested `@theme`, for
+   the reason in the comment above the first dark block.
+
+   Overlays: Radix dialogs/sheets/selects/dropdowns and the onboarding tour portal to
+   <body>, outside the layout div, so they cannot inherit its attribute. The second selector
+   gives the palette to body's direct children other than #root (those portal nodes) only
+   while a themed layout is mounted; the third does the same for Sonner's toaster, which
+   mounts inside #root but beside the router, not inside a layout. Nothing goes on <html>
+   or <body> themselves, and no component needs to know about the theme.
+
+   `color` is set as well because body's `color: var(--color-foreground)` resolves at
+   <body> (unscoped) and descendants inherit that computed colour, not the variable.
+
+   Every ratio below was measured with the WCAG 2.1 relative-luminance formula on the
+   exact hex values (alpha layers composited first), then confirmed in Chromium by
+   accessibility.spec.ts's axe-core scans of themed screens in both colour schemes. Full
+   table: docs/claude/architecture.md, "After Hours slice 0" Decisions Log entry. */
+[data-theme="after-hours"],
+body:has([data-theme="after-hours"]) > :not(#root),
+body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+  --color-background: #F5F1E8;            /* canvas */
+  --color-foreground: #19161D;            /* 15.87:1 on canvas, 17.59:1 on surface */
+  --color-card: #FFFDF7;                  /* surface */
+  --color-card-foreground: #19161D;
+  --color-popover: #FFFDF7;
+  --color-popover-foreground: #19161D;
+  /* #751FFF, not the handoff's #863BFF (same hue 263deg, saturation 100%; lightness 61.6%
+     -> 56%). Measured 2026-11-03: white text on #863BFF itself passes (5.14:1), but on the
+     translucent hovers the app still renders it fails — primary at 90% over the page
+     (Tailwind `/90`) 4.48:1 on canvas, 4.43:1 on surface; the badge's `hover:bg-primary/80`
+     3.87:1 / 3.74:1 — all under AA's 4.5:1. #751FFF gives 6.18:1 white-on-fill, 5.44 / 5.38
+     at 90%, 4.67 / 4.54 at 80%. Dark mode keeps #863BFF (its pairs pass). */
+  --color-primary: #751FFF;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #7130DC;         /* white on it: 6.65:1 */
+  /* Derived (the handoff names no secondary/muted/accent): muted + secondary are the
+     canvas's own ivory hue one step darker (40deg, ~89% L); accent — hover/selected rows
+     in menus, selects, ghost buttons — is the primary's hue as a pale lavender (262deg,
+     ~94% L), so hover reads as brand rather than grey. */
+  --color-secondary: #EBE5D9;
+  --color-secondary-foreground: #19161D;  /* 14.26:1 */
+  --color-muted: #EBE5D9;
+  --color-muted-foreground: #635B6A;      /* 5.76 canvas, 6.38 surface, 5.18 muted, 5.39 accent */
+  --color-accent: #EEE7FA;
+  --color-accent-foreground: #19161D;     /* 14.86:1 */
+  --color-destructive-text: #A22434;      /* 6.56 canvas, 7.27 surface */
+  --color-border: #80718D;                /* control boundary: 3.99 canvas, 4.43 surface, 3.59 muted */
+  --color-input: #80718D;
+  --color-ring: #6430A8;                  /* 7.36 canvas, 8.16 surface */
+  --color-link: #6430A8;                  /* same "stencil" value as the ring */
+  --color-rule: #B6ABBF;                  /* decorative only (1.95 / 2.16 — not a boundary) */
+  --color-success-text: #285A2D;          /* 7.19 canvas, 7.97 surface */
+  --color-warning-text: #785017;          /* 6.30 canvas, 6.98 surface */
+  --color-info-text: #2B4C7E;             /* 7.64 canvas, 8.47 surface (added 2026-11-04) */
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="after-hours"],
+  body:has([data-theme="after-hours"]) > :not(#root),
+  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+    --color-background: #19161D;          /* canvas */
+    --color-foreground: #F5F1E8;          /* 15.87:1 on canvas, 14.69:1 on surface */
+    --color-card: #211D26;                /* surface */
+    --color-card-foreground: #F5F1E8;
+    --color-popover: #211D26;
+    --color-popover-foreground: #F5F1E8;
+    --color-primary: #863BFF;             /* white on it 5.14:1; 90% hover 5.91 / 5.83 */
+    --color-primary-foreground: #FFFFFF;
+    --color-primary-hover: #7130DC;       /* 6.65:1 */
+    /* Derived: muted + secondary = the canvas's hue (265deg) one step above the surface;
+       accent = the primary's hue at low saturation, a step above that. */
+    --color-secondary: #2D2834;
+    --color-secondary-foreground: #F5F1E8; /* 12.72:1 */
+    --color-muted: #2D2834;
+    --color-muted-foreground: #BBB3C4;    /* 8.82 canvas, 8.17 surface, 7.07 muted, 6.70 accent */
+    --color-accent: #332A40;
+    --color-accent-foreground: #F5F1E8;   /* 12.05:1 */
+    --color-destructive-text: #FFB7BD;    /* 10.87 canvas, 10.06 surface */
+    --color-border: #877A93;              /* 4.46 canvas, 4.13 surface, 3.57 muted */
+    --color-input: #877A93;
+    --color-ring: #CBB6F3;                /* 9.82 canvas, 9.09 surface */
+    /* #863BFF as TEXT measured 3.48:1 on canvas / 3.22:1 on surface — and no single
+       lightness can serve both white-on-violet (needs luminance <= 0.183) and
+       violet-on-charcoal (needs >= 0.215), so text uses read --color-link instead. */
+    --color-link: #CBB6F3;                /* 9.82 canvas, 9.09 surface */
+    --color-rule: #514758;                /* decorative only (2.04 / 1.89) */
+    --color-success-text: #C3DFBF;        /* 12.46 canvas, 11.53 surface */
+    --color-warning-text: #E8C994;        /* 11.26 canvas, 10.42 surface */
+    --color-info-text: #BCCFEF;           /* 11.34 canvas, 10.49 surface (added 2026-11-04) */
+  }
+}
+
+/* In `@layer base`, not unlayered like the variables above: Radix Dialog portals its
+   DialogContent element itself as a direct child of <body>, so an unlayered `color` here
+   would beat any `text-*` utility on that dialog (unlayered styles outrank every layer). */
+@layer base {
+  [data-theme="after-hours"],
+  body:has([data-theme="after-hours"]) > :not(#root),
+  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+    color: var(--color-foreground);
+  }
+}
+
+/* ── Toasts (Sonner 2.0.8) — themed through Sonner's own custom properties (2026-11-04) ──
+   Why not Tailwind classes: Sonner injects its stylesheet at runtime with NO @layer, and
+   unlayered CSS beats every cascade layer — including all of Tailwind v4's utilities —
+   regardless of specificity. So the bg/text/border classes ui/sonner.tsx used to pass through
+   `toastOptions.classNames` never painted anything, on main as much as in After Hours. Sonner
+   paints every toast from the variables below instead (`background: var(--normal-bg)` etc.).
+
+   One rule covers both schemes and both scopes: the values point at app tokens, and the
+   toaster element already receives the scoped tokens (it is matched by the After Hours
+   selectors above), so the same var() resolves to the unscoped light/dark values outside the
+   scope and to the After Hours values inside it.
+
+   `:root` is there for specificity against Sonner's own `[data-sonner-toaster]
+   [data-sonner-theme=…]` variable rules (0,2,0). Its <style> is appended to <head> when the
+   module loads — before index.css in dev, after the built stylesheet <link> in production —
+   so source order cannot decide the tie. This raises specificity on custom-property
+   declarations, not on painted properties, and Sonner's layout CSS is untouched.
+
+   success/info/warning/error only paint with `richColors`, which the app does not enable;
+   they are set so that turning it on later cannot bring back Sonner's untokened palette.
+   Contrast for every pair, both schemes, in and out of scope: toastTheme.test.ts. */
+:root [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--color-popover);
+  --normal-text: var(--color-popover-foreground);
+  --normal-border: var(--color-border);
+  --normal-bg-hover: var(--color-accent);
+  --normal-border-hover: var(--color-border);
+  --success-bg: var(--color-popover);
+  --success-text: var(--color-success-text);
+  --success-border: var(--color-success-text);
+  --info-bg: var(--color-popover);
+  --info-text: var(--color-info-text);
+  --info-border: var(--color-info-text);
+  --warning-bg: var(--color-popover);
+  --warning-text: var(--color-warning-text);
+  --warning-border: var(--color-warning-text);
+  --error-bg: var(--color-popover);
+  --error-text: var(--color-destructive-text);
+  --error-border: var(--color-destructive-text);
+  --border-radius: var(--radius);
+}
+
+:root {
+  /* Height of the AdminLayout sticky global nav.
+     Must be kept in sync if the nav's py or content height changes. */
+  --admin-nav-height: 64px;
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+/* ── Leaflet dark mode ───────────────────────────────────────────────────── */
+/* Invert map tiles in dark theme to avoid the jarring light-mode island.    */
+/* The pin icon is re-inverted so it stays visible against dark tiles.       */
+@media (prefers-color-scheme: dark) {
+  .leaflet-tile-pane {
+    filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
+  }
+
+  .leaflet-control-zoom a {
+    color: var(--color-foreground);
+    background-color: var(--color-card);
+    border-color: var(--color-border);
+  }
+
+  .leaflet-marker-icon {
+    filter: none;
+  }
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Fade-in animation (used by tab transitions in DiscoverPage) ─────────── */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.animate-in.fade-in {
+  animation: fade-in 0.15s ease-out both;
+}
+
+/* ── Visible scrollbar for long Radix Select lists (opt-in: <SelectContent showScrollbar />) ──
+   Radix hides the viewport scrollbar with a global [data-radix-select-viewport] rule; the extra
+   class here has higher specificity, so it wins without !important. */
+[data-radix-select-viewport].select-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-muted-foreground) transparent;
+}
+[data-radix-select-viewport].select-scrollbar::-webkit-scrollbar {
+  display: block;
+  width: 10px;
+}
+[data-radix-select-viewport].select-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-muted-foreground);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+[data-radix-select-viewport].select-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}

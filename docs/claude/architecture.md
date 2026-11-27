@@ -1,0 +1,337 @@
+# Architecture — Patterns & Decisions
+
+> Load this file when making structural decisions, adding new features,
+> or unsure which layer owns a responsibility.
+
+**Provenance.** SynthCrate's code was extracted (2026-11-24 to 2026-11-26) from a tattoo-studio booking SaaS,
+seeded from its commit `e98f433ce7e8db95f493da35250721ae4960b0a8`. That template's `architecture.md` was 8,079
+lines of its own history: QA passes, delivery slices, payment flows and decisions about studios, bookings and
+deposits. None of it describes this code, so this file was rewritten for what exists; the old text stays readable
+in the seed commit (`git show c2508a9:docs/claude/architecture.md`). How the extraction went, phase by phase, is in
+`docs/claude/run-report-extraction-2026-11-24.md`.
+
+---
+
+## Layer Responsibilities
+
+```
+Domain          Pure business logic. No EF, no HTTP, no DI.
+                Entities, value objects, domain exceptions, interfaces.
+
+Application     Orchestration. MediatR handlers, DTOs, validators, ownership guards.
+                Depends on Domain + Infrastructure interfaces only.
+                No direct EF Core or HTTP here.
+
+Infrastructure  Implementation details. EF Core, Identity, R2 storage, Resend, Twilio, Redis,
+                SignalR hubs, Hangfire jobs, POK/Stripe plumbing (dormant).
+                Implements interfaces defined in Domain.
+
+API             Entry point. Minimal API endpoints, middleware, auth config, feature switches.
+                Calls Application via MediatR only. No business logic here.
+
+Contracts       Request/response DTOs shared between API and (optionally)
+                frontend code generation.
+```
+
+**Dependency rule:** outer layers depend on inner layers. Never the reverse.
+`API → Application → Domain`. Infrastructure implements Domain interfaces.
+
+---
+
+## Adding a New Feature — Checklist
+
+```
+Domain
+  [ ] Entity in Domain/Entities/ (derive from AuditedEntity if it needs Id/CreatedAt/UpdatedAt/DeletedAt)
+  [ ] Status enum in Domain/Enums/ if applicable
+  [ ] Interface in Domain/Interfaces/ if infra needed
+
+Application
+  [ ] Command + Handler for each write operation; OwnershipGuard on every owned write
+  [ ] Query + Handler for each read operation; OwnershipGuard on every non-public read
+  [ ] FluentValidation validator per command
+  [ ] Request/Response DTOs in Contracts/
+
+Infrastructure
+  [ ] EF Core configuration in Persistence/Configurations/ (an index on every foreign key)
+  [ ] Migration generated and reviewed
+  [ ] External service implementation if needed
+
+API
+  [ ] Endpoint class in Endpoints/, mapped from Program.cs (or MapDormantModules for a dormant module)
+  [ ] Authorization policy on each endpoint; an anonymous one adds a row to "AllowAnonymous Exceptions"
+
+Frontend
+  [ ] RTK Query endpoints in the feature's api slice, on the shared baseQuery
+  [ ] Components in features/<domain>/components/
+  [ ] Route added to the router with the correct role guard (and the feature flag, if dormant)
+
+Tests
+  [ ] Unit tests for domain logic
+  [ ] Integration test for each command and query handler
+  [ ] Ownership test: another user gets 404 on each owned write and non-public read
+
+Cross-cutting (every feature, no exceptions — CLAUDE.md rules 6 and 7)
+  [ ] Benchmarked against the current industry standard for every role it touches (CLAUDE.md rule 6 names the
+      comparison set: Beatport, Bandcamp, SoundCloud, Traxsource, Juno Download; ElevenMusic, Mureka, Suno/Udio
+      community features; B2B SaaS back-office standards for admin). Search the web; don't rely on memory.
+  [ ] `frontend/src/features/help/helpContent.ts` updated (or "no Help change" stated)
+  [ ] Standalone manual (`frontend/public/user-manual/index.html`) updated to match: one section per article,
+      the article id as its anchor (`helpScope.test.ts` fails otherwise)
+  [ ] Onboarding tour (`frontend/src/features/help/tours/{listener,creator,labelManager,admin}Tour.ts`) updated if
+      the feature touches a nav item, a primary button or an existing `data-tour="..."` target
+```
+
+**Trust & safety reference set** (for report and moderation features): Uber, Airbnb, Etsy, Upwork —
+category-taxonomy report flows with severity-gated escalation. Carried over from the template, where the vertical
+booking comparators documented no such flow; re-check it against the music and AI-music platforms above.
+
+---
+
+## Data isolation: global catalog + ownership guards
+
+```
+Request arrives
+    ↓
+JWT validated (ASP.NET Core Identity); claims: user id, role. No tenant claim.
+    ↓
+Authorization policy checks the role (ListenerAndAbove, CreatorAndAbove, AdminOnly, ...)
+    ↓
+Endpoint → MediatR → Handler
+    ↓
+Handler: public read → the catalog's visibility rule
+         owned write / non-public read → OwnershipGuard (404 unless owner or admin)
+    ↓
+AppDbContext: the only global filters are soft-delete ones (database.md)
+    ↓
+Response
+```
+
+There is one catalog. A policy says which roles may call an endpoint; `OwnershipGuard`
+(`Application/Common/Guards/OwnershipGuard.cs`) says which rows a caller may act on. The guard never relies on a
+query filter, answers 404 for both a missing row and someone else's, and lets `admin` through. `ICurrentUser` is
+the caller; inject it rather than passing a user id through a request. Details: backend.md, "Ownership".
+
+---
+
+## Feature switches (dormant modules)
+
+**Convention:** `Features:<Module>:Enabled` (bool, default `false`), one per dormant module, bound once from
+configuration (`FeatureSwitchOptions.From`, section `Features`). There is no switch package.
+
+| Module | When on, maps | When on, registers recurring jobs |
+|---|---|---|
+| `Billing` | `MapBillingEndpoints` (subscription, checkout, portal, Stripe webhook), `MapPlatformBillingEndpoints` (MRR, revenue retention, subscriptions oversight, failed refunds, plan-usage report) | `past-due-reminder`, `storage-reconciliation` |
+| `Payments` | `MapPaymentEndpoints` (POK connect/status, capabilities) | `vault-health-check`, the four `exchange-rate-*` jobs |
+| `PromoCodes` | `MapPromoCodeEndpoints` | none |
+| `Referrals` | `MapReferralEndpoints`, `MapPlatformReferralEndpoints` | none |
+
+- **Off means absent:** the endpoint groups are not mapped (a request gets 404 from routing) and the module's
+  recurring jobs are removed with `RemoveIfExists`, so a module switched off after a deploy that ran it stops
+  too. The code still compiles and its unit tests still run.
+- Always on, though they sit beside dormant code: **plan management** (`MapPlanEndpoints`, `/api/v1/billing/plans`)
+  and the public plans list, and the public exchange-rate and country-currency reads.
+- Existing per-module switches (e.g. `Payments:SavedCardsEnabled`) stay as they are, under the module switch.
+- `FeatureSwitchMappingTests` proves each group is unmapped when its switch is off. A test that exercises a
+  dormant group maps it directly (e.g. `RevenueLedgerEndpointTests` maps `MapPlatformBillingEndpoints`).
+- The frontend mirrors the switches at build time (`VITE_FEATURES_<MODULE>`, frontend.md "Feature switches"),
+  because no config endpoint exists to read them from. Turn a module on in both places.
+
+---
+
+## Hangfire Job Conventions
+
+Jobs are typed classes. Recurring jobs are registered in `Program.cs` (one-time setup run only); the dormant
+modules' jobs go through `RegisterDormantJobs`.
+
+| Job | Schedule (UTC unless noted) | Module |
+|---|---|---|
+| `TrafficRollupJob` | daily 02:30 | always on |
+| `OrphanedObjectSweepJob` | daily 05:30 (report-only unless `OrphanedObjectSweep:Mode=Quarantine`) | always on |
+| `R2ExportJob` | daily 06:00 | always on |
+| `PastDueReminderJob`, `StorageReconciliationJob` | daily 07:00, 08:00 | Billing |
+| `VaultHealthCheckJob` | every 5 min | Payments |
+| `ExchangeRateFetchJob` (×4) | weekdays 12:40, 14:00, 17:00 + stale check 09:00, Europe/Tirane | Payments |
+| `TrialExpiryJob`, `TrialExpiryWarningJob`, `GracePeriodEndJob` | scheduled per subscription | Billing |
+
+### Jobs: one line per run
+
+Every job, recurring or scheduled per entity, writes **exactly one Information line per run that says
+what it examined and what it did, zero and "skipped" included**. Without it, an idle run and a run that
+never happened look the same.
+
+- **Sweeps** (recurring): `"{Job} checked {N} ...: {M} changed, {F} failed"`, logged
+  after the work. An early return for "nothing to do" logs its own zero line first.
+- **Per-entity jobs** (`Schedule`/`Enqueue` in `JobScheduler`): `"{Job} {EntityId}: {Outcome}"`. When
+  there are several early returns, put the work in a private method that returns the outcome string,
+  and let the public method log it once (`TrialExpiryJob` shows the shape).
+- **Failures throw.** `HangfireJobOutcomeLogFilter` logs `HangfireJobFailed`, which the alert in
+  `docs/infra/alerting-runbook.md` matches. Only a failure the job swallows on purpose needs its own
+  Warning or Error line.
+- **Ids only, never PII** (CLAUDE.md rule 3). When the outcome is per-recipient or per-channel, the line
+  carries the entity id and the outcome lives in rows (e.g. `NotificationLog`).
+- **The filter also logs `HangfireJobSucceeded {Type}.{Method} {DurationMs}` for every job**, so
+  "did it run?" is one log query without any per-job code.
+- **What this does not answer:** whether a job scheduled once ran *when it should have*. A lost scheduled job
+  leaves no line at all. That needs reconciliation, which is not built.
+
+---
+
+## SignalR
+
+| Hub | Path | Groups | Events (server → client) |
+|---|---|---|---|
+| `NotificationHub` | `/hubs/notification` | `user:{userId}` on connect; admins also `platform:admin-notifications` | `NotificationReceived` |
+| `SupportHub` | `/hubs/support` | `ticket:{feedbackReportId}`, joined only by the submitter or an admin (`FeedbackReport.IsAccessibleBy`) | `SupportMessageReceived` |
+| `TrafficHub` | `/hubs/traffic` | admins | `TrafficSnapshotUpdated` (every 5 s while an admin is connected) |
+| `ScheduleHub` | `/hubs/schedule` | `user:{userId}` on connect | none (kept as the default user channel; the risk-areas run sets new events) |
+
+Always push from Application or Infrastructure (handlers, jobs) through `IRealtimeNotifier`. Never push directly
+from an endpoint handler. `IRealtimeNotifier.NotifyStudioAsync` is dormant: no client joins a studio group.
+
+---
+
+## Feature Module Map
+
+What exists after the extraction. "Owner" is the column the ownership rule compares against.
+
+| Module | Backend | Frontend | Owner / visibility | Notes |
+|---|---|---|---|---|
+| Auth and account | `AuthEndpoints`, `Application/Auth` | `features/auth` | the caller | Sign-in, listener sign-up (`/register`), **creator sign-up** (`/register/creator`, creates the user and their `Artist`), Google/Apple OAuth (listener accounts), refresh, password reset, email verification and change. No tenant claim |
+| Creator profile and portfolio | `ArtistEndpoints`, `Application/Artists` | `features/artists` | `Artist.UserId` | Profile (name, email, public slug), portfolio images with category and style. One profile per user (unique index) |
+| Social verification | `SocialEndpoints`, `Application/Social` | `features/social` | the artist's owner | Artist subject only. TikTok, Facebook, X, YouTube by OAuth or a `SYNTH-` bio code; `SocialPlatform.Instagram` remains as a value with no provider |
+| Public catalog | `PublicEndpoints`, `Application/Public` | `features/public` | public | Creator page and SEO shell, portfolio feed (keyword and category, no location), review reads, public plans, sitemap, visitor geo, traffic beacon, artist view counter |
+| Reviews | `ReviewEndpoints`, `Application/Reviews` | `features/reviews`, `ReviewSection` | author; reply by the reviewed creator | Portfolio-image reviews (`ListenerAndAbove`, one per user per image); artist reviews are readable. **The reply endpoint has no UI** (nothing passes `canRespond`) |
+| Saved images | `SavedImagesEndpoints`, `Application/Saved` | the feed's bookmark | `SavedPortfolioImage.UserId` | No saved-list page yet |
+| Files | `FileEndpoints`, `Application/Files` | `usePresignedUpload` | `{userId}/…` key prefix | Presigned R2 uploads; a caller may reference only their own prefix |
+| Notifications | `NotificationEndpoints`, `Application/Notifications`, `NotificationHub` | `features/notifications` | recipient | Admins see platform notices; creators their own; other callers see none |
+| Feedback and support | `FeedbackEndpoints`, `Application/Feedback`, `SupportHub` | `features/feedback` | `FeedbackReport.SubmitterUserId` | Bug reports, feature requests, general feedback, support threads. Admin inbox with an internal note never returned to the submitter |
+| Conduct reports | `ConductReportEndpoints`, `Application/ConductReports` | `features/conduct-reports` | the reported creator reads; admin changes status | **No filing command or UI** (filing was appointment-gated and went with appointments) |
+| Help and onboarding | `HelpEndpoints`, `Application/Help`, `Application/Onboarding` | `features/help` | the caller | Search log, tour status. Help content and tours are frontend |
+| Platform (admin) | `PlatformEndpoints` (`MapPlatformEndpoints`), `TrafficHub` | `features/platform` | admin | Overview, platform stats, Help insights, audit log (filter by target), live traffic and history |
+| Plans | `BillingEndpoints.MapPlanEndpoints`, `Application/Plans` | `PlanManagementPage` | admin | Always on. One seeded core tier, **Free** |
+| Billing (dormant) | `BillingEndpoints`, `MapPlatformBillingEndpoints`, `Application/Billing` | `features/billing`, admin subscription pages | studio | Stripe subscriptions, revenue ledger, dunning. Behind `Features:Billing` |
+| Payments (dormant) | `PaymentEndpoints`, `Application/Payments` | none | studio | POK provider plumbing only (connect, status, capabilities, Vault credentials). Behind `Features:Payments` |
+| Promo codes (dormant) | `PromoCodeEndpoints`, `Application/PromoCodes` | `features/promo-codes` | studio | Behind `Features:PromoCodes` |
+| Referrals (dormant) | `ReferralEndpoints`, `MapPlatformReferralEndpoints`, `Application/Referrals` | admin referral page | studio | Redemption went with studio registration. Behind `Features:Referrals` |
+| Studio (entity only) | `Studio`, `Application/Studios` (`StudioCurrencyLock`, always false) | none | — | No endpoints; kept because the dormant modules key on it |
+
+---
+
+## IgnoreQueryFilters() Approved Usages
+
+The only global filters are the six soft-delete ones (database.md). So an `IgnoreQueryFilters()` call means "this
+read also sees soft-deleted rows" on `Artist`, `PortfolioImage`, `NotificationLog`, `HelpSearchLog`, `PromoCode`
+and `StudioCredentialRef`, and **does nothing** on any other entity. Every call in retained code was kept as it was
+(extraction 2.1 item 6); the 11 removed during tenancy went with the studio queries they belonged to.
+
+**Counts (production projects, code only, comments excluded):** 230 at the seed → 77 after deleting the tattoo
+domain → 54 after deleting the studio features → **43 now**, in 33 files: **20 effective**, **23 no-ops** on
+unfiltered entities. "Template #" is the number the template's table gave the row; code comments that say
+"usage #N — see architecture.md" refer to it.
+
+**Effective (the entity has a soft-delete filter):**
+
+| Location | Entity | Why it sees soft-deleted rows | Template # |
+|---|---|---|---|
+| `API/Endpoints/PublicEndpoints.cs` (artist view counter) | Artist | Anonymous slug lookup before a Redis-only counter write | — |
+| `Application/Artists/ArtistSlugHelper.cs` | Artist | A slug must be unique across all profiles; restates `DeletedAt == null` | — |
+| `Application/Artists/Commands/UpdateArtistCommand.cs` | Artist | Same uniqueness check when a creator changes their slug | — |
+| `Application/ConductReports/ConductReportProjections.cs` | Artist | A report about a creator still names them after their profile is soft-deleted | — |
+| `Application/Public/Queries/GetArtistReviewsQuery.cs` | Artist | Public review read; restates `DeletedAt == null` | 19 |
+| `Application/Public/Queries/GetPublicArtistQuery.cs` | Artist | Public creator page | 2 |
+| `Application/Public/Queries/GetSitemapUrlsQuery.cs` | Artist | Public sitemap: active, non-deleted artists with a slug | 2 |
+| `Application/Social/Commands/ExchangeSocialOAuthCodeCommand.cs` | Artist | Anonymous OAuth callback; the `state` parameter is what is trusted; inactive artists refused | — |
+| `Infrastructure/Services/StoredObjectReferenceReader.cs` (×2) | PortfolioImage, Artist | The orphan sweep must count every stored reference, deleted rows included, before it treats an object as unreferenced | — |
+| `Application/Public/Queries/GetPortfolioFeedQuery.cs` | PortfolioImage | Public feed with its artist | 1 |
+| `Application/Public/Queries/GetPortfolioImageReviewsQuery.cs` | PortfolioImage | Public image-review read; `DeletedAt == null` restated (a no-op today: images are hard-deleted) | 21 |
+| `Application/Reviews/Commands/CreatePortfolioImageReviewCommand.cs` | PortfolioImage | Public image lookup before a review | — |
+| `Application/Saved/Commands/SavePortfolioImageCommand.cs` | PortfolioImage | Public image lookup before saving | — |
+| `Application/Saved/Queries/GetSavedPortfolioImagesQuery.cs` | PortfolioImage, Artist (include chain) | A user's own saves; deleted images and artists are loaded, then dropped rather than shown | — |
+| `Application/Notifications/Queries/GetNotificationsQuery.cs` | NotificationLog | Admin platform notices; `DeletedAt == null` restated | — |
+| `Application/Platform/Queries/GetPlanUsageReportQuery.cs` (notifications) | NotificationLog | Admin report, dormant counting (same as `PlanLimitService`) | 25 |
+| `Infrastructure/Services/PlanLimitService.cs` | NotificationLog | Dormant plan-limit counting | — |
+| `Application/Platform/Queries/GetHelpSearchInsightsQuery.cs` | HelpSearchLog | Admin aggregate of Help searches | 39 |
+| `Infrastructure/Services/Pok/PokAuthClient.cs` (credential) | StudioCredentialRef | Dormant POK credential lookup; `DeletedAt == null` restated | — |
+
+**No-ops (the entity has no filter; kept per 2.1 item 6, safe to remove in a later change):**
+`Studio` ×12 (`ActivateSubscriptionManuallyCommand`, `AdminGenerateReferralCodeCommand`,
+`BackfillSubscriptionBilledAmountsCommand`, `CancelSubscriptionCommand`, `ExtendTrialCommand`,
+`GetPlanUsageReportQuery`, `GetPlatformStatsQuery`, `GetPlatformSubscriptionsQuery`, `MrrInputLoader`,
+`PokAuthClient`, `ReferralRewardService` ×2); `ReferralCode` ×8 (`AdminGenerateReferralCodeCommand` ×2,
+`DeactivateReferralCodeCommand`, `DeleteReferralCodeCommand`, `ReactivateReferralCodeCommand` ×2,
+`GetPlatformReferralCodesQuery`, `ReferralRewardService`); `Subscription` ×2 (`SetDunningExclusionCommand`,
+`ReferralRewardService`); `ReferralRedemption` ×1 (`ReferralRewardService`). All in dormant modules or admin-only
+handlers.
+
+A new call needs an explicit `admin` check or a row here, in the same change (CLAUDE.md rule 1).
+
+---
+
+## AllowAnonymous Exceptions
+
+Every other endpoint carries `.RequireAuthorization("<Policy>")`. A new anonymous endpoint adds a row with its
+mitigation in the same change (CLAUDE.md rule 2).
+
+| Endpoint | Why anonymous | Mitigation |
+|---|---|---|
+| `POST /api/v1/auth/login`, `/register`, `/register/creator`, `/oauth/login`, `/oauth/register`, `/forgot-password`, `/reset-password`, `/refresh` | Sign-in and sign-up happen before a token exists | `auth` rate limit; `/register` and `/oauth/register` accept only the `listener` role (validators); `/register/creator` always creates a `creator` |
+| `GET /api/v1/auth/verify-email`, `GET /api/v1/auth/confirm-change-email` | Opened from an emailed link | Signed, expiring Identity tokens (shared Data Protection key ring); `verify-email` rate-limited |
+| `GET /sitemap.xml` | Search engines | `public-read` rate limit; lists only public creator pages |
+| `GET /api/v1/public/artists/{slug}`, `/seo/artists/{slug}`, `/artists/{slug}/reviews`, `/portfolio/feed`, `/portfolio/{imageId}/reviews`, `/plans` | Public catalog reads | `public-read` rate limit; public fields only |
+| `GET /api/v1/public/geo/visitor`, `/countries/{code}/default-currency`, `/exchange-rates/eur-all` | Public helpers (visitor region; dormant money display) | `public-read` rate limit; no personal data returned |
+| `POST /api/v1/public/artists/{slug}/view`, `POST /api/v1/public/traffic/beacon` | Anonymous visit counting | `public-write` rate limit; the view counter writes only to Redis; the beacon stores no IP in clear |
+| `GET /api/v1/social/{platform}/callback` | OAuth provider redirect | `public-write` rate limit; the signed `state` parameter is trusted, not the caller or the route value |
+| `POST /api/v1/webhooks/stripe/billing` (Billing, dormant) | Stripe calls it | Mapped only with `Features:Billing:Enabled`; Stripe signature verified |
+
+Removed with their features (template rows): studio pages and embed, guest booking, public slots/services/
+deposits, shared designs, unsubscribe, Instagram data deletion, the unsigned POK webhook, the external API.
+
+---
+
+## Decisions Log
+
+Newest last. Each entry: the decision, who made it, and why. Template decisions before 2026-11-24 are in the seed
+commit; only those still governing retained code are restated here.
+
+| Date | Decision | By | Why / consequence |
+|---|---|---|---|
+| 2026-11-24 | **Tenancy: global catalog + ownership guards.** No `TenantEntity`, tenant filters, `ICurrentTenant`, `TenantMiddleware` or `tenant_id` claim; `OwnershipGuard` on every owned write and non-public read (404, admin passes, no filter reliance), each with an integration test | Phi | A music catalog is one public space; per-tenant isolation fit a studio SaaS, not this. Prompt 2.1 item 1 |
+| 2026-11-24 | Names: `SynthCrate.slnx`, `SynthCrate.{Domain,Application,Infrastructure,API,Contracts}`, tests `SynthCrate.{UnitTests,IntegrationTests}`, `synthcrate-frontend`, images `synthcrate-api`/`synthcrate-frontend`, database `synthcrate` | Phi (prompt 2.1 item 2) | |
+| 2026-11-24 | Roles `client → listener`, `artist → creator`, `owner → label_manager`, `admin`; policies `ListenerOnly`, `ListenerAndAbove`, `CreatorAndAbove`, `LabelManagerOnly`, `AdminOnly`. `ExternalApiAccess` was later removed with the external API | Phi (2.1 item 3) | No role string `client`/`artist`/`owner` remains in code |
+| 2026-11-24 | CD disabled: `.github/workflows/cd.yml` moved to `docs/infra/cd.yml.inherited` with a header listing what must change before it is restored | Phi (2.1 item 4) | No SynthCrate infrastructure exists yet (E3) |
+| 2026-11-24 | Soft delete, interim: each filter lost its tenant half and kept `DeletedAt == null`; every `IgnoreQueryFilters()` call in retained code kept | Phi (2.1 item 6) | Changes no behaviour; the final method is E5 |
+| 2026-11-24 | Dormant code keeps its studio keys; `Studio` stays with no endpoints; a dormant entity that derived from `TenantEntity` gets its own `StudioId` | Phi (2.1 item 7) | Monetization rekeys it. The run report lists every `.cs` file with `StudioId` |
+| 2026-11-24 | Fresh history and a fresh baseline: the template's 111 migrations deleted; `InitialBaseline` + `HangfireSchema` regenerated after tenancy (2026-11-26) and applied by the integration fixture with `MigrateAsync()` | Phi (2.1 item 8) | Hangfire's schema stays a migration because Hangfire's installer is off |
+| 2026-11-25 | **Payments reduced to provider plumbing.** Deposits, cash, splits, refunds, invoices, client tokens and saved cards deleted; `IPaymentProvider`, POK auth/credential/verification, Stripe billing services, `CardCurrencyGuard`, `PokConnectionCheck`, the POK connect/status and capabilities endpoints kept dormant | Phi | Every template payment belonged to an appointment and a client |
+| 2026-11-25 | Messaging, GiftCards, SavedPaymentMethods, Waitlists, Campaigns and ClientReferrals deleted, not kept dormant | Claude applying Phi's ruling; **confirmed by Phi, do not restore** | Their whole purpose was tattoo clients or appointments |
+| 2026-11-25 | **Studio-centric features deleted**: public studio page, embed, studio reviews, studio conduct inbox, owner studio settings, studio API keys and external API, outbound webhooks, join invites, per-studio notification preferences, studio and solo-artist registration, the studio roster, admin studio oversight | Phi | Chosen over keeping them label-keyed and dormant |
+| 2026-11-25 | **Direct creator signup** (`POST /api/v1/auth/register/creator`): creates the creator user and their `Artist`; deletes the user again if the profile can't be saved | Phi | A creator no longer needs a studio. A new endpoint outside P2's "no new endpoints" |
+| 2026-11-25 | Consequences of deleting the studio features: **support impersonation removed**, **the subscription/suspension gate removed** (it keyed on the caller's studio), **referral redemption gone** (studio registration applied it) | Claude, **for Phi to confirm** | Each restorable from the seed commit. `SubscriptionRequiredException` stays, unthrown, until Phi confirms |
+| 2026-11-25 | **Account deletion keeps the work**: any user may delete their account, never the work others can see | Phi | Built by the risk-areas run (P1.7); Legal L1, L10 |
+| 2026-11-25 | E1/E4: site links read `App:BaseUrl` (backend) and `VITE_PUBLIC_URL` (frontend), contact links `VITE_CONTACT_EMAIL`; all unset in production. E3: k8s hosts and `docs/infra` hosts and addresses are placeholders | Claude (prompt E1, E3, E4 defaults) | Open for Phi / Marketing. `App:BaseUrl` reused instead of a new `Site:BaseUrl`: one setting for one host |
+| 2026-11-25 | Instagram verification removed with the Instagram sync; `Instagram:TokenEncryptionKey` → `TokenEncryption:Key` | Claude | `AesTokenEncryptor` read its key from the removed section. `cd.yml.inherited` still has the old name |
+| 2026-11-25 | The unsigned POK webhook removed | Claude | It only triggered deposit reconciliation |
+| 2026-11-26 | Upload keys are `{userId}/…` (were `{studioId}/…`); the presign ownership check, `StoredObjectReferenceReader` and the orphan sweep follow | Claude (P2) | "A caller may only reference their own prefix" keeps its meaning |
+| 2026-11-26 | Notifications: admins see platform notices, creators their own, other callers none | Claude (P2) | Without a tenant filter the label-manager branch would have returned every row |
+| 2026-11-26 | Promo-code handlers scoped explicitly to the dormant studio | Claude (P2) | They had relied on the tenant filter |
+| 2026-11-26 | Dormant handlers find "the caller's studio" through `IDormantStudioContext` (`Studio.OwnerEmail` = caller's email) | Claude (P2) | Stand-in until monetization rekeys billing; not for new code |
+| 2026-11-26 | SignalR: hubs add each connection to `user:{userId}`; no `JoinStudio`; `ScheduleHub` kept with no events | Claude (P2) | |
+| 2026-11-26 | The bio verification code prefix is `SYNTH-` (was the template's) | Claude (P2) | |
+| 2026-11-26 | **Package removals and retentions** (2.1 item 5, removal only when nothing retained references it): **QRCoder removed** (studio QR codes gone); **QuestPDF removed** (its consumers, receipts and invoices, went with the payment reduction; the prompt expected it to stay); **`@nebula-ltd/pok-payments-js` removed** (the checkout widget went with deposits; POK stays server-side); **`libphonenumber-js` removed** (phone fields gone); **Twilio kept** (`NotificationService`'s SMS channel still compiles, E7); **leaflet / react-leaflet kept** (Live Traffic's map); **Stripe.net kept** (dormant Billing). No package added | Claude | Build proves each removal |
+| 2026-11-26 | **Feature switches** `Features:<Module>:Enabled` for Billing, Payments, PromoCodes, Referrals (section above); the frontend mirrors them at build time with `VITE_FEATURES_<MODULE>` | Claude (P4) | **Deviation:** the prompt asked to expose them through the existing config endpoint; none exists, so the frontend reads build-time flags instead (flagged) |
+| 2026-11-26 | Plans: one seeded core tier, **Free**; the template's Starter, Growth, Premium and retired Pro tiers removed with the retirement step that served Pro | Claude (P4.3) | Fresh baseline, so no database holds them. Free keeps the template's limit columns until the risk-areas run redefines plan limits |
+| 2026-11-26 | Live Traffic reads the renamed role keys (`listener`, `creator`, `label_manager`); the traffic history fields are `ListenerCount`, `CreatorCount`, `LabelManagerCount` | Claude (P5) | The tiles had read `client`/`artist`/`owner`, which no role matches since P0, so they always showed 0 |
+| 2026-11-26 | Five unthrown tattoo exception types deleted with their middleware mappings and tests (slot booked, consent signed, design approved, duplicate NIPT, manual-reminder quota) | Claude (P6) | Dead since P1 |
+| 2026-11-26 | Help rewritten for the shell (25 articles, 21 FAQs); the user manual generated from the same content with the article ids as anchors; tours renamed `listenerTour`, `creatorTour`, `labelManagerTour` (stub, no steps), `adminTour`; the owner-tour facts and client tour flags removed | Claude (P5) | `helpScope.test.ts` guards: no tattoo term, real routes only, manual anchors equal article ids |
+| 2026-11-26 | `docs/claude/*` and `docs/infra/*` rewritten: tenant and tattoo rules removed; infra runbooks marked as the template's infrastructure, their hosts and addresses replaced with placeholders, and a personal address removed | Claude (P6) | Prompt section 4: no doc may state a rule the code no longer follows |
+| 2026-11-27 | **Confirmed: support impersonation stays removed.** A rebuild is specified in `backlog-impersonation-2026-11-27.md` and must exist before real creators are onboarded; read-only "view as" first | Phi (decisions form, 2026-11-27) | Nothing needs it while there are no users. It keyed on studios, so the seed code can't simply be restored. Auth item: spec only, not built blind |
+| 2026-11-27 | **Confirmed: the subscription/suspension gate stays removed; `SubscriptionRequiredException` and its 402 mapping are kept**, unthrown, for the dormant Billing module. Required: an integration test proving a suspended creator cannot write or upload | Phi (decisions form, 2026-11-27) | Billing is dormant with one Free plan. Dormant, not deleted. The suspension half is not covered by the removal; the test pins it |
+| 2026-11-27 | **Confirmed: referral redemption stays gone.** Revisit when monetization exists, with self-referral and farming protection from the start | Phi (decisions form, 2026-11-27) | `Referrals` stays dormant behind `Features:Referrals` |
+| 2026-11-27 | **Soft delete: keep a non-tenant `DeletedAt` global query filter.** (E5 closed; the interim becomes the decision.) The visibility rule checks status and suspension, the filter enforces deletion, and reading a soft-deleted row needs an approved `IgnoreQueryFilters()` with an admin check | Phi (decisions form, 2026-11-27) | A filter enforces the check once instead of every public read remembering it. Satisfies the soft-delete half of the risk-areas run's Gate G2 (the tenancy half is the 2026-11-24 entry above). The 23 no-op `IgnoreQueryFilters()` calls can be removed in a later cleanup |
+| 2026-11-27 | Artist slug: **unique index on `artists.slug`, with soft-deleted slugs staying reserved** | Phi (decisions form, 2026-11-27) | `ArtistSlugHelper` already counts soft-deleted profiles as occupying a slug, so the index matches behaviour. **Decided, not yet built**: goes in the pre-run cleanup or the risk-areas run |
+| 2026-11-27 | Table names: **snake_case everywhere**; the baseline is regenerated before the risk-areas run | Phi (decisions form, 2026-11-27) | No data exists, so regenerating is cheap. **Decided, not yet applied.** The pre-run cleanup prompt carries it |
+| 2026-11-27 | Package advisories NU1902/NU1903 (MySqlConnector 2.4.0, System.Data.SqlClient 4.4.0): fixed in a **small pre-run prompt** with explicit, flagged version bumps | Phi (decisions form, 2026-11-27) | Version bumps are package changes; kept out of the large run so they stay reviewable. **Not yet done** |
+| 2026-11-27 | Review replies: **no screen now**; folded into the tracks work | Phi (decisions form, 2026-11-27) | Reviews move from creators to tracks in the risk-areas run |
+| 2026-11-27 | `chore/extraction` goes into main by **squash merge**; the branch is kept for reference | Phi (decisions form, 2026-11-27) | Clean main history. The first branch commits predate removal of a personal address and the template operator's identity: if the repo is ever made public, use a fresh-history repo |
+| 2026-11-27 | Legal and Finance questions are sent **when the app moves to a domain**, not now | Phi (decisions form, 2026-11-27) | Differs from the recommendation to send early. Consequence: the risk-areas run builds on the defaults in `questions-for-legal-and-finance-2026-11-24.md`; takedown and moderation fields may need a migration after Legal answers |

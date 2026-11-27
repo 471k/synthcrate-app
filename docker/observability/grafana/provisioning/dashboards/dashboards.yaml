@@ -1,0 +1,10 @@
+apiVersion: 1
+
+providers:
+  - name: "SynthCrate"
+    orgId: 1
+    folder: "SynthCrate"
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards/json
+    updateIntervalSeconds: 30

@@ -1,0 +1,321 @@
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
+import { configureStore } from "@reduxjs/toolkit";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+
+import authReducer from "@/features/auth/authSlice";
+import { platformApi } from "@/features/platform/platformApi";
+import { LiveTrafficPage } from "@/features/platform/components/LiveTrafficPage";
+import type {
+  LiveTrafficSnapshotResponse,
+  TrafficHistoryResponse,
+  TrafficBreakdownResponse,
+} from "@/features/platform/platform.types";
+
+// react-leaflet/leaflet mocks — mirrors StudioMapPage.test.tsx's established pattern (jsdom has
+// no real tile/canvas rendering, so the map itself is stubbed to plain divs with test ids).
+vi.mock("react-leaflet", () => ({
+  MapContainer: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="map-container">{children}</div>
+  ),
+  TileLayer: () => <div data-testid="tile-layer" />,
+  Marker: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="marker">{children}</div>
+  ),
+  Popup: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="popup">{children}</div>
+  ),
+}));
+
+vi.mock("leaflet", () => ({
+  default: {},
+  divIcon: () => ({}),
+  icon:    () => ({}),
+}));
+
+// SignalR mock — mirrors useSignalR.test.tsx's established pattern. LiveTrafficPage mounts
+// useLiveTrafficHub(true), which would otherwise attempt a real connection in jsdom. The
+// registered onreconnecting/onreconnected/onclose callbacks are captured on `hubCallbacks` so
+// tests can invoke them directly to simulate SignalR lifecycle transitions.
+const hubCallbacks: { reconnecting?: () => void; reconnected?: () => void; close?: () => void } = {};
+vi.mock("@microsoft/signalr", () => {
+  function HubConnectionBuilder(this: Record<string, unknown>) {
+    this.withUrl                = vi.fn().mockReturnValue(this);
+    this.withAutomaticReconnect = vi.fn().mockReturnValue(this);
+    this.configureLogging       = vi.fn().mockReturnValue(this);
+    this.build                  = vi.fn(() => ({
+      on:             vi.fn(),
+      onreconnecting: vi.fn((cb: () => void) => { hubCallbacks.reconnecting = cb; }),
+      onreconnected:  vi.fn((cb: () => void) => { hubCallbacks.reconnected = cb; }),
+      onclose:        vi.fn((cb: () => void) => { hubCallbacks.close = cb; }),
+      start:  vi.fn().mockResolvedValue(undefined),
+      invoke: vi.fn().mockResolvedValue(undefined),
+      stop:   vi.fn().mockResolvedValue(undefined),
+    }));
+  }
+  return { HubConnectionBuilder, LogLevel: { Warning: 2 } };
+});
+
+const SNAPSHOT: LiveTrafficSnapshotResponse = {
+  totalActive: 2,
+  guestCount:  1,
+  roleCounts:  { label_manager: 1 },
+  visitors: [
+    {
+      visitorId: "v1", role: "label_manager", countryCode: "AL", city: "Tirana", latitude: 41.3275, longitude: 19.8187,
+      deviceType: "desktop", browser: "Chrome",
+      path: "/dashboard", connectedAt: new Date().toISOString(),
+    },
+    {
+      // No resolved coordinates (GeoIP miss / private IP) — must still appear in the table
+      // but must not produce a map marker.
+      visitorId: "v2", role: null, countryCode: "GR", city: "Athens", latitude: null, longitude: null,
+      deviceType: "mobile", browser: "Safari",
+      path: "/discover", connectedAt: new Date().toISOString(),
+    },
+  ],
+};
+
+const HISTORY: TrafficHistoryResponse = {
+  days: 30,
+  dataPoints: [
+    { date: "2026-08-01", guestCount: 5, listenerCount: 2, creatorCount: 1, labelManagerCount: 0, adminCount: 0 },
+    { date: "2026-08-02", guestCount: 7, listenerCount: 3, creatorCount: 1, labelManagerCount: 1, adminCount: 0 },
+  ],
+};
+
+const BREAKDOWN: TrafficBreakdownResponse = {
+  days: 30,
+  topCountries:     [{ countryCode: "AL", country: null, count: 10 }],
+  deviceBreakdown:  [{ name: "desktop", count: 6 }, { name: "mobile", count: 4 }],
+  browserBreakdown: [{ name: "Chrome", count: 8 }],
+  topPages:         [{ name: "/discover", count: 12 }],
+  topNetworks:      [{ name: "Example ISP", count: 7 }],
+};
+
+const server = setupServer(
+  http.get("http://localhost/api/v1/platform/traffic/live", () => HttpResponse.json(SNAPSHOT)),
+  http.get("http://localhost/api/v1/platform/traffic/history", () => HttpResponse.json(HISTORY)),
+  http.get("http://localhost/api/v1/platform/traffic/breakdown", () => HttpResponse.json(BREAKDOWN)),
+);
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => { server.resetHandlers(); cleanup(); });
+afterAll(() => server.close());
+
+function makeStore() {
+  return configureStore({
+    reducer: {
+      auth:                      authReducer,
+      [platformApi.reducerPath]: platformApi.reducer,
+    },
+    middleware: (gd) => gd().concat(platformApi.middleware),
+    preloadedState: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      auth: { user: { id: "u1", email: "admin@platform.test" }, token: "fake", role: "admin" } as any,
+    },
+  });
+}
+
+function renderPage() {
+  render(
+    <Provider store={makeStore()}>
+      <MemoryRouter>
+        <LiveTrafficPage />
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+describe("LiveTrafficPage", () => {
+  it("renders the header", () => {
+    renderPage();
+    expect(screen.getByText(/live traffic/i)).toBeInTheDocument();
+  });
+
+  it("renders KPI counts once loaded", async () => {
+    renderPage();
+
+    expect(await screen.findByText("2")).toBeInTheDocument(); // Active now
+    await waitFor(() => expect(screen.getAllByText("1").length).toBeGreaterThan(0)); // Guests / Label managers
+  });
+
+  // The server counts by the renamed role strings (P0). The template read client/artist/owner keys, which
+  // stopped matching anything, so every role tile showed 0.
+  it("reads each role tile from the renamed role keys", async () => {
+    renderPage();
+    await screen.findByText("Active now"); // the KPI tiles render once the snapshot has loaded
+    // The KPI tile's label is a <p>; the same words also name the trend chart's series buttons.
+    const tile = async (label: string) =>
+      (await screen.findAllByText(label)).find((el) => el.tagName === "P")!.parentElement!;
+    expect(await tile("Label managers")).toHaveTextContent(/^Label managers1$/);
+    expect(await tile("Listeners")).toHaveTextContent(/^Listeners0$/);
+    expect(await tile("Creators")).toHaveTextContent(/^Creators0$/);
+  });
+
+  it("renders the live visitor table with role, location, and page", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Tirana")).toBeInTheDocument();
+    expect(screen.getByText("/dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Guest")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when no one is on the site", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/live", () =>
+        HttpResponse.json({ totalActive: 0, guestCount: 0, roleCounts: {}, visitors: [] }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/no one's on the site right now/i)).toBeInTheDocument();
+  });
+
+  it("shows an error message when the live snapshot request fails", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/live", () =>
+        HttpResponse.json({ message: "fail" }, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText(/failed to load live traffic/i)).toBeInTheDocument());
+  });
+
+  it("renders the breakdown lists (top countries, device/browser, top pages, top networks)", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Chrome")).toBeInTheDocument();
+    expect(screen.getAllByText("/discover").length).toBeGreaterThan(0);
+    expect(screen.getByText("Example ISP")).toBeInTheDocument();
+  });
+
+  it("renders one map marker per visitor with resolved coordinates, omitting those without", async () => {
+    renderPage();
+
+    await screen.findByText("Tirana");
+    // v1 has latitude/longitude, v2 does not — only one marker expected.
+    expect(screen.getAllByTestId("marker")).toHaveLength(1);
+  });
+
+  it("shows the 'no located visitors' message when nobody has resolved coordinates", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/live", () =>
+        HttpResponse.json({
+          totalActive: 1,
+          guestCount: 1,
+          roleCounts: {},
+          visitors: [
+            {
+              visitorId: "v3", role: null, countryCode: null, city: null, latitude: null, longitude: null,
+              deviceType: null, browser: null, path: "/discover", connectedAt: new Date().toISOString(),
+            },
+          ],
+        }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/no located visitors right now/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("marker")).not.toBeInTheDocument();
+  });
+
+  it("wraps the live visitor map and live table in their own cards", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Live visitor map")).toBeInTheDocument();
+    expect(screen.getByText("Who's here right now")).toBeInTheDocument();
+  });
+
+  it("shows a per-card error instead of an indefinite skeleton when the history request fails", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/history", () =>
+        HttpResponse.json({ message: "fail" }, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/couldn't load traffic trend/i)).toBeInTheDocument();
+  });
+
+  it("shows a per-card error instead of an indefinite skeleton when the breakdown request fails", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/breakdown", () =>
+        HttpResponse.json({ message: "fail" }, { status: 500 }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/couldn't load country data/i)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn't load device data/i)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn't load page data/i)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn't load network data/i)).toBeInTheDocument();
+  });
+
+  it("renders 'Not enough data yet' when the trend has fewer than 2 data points", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/history", () =>
+        HttpResponse.json({
+          days: 30,
+          dataPoints: [{ date: "2026-08-04", guestCount: 3, listenerCount: 1, creatorCount: 0, labelManagerCount: 0, adminCount: 0 }],
+        }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/not enough data yet/i)).toBeInTheDocument();
+  });
+
+  it("shows 'Live' once the SignalR connection resolves", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Live")).toBeInTheDocument();
+  });
+
+  it("transitions the status badge through reconnecting, back to live, and to offline", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Live")).toBeInTheDocument();
+
+    hubCallbacks.reconnecting?.();
+    expect(await screen.findByText("Reconnecting…")).toBeInTheDocument();
+
+    hubCallbacks.reconnected?.();
+    expect(await screen.findByText("Live")).toBeInTheDocument();
+
+    hubCallbacks.close?.();
+    expect(await screen.findByText("Offline")).toBeInTheDocument();
+  });
+
+  it("re-queries history and breakdown with the selected day range when a range button is clicked", async () => {
+    let capturedDays: string | null = null;
+    server.use(
+      http.get("http://localhost/api/v1/platform/traffic/history", ({ request }) => {
+        capturedDays = new URL(request.url).searchParams.get("days");
+        return HttpResponse.json(HISTORY);
+      }),
+    );
+    renderPage();
+
+    await screen.findByText("Chrome");
+    fireEvent.click(screen.getByRole("button", { name: "7d" }));
+
+    await waitFor(() => expect(capturedDays).toBe("7"));
+    expect(await screen.findByText("Traffic trend (7 days)")).toBeInTheDocument();
+  });
+
+  it("gives the resting (non-selected) date-range and series buttons a visible background", async () => {
+    renderPage();
+
+    await screen.findByText("Chrome");
+    const button90d = screen.getByRole("button", { name: "90d" });
+    expect(button90d.className).toContain("bg-muted/60");
+
+    const listenersButton = screen.getByRole("button", { name: "Listeners" });
+    expect(listenersButton.className).toContain("bg-muted/60");
+  });
+});

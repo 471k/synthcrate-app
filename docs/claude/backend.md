@@ -1,0 +1,239 @@
+# Backend Instructions — ASP.NET Core 10
+
+> Load this file when working on anything in `SynthCrate.API`,
+> `SynthCrate.Application`, `SynthCrate.Domain`, or
+> `SynthCrate.Infrastructure`.
+
+---
+
+## Project Layout
+
+```
+SynthCrate.API/
+├── Endpoints/              one static class per feature (ArtistEndpoints.cs)
+├── Middleware/             ExceptionMiddleware.cs, RequestIdMiddleware.cs, RequestLoggingEnrichment.cs
+├── Extensions/             ServiceCollectionExtensions per concern; FeatureSwitchExtensions.cs (dormant modules)
+└── Program.cs              minimal, just wires extensions
+
+SynthCrate.Application/
+├── Artists/                the creator's profile and portfolio
+│   ├── Commands/           UpdateArtistCommand + Handler (+ validator in the same file or Validators/)
+│   └── Queries/
+├── Auth/  Social/  Reviews/  Saved/  Public/  ConductReports/  Feedback/  Notifications/
+├── Help/  Onboarding/  Platform/  Traffic/  Files/  Plans/
+├── Common/Guards/          OwnershipGuard (see "Ownership" below)
+└── Billing/  Payments/  PromoCodes/  Referrals/  Studios/   dormant (architecture.md, "Feature switches")
+
+SynthCrate.Domain/
+├── Entities/               pure C# classes, no EF attributes here
+├── Enums/                  ReportStatus.cs, SocialPlatform.cs, ...
+├── Interfaces/             ICurrentUser, IRealtimeNotifier, IDormantStudioContext (dormant), ...
+└── Exceptions/             DomainException base + specifics
+
+SynthCrate.Infrastructure/
+├── Persistence/
+│   ├── AppDbContext.cs
+│   ├── Configurations/     IEntityTypeConfiguration per entity
+│   └── Migrations/         InitialBaseline + HangfireSchema (fresh, 2026-11-26)
+├── Services/               Identity, R2 storage, notifications (Resend email, Twilio SMS), GeoIP, social OAuth,
+│                           POK and Stripe plumbing (dormant)
+├── Hubs/                   SignalR hubs
+└── Jobs/                   Hangfire job classes
+
+SynthCrate.Contracts/
+├── Requests/               input DTOs
+└── Responses/              output DTOs
+```
+
+---
+
+## Endpoint Pattern
+
+Always use Minimal API. Group by feature. One file per feature group. Every endpoint carries
+`.RequireAuthorization("<policy>")` or, for the exceptions listed in `architecture.md`, `.AllowAnonymous()`.
+
+```csharp
+// Endpoints/ArtistEndpoints.cs
+public static class ArtistEndpoints
+{
+    public static void MapArtistEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder group = app.MapGroup("/api/v1/artists");
+
+        group.MapGet("me", GetMyArtist).RequireAuthorization("CreatorAndAbove");
+        group.MapPut("{id:guid}", UpdateArtist).RequireAuthorization("CreatorAndAbove");
+    }
+
+    private static async Task<IResult> UpdateArtist(
+        Guid id, UpdateArtistRequest request, ISender mediator, CancellationToken ct)
+    {
+        ArtistResponse result = await mediator.Send(new UpdateArtistCommand(id, request), ct);
+        return Results.Ok(result);
+    }
+}
+```
+
+A dormant module's groups are mapped only through `MapDormantModules` (`architecture.md`, "Feature switches"); never
+map one directly in `Program.cs`.
+
+---
+
+## MediatR Pattern (CQRS)
+
+One command/query per use case. Handler in the same folder. The caller comes from `ICurrentUser`; never pass a
+user id or role through the request when it is the caller's own.
+
+```csharp
+// Application/Artists/Commands/UpdateArtistCommand.cs
+public record UpdateArtistCommand(Guid Id, UpdateArtistRequest Request) : IRequest<ArtistResponse>;
+
+public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<UpdateArtistCommand, ArtistResponse>
+{
+    public async Task<ArtistResponse> Handle(UpdateArtistCommand command, CancellationToken ct)
+    {
+        // The creator who owns the profile, or an admin; anyone else gets 404.
+        Artist artist = await OwnershipGuard.LoadOwnedArtistAsync(db.Artists, command.Id, currentUser, ct);
+        // business logic here
+    }
+}
+```
+
+---
+
+## Ownership
+
+SynthCrate has one global catalog: no tenant filter scopes a caller to anything (architecture.md, Decisions Log,
+"Tenancy: global catalog + ownership guards"). So every handler that **writes an owned row, or reads a non-public
+one**, checks ownership with `Application/Common/Guards/OwnershipGuard`:
+
+- **404, never 403.** A missing row and someone else's row answer the same `NotFoundException`, so ids can't be probed.
+- **Admin passes.**
+- **No reliance on a query filter.** Ownership is compared explicitly against the row's owner user id
+  (`Artist.UserId` for a creator's rows).
+- **Every owned write and non-public read has an integration test** proving another user gets 404
+  (`OwnershipEndpointTests`, `ArtistSocialEndpointAuthorizationTests`).
+
+Uploads follow the same rule: presigned keys are `{userId}/…`, and a caller may only reference their own prefix.
+
+Dormant modules (Billing, Payments, PromoCodes, Referrals) are still keyed on a studio. They resolve "the caller's
+studio" through `IDormantStudioContext` (`Studio.OwnerEmail` equals the caller's email; `RequireStudioIdAsync`
+throws 404 when there is none). It is a stand-in until monetization rekeys them; don't use it in new code.
+
+---
+
+## FluentValidation Pattern
+
+One validator per command/request. Registered automatically via assembly scan.
+
+```csharp
+public class RegisterCreatorValidator : AbstractValidator<RegisterCreatorCommand>
+{
+    public RegisterCreatorValidator()
+    {
+        RuleFor(x => x.Request.Email).NotEmpty().EmailAddress();
+        RuleFor(x => x.Request.FirstName).NotEmpty().MaximumLength(100);
+    }
+}
+```
+
+The pipeline behavior is registered once (`ValidationBehavior<,>`).
+
+---
+
+## RBAC Policies
+
+Defined once in `Extensions/AuthorizationExtensions.cs`. Never redefine inline.
+
+```csharp
+.AddPolicy("ListenerOnly",     p => p.RequireRole("listener"))
+.AddPolicy("ListenerAndAbove", p => p.RequireRole("listener", "creator", "label_manager", "admin"))
+.AddPolicy("CreatorAndAbove",  p => p.RequireRole("creator", "label_manager", "admin"))
+.AddPolicy("LabelManagerOnly", p => p.RequireRole("label_manager", "admin"))
+.AddPolicy("AdminOnly",        p => p.RequireRole("admin"));
+```
+
+A policy says which roles may call an endpoint; it never says which rows. Rows are `OwnershipGuard`'s job.
+`label_manager` is dormant until labels are designed.
+
+---
+
+## SignalR Hubs
+
+Hubs put each connection in its user's group on connect; there are no studio groups.
+
+```csharp
+// Infrastructure/Hubs/NotificationHub.cs
+[Authorize]
+public class NotificationHub : Hub
+{
+    public override async Task OnConnectedAsync()
+    {
+        string? userId = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (Guid.TryParse(userId, out Guid uid))
+            await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(uid));   // "user:{userId}"
+        // admins also join "platform:admin-notifications"
+        await base.OnConnectedAsync();
+    }
+}
+```
+
+Push through `IRealtimeNotifier`, from a handler or a job, never from an endpoint. The event names are in
+`architecture.md`, "SignalR".
+
+---
+
+## Error Handling
+
+Use `ExceptionMiddleware` globally. Never try/catch in handlers unless
+you're doing domain-specific recovery.
+
+```csharp
+// Domain/Exceptions/DomainException.cs
+public abstract class DomainException(string message) : Exception(message);
+public class ConflictException(string message) : DomainException(message);
+```
+
+ExceptionMiddleware maps exception types to HTTP status codes centrally. An exception type nothing throws is
+deleted with its mapping (the extraction removed five tattoo ones).
+
+---
+
+## Serilog Convention
+
+```csharp
+logger.LogInformation("Artist profile {ArtistId} updated", artist.Id);
+```
+
+Always use structured properties. Never string interpolation in logs, and never PII (ids only).
+The request middleware enriches every log with `user_id` and `request_id` automatically — do not add them
+manually per log line. (The template's `tenant_id` enrichment went with tenancy.)
+
+## Clocks
+
+Two defect classes, each with its own fix. Name the class in the PR so the fix matches it.
+
+1. **Time of day read from the wall clock.** Code or a test reads `DateTime.UtcNow` and its answer
+   depends on *when* it runs: "now + 3 h" crosses midnight in the user's zone, a fixture date passes the
+   year end, `AddMonths` clamps on the 29th-31st. Fix: inject `TimeProvider` (registered as
+   `TimeProvider.System`) and read `GetUtcNow()`; tests use a fixed instant. The nightly
+   `Clock sweep` workflow (`.github/workflows/clock-sweep.yml`) finds this class by running the
+   suites with the clock faked to midnights, month/year end, DST changes and a leap day.
+2. **A duration timed with the wall clock.** Code measures "how long has passed" or "wait until
+   now + X" with `DateTime.UtcNow`. A wall-clock step (NTP, a VM resume) stretches or cuts the
+   wait. `TimeProvider.GetUtcNow()` does **not** fix this; it is the same wall clock behind an
+   abstraction. Fix: the monotonic clock, `TimeProvider.GetTimestamp()` + `GetElapsedTime()`
+   (or `Stopwatch`), and `Task.Delay(interval, timeProvider, ct)`. First member:
+   `RedisConnectionWait`. The sweep does not find this class (it keeps the monotonic clock real),
+   so look for it in review.
+
+**The ratchet (production code only).** `ClockReadRatchetTests` counts direct wall-clock reads
+(`DateTime`/`DateTimeOffset` `.UtcNow`/`.Now`/`.Today`, and `TimeProvider.System.GetUtcNow()`) per
+production file, as syntax, so comments and strings never count. The counts are in
+`tests/SynthCrate.UnitTests/Architecture/clock-reads-baseline.txt` (92 reads in 64 files after the
+extraction, 2026-11-26) and may only go down. New code injects `TimeProvider`. When you remove reads, lower the
+file's line; the test fails until you do, so the freed room can't be reused. To lower it without
+hand-editing, run `UPDATE_CLOCK_BASELINE=1 dotnet test --filter ClockReadRatchetTests` once. It
+rewrites only lines that fell, never raises one, and does nothing when `CI` is set. Tests are deliberately
+outside it: their clock reads are mostly harmless fixture style, and the nightly sweep finds the
+harmful ones by behaviour.

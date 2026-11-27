@@ -1,0 +1,224 @@
+using NSubstitute;
+using SynthCrate.Application.Feedback.Commands;
+using SynthCrate.Application.Feedback.Validators;
+using SynthCrate.Contracts.Requests;
+using SynthCrate.Domain.Interfaces;
+using SynthCrate.UnitTests.Helpers;
+
+namespace SynthCrate.UnitTests.Feedback;
+
+public class SubmitFeedbackValidatorTests
+{
+    private const string ValidAttachmentUrl = "https://cdn.example.com/feedback/screenshot.png";
+
+    private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
+    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private SubmitFeedbackValidator Sut() => new(_user, _r2);
+
+    public SubmitFeedbackValidatorTests()
+    {
+        _user.Role.Returns("creator");
+        _r2.IsR2Url(ValidAttachmentUrl).Returns(true);
+    }
+
+    [Fact]
+    public void Validate_ValidRequest_IsValid()
+    {
+        Sut().ShouldBeValid(Command("BugReport", "Broken button", "The submit button does nothing on Safari."));
+    }
+
+    [Fact]
+    public void Validate_EmptyType_FailsOnType()
+    {
+        Sut().ShouldFailOn(Command("", "Title", "A description with enough characters."), "Request.Type");
+    }
+
+    [Fact]
+    public void Validate_InvalidType_FailsOnType()
+    {
+        Sut().ShouldFailOn(Command("NotARealType", "Title", "A description with enough characters."), "Request.Type");
+    }
+
+    [Fact]
+    public void Validate_EmptyTitle_FailsOnTitle()
+    {
+        Sut().ShouldFailOn(Command("General", "", "A description with enough characters."), "Request.Title");
+    }
+
+    [Fact]
+    public void Validate_TitleExceedsMaxLength_FailsOnTitle()
+    {
+        Sut().ShouldFailOn(Command("General", new string('x', 151), "A description with enough characters."), "Request.Title");
+    }
+
+    [Fact]
+    public void Validate_BodyBelowMinLength_FailsOnBody()
+    {
+        Sut().ShouldFailOn(Command("General", "Title", "short"), "Request.Body");
+    }
+
+    [Fact]
+    public void Validate_BodyExceedsMaxLength_FailsOnBody()
+    {
+        Sut().ShouldFailOn(Command("General", "Title", new string('x', 2001)), "Request.Body");
+    }
+
+    [Fact]
+    public void Validate_ArtistSubmittingSupportRequest_IsValid()
+    {
+        Sut().ShouldBeValid(Command("SupportRequest", "Need help", "A description with enough characters."));
+    }
+
+    [Fact]
+    public void Validate_ClientSubmittingBugReport_FailsOnType()
+    {
+        _user.Role.Returns("listener");
+        Sut().ShouldFailOn(Command("BugReport", "Title", "A description with enough characters."), "Request.Type");
+    }
+
+    [Fact]
+    public void Validate_ClientSubmittingFeatureRequest_FailsOnType()
+    {
+        _user.Role.Returns("listener");
+        Sut().ShouldFailOn(Command("FeatureRequest", "Title", "A description with enough characters."), "Request.Type");
+    }
+
+    [Fact]
+    public void Validate_ClientSubmittingGeneral_FailsOnType()
+    {
+        _user.Role.Returns("listener");
+        Sut().ShouldFailOn(Command("General", "Title", "A description with enough characters."), "Request.Type");
+    }
+
+    [Fact]
+    public void Validate_ClientSubmittingSupportRequest_IsValid()
+    {
+        _user.Role.Returns("listener");
+        Sut().ShouldBeValid(Command("SupportRequest", "Need help", "A description with enough characters."));
+    }
+
+    [Fact]
+    public void Validate_OwnerSubmittingAnyType_IsValid()
+    {
+        _user.Role.Returns("label_manager");
+        Sut().ShouldBeValid(Command("FeatureRequest", "Title", "A description with enough characters."));
+    }
+
+    [Fact]
+    public void Validate_ListenerWithNoStudio_IsValid()
+    {
+        // The template required the submitter to belong to a studio; SynthCrate has none (P2).
+        _user.Role.Returns("listener");
+        Sut().ShouldBeValid(Command("SupportRequest", "Need help", "A description with enough characters."));
+    }
+
+    [Fact]
+    public void Validate_ValidRequestWithAttachments_IsValid()
+    {
+        SubmitFeedbackCommand baseCmd = Command("BugReport", "Broken button", "The submit button does nothing on Safari.");
+        SubmitFeedbackCommand command = baseCmd with
+        {
+            Request = baseCmd.Request with { AttachmentUrls = [ValidAttachmentUrl] },
+        };
+        Sut().ShouldBeValid(command);
+    }
+
+    [Fact]
+    public void Validate_NullAttachmentUrls_IsValid()
+    {
+        Sut().ShouldBeValid(Command("BugReport", "Title", "A description with enough characters."));
+    }
+
+    [Fact]
+    public void Validate_TooManyAttachments_FailsOnAttachmentUrls()
+    {
+        SubmitFeedbackCommand baseCmd = Command("BugReport", "Title", "A description with enough characters.");
+        SubmitFeedbackCommand command = baseCmd with
+        {
+            Request = baseCmd.Request with
+            {
+                AttachmentUrls = [ValidAttachmentUrl, ValidAttachmentUrl, ValidAttachmentUrl, ValidAttachmentUrl],
+            },
+        };
+        Sut().ShouldFailOn(command, "Request.AttachmentUrls");
+    }
+
+    [Fact]
+    public void Validate_AttachmentUrlNotFromR2_FailsOnAttachmentUrls()
+    {
+        _r2.IsR2Url("https://external.attacker.com/evil.png").Returns(false);
+        SubmitFeedbackCommand baseCmd = Command("BugReport", "Title", "A description with enough characters.");
+        SubmitFeedbackCommand command = baseCmd with
+        {
+            Request = baseCmd.Request with { AttachmentUrls = ["https://external.attacker.com/evil.png"] },
+        };
+        Sut().ShouldFailOn(command, "Request.AttachmentUrls[0]");
+    }
+
+    private static SubmitFeedbackCommand Command(string type, string title, string body) =>
+        new(new SubmitFeedbackRequest(type, title, body));
+}
+
+public class UpdateFeedbackStatusValidatorTests
+{
+    private readonly UpdateFeedbackStatusValidator _sut = new();
+
+    [Fact]
+    public void Validate_ValidRequest_IsValid()
+    {
+        _sut.ShouldBeValid(Command("Reviewing", "Looking into it"));
+    }
+
+    [Fact]
+    public void Validate_EmptyStatus_FailsOnStatus()
+    {
+        _sut.ShouldFailOn(Command("", null), "Request.Status");
+    }
+
+    [Fact]
+    public void Validate_InvalidStatus_FailsOnStatus()
+    {
+        _sut.ShouldFailOn(Command("NotARealStatus", null), "Request.Status");
+    }
+
+    [Fact]
+    public void Validate_NullAdminNote_IsValid()
+    {
+        _sut.ShouldBeValid(Command("Open", null));
+    }
+
+    [Fact]
+    public void Validate_AdminNoteExceedsMaxLength_FailsOnAdminNote()
+    {
+        _sut.ShouldFailOn(Command("Open", new string('x', 1001)), "Request.AdminNote");
+    }
+
+    private static UpdateFeedbackStatusCommand Command(string status, string? adminNote) =>
+        new(Guid.NewGuid(), new UpdateFeedbackStatusRequest(status, adminNote));
+}
+
+public class PostFeedbackMessageValidatorTests
+{
+    private readonly PostFeedbackMessageValidator _sut = new();
+
+    [Fact]
+    public void Validate_ValidRequest_IsValid()
+    {
+        _sut.ShouldBeValid(Command("Any updates on this?"));
+    }
+
+    [Fact]
+    public void Validate_EmptyBody_FailsOnBody()
+    {
+        _sut.ShouldFailOn(Command(""), "Request.Body");
+    }
+
+    [Fact]
+    public void Validate_BodyExceedsMaxLength_FailsOnBody()
+    {
+        _sut.ShouldFailOn(Command(new string('x', 2001)), "Request.Body");
+    }
+
+    private static PostFeedbackMessageCommand Command(string body) =>
+        new(Guid.NewGuid(), new PostFeedbackMessageRequest(body));
+}

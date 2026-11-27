@@ -1,0 +1,44 @@
+import type { TourStep } from "@/shared/components/OnboardingTour";
+import { FEATURES } from "@/shared/config/features";
+
+/** The admin tour. Each step points at an entry the admin menu renders; the template's studios step went with
+ * the studios, and the subscriptions step shows only while the Billing module is on (P4). */
+export const adminTourSteps: TourStep[] = [
+  {
+    targetSelector: '[data-tour="admin-dashboard-nav"]',
+    title: "Platform overview",
+    body: "Your starting point, with every back-office tool one click away.",
+  },
+  {
+    targetSelector: '[data-tour="admin-traffic-nav"]',
+    title: "Live traffic",
+    body: "See who's on the site right now — guests and signed-in users by role, where they're browsing from, and trends over time.",
+  },
+  {
+    targetSelector: '[data-tour="admin-audit-log-nav"]',
+    title: "Audit log",
+    body: "Every recorded admin and account action, in one searchable log.",
+  },
+  {
+    targetSelector: '[data-tour="admin-plans-nav"]',
+    title: "Plans",
+    body: "The plans on offer and their limits.",
+  },
+  ...(FEATURES.billing
+    ? [{
+        targetSelector: '[data-tour="admin-subscriptions-nav"]',
+        title: "Subscription oversight",
+        body: "Review every subscription's status and take action.",
+      }]
+    : []),
+  {
+    targetSelector: '[data-tour="admin-conduct-reports-nav"]',
+    title: "Conduct reports",
+    body: "Every report filed about a creator — you can resolve any of them, whatever its severity.",
+  },
+  {
+    targetSelector: '[data-tour="admin-help-button"]',
+    title: "Need help?",
+    body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",
+  },
+];

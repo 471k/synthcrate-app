@@ -1,0 +1,40 @@
+namespace SynthCrate.Domain.Entities;
+
+public class Plan
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Marketing/display figure for "Save X% annually" copy and the admin editor's
+    /// suggested-yearly-price helper — NOT itself a price. Real prices live on
+    /// PlanPrice, one row per interval this tier actually offers. See architecture.md
+    /// Decisions Log — "Plan/PlanPrice split".
+    /// </summary>
+    public int YearlyDiscountPercent { get; set; } = 17;
+    public bool AllowBrandingRemoval { get; set; } = false;
+    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Plan feature/usage limits. Null means unlimited (no PlanLimitBehavior check for
+    /// that dimension). See docs/claude/architecture.md Decisions Log — "Plan usage limits".
+    /// </summary>
+    public int? MaxArtists { get; set; }
+    public int? MaxAppointmentsPerMonth { get; set; }
+    public int? MaxNotificationsPerMonth { get; set; }
+    public int? MaxStorageGb { get; set; }
+    public int? MaxLocations { get; set; }
+    public bool AllowApiAccess { get; set; } = false;
+    public bool PrioritySupport { get; set; } = false;
+
+    /// <summary>Gates SendCampaignCommand — enforced: SendCampaignHandler throws
+    /// BusinessRuleViolationException when false. Default false — must be explicitly
+    /// granted per plan. AllowApiAccess gates the read-only API keys and webhooks feature
+    /// (also real and enforced); PrioritySupport has no implementation and stays hidden
+    /// from UI/Help. See architecture.md Decisions Log "AllowApiAccess/PrioritySupport
+    /// verification".</summary>
+    public bool AllowMarketingCampaigns { get; set; } = false;
+
+    public ICollection<PlanPrice> Prices { get; set; } = [];
+    public ICollection<Subscription> Subscriptions { get; set; } = [];
+}

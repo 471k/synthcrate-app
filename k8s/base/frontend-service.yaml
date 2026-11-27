@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: synthcrate-frontend
+  namespace: synthcrate
+spec:
+  type: ClusterIP
+  selector:
+    app: synthcrate-frontend
+  ports:
+    - port: 8080
+      targetPort: 8080

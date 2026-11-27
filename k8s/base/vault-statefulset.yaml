@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: synthcrate-vault
+  namespace: synthcrate
+spec:
+  serviceName: synthcrate-vault
+  replicas: 1
+  selector:
+    matchLabels:
+      app: synthcrate-vault
+  template:
+    metadata:
+      labels:
+        app: synthcrate-vault
+    spec:
+      hostname: vault-0
+      containers:
+        - name: vault
+          # Same tag as the local docker-compose.yml dev-mode service (this project's
+          # existing "pin the same tag as compose" convention).
+          image: hashicorp/vault:1.18
+          command: ["vault", "server", "-config=/vault/config/server.hcl"]
+          securityContext:
+            capabilities:
+              add: ["IPC_LOCK"]
+          ports:
+            - name: http
+              containerPort: 8200
+            - name: cluster
+              containerPort: 8201
+          env:
+            - name: VAULT_ADDR
+              value: "http://127.0.0.1:8200"
+          volumeMounts:
+            - name: config
+              mountPath: /vault/config
+            - name: data
+              mountPath: /vault/data
+          # No readinessProbe override — Vault's own default behavior (sealed = not ready)
+          # is the correct signal here. Do not mark this pod ready before it's unsealed.
+          readinessProbe:
+            httpGet:
+              path: /v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200
+              port: 8200
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # 256Mi was too tight — OOMKilled (exit 137) on this box's actual first boot,
+          # crashing near-instantly during Raft/boltdb initialization, confirmed via
+          # `kubectl describe pod` showing Started/Finished at the same second. Bumped
+          # to 384Mi, which survived that cold start. Bumped again to 512Mi during the
+          # synthcrate->synthcrate namespace migration (2026-09-07): with the old and new
+          # Vault instances briefly running side by side on this single-node cluster,
+          # 384Mi OOMKilled again under that contention even after the old instance was
+          # removed — 512Mi is what actually held.
+          # 2026-10-21: 512Mi OOMKilled again (exit 137, 2026-10-20 22:35:56Z, 7 restarts in 43 days)
+          # with no contention — Vault sat at 428Mi even while SEALED, so it ran at its ceiling and
+          # every OOM restart re-sealed it (the unnoticed ~3-day seal from ~2026-10-13 fits this).
+          # Raised to request 384Mi / limit 1Gi; the single node had ~800Mi free at the time.
+          # NOTE: changing this restarts vault-0 on the next deploy, which seals Vault — deploy it
+          # while Vault is already sealed, or plan an unseal right after.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+      volumes:
+        - name: config
+          configMap:
+            name: synthcrate-vault-config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

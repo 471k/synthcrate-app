@@ -1,0 +1,228 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using FluentAssertions;
+using FluentValidation;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
+using SynthCrate.API.Endpoints;
+using SynthCrate.API.Extensions;
+using SynthCrate.API.Middleware;
+using SynthCrate.Application.Common.Behaviors;
+using SynthCrate.Application.Persistence;
+using SynthCrate.Contracts.Requests;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Constants;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Interfaces;
+using SynthCrate.Infrastructure.Persistence;
+using SynthCrate.Infrastructure.Services;
+using SynthCrate.IntegrationTests.Infrastructure;
+
+namespace SynthCrate.IntegrationTests.Endpoints;
+
+// Exercises the ConductReport read/status endpoints through the REAL ASP.NET Core
+// authorization pipeline + real MediatR/AuditLogBehavior pipeline, end-to-end — the redaction
+// guarantee in particular must hold over the actual HTTP JSON response, not just in a handler
+// called directly in isolation (see GetMyConductReportsAsArtistHandlerTests for the
+// handler-level version of this same assertion).
+[Collection("Database")]
+public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
+{
+    private const string SigningKeyValue = "conduct-report-endpoint-test-key-32-bytes-min!";
+
+    [Fact]
+    public async Task ArtistRead_RealHttpResponse_NeverContainsReporterIdentity()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid artistUserId = Guid.NewGuid();
+        (Guid artistId, _) = await SeedArtistAndReportAsync(studioId, artistUserId, ReportCategory.Harassment);
+
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        string token = BuildToken(artistUserId, "creator");
+
+        HttpRequestMessage request = new(HttpMethod.Get, "/api/v1/artists/me/conduct-reports");
+        request.Headers.Add("Authorization", $"Bearer {token}");
+        HttpResponseMessage response = await client.SendAsync(request);
+        string rawJson = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, rawJson);
+        rawJson.Should().NotContain("reporterUserId\":\"");
+        rawJson.Should().NotContain("Jane Real Reporter");
+
+        List<ConductReportResponse>? body = await response.Content.ReadFromJsonAsync<List<ConductReportResponse>>();
+        body.Should().ContainSingle();
+        body![0].ArtistId.Should().Be(artistId);
+        body[0].ReporterUserId.Should().BeNull();
+        body[0].ReporterName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateStatus_LabelManagerGets404_AdminCanThenResolve_AndAuditRowIsWritten()
+    {
+        Guid studioId = Guid.NewGuid();
+        (_, Guid reportId) = await SeedArtistAndReportAsync(studioId, Guid.NewGuid(), ReportCategory.SexualMisconduct);
+
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient ownerClient = server.CreateClient();
+        string ownerToken = BuildToken(Guid.NewGuid(), "label_manager");
+
+        // The template let the studio owner resolve a standard report and refused a high-severity one with 403; with no
+        // studios (P2) a label manager cannot read the report at all, so the answer is 404 (OwnershipGuard's rule).
+        HttpResponseMessage ownerAttempt = await PatchStatus(ownerClient, ownerToken, reportId, "Resolved");
+        ownerAttempt.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using HttpClient adminClient = server.CreateClient();
+        string adminToken = BuildToken(Guid.NewGuid(), "admin");
+
+        HttpResponseMessage adminAttempt = await PatchStatus(adminClient, adminToken, reportId, "Resolved");
+        adminAttempt.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        ConductReport updated = await db.ConductReports.SingleAsync(r => r.Id == reportId);
+        updated.Status.Should().Be(ReportStatus.Resolved);
+
+        AuditLogEntry? auditRow = await db.AuditLogEntries
+            .FirstOrDefaultAsync(a => a.Action == AuditActions.ConductReportStatusUpdated && a.TargetId == reportId);
+        auditRow.Should().NotBeNull();
+    }
+
+    private async Task<(Guid artistId, Guid reportId)> SeedArtistAndReportAsync(
+        Guid studioId, Guid artistUserId, ReportCategory category)
+    {
+        await using AppDbContext db = fixture.CreateDbContext();
+        Studio studio = new()
+        {
+            Id = studioId,
+            Name = "Ink Studio",
+            Slug = $"studio-{studioId}",
+            City = "Lisbon",
+            IsActive = true,
+            OwnerEmail = "owner@ink-studio.test",
+        };
+        Artist artist = new()
+        {
+            UserId = artistUserId,
+            FirstName = "Maria",
+            LastName = "Silva",
+            Email = "maria@example.com",
+        };
+        db.Studios.Add(studio);
+        db.Artists.Add(artist);
+        await db.SaveChangesAsync();
+
+        ConductReport report = ConductReport.ForArtist(artist.Id, Guid.NewGuid(), "Jane Real Reporter",
+            category, "A detailed report body describing the incident in the reporter's own words.");
+        db.ConductReports.Add(report);
+        await db.SaveChangesAsync();
+
+        return (artist.Id, report.Id);
+    }
+
+    private static async Task<HttpResponseMessage> PatchStatus(
+        HttpClient client, string token, Guid reportId, string status)
+    {
+        HttpRequestMessage request = new(HttpMethod.Patch, $"/api/v1/conduct-reports/{reportId}/status")
+        {
+            Content = JsonContent.Create(new UpdateConductReportStatusRequest(status, null)),
+        };
+        request.Headers.Add("Authorization", $"Bearer {token}");
+        return await client.SendAsync(request);
+    }
+
+    private async Task<IHost> BuildHost()
+    {
+        // The template's tenant middleware resolved ISubscriptionAccessService on every request; it went in P2
+        // for every authenticated request — this narrow test host has no real Stripe/DB-backed
+        // implementation wired, so it's stubbed the same way ClientArtistEndpointAuthorizationTests
+        // stubs it.
+        ISubscriptionAccessService subscriptions = Substitute.For<ISubscriptionAccessService>();
+        subscriptions.IsStudioActiveAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        subscriptions.GetSnapshotAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SubscriptionSnapshot(SubscriptionStatus.Active, null, DateTime.MinValue));
+
+        IHostBuilder builder = new HostBuilder()
+            .UseDefaultServiceProvider(options =>
+            {
+                options.ValidateOnBuild = false;
+                options.ValidateScopes = false;
+            })
+            .ConfigureWebHost(webBuilder =>
+            {
+                webBuilder.UseTestServer();
+                webBuilder.ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    services.AddHttpContextAccessor();
+                    services.AddScoped<ICurrentUser, CurrentUserService>();
+                    services.AddSingleton(subscriptions);
+
+                    services.AddDbContext<AppDbContext>(options =>
+                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                    services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+                    Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
+                    services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
+                    services.AddValidatorsFromAssembly(applicationAssembly);
+                    services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+                    services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
+
+                    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                        .AddJwtBearer(o =>
+                        {
+                            o.TokenValidationParameters = new TokenValidationParameters
+                            {
+                                ValidIssuer = "iss",
+                                ValidAudience = "aud",
+                                IssuerSigningKey = new SymmetricSecurityKey(
+                                    Encoding.UTF8.GetBytes(SigningKeyValue)),
+                                ClockSkew = TimeSpan.Zero,
+                            };
+                        });
+                    services.AddApiAuthorization();
+                });
+                webBuilder.Configure(app =>
+                {
+                    app.UseMiddleware<ExceptionMiddleware>();
+                    app.UseRouting();
+                    app.UseAuthentication();
+                    app.UseAuthorization();
+                    app.UseEndpoints(endpoints => endpoints.MapConductReportEndpoints());
+                });
+            });
+
+        return await builder.StartAsync();
+    }
+
+    private static string BuildToken(Guid userId, string role)
+    {
+        List<Claim> claims =
+        [
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(ClaimTypes.Role, role),
+        ];
+
+        return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            issuer: "iss", audience: "aud",
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                SecurityAlgorithms.HmacSha256)));
+    }
+}

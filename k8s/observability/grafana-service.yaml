@@ -1,0 +1,20 @@
+# Hosts and addresses are placeholders (<app-host>, <apex-host>, <staging-host>, <grafana-host>, <ops-email>)
+# until SynthCrate hosting is decided (extraction E3/E4). Nothing in k8s/ is applied; CD is disabled.
+apiVersion: v1
+kind: Service
+metadata:
+  name: synthcrate-grafana
+  namespace: monitoring
+spec:
+  # Not exposed via the public Ingress in this prompt — reachable via `kubectl port-forward`
+  # only. No decided-yet need for public Grafana access, and exposing an admin dashboard
+  # publicly without a considered auth story is exactly the kind of thing this project's
+  # rules say to flag rather than default into (Phase 7). Flagged, not built: a
+  # <grafana-host> Ingress host is a small additive change, but needs a real auth
+  # decision (Grafana OAuth, or a Traefik BasicAuth Middleware) first.
+  type: ClusterIP
+  selector:
+    app: synthcrate-grafana
+  ports:
+    - port: 3000
+      targetPort: 3000

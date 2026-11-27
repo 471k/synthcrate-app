@@ -1,0 +1,544 @@
+using FluentAssertions;
+using SynthCrate.Application.Platform.Queries;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
+using SynthCrate.UnitTests.Helpers;
+
+namespace SynthCrate.UnitTests.Platform;
+
+public class GetPlatformStatsHandlerTests
+{
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+    private readonly CapturingLogger<GetPlatformStatsHandler> _logger = new();
+
+    private GetPlatformStatsHandler CreateSut() => new(_db, _logger);
+
+    [Fact]
+    public async Task Handle_NoData_ReturnsZeroStats()
+    {
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.TotalStudios.Should().Be(0);
+        result.ActiveSubscriptions.Should().Be(0);
+        result.TrialStudios.Should().Be(0);
+        result.GracePeriodStudios.Should().Be(0);
+        result.Mrr.Should().Be(0);
+        result.MrrGrowthPercent.Should().BeNull();
+        result.TrialConversionRate.Should().Be(0);
+        result.NewStudiosThisMonth.Should().Be(0);
+        result.PayingStudios.Should().Be(0);
+        result.AtRiskMrr.Should().Be(0);
+        result.ScheduledChurnMrr.Should().Be(0);
+        result.PausedMrr.Should().Be(0);
+        result.DiscountsThisMonth.Should().Be(0);
+        result.RefundsThisMonth.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_WithStudios_CountsAllStudiosInTotal_IncludingSuspended()
+    {
+        SeedStudio(isActive: true);
+        SeedStudio(isActive: false, trialExpiresAt: DateTime.UtcNow.AddDays(-30));
+        await _db.SaveChangesAsync();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.TotalStudios.Should().Be(2); // both active and suspended count toward total
+        result.TrialStudios.Should().Be(1); // only the active studio (no sub, trial running)
+    }
+
+    [Fact]
+    public async Task Handle_WithActiveAndTrialSubscriptions_CountsBoth()
+    {
+        Studio s1 = SeedStudio(isActive: true);
+        Studio s2 = SeedStudio(isActive: true);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = s1.Id,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(30),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+        });
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = s2.Id,
+            Status = SubscriptionStatus.Trialing,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(7),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(7),
+        });
+        await _db.SaveChangesAsync();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.ActiveSubscriptions.Should().Be(1);
+        result.TrialStudios.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_MrrCalculation_SumsOnlyActiveSubscriptionPlanPrices()
+    {
+        Studio active = SeedStudio(isActive: true);
+        Studio trialing = SeedStudio(isActive: true);
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = active.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(30),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+        });
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = trialing.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Trialing,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(7),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(7),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().Be(49m);
+        result.PayingStudios.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_MrrCalculation_YearlySubscriptionContributesMonthlyEquivalent()
+    {
+        // Regression test for the confirmed pre-existing revenue-reporting bug: MRR must
+        // use the PlanPrice matching the subscription's actual BillingInterval, not the
+        // Plan's decorative Monthly reference figure. A €790/yr subscription contributes
+        // €65.83/mo to MRR, not the tier's separate €79 Monthly price.
+        Studio studio = SeedStudio(isActive: true);
+        Plan plan = new() { Name = "Premium" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 79m });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Yearly, Price = 790m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Yearly,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(30),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().BeApproximately(790m / 12m, 0.01m);
+    }
+
+    [Fact]
+    public async Task Handle_TrialConversionRate_IsActiveOverActivePlusTrialPlusGrace()
+    {
+        Studio active = SeedStudio(isActive: true, trialExpiresAt: DateTime.UtcNow.AddDays(-30));
+        Studio trial = SeedStudio(isActive: true, trialExpiresAt: DateTime.UtcNow.AddDays(-30));
+        Studio grace = SeedStudio(isActive: true, trialExpiresAt: DateTime.UtcNow.AddDays(-30));
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription { StudioId = active.Id, Status = SubscriptionStatus.Active, CurrentPeriodEnd = DateTime.UtcNow.AddDays(30) });
+        _db.Subscriptions.Add(new Subscription { StudioId = trial.Id, Status = SubscriptionStatus.Trialing, CurrentPeriodEnd = DateTime.UtcNow.AddDays(7) });
+        _db.Subscriptions.Add(new Subscription { StudioId = grace.Id, Status = SubscriptionStatus.GracePeriod, CurrentPeriodEnd = DateTime.UtcNow.AddDays(7) });
+        await _db.SaveChangesAsync();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.GracePeriodStudios.Should().Be(1);
+        result.TrialConversionRate.Should().BeApproximately(1.0 / 3.0, 0.001);
+    }
+
+    [Fact]
+    public async Task Handle_NewStudiosThisMonth_CountsOnlyCurrentCalendarMonth()
+    {
+        SeedStudio(isActive: true); // CreatedAt defaults to now
+        _db.Studios.Add(new Studio
+        {
+            Name = "Old Studio",
+            Slug = Guid.NewGuid().ToString("N")[..20],
+            City = "Porto",
+            OwnerEmail = "old@test.com",
+            IsActive = true,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-60),
+            CreatedAt = DateTime.UtcNow.AddMonths(-2),
+        });
+        await _db.SaveChangesAsync();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.NewStudiosThisMonth.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_WithPastDueStudio_CountsPastDueSeparately()
+    {
+        Studio studio = SeedStudio(isActive: true);
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.PastDue,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(-5),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.PastDueStudios.Should().Be(1);
+        result.ActiveSubscriptions.Should().Be(0);
+        result.GracePeriodStudios.Should().Be(0);
+        result.Mrr.Should().Be(0); // PastDue is not in headline MRR (D1)
+        result.AtRiskMrr.Should().Be(49m);
+    }
+
+    [Fact]
+    public async Task Handle_ActiveCancelAtPeriodEnd_StaysInMrr_AlsoReportsScheduledChurn()
+    {
+        Studio studio = SeedStudio(isActive: true);
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            CancelAtPeriodEnd = true,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().Be(49m);
+        result.ScheduledChurnMrr.Should().Be(49m);
+    }
+
+    [Fact]
+    public async Task Handle_SuspendedStudioWithActiveSubscription_ExcludedFromMrr_ReportedAsPaused()
+    {
+        Studio studio = SeedStudio(isActive: false);
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-30),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().Be(0m);
+        result.PausedMrr.Should().Be(49m);
+    }
+
+    [Fact]
+    public async Task Handle_WithSuspendedStudio_CountsSuspendedSeparatelyAndIncludesInTotal()
+    {
+        SeedStudio(isActive: false); // suspended
+        SeedStudio(isActive: true);  // active trial
+        await _db.SaveChangesAsync();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.SuspendedStudios.Should().Be(1);
+        result.TotalStudios.Should().Be(2); // total includes all tenants (active + suspended)
+    }
+
+    [Fact]
+    public async Task Handle_TotalStudios_EqualsActivePlusTrial_PlusGrace_PlusPastDue_PlusCancelled()
+    {
+        Studio s1 = SeedStudio(isActive: true);
+        Studio s2 = SeedStudio(isActive: true);
+        Studio s3 = SeedStudio(isActive: true);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription { StudioId = s1.Id, Status = SubscriptionStatus.Active, CurrentPeriodEnd = DateTime.UtcNow.AddDays(30), TrialExpiresAt = DateTime.UtcNow.AddDays(30) });
+        _db.Subscriptions.Add(new Subscription { StudioId = s2.Id, Status = SubscriptionStatus.PastDue, CurrentPeriodEnd = DateTime.UtcNow.AddDays(-2), TrialExpiresAt = DateTime.UtcNow.AddDays(-2) });
+        _db.Subscriptions.Add(new Subscription { StudioId = s3.Id, Status = SubscriptionStatus.Cancelled, CurrentPeriodEnd = DateTime.UtcNow.AddDays(-5), TrialExpiresAt = DateTime.UtcNow.AddDays(-5) });
+        await _db.SaveChangesAsync();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        int bucketSum = result.ActiveSubscriptions + result.TrialStudios
+                      + result.GracePeriodStudios + result.PastDueStudios
+                      + result.CancelledStudios;
+        bucketSum.Should().Be(result.TotalStudios);
+    }
+
+    [Fact]
+    public async Task Handle_MrrGrowthPercent_IsZeroWhenSameSubscriptionActiveBothMonths()
+    {
+        // Subscription created last month (trial already long over) and still active this
+        // month → same in both periods → 0 % growth.
+        DateTime lastMonthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-1);
+        Studio studio = SeedStudio(isActive: true, trialExpiresAt: lastMonthStart.AddDays(-30));
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            CreatedAt = lastMonthStart.AddDays(5),   // created last month
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30), // still active this month
+            TrialExpiresAt = DateTime.UtcNow.AddDays(30),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().Be(49m);
+        result.MrrGrowthPercent.Should().Be(0.0); // flat — same sub active both months
+    }
+
+    [Fact]
+    public async Task Handle_MrrGrowthPercent_NullWhenLastMonthWasZero()
+    {
+        DateTime monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        Studio studio = SeedStudio(isActive: true, trialExpiresAt: monthStart.AddDays(-1));
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 79m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        // Created this month — no billing history before this month, so last month's MRR is 0.
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            CreatedAt = monthStart.AddDays(1),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            TrialExpiresAt = DateTime.UtcNow.AddDays(30),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().Be(79m);
+        result.MrrGrowthPercent.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_MixedSnapshotAndCurrencyExclusion_LogsCounts()
+    {
+        Studio fallback = SeedStudio(isActive: true);
+        Studio current = SeedStudio(isActive: true);
+        Studio excluded = SeedStudio(isActive: true);
+        Plan plan = new() { Name = "Pro" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = fallback.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            BilledUnitAmount = null,
+        });
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = current.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            BilledUnitAmount = 49m,
+            BilledCurrency = "eur",
+        });
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = excluded.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            BilledUnitAmount = 49m,
+            BilledCurrency = "usd",
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        _logger.Entries.Should().ContainSingle(e =>
+            e.Message.Contains("1") && e.Message.Contains("fallback", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Handle_DiscountsThisMonth_SumsCurrentMonthPaymentsOnly()
+    {
+        Studio studio = SeedStudio(isActive: true);
+        await _db.SaveChangesAsync();
+        Subscription sub = new()
+        {
+            StudioId = studio.Id,
+            Status = SubscriptionStatus.Active,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+        };
+        _db.Subscriptions.Add(sub);
+        await _db.SaveChangesAsync();
+
+        DateTime monthStart = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        _db.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studio.Id,
+            StripeInvoiceId = "in_this_month",
+            AmountPaid = 79m,
+            DiscountAmount = 15m,
+            Currency = "eur",
+            PaidAt = monthStart.AddDays(2),
+        });
+        _db.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studio.Id,
+            StripeInvoiceId = "in_last_month",
+            AmountPaid = 79m,
+            DiscountAmount = 25m,
+            Currency = "eur",
+            PaidAt = monthStart.AddMonths(-1).AddDays(2),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.DiscountsThisMonth.Should().Be(15m);
+    }
+
+    [Fact]
+    public async Task Handle_RefundsThisMonth_SumsOnlySucceededRowsCreatedThisCalendarMonth()
+    {
+        Studio studio = SeedStudio(isActive: true);
+        await _db.SaveChangesAsync();
+        Subscription sub = new()
+        {
+            StudioId = studio.Id,
+            Status = SubscriptionStatus.Cancelled,
+            CurrentPeriodEnd = DateTime.UtcNow,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(-5),
+        };
+        _db.Subscriptions.Add(sub);
+        await _db.SaveChangesAsync();
+
+        DateTime monthStart = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        SubscriptionRefund SucceededThisMonth() => new()
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studio.Id,
+            SubscriptionInvoicePaymentId = Guid.NewGuid(),
+            StripeInvoiceId = "in_1",
+            Amount = 200m,
+            Currency = "eur",
+            Rule = RefundRule.YearlyFormula,
+            InitiatedByUserId = Guid.NewGuid(),
+            Status = RefundStatus.Succeeded,
+            CreatedAt = monthStart.AddDays(2),
+        };
+
+        _db.SubscriptionRefunds.Add(SucceededThisMonth());
+        _db.SubscriptionRefunds.Add(new SubscriptionRefund
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studio.Id,
+            SubscriptionInvoicePaymentId = Guid.NewGuid(),
+            StripeInvoiceId = "in_2",
+            Amount = 300m,
+            Currency = "eur",
+            Rule = RefundRule.YearlyFormula,
+            InitiatedByUserId = Guid.NewGuid(),
+            Status = RefundStatus.Succeeded,
+            CreatedAt = monthStart.AddMonths(-1).AddDays(2), // last month — excluded
+        });
+        _db.SubscriptionRefunds.Add(new SubscriptionRefund
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studio.Id,
+            SubscriptionInvoicePaymentId = Guid.NewGuid(),
+            StripeInvoiceId = "in_3",
+            Amount = 400m,
+            Currency = "eur",
+            Rule = RefundRule.YearlyFormula,
+            InitiatedByUserId = Guid.NewGuid(),
+            Status = RefundStatus.Pending, // not yet succeeded — excluded
+            CreatedAt = monthStart.AddDays(3),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.RefundsThisMonth.Should().Be(200m);
+    }
+
+    private Studio SeedStudio(bool isActive, DateTime? trialExpiresAt = null)
+    {
+        Studio studio = new()
+        {
+            Name = $"Studio-{Guid.NewGuid():N}"[..20],
+            Slug = Guid.NewGuid().ToString("N")[..20],
+            City = "Porto",
+            OwnerEmail = $"{Guid.NewGuid():N}@test.com",
+            IsActive = isActive,
+            TrialExpiresAt = trialExpiresAt ?? DateTime.UtcNow.AddDays(14),
+        };
+        _db.Studios.Add(studio);
+        return studio;
+    }
+}

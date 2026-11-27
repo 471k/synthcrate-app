@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /hubs/
+Disallow: /hangfire
+
+# Sitemap: add "Sitemap: <site>/sitemap.xml" once the production domain is decided (extraction E1).

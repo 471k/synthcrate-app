@@ -1,0 +1,98 @@
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using SynthCrate.Application.Persistence;
+using SynthCrate.Application.Platform.Revenue;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Constants;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Interfaces;
+
+namespace SynthCrate.Application.Billing.Commands;
+
+// Plan navigation set explicitly for change-tracker consistency. Note: SubscriptionResponse
+// (returned by CreateSubscriptionHandler.Map) does not carry PlanName, so this does not affect
+// the immediate return value — the "no plan" display case is a real data state (Subscription.PlanId
+// pointing at a deleted/missing Plan) handled by GetPlatformSubscriptionsQuery + the list page fallback.
+public record ActivateSubscriptionManuallyCommand(
+    Guid StudioId,
+    Guid PlanId,
+    string? Note)
+    : IRequest<SubscriptionResponse>, IAuditableCommand
+{
+    public string AuditAction => AuditActions.SubscriptionActivatedManually;
+    public string AuditTargetType => AuditTargetTypes.Subscription;
+    public Guid AuditTargetId => StudioId;
+}
+
+public class ActivateSubscriptionManuallyHandler(
+    IAppDbContext db,
+    ILogger<ActivateSubscriptionManuallyHandler> logger)
+    : IRequestHandler<ActivateSubscriptionManuallyCommand, SubscriptionResponse>
+{
+    public async Task<SubscriptionResponse> Handle(
+        ActivateSubscriptionManuallyCommand command, CancellationToken ct)
+    {
+        Studio studio = await db.Studios
+            .IgnoreQueryFilters()
+            .Include(s => s.Subscription)
+            .FirstOrDefaultAsync(s => s.Id == command.StudioId, ct)
+            ?? throw new NotFoundException(nameof(Studio), command.StudioId);
+
+        Plan plan = await db.Plans
+            .Include(p => p.Prices)
+            .FirstOrDefaultAsync(p => p.Id == command.PlanId, ct)
+            ?? throw new NotFoundException(nameof(Plan), command.PlanId);
+
+        PlanPrice? monthlyPrice = plan.Prices.FirstOrDefault(pp => pp.Interval == BillingInterval.Monthly);
+
+        bool isNewSubscriptionRow = studio.Subscription is null;
+        decimal mrrBefore = studio.Subscription is null
+            ? 0m
+            : RevenueEventRecorder.MrrBeforeActivation(studio.Subscription);
+
+        if (studio.Subscription is null)
+        {
+            studio.Subscription = new Subscription
+            {
+                StudioId = studio.Id,
+                PlanId = plan.Id,
+                Plan = plan,
+                Status = SubscriptionStatus.Active,
+                BillingInterval = BillingInterval.Monthly, // cash-billed studios are always Monthly-equivalent
+                CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1),
+                BilledUnitAmount = monthlyPrice?.Price ?? 0m,
+                BilledQuantity = 1,
+                BilledCurrency = MrrRules.PlatformCurrency,
+            };
+            db.Subscriptions.Add(studio.Subscription);
+        }
+        else
+        {
+            studio.Subscription.PlanId = plan.Id;
+            studio.Subscription.Plan = plan;
+            studio.Subscription.Status = SubscriptionStatus.Active;
+            studio.Subscription.BillingInterval = BillingInterval.Monthly;
+            studio.Subscription.CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1);
+            studio.Subscription.TrialExpiresAt = null;
+            studio.Subscription.BilledUnitAmount = monthlyPrice?.Price ?? 0m;
+            studio.Subscription.BilledQuantity = 1;
+            studio.Subscription.BilledCurrency = MrrRules.PlatformCurrency;
+        }
+
+        // A Subscription row that didn't exist a moment ago cannot have prior ledger rows.
+        await RevenueEventRecorder.RecordActivationAsync(
+            db, studio.Subscription, mrrBefore, MrrRules.MonthlyEquivalent(studio.Subscription),
+            nameof(ActivateSubscriptionManuallyHandler), ct, knownNew: isNewSubscriptionRow);
+
+        // Note is deliberately not logged — free text could contain PII (Rule #3).
+        logger.LogInformation(
+            "Subscription manually activated for studio {@StudioId} on plan {@PlanId}",
+            studio.Id, plan.Id);
+
+        await db.SaveChangesAsync(ct);
+        return CreateSubscriptionHandler.Map(studio.Subscription);
+    }
+}

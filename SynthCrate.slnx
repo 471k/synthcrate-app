@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/SynthCrate.IntegrationTests/SynthCrate.IntegrationTests.csproj" />
+    <Project Path="tests/SynthCrate.UnitTests/SynthCrate.UnitTests.csproj" />
+  </Folder>
+  <Project Path="SynthCrate.API/SynthCrate.API.csproj" />
+  <Project Path="SynthCrate.Application/SynthCrate.Application.csproj" />
+  <Project Path="SynthCrate.Contracts/SynthCrate.Contracts.csproj" />
+  <Project Path="SynthCrate.Domain/SynthCrate.Domain.csproj" />
+  <Project Path="SynthCrate.Infrastructure/SynthCrate.Infrastructure.csproj" />
+</Solution>

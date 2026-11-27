@@ -1,0 +1,64 @@
+import { useCallback, useRef, useState } from "react";
+import { ChevronDown, Lock, LogOut, Mail } from "lucide-react";
+import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
+import { UserChip } from "./UserChip";
+import { useClickOutside } from "@/shared/hooks/useClickOutside";
+import { useEscapeKey }    from "@/shared/hooks/useEscapeKey";
+
+/** `context`: which studio and role (S08), passed by the studio layouts. The menu exists at every width and text
+ *  size, so it is where that line is always reachable; the header's copy only shows when there's room. */
+/** `compact`: the folded header (useHeaderFold) shows the avatar alone, as a phone does. */
+export function UserMenu({ onLogout, context, compact = false }: { onLogout: () => void; context?: ReactNode; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+
+  useClickOutside(ref, open, close);
+  useEscapeKey(open, close);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="User menu"
+        aria-expanded={open}
+        aria-haspopup="true"
+        className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+      >
+        <UserChip compact={compact} />
+        <ChevronDown className="h-3 w-3 text-muted-foreground/70" />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-1 w-56 rounded-md border bg-background shadow-md z-50 py-1">
+          {context && <div className="px-3 py-2 border-b mb-1 empty:hidden">{context}</div>}
+          <Link
+            to="/account/change-password"
+            onClick={close}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <Lock className="h-4 w-4" />
+            Change password
+          </Link>
+          <Link
+            to="/account/change-email"
+            onClick={close}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <Mail className="h-4 w-4" />
+            Change email
+          </Link>
+          <div className="my-1 border-t" />
+          <button
+            onClick={() => { close(); onLogout(); }}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+            Log out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

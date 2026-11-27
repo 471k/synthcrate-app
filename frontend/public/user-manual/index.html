@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SynthCrate — User Manual</title>
+<style>
+:root {
+  --bg:          #0a0a0f;
+  --bg-card:     #111118;
+  --bg-sidebar:  #0d0d14;
+  --border:      rgba(255,255,255,.08);
+  --text:        #f4f4f5;
+  --text-muted:  rgba(244,244,245,.55);
+  --accent:      #7c3aed;
+  --green:       #22c55e;
+  --amber:       #f59e0b;
+  --red:         #ef4444;
+  --blue:        #3b82f6;
+  --radius:      8px;
+  --sidebar-w:   270px;
+  --topbar-h:    52px;
+  --role-everyone: #94a3b8;
+  --role-listener: #3b82f6;
+  --role-creator: #a855f7;
+  --role-admin: #f59e0b;
+  --popover:     #17171f;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg:         #f8fafc;
+    --bg-card:    #ffffff;
+    --bg-sidebar: #f1f5f9;
+    --border:     rgba(0,0,0,.1);
+    --text:       #0f172a;
+    --text-muted: rgba(15,23,42,.55);
+    --popover:    #ffffff;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0a0a0f; --bg-card:#111118; --bg-sidebar:#0d0d14; --border:rgba(255,255,255,.08);
+  --text:#f4f4f5; --text-muted:rgba(244,244,245,.55); --popover:#17171f;
+}
+:root[data-theme="light"] {
+  --bg:#f8fafc; --bg-card:#ffffff; --bg-sidebar:#f1f5f9; --border:rgba(0,0,0,.1);
+  --text:#0f172a; --text-muted:rgba(15,23,42,.55); --popover:#ffffff;
+}
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+a { color: inherit; }
+.skip-link {
+  position:absolute; left:-999px; top:0; background:var(--accent); color:#fff;
+  padding:8px 14px; z-index:1000; border-radius:0 0 6px 0;
+}
+.skip-link:focus { left:0; }
+
+/* ── Topbar ─────────────────────────────────────────────────── */
+#topbar {
+  position: sticky; top:0; z-index:50; height: var(--topbar-h);
+  display:flex; align-items:center; gap:12px; padding:0 16px;
+  background: var(--bg-sidebar); border-bottom:1px solid var(--border);
+}
+#topbar .brand { display:flex; align-items:center; gap:8px; font-weight:600; }
+#topbar .brand svg { width:20px; height:20px; }
+#topbar .spacer { flex:1; }
+.icon-btn {
+  background:none; border:1px solid var(--border); color:var(--text); border-radius:6px;
+  padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:6px;
+}
+.icon-btn:hover { background: rgba(124,58,237,.12); }
+kbd {
+  font-family: monospace; background:rgba(127,127,127,.15); border:1px solid var(--border);
+  border-radius:4px; padding:1px 5px; font-size:11px;
+}
+
+/* ── App shell ──────────────────────────────────────────────── */
+#app-shell { display:flex; min-height: calc(100vh - var(--topbar-h)); }
+#sidebar {
+  width: var(--sidebar-w); flex-shrink:0; background: var(--bg-sidebar);
+  border-right:1px solid var(--border); overflow-y:auto;
+  height: calc(100vh - var(--topbar-h)); position:sticky; top: var(--topbar-h);
+  padding: 10px;
+}
+#main-content { flex:1; min-width:0; padding: 24px 32px 80px; max-width: 900px; }
+
+/* ── Role tabs ──────────────────────────────────────────────── */
+.role-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
+.role-tab {
+  flex:1 1 auto; min-width:56px; font-size:11px; font-weight:600; text-align:center;
+  padding:6px 4px; border-radius:6px; border:1px solid var(--border); background:transparent;
+  color: var(--text-muted); cursor:pointer;
+}
+.role-tab[aria-selected="true"] { color:#fff; border-color:transparent; }
+.role-tab[data-role="everyone"][aria-selected="true"] { background: var(--role-everyone); }
+.role-tab[data-role="listener"][aria-selected="true"] { background: var(--role-listener); }
+.role-tab[data-role="creator"][aria-selected="true"] { background: var(--role-creator); }
+.role-tab[data-role="admin"][aria-selected="true"] { background: var(--role-admin); }
+.role-tab[data-role="reference"][aria-selected="true"] { background:#64748b; }
+
+.intro-link {
+  display:block; padding:8px 10px; margin-bottom:8px; border-radius:6px; font-weight:600;
+  font-size:13px; border:1px dashed var(--border);
+}
+.intro-link:hover { background: rgba(124,58,237,.1); }
+
+.role-nav-group { display:none; }
+.role-nav-group.active { display:block; }
+
+.nav-section { margin-bottom:4px; }
+.nav-section-toggle {
+  width:100%; text-align:left; background:none; border:none; color:var(--text);
+  font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em;
+  padding:8px 6px; cursor:pointer; display:flex; align-items:center; justify-content:space-between;
+  opacity:.7;
+}
+.nav-section-toggle:hover { opacity:1; }
+.nav-section-toggle .chev { transition: transform .15s; font-size:10px; }
+.nav-section-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.nav-section-list {
+  list-style:none; margin:0; padding:0 0 4px 6px; overflow:hidden;
+  max-height: 800px; transition: max-height .2s ease;
+}
+.nav-section-list.collapsed { max-height:0; }
+.nav-section-list li { margin:0; }
+.nav-section-list a {
+  display:block; padding:6px 8px; font-size:12.5px; text-decoration:none; color:var(--text-muted);
+  border-radius:5px; border-left:2px solid transparent;
+}
+.nav-section-list a:hover { color:var(--text); background: rgba(127,127,127,.08); }
+.nav-section-list a.current {
+  color:var(--text); background: rgba(124,58,237,.14); border-left-color: var(--accent); font-weight:600;
+}
+
+/* ── Sections & content ─────────────────────────────────────── */
+section[id] { padding-top: 8px; margin-bottom:56px; scroll-margin-top: calc(var(--topbar-h) + 12px); }
+section[id]:first-of-type { margin-top:0; }
+h1 { font-size:26px; margin:0 0 8px; }
+h2 { font-size:20px; margin: 0 0 4px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+h3 { font-size:15px; margin:20px 0 8px; }
+p { margin: 8px 0; }
+.lede { color:var(--text-muted); font-size:15px; }
+
+.role-badge {
+  display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:999px; color:#fff; vertical-align:middle;
+}
+.role-badge.role-everyone { background: var(--role-everyone); }
+.role-badge.role-listener { background: var(--role-listener); }
+.role-badge.role-creator { background: var(--role-creator); }
+.role-badge.role-admin { background: var(--role-admin); }
+
+.access-table { border-collapse:collapse; margin:12px 0; font-size:12.5px; }
+.access-table th, .access-table td {
+  border:1px solid var(--border); padding:4px 12px; text-align:left;
+}
+.access-table th { background: rgba(127,127,127,.08); }
+
+figure { margin: 16px 0; }
+figure.wireframe {
+  background: var(--bg-card); border:1px solid var(--border); border-radius: var(--radius);
+  padding:8px; overflow-x:auto;
+}
+figure.wireframe svg { width:100%; height:auto; display:block; fill:currentColor; } /* SVG text defaults to black, unreadable in dark mode */
+figcaption { font-size:12px; color:var(--text-muted); margin-top:6px; text-align:center; }
+
+ol.steps { padding-left: 20px; }
+ol.steps li { margin: 6px 0; }
+.step-title { font-weight:600; }
+
+.callout {
+  border-left:3px solid; border-radius: 0 6px 6px 0; padding:10px 14px; margin:14px 0; font-size:13px;
+  background: rgba(127,127,127,.06);
+}
+.callout-tip  { border-color: var(--blue); }
+.callout-warn { border-color: var(--red); }
+
+.crosslinks { font-size:12.5px; color:var(--text-muted); margin-top:10px; }
+.crosslinks a { color: var(--accent); text-decoration:none; }
+.crosslinks a:hover { text-decoration:underline; }
+
+.print-btn {
+  float:right; background:none; border:1px solid var(--border); border-radius:6px;
+  font-size:11px; padding:3px 8px; cursor:pointer; color:var(--text-muted);
+}
+
+/* ── Search modal ───────────────────────────────────────────── */
+#search-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:500; display:none;
+  align-items:flex-start; justify-content:center; padding-top:12vh;
+}
+#search-overlay.open { display:flex; }
+#search-modal {
+  width:min(560px, 92vw); background:var(--popover); border:1px solid var(--border);
+  border-radius:10px; overflow:hidden; box-shadow:0 10px 40px rgba(0,0,0,.4);
+}
+#search-input {
+  width:100%; border:none; background:transparent; color:var(--text); font-size:15px;
+  padding:14px 16px; outline:none; border-bottom:1px solid var(--border);
+}
+#search-results { max-height:50vh; overflow-y:auto; }
+#search-results button {
+  display:block; width:100%; text-align:left; background:none; border:none; color:var(--text);
+  padding:10px 16px; cursor:pointer; font-size:13px; border-bottom:1px solid var(--border);
+}
+#search-results button:hover, #search-results button.sel { background: rgba(124,58,237,.15); }
+#search-results .muted { color:var(--text-muted); font-size:11px; }
+#search-empty { padding:16px; color:var(--text-muted); font-size:13px; }
+
+/* ── Print ──────────────────────────────────────────────────── */
+@media print {
+  #topbar, #sidebar, .print-btn, #search-overlay { display:none !important; }
+  #main-content { max-width:100%; padding:0; }
+  body.printing-single section[id] { display:none; }
+  body.printing-single section[id].print-target { display:block; }
+  a { text-decoration:none; color:#000; }
+}
+
+@media (max-width: 860px) {
+  #app-shell { flex-direction:column; }
+  #sidebar { position:static; width:100%; height:auto; max-height:340px; }
+  #main-content { padding:16px; max-width:100%; }
+}
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<!-- Generated from frontend/src/features/help/helpContent.ts (extraction P5, 2026-11-26): one section per Help
+     article, its id the article's id. Help and this manual carry the same guides; change both together. -->
+<header id="topbar">
+  <div class="brand">SynthCrate — User Manual</div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="theme-toggle" aria-label="Toggle light/dark theme">🌓 Theme</button>
+  <button class="icon-btn" id="search-open-btn" aria-label="Search manual"> Search <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
+</header>
+
+<div id="app-shell">
+  <nav id="sidebar" aria-label="Manual navigation">
+    <a href="#intro" class="intro-link" data-nav-link>📘 Introduction</a>
+
+    <div class="role-tabs" role="tablist" aria-label="Role">
+      <button class="role-tab" data-role="everyone" role="tab" aria-selected="true">Everyone</button>
+      <button class="role-tab" data-role="listener" role="tab" aria-selected="false">Listener</button>
+      <button class="role-tab" data-role="creator" role="tab" aria-selected="false">Creator</button>
+      <button class="role-tab" data-role="admin" role="tab" aria-selected="false">Admin</button>
+    </div>
+
+    <div class="role-nav-group active" data-role="everyone">
+      <div class="nav-section">
+        <button class="nav-section-toggle" aria-expanded="true">Everyone <span class="chev">▾</span></button>
+        <ul class="nav-section-list">
+          <li><a href="#navigation-sidebar" data-nav-link>Find your way around: the menu</a></li>
+          <li><a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a></li>
+          <li><a href="#account-verify-email" data-nav-link>Verify your email address</a></li>
+          <li><a href="#account-change-password" data-nav-link>Change your password</a></li>
+          <li><a href="#account-change-email" data-nav-link>Change your email address</a></li>
+          <li><a href="#discover-browse" data-nav-link>Browse work on Discover</a></li>
+          <li><a href="#creator-page" data-nav-link>View a creator's page</a></li>
+          <li><a href="#discover-save" data-nav-link>Save work you like</a></li>
+          <li><a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></li>
+          <li><a href="#contact-support" data-nav-link>Contact support</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="role-nav-group" data-role="listener">
+      <div class="nav-section">
+        <button class="nav-section-toggle" aria-expanded="true">Listener <span class="chev">▾</span></button>
+        <ul class="nav-section-list">
+          <li><a href="#sign-up-listener" data-nav-link>Create a listener account</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="role-nav-group" data-role="creator">
+      <div class="nav-section">
+        <button class="nav-section-toggle" aria-expanded="true">Creator <span class="chev">▾</span></button>
+        <ul class="nav-section-list">
+          <li><a href="#sign-up-creator" data-nav-link>Create a creator account</a></li>
+          <li><a href="#creator-profile" data-nav-link>Edit your creator profile</a></li>
+          <li><a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></li>
+          <li><a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></li>
+          <li><a href="#creator-conduct-reports" data-nav-link>See conduct reports about you</a></li>
+          <li><a href="#creator-notifications" data-nav-link>Check your notifications</a></li>
+          <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="role-nav-group" data-role="admin">
+      <div class="nav-section">
+        <button class="nav-section-toggle" aria-expanded="true">Admin <span class="chev">▾</span></button>
+        <ul class="nav-section-list">
+          <li><a href="#admin-overview" data-nav-link>The platform overview</a></li>
+          <li><a href="#admin-live-traffic" data-nav-link>See who's on the site right now</a></li>
+          <li><a href="#admin-audit-log" data-nav-link>Review the audit log</a></li>
+          <li><a href="#admin-feedback" data-nav-link>Read feedback and answer support requests</a></li>
+          <li><a href="#admin-conduct-reports" data-nav-link>Resolve conduct reports</a></li>
+          <li><a href="#admin-help-insights" data-nav-link>Review Help search insights</a></li>
+          <li><a href="#admin-plans" data-nav-link>Manage plans</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main-content">
+<section id="intro" data-role="intro">
+<h1>SynthCrate User Manual</h1>
+<p class="lede">How to use SynthCrate as it is today: browsing creators' work, publishing a portfolio, and the admin back office. It carries the same guides as Help inside the app.</p>
+<h3>The roles</h3>
+<ul>
+<li><span class="role-badge role-everyone">Everyone</span> — what anyone can do, signed in or not: browse Discover, open creators' pages, sign in, manage an account, contact support.</li>
+<li><span class="role-badge role-listener">Listener</span> — a person with a listener account: saves work they like and leaves reviews.</li>
+<li><span class="role-badge role-creator">Creator</span> — a person who publishes work: a public profile, a portfolio, linked social accounts. The label-manager role is not open yet; its account sees the creator's tools.</li>
+<li><span class="role-badge role-admin">Admin</span> — the SynthCrate team: live traffic, the audit log, feedback and support, conduct reports, Help insights and plans.</li>
+</ul>
+<h3>How to use this manual</h3>
+<p>Pick a role in the menu, then a guide. Each guide's address ends in its name (for example <code>#discover-browse</code>), so you can link straight to it. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.</p>
+</section>
+
+<section id="navigation-sidebar" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Find your way around: the menu</h2>
+<p class="lede">Every signed-in screen is reached from the menu on the left. On a phone it slides in from the top left.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>On a computer, the menu sits on the left of every signed-in page. On a phone or small tablet, tap the menu button (three lines) at the top left to open it.</li>
+<li>Menu items are grouped under small headings. The page you're on is highlighted.</li>
+<li>A red number next to an item means something needs your attention, for example an open conduct report or unread feedback.</li>
+<li>If the menu is longer than the screen, scroll inside it; the page behind it stays put.</li>
+<li>For more room, click the panel button at the top left, next to the SynthCrate name (or press Ctrl+B, Cmd+B on a Mac), to shrink the menu to a strip of icons. Hover over an icon to see its name. Click the button again to bring the labels back. The menu remembers your choice on this device.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Using the keyboard? The first time you press Tab on a page, a &quot;Skip to content&quot; link appears at the top left. Press Enter and the next Tab goes straight to the page instead of through the top bar and the menu.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Ctrl+B does nothing while you're typing in a text box.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> When the top bar is too narrow for everything, for example on a phone or with a large text size, Help and Send feedback move into one &quot;More&quot; button (three dots). The bell and your account menu always stay in the bar.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A button you can't use right now says why: hover over it, or move to it with the Tab key, and the reason appears under it.</div>
+</section>
+
+<section id="sign-in" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Sign in, and reset a forgotten password</h2>
+<p class="lede">Sign in with your email and password, or with Google or Apple. If you've forgotten your password, you can reset it by email.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/login</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the sign-in page and enter your email and password.</li>
+<li>Or use the Google button (and Apple, where it's offered) to sign in with that account.</li>
+<li>Forgotten your password? Click &quot;Forgot password?&quot;, enter your email, and open the reset link we send you. The link lets you choose a new password.</li>
+<li>To sign out, open your account menu (your initial or name, top right) and choose Log out.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> If a page sent you to sign in, you're taken back to it afterwards.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If your session runs out while you're working, you're asked to sign in again and returned to the page you were on.</div>
+<p><strong>Related:</strong> <a href="#account-change-password" data-nav-link>Change your password</a></p>
+</section>
+
+<section id="account-verify-email" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Verify your email address</h2>
+<p class="lede">After you sign up we email you a link. Opening it confirms the address is yours.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/verify-email</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the email from SynthCrate and click the verification link.</li>
+<li>The page that opens says &quot;Email confirmed!&quot; and offers a Sign in button, or says &quot;Verification failed&quot;.</li>
+<li>No email? Check your spam folder. If the link fails or never arrives, contact support from Help.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
+</section>
+
+<section id="account-change-password" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Change your password</h2>
+<p class="lede">Change your password from your account menu.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/account/change-password</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open your account menu (your initial or name, top right) and choose &quot;Change password&quot;. Listeners also find it in the menu under Account.</li>
+<li>Enter your current password, then the new one twice.</li>
+<li>Save. You stay signed in on this device.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a></p>
+</section>
+
+<section id="account-change-email" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Change your email address</h2>
+<p class="lede">Ask to change your email; the change takes effect when you confirm it from the new address.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/account/change-email</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open your account menu and choose &quot;Change email&quot;. Listeners also find it in the menu under Account.</li>
+<li>Enter the new address and send the request.</li>
+<li>We email a confirmation link to the new address. Your email changes only when you open that link.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Until you confirm, you keep signing in with your current address.</div>
+</section>
+
+<section id="discover-browse" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Browse work on Discover</h2>
+<p class="lede">Discover shows the newest portfolio work from creators. Search by keyword, narrow it by category, and open any piece to see more.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/discover</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open Discover. You don't need an account to browse.</li>
+<li>Type in the search box to find work by style or creator name; the feed updates as you type.</li>
+<li>Use the category buttons above the feed to show one kind of work.</li>
+<li>Click a piece to open it larger, with the creator's name, its reviews, and a link to the creator's page.</li>
+<li>Scroll down and click &quot;Load more&quot; for older work.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Discover never asks for your location: the feed is the same wherever you are.</div>
+<p><strong>Related:</strong> <a href="#discover-save" data-nav-link>Save work you like</a> · <a href="#creator-page" data-nav-link>View a creator's page</a> · <a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></p>
+</section>
+
+<section id="creator-page" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> View a creator's page</h2>
+<p class="lede">Each creator has a public page with their portfolio, their reviews, and any social accounts they've linked.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/discover</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a creator's page from their name on Discover, or from a link someone shared.</li>
+<li>The page shows their portfolio. Click a piece to open it larger with its reviews.</li>
+<li>Linked social accounts appear on the page; a Verified badge means the creator proved the account is theirs.</li>
+<li>Use the back button at the top to return to where you came from, or to Discover.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
+</section>
+
+<section id="discover-save" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Save work you like</h2>
+<p class="lede">When you're signed in, a bookmark on each piece in the feed saves it to your account.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/discover</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Sign in, then open Discover.</li>
+<li>Click the bookmark on a piece to save it. Click it again to remove it.</li>
+<li>Saved pieces keep their filled bookmark the next time you visit, on any device you sign in on.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Signed out, the bookmark isn't shown.</div>
+</section>
+
+<section id="portfolio-review" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Leave a review on a piece of work</h2>
+<p class="lede">Signed-in users can rate a piece of work and say what they think of it. Reviews are public.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/discover</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a piece of work, from Discover or from a creator's page.</li>
+<li>Under the reviews, click &quot;Write a review&quot;. If you're signed out, you're asked to sign in first.</li>
+<li>Choose a star rating and write your review, then post it.</li>
+<li>Your review appears with the others on that piece.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> You can review a piece once.</div>
+<p><strong>Related:</strong> <a href="#discover-browse" data-nav-link>Browse work on Discover</a></p>
+</section>
+
+<section id="contact-support" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Contact support</h2>
+<p class="lede">Help has a Contact Support tab where you can write to the SynthCrate team and follow the conversation.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open Help (the question mark at the top of the page) and choose the Contact Support tab.</li>
+<li>Describe the problem and send it.</li>
+<li>Replies from the team appear in the same conversation, and you can answer them there.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#send-feedback" data-nav-link>Send feedback</a></p>
+</section>
+
+<section id="sign-up-listener" data-role="listener">
+<h2><span class="role-badge role-listener">Listener</span> Create a listener account</h2>
+<p class="lede">A listener account lets you save work you like and leave reviews. Creating one takes your name, email and a password.</p>
+<p><strong>Where:</strong> <code>/register</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Sign up&quot; from the sign-in page, or go to the registration page directly.</li>
+<li>Enter your first name, email and a password (twice), then create the account.</li>
+<li>We send a verification email. Open the link in it to confirm your address (see &quot;Verify your email address&quot;).</li>
+<li>You can also sign up with Google (or Apple, where it's offered) on the sign-in page; that creates a listener account too.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Want to publish your own work instead? Use &quot;Create a creator account&quot; (see &quot;Create a creator account&quot;).</div>
+<p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#sign-up-creator" data-nav-link>Create a creator account</a> · <a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a></p>
+</section>
+
+<section id="sign-up-creator" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Create a creator account</h2>
+<p class="lede">A creator account comes with a public profile and a portfolio you can add work to.</p>
+<p><strong>For:</strong> Creator</p>
+<p><strong>Where:</strong> <code>/creator-register</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>On the sign-in page, choose &quot;Create a creator account&quot; (Discover links to it too).</li>
+<li>Enter your first name, last name, email and a password (twice), then create the account.</li>
+<li>Your public profile is created at the same time, with an address made from your name. You can change that address later on your profile.</li>
+<li>We send a verification email. Open the link in it to confirm your address.</li>
+<li>Sign in, then open &quot;My Portfolio&quot; in the menu to fill in your profile and add work.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> Signing up with Google or Apple creates a listener account, not a creator account. To publish work, use the creator sign-up form.</div>
+<p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></p>
+</section>
+
+<section id="creator-profile" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Edit your creator profile</h2>
+<p class="lede">Your profile holds your name and the address of your public page.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/artists/me</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;My Portfolio&quot; in the menu (owners: &quot;My profile&quot;). The Profile tab is first.</li>
+<li>Click Edit.</li>
+<li>Change your first name, last name or public profile address (the last part of your page's link), then click &quot;Save Changes&quot;.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> Changing the public profile address changes your page's link, so links you shared before stop working.</div>
+<p><strong>Related:</strong> <a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
+</section>
+
+<section id="creator-portfolio" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Add work to your portfolio</h2>
+<p class="lede">Add images to your portfolio and tag each one with a category and a style, so people can find it on Discover.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/artists/me</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;My Portfolio&quot; in the menu and choose the Portfolio tab.</li>
+<li>Click &quot;Add image&quot; and choose a JPEG, PNG or WebP file.</li>
+<li>Under each image, pick its category and style. Untagged work shows as &quot;Uncategorized&quot; and &quot;No style&quot;.</li>
+<li>To take an image down, click its remove button.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> New work appears on Discover and on your public page.</div>
+<p><strong>Related:</strong> <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#discover-browse" data-nav-link>Browse work on Discover</a></p>
+</section>
+
+<section id="creator-social-verification" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Link and verify your social accounts</h2>
+<p class="lede">Link your social accounts on the Social tab. Verifying one shows a Verified badge on your public page.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/artists/me</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;My Portfolio&quot; and choose the Social tab.</li>
+<li>Add your handle for an account.</li>
+<li>To verify it, either connect the account (a pop-up asks you to sign in to it), or request a code, copy it into the account's bio, and click &quot;I've added it — Verify&quot;. The code starts with SYNTH-.</li>
+<li>Once verified, the account shows a Verified badge on your public page. You can remove the code from your bio afterwards.</li>
+<li>To unlink an account, choose Disconnect and confirm.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> If the pop-up doesn't open, allow pop-ups for this site and try again.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> An account marked &quot;Not available on this server yet&quot; can't be connected on this installation.</div>
+</section>
+
+<section id="creator-conduct-reports" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> See conduct reports about you</h2>
+<p class="lede">&quot;Conduct Reports&quot; lists any reports filed about you and where each one stands.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/conduct-reports</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Conduct Reports&quot; in the menu (the page is titled &quot;Reports About Me&quot;). A red number next to it counts open reports.</li>
+<li>Each report shows its category, when it was filed, the reason given and its status: Open, Reviewing, Resolved or Dismissed. High-severity reports are marked.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> The SynthCrate team reviews every report. You don't need to do anything for a report to be looked at.</div>
+</section>
+
+<section id="creator-notifications" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Check your notifications</h2>
+<p class="lede">The bell at the top of the page shows new notifications; the Notification Log lists everything sent to you.</p>
+<p><strong>For:</strong> Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/notifications</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Click the bell at the top of the page. A number on it counts unread notifications.</li>
+<li>Open a notification to read it in full.</li>
+<li>For the full history, open &quot;Notifications&quot; in the menu (or &quot;View all&quot; from the bell). Filter it by channel or date.</li>
+</ol>
+</section>
+
+<section id="send-feedback" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Send feedback</h2>
+<p class="lede">Tell the SynthCrate team about a bug, an idea or anything else from the Send feedback button.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Click &quot;Send feedback&quot; at the top of the page (in the &quot;More&quot; menu on narrow screens).</li>
+<li>Choose Bug Report, Feature Request or General Feedback, give it a title and describe it. You can attach screenshots.</li>
+<li>Send. The team reads every submission and may update its status.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
+</section>
+
+<section id="admin-overview" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> The platform overview</h2>
+<p class="lede">The admin's home page lists the back-office tools.</p>
+<p><strong>Where:</strong> <code>/platform</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Sign in as an admin; you land on Platform Overview.</li>
+<li>Choose a tool: Live Traffic, Audit Log, Feedback, Conduct Reports, Help Insights or Plans. The same tools are in the menu.</li>
+</ol>
+</section>
+
+<section id="admin-live-traffic" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> See who's on the site right now</h2>
+<p class="lede">Live Traffic shows the people on the site right now, with their role, rough location and the page they're on.</p>
+<p><strong>Where:</strong> <code>/platform/traffic</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Live Traffic&quot; in the menu.</li>
+<li>The counts at the top show how many people are on the site, signed out and by role.</li>
+<li>The map marks visitors whose location could be resolved; the table lists everyone, with role, city, device and page.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Locations come from the visitor's network address and are approximate. A visitor whose location can't be resolved is in the table but not on the map.</div>
+</section>
+
+<section id="admin-audit-log" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Review the audit log</h2>
+<p class="lede">The audit log records admin and account actions: who did what, to what, and when.</p>
+<p><strong>Where:</strong> <code>/platform/audit-log</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Audit Log&quot; in the menu.</li>
+<li>Filter by action, by date (in UTC) or by target. Filters stay in the page's link, so you can share a filtered view.</li>
+<li>Open a record to see its full ids and the details it recorded. &quot;Only this actor's actions&quot; and &quot;Only this target&quot; narrow the list from there.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> After an admin action such as changing a report's status, a receipt at the top of the page links straight to its audit entry.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Times are in UTC.</div>
+</section>
+
+<section id="admin-feedback" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Read feedback and answer support requests</h2>
+<p class="lede">The Feedback inbox collects bug reports, feature requests, general feedback and support requests.</p>
+<p><strong>Where:</strong> <code>/platform/feedback</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Feedback&quot; in the menu. A red number counts open items.</li>
+<li>Choose a view: &quot;Support triage&quot; for support requests and anything that needs action, or &quot;Product feedback&quot; for bug reports, feature requests and general feedback. Filter by type or status, and open an item to read it with its attachments.</li>
+<li>Change its status as you work on it. Add an internal note for the team if needed.</li>
+<li>For a support request, reply in its conversation; the person sees your reply in Help.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> An internal note is for admins only. It is never shown to the person who sent the feedback.</div>
+</section>
+
+<section id="admin-conduct-reports" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Resolve conduct reports</h2>
+<p class="lede">Conduct Reports lists every report about a creator. High-severity reports are marked.</p>
+<p><strong>Where:</strong> <code>/platform/conduct-reports</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Conduct Reports&quot; in the menu. A red number counts open reports.</li>
+<li>Filter by status or by category.</li>
+<li>Open a report to read its reason and see who filed it and which creator it is about.</li>
+<li>Set its status: Reviewing, Resolved or Dismissed. The creator sees the status on their own Conduct Reports page, and a receipt at the top of your page links to the audit entry.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Only admins see who filed a report.</div>
+</section>
+
+<section id="admin-help-insights" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Review Help search insights</h2>
+<p class="lede">Help Insights shows what people search for in Help, including searches that found nothing.</p>
+<p><strong>Where:</strong> <code>/platform/help-insights</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Help Insights&quot; in the menu.</li>
+<li>Read the most common searches, and the searches that returned no results: those are the questions Help doesn't answer yet.</li>
+</ol>
+</section>
+
+<section id="admin-plans" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Manage plans</h2>
+<p class="lede">Plans lists the plans on offer and their limits. SynthCrate starts with one plan, Free.</p>
+<p><strong>Where:</strong> <code>/platform/plans</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Plans&quot; in the menu.</li>
+<li>To add a plan, create a new one and fill in its name, limits and price.</li>
+<li>To change a plan you created, open it and save your changes.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> Free is a core plan: it is reset to its built-in values every time the platform restarts, so edits to it don't last. To offer something different, create a new plan instead.</div>
+</section>
+  </main>
+</div>
+
+<div id="search-overlay" aria-hidden="true">
+  <div id="search-modal" role="dialog" aria-label="Search manual" aria-modal="true">
+    <input id="search-input" type="text" placeholder="Search screens, steps, topics…" autocomplete="off" />
+    <div id="search-results"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── Theme ─────────────────────────────────────────────────── */
+  var root = document.documentElement;
+  var savedTheme = null;
+  try { savedTheme = localStorage.getItem("manualTheme"); } catch (e) {}
+  if (savedTheme) root.setAttribute("data-theme", savedTheme);
+  document.getElementById("theme-toggle").addEventListener("click", function () {
+    var current = root.getAttribute("data-theme");
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var isDarkNow = current ? current === "dark" : prefersDark;
+    var next = isDarkNow ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("manualTheme", next); } catch (e) {}
+  });
+
+  /* ── Role tabs ─────────────────────────────────────────────── */
+  var roleTabs = Array.prototype.slice.call(document.querySelectorAll(".role-tab"));
+  var roleGroups = Array.prototype.slice.call(document.querySelectorAll(".role-nav-group"));
+
+  function setActiveRole(role, fromScroll) {
+    roleTabs.forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-role") === role ? "true" : "false"); });
+    roleGroups.forEach(function (g) { g.classList.toggle("active", g.getAttribute("data-role") === role); });
+  }
+  roleTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () { setActiveRole(tab.getAttribute("data-role")); });
+  });
+
+  /* ── Collapsible nav sub-groups ────────────────────────────── */
+  Array.prototype.slice.call(document.querySelectorAll(".nav-section-toggle")).forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var expanded = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", expanded ? "false" : "true");
+      var list = btn.nextElementSibling;
+      if (list) list.classList.toggle("collapsed", expanded);
+    });
+  });
+
+  /* ── Hash routing / smooth scroll ──────────────────────────── */
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll("[data-nav-link]"));
+
+  function highlightLink(id) {
+    navLinks.forEach(function (a) {
+      a.classList.toggle("current", a.getAttribute("href") === "#" + id);
+    });
+  }
+
+  function goToSection(id, push) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    highlightLink(id);
+    try { localStorage.setItem("lastSection", "#" + id); } catch (e) {}
+    if (push && history.pushState) history.pushState(null, "", "#" + id);
+    var role = el.getAttribute("data-role");
+    if (role && role !== "intro" && role !== "reference-solo") setActiveRole(role.indexOf("ref-") === 0 ? "reference" : role);
+  }
+
+  navLinks.forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      var href = a.getAttribute("href");
+      if (href && href.charAt(0) === "#") {
+        e.preventDefault();
+        goToSection(href.slice(1), true);
+      }
+    });
+  });
+
+  /* ── On load: hash or remembered section ──────────────────── */
+  window.addEventListener("load", function () {
+    var hash = window.location.hash ? window.location.hash.slice(1) : null;
+    if (!hash) {
+      try { hash = (localStorage.getItem("lastSection") || "").replace(/^#/, "") || null; } catch (e) {}
+    }
+    if (hash && document.getElementById(hash)) {
+      setTimeout(function () { goToSection(hash, false); }, 30);
+    }
+  });
+
+  /* ── IntersectionObserver: active-section tracking ─────────── */
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section[id]"));
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      var best = null;
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
+        }
+      });
+      if (best) {
+        var id = best.target.id;
+        highlightLink(id);
+        try { localStorage.setItem("lastSection", "#" + id); } catch (e) {}
+        var role = best.target.getAttribute("data-role");
+        if (role) {
+          var tabRole = role.indexOf("ref-") === 0 || role === "reference" ? "reference" : role;
+          if (tabRole !== "intro") setActiveRole(tabRole);
+        }
+      }
+    }, { rootMargin: "-15% 0px -70% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] });
+    sections.forEach(function (s) { io.observe(s); });
+  }
+
+  /* ── Print-this-section (buttons injected into each section's h2) ── */
+  sections.forEach(function (section) {
+    var heading = section.querySelector("h1, h2");
+    if (!heading) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "print-btn";
+    btn.textContent = "🖨 Print";
+    btn.setAttribute("aria-label", "Print this section");
+    btn.addEventListener("click", function () {
+      section.classList.add("print-target");
+      document.body.classList.add("printing-single");
+      window.print();
+    });
+    heading.appendChild(btn);
+  });
+  window.addEventListener("afterprint", function () {
+    document.body.classList.remove("printing-single");
+    Array.prototype.slice.call(document.querySelectorAll(".print-target")).forEach(function (s) {
+      s.classList.remove("print-target");
+    });
+  });
+
+  /* ── Search ─────────────────────────────────────────────────── */
+  var searchIndex = [];
+  function buildSearchIndex() {
+    var nodes = document.querySelectorAll("#main-content h2, #main-content h3, #main-content .step-title");
+    searchIndex = Array.prototype.map.call(nodes, function (node) {
+      var section = node.closest("section[id]");
+      return {
+        text: node.textContent.replace(/\s+/g, " ").trim(),
+        id: section ? section.id : null,
+      };
+    }).filter(function (item) { return item.id; });
+  }
+  buildSearchIndex();
+
+  var overlay = document.getElementById("search-overlay");
+  var input = document.getElementById("search-input");
+  var results = document.getElementById("search-results");
+  var selIndex = -1;
+
+  function openSearch() {
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+    input.value = "";
+    renderResults("");
+    setTimeout(function () { input.focus(); }, 10);
+  }
+  function closeSearch() {
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+  function renderResults(query) {
+    results.innerHTML = "";
+    selIndex = -1;
+    var q = query.trim().toLowerCase();
+    var matches = !q ? searchIndex.slice(0, 20) : searchIndex.filter(function (item) {
+      return item.text.toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 30);
+    if (matches.length === 0) {
+      var empty = document.createElement("div");
+      empty.id = "search-empty";
+      empty.textContent = "No matching sections.";
+      results.appendChild(empty);
+      return;
+    }
+    matches.forEach(function (item) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerHTML = item.text + '<div class="muted">#' + item.id + "</div>";
+      btn.addEventListener("click", function () {
+        closeSearch();
+        goToSection(item.id, true);
+      });
+      results.appendChild(btn);
+    });
+  }
+  input.addEventListener("input", function () { renderResults(input.value); });
+  document.getElementById("search-open-btn").addEventListener("click", openSearch);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSearch(); });
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      openSearch();
+    } else if (e.key === "Escape") {
+      closeSearch();
+    }
+  });
+
+  /* Service worker registration is intentionally NOT active here — see the
+     integration notes at the bottom of this file for an offline-caching
+     snippet you can wire up if this manual is served from within the app. */
+})();
+</script>
+
+</body>
+</html>
