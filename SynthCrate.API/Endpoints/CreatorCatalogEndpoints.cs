@@ -1,5 +1,8 @@
 using MediatR;
 using SynthCrate.Application.Catalog.Commands;
+using SynthCrate.Application.Catalog.Queries;
+using SynthCrate.Application.Tracks;
+using SynthCrate.Application.Tracks.Commands;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 
@@ -19,6 +22,11 @@ public static class CreatorCatalogEndpoints
         group.MapPut("/releases/{id:guid}", UpdateRelease).RequireAuthorization("CreatorAndAbove");
         group.MapPost("/tracks", CreateTrack).RequireAuthorization("CreatorAndAbove");
         group.MapPut("/tracks/{id:guid}", UpdateTrack).RequireAuthorization("CreatorAndAbove");
+        group.MapGet("/releases", GetMyReleases).RequireAuthorization("CreatorAndAbove");
+        group.MapGet("/tracks/{id:guid}", GetTrack).RequireAuthorization("CreatorAndAbove");
+        group.MapGet("/tracks/{id:guid}/provenance", GetProvenance).RequireAuthorization("CreatorAndAbove");
+        group.MapPut("/tracks/{id:guid}/provenance", SaveProvenance).RequireAuthorization("CreatorAndAbove");
+        group.MapPost("/tracks/{id:guid}/publish", PublishTrack).RequireAuthorization("CreatorAndAbove");
     }
 
     private static async Task<IResult> CreateRelease(CreateReleaseRequest request, ISender mediator, CancellationToken ct)
@@ -38,4 +46,19 @@ public static class CreatorCatalogEndpoints
 
     private static async Task<IResult> UpdateTrack(Guid id, UpdateTrackRequest request, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new UpdateTrackCommand(id, request), ct));
+
+    private static async Task<IResult> GetMyReleases(ISender mediator, CancellationToken ct, int page = 1, int pageSize = 20) =>
+        Results.Ok(await mediator.Send(new GetMyReleasesQuery(page, pageSize), ct));
+
+    private static async Task<IResult> GetTrack(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetCreatorTrackQuery(id), ct));
+
+    private static async Task<IResult> GetProvenance(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetTrackProvenanceQuery(id), ct));
+
+    private static async Task<IResult> SaveProvenance(Guid id, SaveTrackProvenanceRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SaveTrackProvenanceCommand(id, request), ct));
+
+    private static async Task<IResult> PublishTrack(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new PublishTrackCommand(id), ct));
 }

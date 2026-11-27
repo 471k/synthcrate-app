@@ -1,0 +1,185 @@
+using System.Net;
+using System.Net.Http.Json;
+using FluentAssertions;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
+using SynthCrate.API.Endpoints;
+using SynthCrate.Contracts.Requests;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Provenance;
+using SynthCrate.Infrastructure.Persistence;
+using SynthCrate.Infrastructure.Persistence.Configurations;
+using SynthCrate.IntegrationTests.Infrastructure;
+
+namespace SynthCrate.IntegrationTests.Endpoints;
+
+/// <summary>
+/// Risk-areas P2: provenance is owner-only (404 for another creator on read and write), an admin can correct it, the
+/// public track page shows it only through the visibility rule, and the public generator list excludes inactive
+/// entries. Runs against the seeded generator list and placeholder wording (migration AddTrackProvenance).
+/// </summary>
+[Collection("Database")]
+public class ProvenanceEndpointTests(DatabaseFixture fixture)
+{
+    private Task<IHost> StartAsync() => ApiTestHost.StartAsync(fixture, e =>
+    {
+        e.MapCreatorCatalogEndpoints();
+        e.MapCatalogEndpoints();
+    });
+
+    private static SaveTrackProvenanceRequest Request() =>
+        new(AiGeneratorSeed.Udio, "1.5", null, "Instrumental", ["Arranged"], null, 0, true);
+
+    [Fact]
+    public async Task AnotherCreator_Gets404_OnProvenanceReadAndWrite()
+    {
+        Artist owner = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, owner);
+        Guid intruder = Guid.NewGuid();
+        await CatalogSeed.ArtistAsync(fixture, intruder);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string token = ApiTestHost.Token(intruder, "creator");
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/creator/tracks/{track.Id}/provenance", token))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}/provenance", token, Request()))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{track.Id}/publish", token))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/creator/tracks/{track.Id}", token))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        (await db.TrackProvenances.SingleAsync(p => p.TrackId == track.Id)).GeneratorId.Should().Be(AiGeneratorSeed.Suno);
+    }
+
+    [Fact]
+    public async Task Owner_SavesProvenance_ThenPublishes_AndThePublicPageShowsIt()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, userId);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist, publishRelease: false, publishTrack: false);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string token = ApiTestHost.Token(userId, "creator");
+
+        HttpResponseMessage saved = await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}/provenance", token, Request());
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        CreatorTrackProvenanceResponse body = (await saved.Content.ReadFromJsonAsync<CreatorTrackProvenanceResponse>())!;
+        body.CurrentAttestation.IsPlaceholder.Should().BeTrue();
+        body.AttestationIsCurrent.Should().BeTrue();
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/tracks/{track.Slug}", null))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound, "an unpublished track is not public");
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{track.Id}/publish", token))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        PublicTrackResponse page = (await client.GetFromJsonAsync<PublicTrackResponse>($"/api/v1/tracks/{track.Slug}"))!;
+        page.Provenance!.GeneratorName.Should().Be("Udio");
+        page.Provenance.Summary.Should().Contain("Instrumental").And.Contain("Arranged by a person");
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        (await db.TrackProvenanceHistory.CountAsync(h => h.TrackId == track.Id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task HiddenTrack_ProvenanceIsNotPublic()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            Track row = await db.Tracks.SingleAsync(t => t.Id == track.Id);
+            row.Hide("review", DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await client.GetAsync($"/api/v1/tracks/{track.Slug}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Admin_CanEditAnotherCreatorsProvenance()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}/provenance",
+            ApiTestHost.Token(Guid.NewGuid(), "admin"), Request())).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        TrackProvenance p = await db.TrackProvenances.SingleAsync(x => x.TrackId == track.Id);
+        p.GeneratorId.Should().Be(AiGeneratorSeed.Udio);
+        p.AttestedByUserId.Should().Be(artist.UserId!.Value, "the admin corrected details but the creator's attestation stands");
+    }
+
+    [Fact]
+    public async Task GeneratorList_IsPublic_AndExcludesInactive()
+    {
+        string slug = CatalogSeed.Unique("retired-gen");
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            db.AiGenerators.Add(new AiGenerator("Retired", slug, 1, isActive: false));
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        List<AiGeneratorResponse> list = (await client.GetFromJsonAsync<List<AiGeneratorResponse>>("/api/v1/ai-generators"))!;
+        list.Should().Contain(g => g.Slug == "suno").And.Contain(g => g.IsOther);
+        list.Should().NotContain(g => g.Slug == slug);
+    }
+
+    [Fact]
+    public async Task AdminProvenanceLists_AreAdminOnly()
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, "/api/v1/platform/ai-generators", null))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, "/api/v1/platform/ai-generators", ApiTestHost.Token(Guid.NewGuid(), "creator")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/platform/attestation-wordings", ApiTestHost.Token(Guid.NewGuid(), "listener"),
+            new CreateAttestationWordingRequest("x"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, "/api/v1/platform/attestation-wordings", ApiTestHost.Token(Guid.NewGuid(), "admin")))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Publish_WithoutProvenance_IsRefusedWithAPlainMessage()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, userId);
+        Guid trackId;
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            Release release = new(artist.Id, "R", CatalogSeed.Unique("rel"));
+            Track t = new(release.Id, artist.Id, "T", CatalogSeed.Unique("trk"), null);
+            t.BeginProcessing(DateTime.UtcNow);
+            t.MarkProcessed(DateTime.UtcNow);
+            db.Releases.Add(release);
+            db.Tracks.Add(t);
+            await db.SaveChangesAsync();
+            trackId = t.Id;
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{trackId}/publish",
+            ApiTestHost.Token(userId, "creator"));
+        ((int)response.StatusCode).Should().Be(422);
+        (await ApiTestHost.ReadMessageAsync(response)).Should().Contain("declare how this track was made");
+
+        await using AppDbContext check = fixture.CreateDbContext();
+        (await check.Tracks.SingleAsync(t => t.Id == trackId)).Status.Should().Be(TrackStatus.Processed);
+    }
+}

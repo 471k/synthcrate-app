@@ -267,6 +267,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#discover-save" data-nav-link>Save work you like</a></li>
           <li><a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></li>
           <li><a href="#contact-support" data-nav-link>Contact support</a></li>
+          <li><a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></li>
         </ul>
       </div>
     </div>
@@ -291,6 +292,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#creator-conduct-reports" data-nav-link>See conduct reports about you</a></li>
           <li><a href="#creator-notifications" data-nav-link>Check your notifications</a></li>
           <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
+          <li><a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></li>
         </ul>
       </div>
     </div>
@@ -306,6 +308,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-conduct-reports" data-nav-link>Resolve conduct reports</a></li>
           <li><a href="#admin-help-insights" data-nav-link>Review Help search insights</a></li>
           <li><a href="#admin-plans" data-nav-link>Manage plans</a></li>
+          <li><a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a></li>
         </ul>
       </div>
     </div>
@@ -496,6 +499,21 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#send-feedback" data-nav-link>Send feedback</a></p>
 </section>
 
+<section id="listener-ai-labels" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> What the AI label on a track means</h2>
+<p class="lede">Every track on SynthCrate is made with AI. The &quot;Made with AI&quot; label says which tool the creator used, how the vocals were made and what a person did to the audio.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a track page. The &quot;Made with AI&quot; label under the title names the AI generator the creator used.</li>
+<li>Read &quot;How this track was made&quot; below it: the generator and its version, the vocals (instrumental, AI-generated, human, or a mix) and whether a person edited or arranged the audio.</li>
+<li>Any extra note from the creator appears under the details.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. SynthCrate does not run AI detection.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Think a track is labelled wrongly, or impersonates someone? Contact support with the track&#x27;s link.</div>
+<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
+</section>
+
 <section id="sign-up-listener" data-role="listener">
 <h2><span class="role-badge role-listener">Listener</span> Create a listener account</h2>
 <p class="lede">A listener account lets you save work you like and leave reviews. Creating one takes your name, email and a password.</p>
@@ -615,6 +633,26 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
 </section>
 
+<section id="creator-ai-provenance" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Declaring how your track was made</h2>
+<p class="lede">Before a track can be published you declare the AI generator you used, how the vocals were made and what you did to the audio, and you accept the no-impersonation attestation. Listeners see this on the track page.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/creator/tracks</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;My Tracks&quot; in the menu. Create a release (a single is a release with one track), then add a track to it.</li>
+<li>Open the track. Under &quot;How this track was made&quot;, choose the AI generator. If yours isn&#x27;t listed, choose &quot;Other&quot; and type its name.</li>
+<li>Enter the generator&#x27;s version (or &quot;unknown&quot;), choose how the vocals were made, and tick Edited or Arranged if you did either.</li>
+<li>Read the attestation, tick it, and choose &quot;Save provenance&quot;.</li>
+<li>When the track&#x27;s audio is ready, choose &quot;Publish track&quot;. Publishing a track also publishes its release if that is still a draft.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Publishing is blocked until the provenance is saved and the attestation accepted. The message says what is missing.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If the attestation wording changes, you are asked to accept the new wording the next time you save. Tracks you already published keep the version you accepted.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> You can correct the details of a published track later; every change is recorded.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The attestation text shown now is a placeholder until Legal provides the final wording.</div>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></p>
+</section>
+
 <section id="admin-overview" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> The platform overview</h2>
 <p class="lede">The admin's home page lists the back-office tools.</p>
@@ -704,6 +742,23 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-warn"><strong>Note:</strong> Free is a core plan: it is reset to its built-in values every time the platform restarts, so edits to it don't last. To offer something different, create a new plan instead.</div>
 </section>
+<section id="admin-ai-provenance" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Manage the AI generator list and attestation wording</h2>
+<p class="lede">AI Provenance holds the list of generators creators choose from and the versions of the no-impersonation attestation they accept.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/ai-provenance</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;AI Provenance&quot; in the menu.</li>
+<li>To add a generator, type its name under Generators and choose &quot;Add&quot;.</li>
+<li>To take one off the list, choose &quot;Remove from list&quot; and confirm. Tracks that already name it keep it; &quot;Put back&quot; restores it. &quot;Other&quot; always stays.</li>
+<li>To change the attestation, type the new wording, choose &quot;Publish new version&quot; and confirm. It becomes current at once.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Wording versions can&#x27;t be edited; a change is always a new version, so every track keeps a record of exactly what its creator accepted.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every change here is recorded in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+</section>
+
   </main>
 </div>
 

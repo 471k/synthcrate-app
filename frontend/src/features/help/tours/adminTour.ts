@@ -37,6 +37,11 @@ export const adminTourSteps: TourStep[] = [
     body: "Every report filed about a creator — you can resolve any of them, whatever its severity.",
   },
   {
+    targetSelector: '[data-tour="admin-ai-provenance-nav"]',
+    title: "AI provenance",
+    body: "The AI generator list creators choose from, and the attestation wording they accept before publishing.",
+  },
+  {
     targetSelector: '[data-tour="admin-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",

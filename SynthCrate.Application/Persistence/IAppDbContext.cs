@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Application.Persistence;
 
@@ -17,6 +18,10 @@ public interface IAppDbContext
     // Catalog reference data and moderation signals — no filter
     DbSet<Genre> Genres { get; }
     DbSet<ModerationFlag> ModerationFlags { get; }
+    DbSet<AiGenerator> AiGenerators { get; }
+    DbSet<AttestationWording> AttestationWordings { get; }
+    DbSet<TrackProvenance> TrackProvenances { get; }
+    DbSet<TrackProvenanceHistory> TrackProvenanceHistory { get; }
     DbSet<PortfolioImage> PortfolioImages { get; }
     DbSet<NotificationLog> NotificationLogs { get; }
 

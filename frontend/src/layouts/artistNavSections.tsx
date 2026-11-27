@@ -1,4 +1,4 @@
-import { Bell, ImagePlus, ShieldAlert } from "lucide-react";
+import { Bell, Disc3, ImagePlus, ShieldAlert } from "lucide-react";
 import type { NavItem, NavSection } from "@/shared/types/navItem";
 
 interface ArtistNavOptions {
@@ -20,6 +20,7 @@ export function buildArtistSections(opts: ArtistNavOptions): NavSection[] {
   const icon = "h-4 w-4";
 
   const me: NavItem[] = [
+    { label: "My Tracks", href: "/creator/tracks", icon: <Disc3 className={icon} />, tourId: tour("creator-tracks-nav") },
     ...(opts.portfolioHref
       ? [{ label: "My Portfolio", href: opts.portfolioHref, icon: <ImagePlus className={icon} />, tourId: tour("creator-portfolio-nav") }]
       : []),

@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScrollText, Share2, ShieldAlert } from "lucide-react";
+import { Activity, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScrollText, Share2, ShieldAlert, Sparkles } from "lucide-react";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
 import { HEADER_FOLD_BELOW_REM, useHeaderFold } from "@/shared/hooks/useHeaderFold";
@@ -55,6 +55,7 @@ const NAV_SECTIONS: NavSection[] = [
     entries: [
       { label: "Feedback",        href: "/platform/feedback",        icon: <MessageSquare className={ICON} /> },
       { label: "Conduct Reports", href: "/platform/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "admin-conduct-reports-nav" },
+      { label: "AI Provenance",   href: "/platform/ai-provenance",   icon: <Sparkles className={ICON} />,   tourId: "admin-ai-provenance-nav" },
       { label: "Help Insights",   href: "/platform/help-insights",   icon: <HelpCircle className={ICON} /> },
     ],
   },

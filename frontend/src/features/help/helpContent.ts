@@ -425,6 +425,64 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Free is a core plan: it is reset to its built-in values every time the platform restarts, so edits to it don't last. To offer something different, create a new plan instead.",
     ],
   },
+  {
+    id: "listener-ai-labels",
+    roles: EVERYONE,
+    title: "What the AI label on a track means",
+    keywords: ["ai", "ai label", "made with ai", "provenance", "generator", "suno", "udio", "vocals", "human", "badge", "how was this made", "ai generated"],
+    summary: "Every track on SynthCrate is made with AI. The \"Made with AI\" label says which tool the creator used, how the vocals were made and what a person did to the audio.",
+    steps: [
+      "Open a track page. The \"Made with AI\" label under the title names the AI generator the creator used.",
+      "Read \"How this track was made\" below it: the generator and its version, the vocals (instrumental, AI-generated, human, or a mix) and whether a person edited or arranged the audio.",
+      "Any extra note from the creator appears under the details.",
+    ],
+    tips: [
+      "The creator declares this information and confirms the track doesn't impersonate a real artist. SynthCrate does not run AI detection.",
+      "Think a track is labelled wrongly, or impersonates someone? Contact support with the track's link.",
+    ],
+    relatedArticleIds: ["contact-support"],
+  },
+  {
+    id: "creator-ai-provenance",
+    roles: CREATORS,
+    title: "Declaring how your track was made",
+    route: "/creator/tracks",
+    keywords: ["ai provenance", "provenance", "publish", "publishing", "generator", "attestation", "impersonation", "vocals", "declare", "my tracks", "release", "single", "new track"],
+    summary: "Before a track can be published you declare the AI generator you used, how the vocals were made and what you did to the audio, and you accept the no-impersonation attestation. Listeners see this on the track page.",
+    steps: [
+      "Open \"My Tracks\" in the menu. Create a release (a single is a release with one track), then add a track to it.",
+      "Open the track. Under \"How this track was made\", choose the AI generator. If yours isn't listed, choose \"Other\" and type its name.",
+      "Enter the generator's version (or \"unknown\"), choose how the vocals were made, and tick Edited or Arranged if you did either.",
+      "Read the attestation, tick it, and choose \"Save provenance\".",
+      "When the track's audio is ready, choose \"Publish track\". Publishing a track also publishes its release if that is still a draft.",
+    ],
+    tips: [
+      "Publishing is blocked until the provenance is saved and the attestation accepted. The message says what is missing.",
+      "If the attestation wording changes, you are asked to accept the new wording the next time you save. Tracks you already published keep the version you accepted.",
+      "You can correct the details of a published track later; every change is recorded.",
+      "The attestation text shown now is a placeholder until Legal provides the final wording.",
+    ],
+    relatedArticleIds: ["listener-ai-labels"],
+  },
+  {
+    id: "admin-ai-provenance",
+    roles: [Admin],
+    title: "Manage the AI generator list and attestation wording",
+    route: "/platform/ai-provenance",
+    keywords: ["ai generators", "generator list", "attestation", "wording", "provenance", "legal text", "add generator", "remove generator"],
+    summary: "AI Provenance holds the list of generators creators choose from and the versions of the no-impersonation attestation they accept.",
+    steps: [
+      "Open \"AI Provenance\" in the menu.",
+      "To add a generator, type its name under Generators and choose \"Add\".",
+      "To take one off the list, choose \"Remove from list\" and confirm. Tracks that already name it keep it; \"Put back\" restores it. \"Other\" always stays.",
+      "To change the attestation, type the new wording, choose \"Publish new version\" and confirm. It becomes current at once.",
+    ],
+    tips: [
+      "Wording versions can't be edited; a change is always a new version, so every track keeps a record of exactly what its creator accepted.",
+      "Every change here is recorded in the audit log.",
+    ],
+    relatedArticleIds: ["admin-audit-log"],
+  },
 ];
 
 export const FAQ_ITEMS: FaqItem[] = [

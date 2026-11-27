@@ -1,0 +1,132 @@
+// Mirrors SynthCrate.Contracts (CreatorCatalogRequests/Responses, ProvenanceRequests/Responses). Enum values
+// travel as their names.
+
+export type TrackStatus = "Uploaded" | "Processing" | "Processed" | "Published" | "Failed" | "Hidden" | "TakenDown";
+export type ReleaseStatus = "Draft" | "Published" | "Hidden" | "TakenDown";
+export type VocalsMode = "Instrumental" | "SyntheticVocals" | "HumanVocals" | "MixedVocals";
+export type HumanEditingFlag = "Edited" | "Arranged";
+
+export interface CreatorRelease {
+  id: string;
+  title: string;
+  slug: string;
+  status: ReleaseStatus;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatorTrack {
+  id: string;
+  releaseId: string;
+  title: string;
+  slug: string;
+  status: TrackStatus;
+  genreId: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatorReleaseWithTracks {
+  release: CreatorRelease;
+  tracks: CreatorTrack[];
+}
+
+export interface CreatorReleasePage {
+  items: CreatorReleaseWithTracks[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AiGenerator {
+  id: string;
+  name: string;
+  slug: string;
+  isOther: boolean;
+}
+
+export interface AdminAiGenerator extends AiGenerator {
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface AttestationWording {
+  version: number;
+  text: string;
+  isPlaceholder: boolean;
+  effectiveFrom: string;
+}
+
+export interface TrackProvenance {
+  generatorId: string;
+  generatorName: string;
+  generatorVersion: string;
+  otherGeneratorName: string | null;
+  vocalsMode: VocalsMode;
+  humanEditing: HumanEditingFlag[];
+  disclosureText: string | null;
+  attestationVersion: number;
+  attestedAt: string | null;
+  isComplete: boolean;
+}
+
+export interface CreatorTrackProvenance {
+  trackId: string;
+  provenance: TrackProvenance | null;
+  currentAttestation: AttestationWording;
+  attestationIsCurrent: boolean;
+}
+
+export interface SaveTrackProvenanceRequest {
+  generatorId: string;
+  generatorVersion: string;
+  otherGeneratorName: string | null;
+  vocalsMode: VocalsMode;
+  humanEditing: HumanEditingFlag[];
+  disclosureText: string | null;
+  attestationVersion: number;
+  attested: boolean;
+}
+
+export interface PublicProvenance {
+  generatorName: string;
+  generatorVersion: string;
+  vocalsMode: VocalsMode;
+  humanEditing: HumanEditingFlag[];
+  disclosureText: string | null;
+  summary: string;
+}
+
+export interface PublicTrack {
+  id: string;
+  title: string;
+  slug: string;
+  creatorName: string;
+  creatorSlug: string | null;
+  releaseTitle: string;
+  releaseSlug: string;
+  genreName: string | null;
+  durationMs: number | null;
+  publishedAt: string | null;
+  provenance: PublicProvenance | null;
+}
+
+export const VOCALS_LABELS: Record<VocalsMode, string> = {
+  Instrumental: "Instrumental (no vocals)",
+  SyntheticVocals: "AI-generated vocals",
+  HumanVocals: "Human vocals",
+  MixedVocals: "A mix of human and AI vocals",
+};
+
+export const STATUS_LABELS: Record<TrackStatus | ReleaseStatus, string> = {
+  Uploaded: "Waiting for audio",
+  Processing: "Processing",
+  Processed: "Ready to publish",
+  Published: "Published",
+  Failed: "Failed",
+  Hidden: "Hidden",
+  TakenDown: "Taken down",
+  Draft: "Draft",
+};

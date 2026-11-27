@@ -5,10 +5,12 @@ import { buildArtistSections } from "@/layouts/artistNavSections";
 const BASE = { reportsHref: "/conduct-reports", portfolioHref: "/artists/a1" } as const;
 
 describe("buildArtistSections", () => {
-  it("lists the creator's profile, then conduct reports", () => {
+  // Risk-areas P2 added My Tracks (the creator's releases and tracks) at the top of the menu.
+  it("lists the creator's tracks, profile, then conduct reports", () => {
     const items = flattenNavItems(buildArtistSections({ ...BASE }));
-    expect(items.map((i) => i.label)).toEqual(["My Portfolio", "Conduct Reports"]);
-    expect(items[0]?.href).toBe("/artists/a1");
+    expect(items.map((i) => i.label)).toEqual(["My Tracks", "My Portfolio", "Conduct Reports"]);
+    expect(items[0]?.href).toBe("/creator/tracks");
+    expect(items[1]?.href).toBe("/artists/a1");
   });
 
   it("leaves out My Portfolio until the creator has a profile", () => {

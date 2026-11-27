@@ -9,7 +9,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 
 - [x] P0 Gates (no code)
 - [x] P1 Foundations
-- [ ] P2 AI provenance
+- [x] P2 AI provenance
 - [ ] P3 Upload abuse
 - [ ] P4 Play-count and chart fraud
 - [ ] P5 Impersonation, rights claims, takedowns
@@ -202,3 +202,85 @@ SynthCrate.Application` finds only `CatalogVisibility`).
 **Benchmark note.** Bandcamp, SoundCloud and Spotify each let people delete their own account from settings behind a
 confirmation; keeping the published work of a deleted creator account is the instructions' decision (§7.4), not a
 peer convention, and is stated plainly in Help. Not re-searched in this session (time); flagged.
+
+## P2. AI provenance: done
+
+**Built (backend).**
+- **2.1 Entities** (migration `20261127200353_AddTrackProvenance`, additive: four new tables, two seeded):
+  - `Domain/Provenance/AiGenerator` (`ai_generators`): `Name`, unique `Slug`, `IsActive`, `SortOrder`. Seeded: Suno,
+    Udio, Eleven Music (ElevenLabs), Mureka, AIVA, Soundraw, Other. Names verified by a web search on 2026-11-27
+    ("best AI music generators 2026"): [SuperPrompt](https://superprompt.com/blog/best-ai-music-generators),
+    [SoundGuys](https://soundguys.com/best-ai-music-generators-134781),
+    [Curious Refuge](https://curiousrefuge.com/blog/best-ai-music-generator-2026),
+    [Magnific](https://www.magnific.com/blog/ai-song-generator/). Several of the ranking pages are vendor-run;
+    they were used for names only, not rankings.
+  - `TrackProvenance` (`track_provenances`, PK = `TrackId`, cascade with the track): the prompt's fields exactly;
+    `HumanEditing` is a flags int; `AiClassification` nullable and never computed (F15, D11d).
+  - `AttestationWording` (`attestation_wordings`, PK = `Version`): version 0 seeded as the placeholder text of
+    P2.1 with `IsPlaceholder = true` (F3).
+  - History: **`TrackProvenanceHistory`** (`track_provenance_history`), an append-only snapshot on every save, plus
+    an audit entry (`IAuditableCommand`). Both, because the audit row records that a save happened and the
+    history row records what was declared and which wording was accepted.
+  - No style-of-artist field, filter or scan (F4).
+- **2.2 Rules.**
+  - `Track.Publish(now, knownAttestationVersions)` refuses with a plain message when provenance is missing,
+    incomplete or unattested, or attested at a version not on record.
+  - `TrackProvenance.Declare` refuses "Other" without the tool's name.
+  - `TrackProvenance.Attest(version, userId, now)` records the accepted version.
+  - Saving checks the attestation version equals the current wording (else 422 "wording has changed").
+  - **Deviation:** an admin who isn't the owner can correct the details but never attests for the creator: the
+    existing attestation is kept, and a never-attested track stays unpublishable until its creator attests.
+- **Publishing.** The prompt names the publish gate but no publish command, so `PublishTrackCommand` was added
+  (audited, `track.published`). **Deviation:** publishing a track also publishes its release while that is a
+  draft (a single goes live in one step); there is no separate release-publish endpoint.
+- **2.3 Endpoints** (routes mapped onto `/api/v1`):
+  - `GET /api/v1/ai-generators` and `GET /api/v1/tracks/{slug}`: anonymous, `public-read`. The track read composes
+    `WherePubliclyVisible()`. Rows added to the AllowAnonymous table.
+  - `GET/PUT /api/v1/creator/tracks/{id}/provenance`, `POST /api/v1/creator/tracks/{id}/publish`,
+    `GET /api/v1/creator/tracks/{id}`, `GET /api/v1/creator/releases` (paginated): `CreatorAndAbove` +
+    `CatalogOwnershipGuard` (404 to others; suspended owner 403).
+  - Admin (`AdminOnly`, audited): `GET/POST /api/v1/platform/ai-generators`, `PUT .../{id}` ("Other" can't be
+    deactivated), `GET/POST /api/v1/platform/attestation-wordings` (a new version is never a placeholder; versions
+    are never edited).
+- **2.5 Structured data.** `ProvenanceText.Summary` writes the plain-language sentence used on the page and, in P6,
+  as the JSON-LD `description`.
+
+**Built (frontend).** `features/tracks`:
+- `CreatorCatalogPage` (`/creator/tracks`): create releases, add tracks; loading, error, empty states.
+- `CreatorTrackPage` (`/creator/tracks/:id`): status, `ProvenanceForm`, publish.
+- `ProvenanceForm`: RHF + zod mirroring the validator; `FormErrorSummary`; native, labelled `<select>`s and
+  checkboxes (keyboard-operable); the placeholder marker; `LiveAnnouncement` on save; empty-generator state.
+- `ProvenanceBadge` + `ProvenancePanel` on the public `PublicTrackPage` (`/track/:slug`), which also shows "removed"
+  for a 410.
+- `AiGeneratorsAdminPage` (`/platform/ai-provenance`): generator list (remove from list behind a confirmation) and
+  the wording editor (publish behind a confirmation).
+- Menu entries: creator "My Tracks", admin "AI Provenance".
+- `/creator/*` added to the nginx noindex map; `track` added to the route-coverage test's public list.
+
+**Tests.**
+- Unit (+22 → 1,664): publish blocked without provenance, without attestation, with an unknown version; "Other"
+  needs a name; history appended on re-attest; stale wording refused; inactive generator refused; another creator
+  404; suspended 403; admin corrects but doesn't attest; validators; publish also publishes the draft release;
+  generator admin rules; wording versioning. The P1 state-machine tests now attach provenance before publishing.
+- Integration (+7 → 261): another creator 404 on provenance read/write/publish and on the track read; owner saves
+  then publishes and the public page shows the provenance; a hidden track's page is 404; admin edits another
+  creator's provenance (attestation kept); the generator list is public and excludes inactive; admin lists are
+  admin-only; publishing without provenance answers 422 with the plain message.
+- Frontend (+14 tests, +2 files → 1,411 in 131): form loading, error, empty list, validation, "Other" name, keyboard
+  attestation and save, server error; public page found, 404, 410; catalog empty and error; admin confirmation
+  (cancel and confirm) and placeholder marker.
+- **Changed existing test:** `artistNavSections.test.tsx` pinned the old two-item creator menu; it now expects
+  "My Tracks" first (an intended change, not a weakened assertion).
+
+**Help.**
+- `helpContent.ts`: new `creator-ai-provenance` (the publishing article, per P0's mapping), `listener-ai-labels`
+  (everyone), `admin-ai-provenance`.
+- `user-manual/index.html`: matching sections and index entries.
+- Tours: `creatorTour.ts` gains "Your tracks" on the new My Tracks menu entry (creation, provenance and publishing).
+  `adminTour.ts` gains "AI provenance". **Deviation:** no listener tour step on the badge. Tours point at menu
+  entries, and listeners have no menu route to a track page yet, so the step would always be skipped. The badge
+  is described in `listener-ai-labels`.
+
+**Benchmark note.** Spotify's DDEX-style per-role AI credits are the model for the vocals/editing fields (prompt
+P2 benchmark, not re-searched this session). SynthCrate diverges by having the creator declare, mandatory and
+public, with no detector (F10).

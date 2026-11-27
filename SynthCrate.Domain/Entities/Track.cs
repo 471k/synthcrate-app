@@ -1,5 +1,6 @@
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Domain.Entities;
 
@@ -42,6 +43,16 @@ public class Track : AuditedEntity
     public string? HiddenReason { get; private set; }
     public Guid? TakenDownByDecisionId { get; private set; }
 
+    /// <summary>How the track was made (risk-areas P2). Required, complete and attested before publishing.</summary>
+    public TrackProvenance? Provenance { get; private set; }
+
+    /// <summary>Attaches the track's provenance row (once; later saves edit the same row).</summary>
+    public TrackProvenance EnsureProvenance(DateTime now)
+    {
+        Provenance ??= new TrackProvenance(Id, now);
+        return Provenance;
+    }
+
     public void Edit(string title, Guid? genreId, DateTime now)
     {
         Title = title;
@@ -73,9 +84,19 @@ public class Track : AuditedEntity
         UpdatedAt = now;
     }
 
-    public void Publish(DateTime now)
+    /// <summary>
+    /// Publishes a processed track. Requires complete provenance attested at a wording version that exists
+    /// (risk-areas P2.2); <paramref name="knownAttestationVersions"/> are the versions on record.
+    /// </summary>
+    public void Publish(DateTime now, IReadOnlySet<int> knownAttestationVersions)
     {
         RequireStatus(TrackStatus.Processed, "be published");
+        if (Provenance is null)
+            throw new BusinessRuleViolationException("Before publishing, declare how this track was made (AI provenance).");
+        if (!Provenance.IsComplete)
+            throw new BusinessRuleViolationException("Before publishing, finish the AI provenance and accept the attestation.");
+        if (!knownAttestationVersions.Contains(Provenance.AttestationVersion))
+            throw new BusinessRuleViolationException("The attestation you accepted is not on record. Accept the current attestation again.");
         Status = TrackStatus.Published;
         PublishedAt ??= now;
         UpdatedAt = now;

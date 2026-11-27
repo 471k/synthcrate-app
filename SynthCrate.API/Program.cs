@@ -233,6 +233,7 @@ try
     app.MapHelpEndpoints();
     app.MapConductReportEndpoints();
     app.MapCreatorCatalogEndpoints();
+    app.MapCatalogEndpoints();
     app.MapAccountEndpoints();
 
     app.Run();

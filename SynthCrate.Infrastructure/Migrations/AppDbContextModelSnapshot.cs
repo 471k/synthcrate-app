@@ -1953,6 +1953,240 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("user_onboarding_states");
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Provenance.AiGenerator", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ai_generators_slug");
+
+                    b.HasIndex("IsActive", "SortOrder")
+                        .HasDatabaseName("ix_ai_generators_is_active_sort_order");
+
+                    b.ToTable("ai_generators", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8a01"),
+                            IsActive = true,
+                            Name = "Suno",
+                            Slug = "suno",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8a02"),
+                            IsActive = true,
+                            Name = "Udio",
+                            Slug = "udio",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8a03"),
+                            IsActive = true,
+                            Name = "Eleven Music (ElevenLabs)",
+                            Slug = "eleven-music",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8a04"),
+                            IsActive = true,
+                            Name = "Mureka",
+                            Slug = "mureka",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8a05"),
+                            IsActive = true,
+                            Name = "AIVA",
+                            Slug = "aiva",
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8a06"),
+                            IsActive = true,
+                            Name = "Soundraw",
+                            Slug = "soundraw",
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Id = new Guid("7d0f3c4e-2a61-4c55-9a0e-5b1d6c2e8aff"),
+                            IsActive = true,
+                            Name = "Other",
+                            Slug = "other",
+                            SortOrder = 1000
+                        });
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Provenance.AttestationWording", b =>
+                {
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsPlaceholder")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.HasKey("Version");
+
+                    b.ToTable("attestation_wordings", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Version = 0,
+                            EffectiveFrom = new DateTime(2026, 11, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsPlaceholder = true,
+                            Text = "[PLACEHOLDER: Legal wording pending] I confirm this track does not impersonate a real artist."
+                        });
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Provenance.TrackProvenance", b =>
+                {
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AiClassification")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("AttestationVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AttestedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("AttestedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("DisclosureText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<Guid>("GeneratorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("GeneratorVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("HumanEditing")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OtherGeneratorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("VocalsMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("TrackId");
+
+                    b.HasIndex("AttestationVersion")
+                        .HasDatabaseName("ix_track_provenances_attestation_version");
+
+                    b.HasIndex("GeneratorId")
+                        .HasDatabaseName("ix_track_provenances_generator_id");
+
+                    b.ToTable("track_provenances", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Provenance.TrackProvenanceHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("AttestationVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AttestedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("AttestedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DisclosureText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<Guid>("GeneratorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("GeneratorVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("HumanEditing")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OtherGeneratorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("VocalsMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId", "RecordedAt")
+                        .HasDatabaseName("ix_track_provenance_history_track_id_recorded_at");
+
+                    b.ToTable("track_provenance_history", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -2178,6 +2412,38 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Navigation("Release");
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Provenance.TrackProvenance", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Provenance.AttestationWording", null)
+                        .WithMany()
+                        .HasForeignKey("AttestationVersion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SynthCrate.Domain.Provenance.AiGenerator", "Generator")
+                        .WithMany()
+                        .HasForeignKey("GeneratorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithOne("Provenance")
+                        .HasForeignKey("SynthCrate.Domain.Provenance.TrackProvenance", "TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Generator");
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Provenance.TrackProvenanceHistory", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.Artist", b =>
                 {
                     b.Navigation("Portfolio");
@@ -2208,6 +2474,11 @@ namespace SynthCrate.Infrastructure.Migrations
             modelBuilder.Entity("SynthCrate.Domain.Entities.Studio", b =>
                 {
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Track", b =>
+                {
+                    b.Navigation("Provenance");
                 });
 #pragma warning restore 612, 618
         }

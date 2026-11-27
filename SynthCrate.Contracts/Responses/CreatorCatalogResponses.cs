@@ -21,3 +21,8 @@ public record CreatorTrackResponse(
     DateTime? PublishedAt,
     DateTime CreatedAt,
     DateTime UpdatedAt);
+
+/// <summary>A release with its tracks, for the creator's catalog editor.</summary>
+public record CreatorReleaseWithTracksResponse(CreatorReleaseResponse Release, List<CreatorTrackResponse> Tracks);
+
+public record CreatorReleasePageResponse(List<CreatorReleaseWithTracksResponse> Items, int TotalCount, int Page, int PageSize);

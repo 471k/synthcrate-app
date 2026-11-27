@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Infrastructure.Persistence;
 
@@ -25,6 +26,10 @@ public class AppDbContext(
     // --- Catalog reference data and moderation signals (no filter) ---
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<AiGenerator> AiGenerators => Set<AiGenerator>();
+    public DbSet<AttestationWording> AttestationWordings => Set<AttestationWording>();
+    public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();
+    public DbSet<TrackProvenanceHistory> TrackProvenanceHistory => Set<TrackProvenanceHistory>();
     public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
 

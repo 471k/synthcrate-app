@@ -1,5 +1,7 @@
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Provenance;
 using SynthCrate.Infrastructure.Persistence;
+using SynthCrate.Infrastructure.Persistence.Configurations;
 
 namespace SynthCrate.IntegrationTests.Infrastructure;
 
@@ -7,6 +9,16 @@ namespace SynthCrate.IntegrationTests.Infrastructure;
 public static class CatalogSeed
 {
     private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
+
+    public static readonly IReadOnlySet<int> KnownVersions = new HashSet<int> { 0 };
+
+    /// <summary>Complete provenance on a seeded generator, attested at the seeded placeholder wording (version 0).</summary>
+    public static void AttachProvenance(Track track, Guid attestedBy)
+    {
+        TrackProvenance p = track.EnsureProvenance(Now);
+        p.Declare(new ProvenanceDetails(AiGeneratorSeed.Suno, false, "v5", null, VocalsMode.SyntheticVocals, HumanEditing.Edited, null), Now);
+        p.Attest(0, attestedBy, Now);
+    }
 
     public static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..30];
 
@@ -31,7 +43,8 @@ public static class CatalogSeed
         Track track = new(release.Id, artist.Id, "Seed Track", Unique("track"), null);
         track.BeginProcessing(Now);
         track.MarkProcessed(Now);
-        if (publishTrack) track.Publish(Now);
+        AttachProvenance(track, artist.UserId ?? Guid.NewGuid());
+        if (publishTrack) track.Publish(Now, KnownVersions);
         db.Releases.Add(release);
         db.Tracks.Add(track);
         await db.SaveChangesAsync();

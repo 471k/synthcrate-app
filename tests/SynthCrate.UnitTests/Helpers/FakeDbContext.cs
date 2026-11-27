@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.UnitTests.Helpers;
 
@@ -13,6 +14,10 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<AiGenerator> AiGenerators => Set<AiGenerator>();
+    public DbSet<AttestationWording> AttestationWordings => Set<AttestationWording>();
+    public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();
+    public DbSet<TrackProvenanceHistory> TrackProvenanceHistory => Set<TrackProvenanceHistory>();
     public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Studio> Studios => Set<Studio>();
@@ -40,6 +45,14 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<AttestationWording>().HasKey(w => w.Version);
+        modelBuilder.Entity<AttestationWording>().Property(w => w.Version).ValueGeneratedNever();
+        modelBuilder.Entity<AiGenerator>().Ignore(g => g.IsOther);
+        modelBuilder.Entity<TrackProvenance>().HasKey(p => p.TrackId);
+        modelBuilder.Entity<Track>()
+            .HasOne(t => t.Provenance)
+            .WithOne()
+            .HasForeignKey<TrackProvenance>(p => p.TrackId);
 
         modelBuilder.Entity<Studio>()
             .HasOne(s => s.Subscription)

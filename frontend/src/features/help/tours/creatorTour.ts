@@ -10,6 +10,11 @@ export const creatorTourSteps: TourStep[] = [
     body: "Your public profile, your portfolio and your linked social accounts live here.",
   },
   {
+    targetSelector: '[data-tour="creator-tracks-nav"]',
+    title: "Your tracks",
+    body: "Create releases and tracks here. Before a track can be published, open it and declare how it was made (the AI generator, the vocals, your editing) and accept the attestation.",
+  },
+  {
     targetSelector: '[data-tour="creator-conduct-reports-nav"]',
     title: "Reports about you",
     body: "If someone files a conduct report about you, you can read it here — their identity is never shown to you.",

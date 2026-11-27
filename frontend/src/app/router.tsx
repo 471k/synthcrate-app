@@ -3,6 +3,7 @@ import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, 
 import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
 import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
+import { AiGeneratorsAdminPage, CreatorCatalogPage, CreatorTrackPage, PublicTrackPage } from "@/features/tracks";
 import { BillingPage, SubscribePage } from "@/features/billing";
 import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
 import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
@@ -129,6 +130,7 @@ export const routes = [
   { path: "/creator-register", element: <CreatorRegisterPage /> },
   { path: "/discover",        element: <DiscoverPage /> },
   { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  { path: "/track/:slug",             element: <PublicTrackPage /> },
 
   // ── Public policy / legal surfaces ───────────────────────────────────────────
   { path: "/privacy",         element: <PrivacyPolicyPage /> },
@@ -176,6 +178,7 @@ export const routes = [
                   { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
                   { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
                   { path: "conduct-reports",   element: <ErrorBoundary><ConductReportInboxPage /></ErrorBoundary> },
+                  { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
                 ],
               },
 
@@ -200,6 +203,16 @@ export const routes = [
                   { path: ":id", element: <ErrorBoundary><PromoCodeDetailPage /></ErrorBoundary> },
                 ],
               }] : []),
+
+              // ── Creator: own tracks and releases (risk-areas P2) ─────────────
+              {
+                path: "creator/tracks",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.Admin]} />,
+                children: [
+                  { index: true, element: <ErrorBoundary><CreatorCatalogPage /></ErrorBoundary> },
+                  { path: ":id", element: <ErrorBoundary><CreatorTrackPage /></ErrorBoundary> },
+                ],
+              },
 
               // ── Notifications log ───────────────────────────────────────────
               {

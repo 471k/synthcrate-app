@@ -2,6 +2,7 @@ using FluentAssertions;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
+using SynthCrate.UnitTests.Helpers;
 
 namespace SynthCrate.UnitTests.Catalog;
 
@@ -10,14 +11,14 @@ public class TrackStateMachineTests
 {
     private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
 
-    private static Track NewTrack() => new(Guid.NewGuid(), Guid.NewGuid(), "Title", "title", null);
+    private static Track NewTrack() => new Track(Guid.NewGuid(), Guid.NewGuid(), "Title", "title", null).WithAttestedProvenance(Now);
 
     private static Track Published()
     {
         Track t = NewTrack();
         t.BeginProcessing(Now);
         t.MarkProcessed(Now);
-        t.Publish(Now);
+        t.Publish(Now, ProvenanceFakes.KnownVersions);
         return t;
     }
 
@@ -30,7 +31,7 @@ public class TrackStateMachineTests
         t.Status.Should().Be(TrackStatus.Processing);
         t.MarkProcessed(Now);
         t.Status.Should().Be(TrackStatus.Processed);
-        t.Publish(Now);
+        t.Publish(Now, ProvenanceFakes.KnownVersions);
         t.Status.Should().Be(TrackStatus.Published);
         t.PublishedAt.Should().Be(Now);
     }
@@ -54,13 +55,13 @@ public class TrackStateMachineTests
     {
         Track t = NewTrack();
         t.Invoking(x => x.MarkProcessed(Now)).Should().Throw<BusinessRuleViolationException>();
-        t.Invoking(x => x.Publish(Now)).Should().Throw<BusinessRuleViolationException>();
+        t.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions)).Should().Throw<BusinessRuleViolationException>();
         t.Invoking(x => x.Restore(Now)).Should().Throw<BusinessRuleViolationException>();
 
         Track published = Published();
         published.Invoking(x => x.BeginProcessing(Now)).Should().Throw<BusinessRuleViolationException>();
         published.Invoking(x => x.MarkFailed("x", Now)).Should().Throw<BusinessRuleViolationException>();
-        published.Invoking(x => x.Publish(Now)).Should().Throw<BusinessRuleViolationException>();
+        published.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions)).Should().Throw<BusinessRuleViolationException>();
     }
 
     [Fact]
