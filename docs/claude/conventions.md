@@ -71,7 +71,7 @@ const { data, isLoading } = useGetMyArtistQuery();
 |---|---|---|
 | C# class | PascalCase.cs | `UpdateArtistCommand.cs` |
 | C# interface | IPascalCase.cs | `ICurrentUser.cs` |
-| C# migration | EF generated | `20261126003949_InitialBaseline.cs` |
+| C# migration | EF generated | `20261127170553_InitialBaseline.cs` |
 | React component | PascalCase.tsx | `ArtistCard.tsx` |
 | React hook | useCamelCase.ts | `useCurrentUser.ts` |
 | RTK Query slice | camelCaseApi.ts | `artistsApi.ts` |
