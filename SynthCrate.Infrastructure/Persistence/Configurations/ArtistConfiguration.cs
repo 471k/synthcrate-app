@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SynthCrate.Application.Artists;
 using SynthCrate.Domain.Entities;
 
 
@@ -31,7 +32,10 @@ public class ArtistConfiguration : AuditedEntityConfiguration<Artist>
                .IsUnique()
                .HasDatabaseName("ix_artists_user_id");
 
+        // Public addresses are unique and permanent: soft-deleted profiles keep theirs reserved, so the index is not
+        // filtered (Phi, 2026-11-27). MySQL treats NULLs as distinct, so profiles without a slug don't collide.
         builder.HasIndex(a => a.Slug)
-               .HasDatabaseName("ix_artists_slug");
+               .IsUnique()
+               .HasDatabaseName(ArtistSlugHelper.SlugIndexName);
     }
 }

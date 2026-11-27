@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SynthCrate.Application.Artists;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Requests;
@@ -34,19 +35,29 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         artist.Email = req.Email;
         artist.UpdatedAt = DateTime.UtcNow;
 
+        string? slug = null;
         if (!string.IsNullOrWhiteSpace(req.Slug))
         {
-            string slug = SlugHelper.GenerateSlug(req.Slug);
-            // IgnoreQueryFilters: slug must be globally unique for public portfolio URLs
+            slug = SlugHelper.GenerateSlug(req.Slug);
+            // IgnoreQueryFilters: slug must be globally unique for public portfolio URLs, and a soft-deleted
+            // profile's slug stays reserved (ArtistSlugHelper), so the soft-delete filter must not hide it.
             bool taken = await db.Artists
                 .IgnoreQueryFilters()
-                .AnyAsync(a => a.Slug == slug && a.Id != command.Id && a.DeletedAt == null, ct);
+                .AnyAsync(a => a.Slug == slug && a.Id != command.Id, ct);
             if (taken)
-                throw new BusinessRuleViolationException($"The slug '{slug}' is already in use.");
+                throw new BusinessRuleViolationException(ArtistSlugHelper.SlugTakenMessage(slug));
             artist.SetSlug(slug);
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (slug is not null && DuplicateKeyViolation.IsOn(ex, ArtistSlugHelper.SlugIndexName))
+        {
+            // Another save took the slug between the check above and this write: the unique index caught it.
+            throw new BusinessRuleViolationException(ArtistSlugHelper.SlugTakenMessage(slug));
+        }
 
         return ArtistMapping.Map(artist);
     }

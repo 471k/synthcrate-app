@@ -96,6 +96,35 @@ public class RegisterCreatorHandlerTests
     }
 
     [Fact]
+    public async Task Handle_SlugOfASoftDeletedProfile_StaysReserved()
+    {
+        Artist deleted = new() { FirstName = "Ana", LastName = "Kola", Email = "old@example.com", DeletedAt = DateTime.UtcNow };
+        deleted.SetSlug("ana-kola");
+        _db.Artists.Add(deleted);
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(Command(), default);
+
+        _db.Artists.Single(a => a.UserId == _userId).Slug.Should().Be("ana-kola-2");
+    }
+
+    [Fact]
+    public async Task Handle_UniqueIndexRejectsTheSlug_ThrowsTheSlugTakenError_AndDeletesTheNewAccount()
+    {
+        // A concurrent sign-up took the slug after the loop picked it: the unique index rejects the save.
+        ThrowOnSaveInterceptor interceptor = new(ThrowOnSaveInterceptor.DuplicateKey("ana-kola", "artists.ix_artists_slug"))
+        {
+            Armed = true,
+        };
+        FakeDbContext db = ThrowOnSaveInterceptor.CreateContext(interceptor);
+
+        Func<Task> act = () => CreateSut(db).Handle(Command(), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("The slug 'ana-kola' is already in use.");
+        await _identity.Received(1).DeleteUserAsync(_userId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_VerificationEmailFails_SignUpStillSucceeds()
     {
         _notifications.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

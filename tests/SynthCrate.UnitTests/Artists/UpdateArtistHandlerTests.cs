@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Artists.Commands;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
@@ -129,6 +130,84 @@ public class UpdateArtistHandlerTests
         Func<Task> act = () => sut.Handle(new UpdateArtistCommand(artist.Id, req), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // ── Slug uniqueness (pre-run cleanup P2) ─────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_SlugTakenByAnotherArtist_ThrowsTheSlugTakenError()
+    {
+        Artist other = await SeedArtist("Ana", "Lima", "ana@test.local");
+        other.SetSlug("ana-lima");
+        await _db.SaveChangesAsync();
+        Artist artist = await SeedArtist("Rui", "Tavares", "rui@test.local");
+
+        Func<Task> act = () => CreateSut().Handle(
+            new UpdateArtistCommand(artist.Id, new UpdateArtistRequest("Rui", "Tavares", "rui@test.local", "ana-lima")), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("The slug 'ana-lima' is already in use.");
+    }
+
+    [Fact]
+    public async Task Handle_SlugOfASoftDeletedArtist_StaysReserved()
+    {
+        Artist deleted = await SeedArtist("Ana", "Lima", "ana@test.local");
+        deleted.SetSlug("ana-lima");
+        deleted.DeletedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        Artist artist = await SeedArtist("Rui", "Tavares", "rui@test.local");
+
+        Func<Task> act = () => CreateSut().Handle(
+            new UpdateArtistCommand(artist.Id, new UpdateArtistRequest("Rui", "Tavares", "rui@test.local", "ana-lima")), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("The slug 'ana-lima' is already in use.");
+    }
+
+    [Fact]
+    public async Task Handle_KeepingItsOwnSlug_Succeeds()
+    {
+        Artist artist = await SeedArtist("Rui", "Tavares", "rui@test.local");
+        artist.SetSlug("rui-tavares");
+        await _db.SaveChangesAsync();
+
+        ArtistResponse result = await CreateSut().Handle(
+            new UpdateArtistCommand(artist.Id, new UpdateArtistRequest("Rui", "Tavares", "rui@test.local", "rui-tavares")), default);
+
+        result.Slug.Should().Be("rui-tavares");
+    }
+
+    [Fact]
+    public async Task Handle_UniqueIndexRejectsTheSlug_ThrowsTheSameErrorAsTheCheck()
+    {
+        // The race the code check can't see: another save took the slug after the check passed.
+        ThrowOnSaveInterceptor interceptor = new(ThrowOnSaveInterceptor.DuplicateKey("ana-lima", "artists.ix_artists_slug"));
+        FakeDbContext db = ThrowOnSaveInterceptor.CreateContext(interceptor);
+        Artist artist = new() { FirstName = "Rui", LastName = "Tavares", Email = "rui@test.local" };
+        db.Artists.Add(artist);
+        await db.SaveChangesAsync();
+        interceptor.Armed = true;
+
+        Func<Task> act = () => new UpdateArtistHandler(db, _currentUser).Handle(
+            new UpdateArtistCommand(artist.Id, new UpdateArtistRequest("Rui", "Tavares", "rui@test.local", "ana-lima")), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("The slug 'ana-lima' is already in use.");
+    }
+
+    [Fact]
+    public async Task Handle_DuplicateKeyOnAnotherIndex_IsNotReportedAsASlugConflict()
+    {
+        DbUpdateException other = ThrowOnSaveInterceptor.DuplicateKey("x", "artists.ix_artists_user_id");
+        ThrowOnSaveInterceptor interceptor = new(other);
+        FakeDbContext db = ThrowOnSaveInterceptor.CreateContext(interceptor);
+        Artist artist = new() { FirstName = "Rui", LastName = "Tavares", Email = "rui@test.local" };
+        db.Artists.Add(artist);
+        await db.SaveChangesAsync();
+        interceptor.Armed = true;
+
+        Func<Task> act = () => new UpdateArtistHandler(db, _currentUser).Handle(
+            new UpdateArtistCommand(artist.Id, new UpdateArtistRequest("Rui", "Tavares", "rui@test.local", "ana-lima")), default);
+
+        (await act.Should().ThrowAsync<DbUpdateException>()).Which.Should().BeSameAs(other);
     }
 
     [Fact]
