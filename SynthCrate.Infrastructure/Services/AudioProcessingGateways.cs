@@ -43,6 +43,16 @@ public sealed class DevAudioProcessingGateway(IAppDbContext db, TimeProvider clo
     }
 }
 
+/// <summary>
+/// The only inspector while decision F12 is open (risk-areas P3.1): it inspects nothing and says so, so every
+/// accepted original is marked pending inspection and the duration cap waits for a real inspector. No decoder here.
+/// </summary>
+public sealed class NotConfiguredAudioInspector : IAudioInspector
+{
+    public Task<AudioInspectionResult> InspectAsync(string objectKey, CancellationToken ct) =>
+        Task.FromResult(AudioInspectionResult.Unavailable);
+}
+
 public static class AudioProcessingRegistration
 {
     /// <summary>The environment name a test host uses to get the dev gateway.</summary>
@@ -61,6 +71,8 @@ public static class AudioProcessingRegistration
             services.AddScoped<IAudioProcessingGateway, DevAudioProcessingGateway>();
         else
             services.AddScoped<IAudioProcessingGateway, NotConfiguredAudioProcessingGateway>();
+        // Audio inspection (duration, bitrate) is F12 as well: one not-configured inspector everywhere.
+        services.AddSingleton<IAudioInspector, NotConfiguredAudioInspector>();
         return services;
     }
 }

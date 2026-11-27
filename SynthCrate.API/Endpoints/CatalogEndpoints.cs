@@ -1,6 +1,7 @@
 using MediatR;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
+using SynthCrate.Application.Uploads;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 
@@ -25,6 +26,9 @@ public static class CatalogEndpoints
         admin.MapPut("/ai-generators/{id:guid}", UpdateAiGenerator);
         admin.MapGet("/attestation-wordings", GetAttestationWordings);
         admin.MapPost("/attestation-wordings", CreateAttestationWording);
+        admin.MapGet("/creators/{artistId:guid}/upload-quota", GetCreatorUploadQuota);
+        admin.MapPut("/creators/{artistId:guid}/upload-tier", SetUploadTier);
+        admin.MapPut("/creators/{artistId:guid}/upload-limit-override", SetLimitOverride);
     }
 
     private static async Task<IResult> GetAiGenerators(ISender mediator, CancellationToken ct) =>
@@ -47,6 +51,15 @@ public static class CatalogEndpoints
 
     private static async Task<IResult> GetAttestationWordings(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetAttestationWordingsQuery(), ct));
+
+    private static async Task<IResult> GetCreatorUploadQuota(Guid artistId, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetCreatorUploadQuotaQuery(artistId), ct));
+
+    private static async Task<IResult> SetUploadTier(Guid artistId, SetUploadTrustTierRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SetUploadTrustTierCommand(artistId, request), ct));
+
+    private static async Task<IResult> SetLimitOverride(Guid artistId, SetCreatorLimitOverrideRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SetCreatorLimitOverrideCommand(artistId, request), ct));
 
     private static async Task<IResult> CreateAttestationWording(CreateAttestationWordingRequest request, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new CreateAttestationWordingCommand(request), ct));

@@ -3,6 +3,7 @@ using SynthCrate.Application.Catalog.Commands;
 using SynthCrate.Application.Catalog.Queries;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
+using SynthCrate.Application.Uploads;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 
@@ -20,13 +21,18 @@ public static class CreatorCatalogEndpoints
 
         group.MapPost("/releases", CreateRelease).RequireAuthorization("CreatorAndAbove");
         group.MapPut("/releases/{id:guid}", UpdateRelease).RequireAuthorization("CreatorAndAbove");
-        group.MapPost("/tracks", CreateTrack).RequireAuthorization("CreatorAndAbove");
+        group.MapPost("/tracks", CreateTrack).RequireAuthorization("CreatorAndAbove").RequireRateLimiting("track-create");
         group.MapPut("/tracks/{id:guid}", UpdateTrack).RequireAuthorization("CreatorAndAbove");
         group.MapGet("/releases", GetMyReleases).RequireAuthorization("CreatorAndAbove");
         group.MapGet("/tracks/{id:guid}", GetTrack).RequireAuthorization("CreatorAndAbove");
         group.MapGet("/tracks/{id:guid}/provenance", GetProvenance).RequireAuthorization("CreatorAndAbove");
         group.MapPut("/tracks/{id:guid}/provenance", SaveProvenance).RequireAuthorization("CreatorAndAbove");
         group.MapPost("/tracks/{id:guid}/publish", PublishTrack).RequireAuthorization("CreatorAndAbove");
+        group.MapPost("/tracks/{id:guid}/original-upload", StartUpload)
+             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("upload-presign");
+        group.MapPost("/tracks/{id:guid}/original-upload/complete", CompleteUpload)
+             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("upload-complete");
+        group.MapGet("/upload-quota", GetMyUploadQuota).RequireAuthorization("CreatorAndAbove");
     }
 
     private static async Task<IResult> CreateRelease(CreateReleaseRequest request, ISender mediator, CancellationToken ct)
@@ -61,4 +67,13 @@ public static class CreatorCatalogEndpoints
 
     private static async Task<IResult> PublishTrack(Guid id, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new PublishTrackCommand(id), ct));
+
+    private static async Task<IResult> StartUpload(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new StartOriginalUploadCommand(id), ct));
+
+    private static async Task<IResult> CompleteUpload(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new CompleteOriginalUploadCommand(id), ct));
+
+    private static async Task<IResult> GetMyUploadQuota(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetMyUploadQuotaQuery(), ct));
 }

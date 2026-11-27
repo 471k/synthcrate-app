@@ -26,6 +26,33 @@ export interface CreatorTrack {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  originalBytes?: number | null;
+  originalContentType?: string | null;
+  failureReason?: string | null;
+  inspectionPending?: boolean;
+  publishBlockedReason?: string | null;
+}
+
+export interface StartOriginalUploadResponse {
+  uploadUrl: string;
+  signedContentType: string;
+  expiresAt: string;
+  maxBytes: number;
+  acceptedFormats: string[];
+}
+
+export interface CreatorQuotaItem {
+  key: "uploads_per_day" | "tracks_total" | "storage_bytes_total" | "pending_uploads";
+  label: string;
+  used: number;
+  limit: number;
+  overridden: boolean;
+}
+
+export interface CreatorQuota {
+  tier: "New" | "Standard" | "Trusted";
+  items: CreatorQuotaItem[];
+  uploadsPerDayResetsAt: string | null;
 }
 
 export interface CreatorReleaseWithTracks {

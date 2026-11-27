@@ -13,5 +13,8 @@ public interface IJobScheduler
     void ScheduleGracePeriodEnd(Guid studioId, DateTimeOffset enqueueAt);
 
 
+    /// <summary>Hashes a track's stored original and applies the duplicate-file rules (risk-areas P3.2).</summary>
+    void EnqueueHashOriginal(Guid trackId);
+
     void CancelJob(string jobId);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -613,6 +613,11 @@ export function ArtistDetailPage() {
               />
             </TabsContent>
           </Tabs>
+        )}
+        {isAdmin && artist && (
+          <p className="text-sm">
+            <Link to={`/platform/creators/${artist.id}/uploads`} className="underline">Upload limits and trust tier</Link>
+          </p>
         )}
       </main>
 

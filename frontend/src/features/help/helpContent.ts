@@ -451,6 +451,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Before a track can be published you declare the AI generator you used, how the vocals were made and what you did to the audio, and you accept the no-impersonation attestation. Listeners see this on the track page.",
     steps: [
       "Open \"My Tracks\" in the menu. Create a release (a single is a release with one track), then add a track to it.",
+      "Open the track and upload its audio file (WAV, FLAC, AIFF or MP3; see the upload limits).",
       "Open the track. Under \"How this track was made\", choose the AI generator. If yours isn't listed, choose \"Other\" and type its name.",
       "Enter the generator's version (or \"unknown\"), choose how the vocals were made, and tick Edited or Arranged if you did either.",
       "Read the attestation, tick it, and choose \"Save provenance\".",
@@ -462,7 +463,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "You can correct the details of a published track later; every change is recorded.",
       "The attestation text shown now is a placeholder until Legal provides the final wording.",
     ],
-    relatedArticleIds: ["listener-ai-labels"],
+    relatedArticleIds: ["listener-ai-labels", "creator-upload-limits"],
   },
   {
     id: "admin-ai-provenance",
@@ -480,6 +481,44 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Wording versions can't be edited; a change is always a new version, so every track keeps a record of exactly what its creator accepted.",
       "Every change here is recorded in the audit log.",
+    ],
+    relatedArticleIds: ["admin-audit-log"],
+  },
+  {
+    id: "creator-upload-limits",
+    roles: CREATORS,
+    title: "File types, size and daily limits",
+    route: "/creator/tracks",
+    keywords: ["upload", "audio", "file type", "wav", "flac", "aiff", "mp3", "size", "limit", "quota", "daily limit", "too many uploads", "storage", "duplicate", "identical file", "upload failed"],
+    summary: "You can upload WAV, FLAC, AIFF or MP3 files up to a size limit, a few uploads a day, and a set number of tracks. Your limits are shown under the upload button.",
+    steps: [
+      "Open the track under \"My Tracks\" and choose \"Choose an audio file\". The progress bar shows the upload; \"Cancel upload\" stops it.",
+      "When the file arrives, SynthCrate checks it: the type is read from the file itself, not its name, and the size is measured.",
+      "Under \"Your upload limits\" you see what you've used, for example \"3 of 5 uploads today\".",
+    ],
+    tips: [
+      "Accepted: WAV, FLAC, AIFF and MP3. Anything else is refused and deleted, whatever its name.",
+      "Uploading the exact same file as one of your other tracks is refused; the message names that track.",
+      "If someone else's track has the exact same file, yours is flagged for an admin to review.",
+      "The daily limit counts uploads you started in the last 24 hours. When you reach it, the message says you can upload again once the oldest is 24 hours old.",
+      "The limits shown now are provisional and may change.",
+    ],
+    relatedArticleIds: ["creator-ai-provenance"],
+  },
+  {
+    id: "admin-creator-upload-limits",
+    roles: [Admin],
+    title: "Change a creator's upload limits",
+    keywords: ["upload limits", "quota", "trust tier", "override", "creator limits", "daily uploads", "storage"],
+    summary: "Each creator's upload limits come from the free plan, multiplied by their trust tier (New, Standard or Trusted). You can change the tier or override one limit for one creator.",
+    steps: [
+      "Open the creator's profile page and choose \"Upload limits and trust tier\".",
+      "To change the tier, choose it and \"Set tier\", then confirm.",
+      "To override one limit, choose the limit, type the value and \"Save override\", then confirm. Leave the value empty to remove an override.",
+    ],
+    tips: [
+      "An override replaces the tier's value for that limit; it is not multiplied.",
+      "Every change is recorded in the audit log.",
     ],
     relatedArticleIds: ["admin-audit-log"],
   },

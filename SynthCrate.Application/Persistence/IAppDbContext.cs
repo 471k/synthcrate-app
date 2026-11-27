@@ -18,6 +18,8 @@ public interface IAppDbContext
     // Catalog reference data and moderation signals — no filter
     DbSet<Genre> Genres { get; }
     DbSet<ModerationFlag> ModerationFlags { get; }
+    DbSet<UploadStart> UploadStarts { get; }
+    DbSet<CreatorLimitOverride> CreatorLimitOverrides { get; }
     DbSet<AiGenerator> AiGenerators { get; }
     DbSet<AttestationWording> AttestationWordings { get; }
     DbSet<TrackProvenance> TrackProvenances { get; }

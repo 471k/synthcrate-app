@@ -22,6 +22,7 @@ public class TrackConfiguration : AuditedEntityConfiguration<Track>
         builder.Property(t => t.OriginalSha256).HasMaxLength(64).IsFixedLength();
         builder.Property(t => t.FailureReason).HasMaxLength(500);
         builder.Property(t => t.HiddenReason).HasMaxLength(500);
+        builder.Property(t => t.PublishBlockedReason).HasMaxLength(300);
 
         builder.HasOne(t => t.Release)
                .WithMany(r => r.Tracks)

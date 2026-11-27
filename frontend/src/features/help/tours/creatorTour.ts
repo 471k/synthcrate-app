@@ -12,7 +12,7 @@ export const creatorTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="creator-tracks-nav"]',
     title: "Your tracks",
-    body: "Create releases and tracks here. Before a track can be published, open it and declare how it was made (the AI generator, the vocals, your editing) and accept the attestation.",
+    body: "Create releases and tracks here, then open a track to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how it was made and accept the attestation.",
   },
   {
     targetSelector: '[data-tour="creator-conduct-reports-nav"]',

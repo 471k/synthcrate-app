@@ -1,4 +1,5 @@
 using FluentAssertions;
+using NSubstitute;
 using SynthCrate.Application.Catalog.Commands;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Contracts.Requests;
@@ -6,6 +7,7 @@ using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Interfaces;
 using SynthCrate.UnitTests.Helpers;
 
 namespace SynthCrate.UnitTests.Catalog;
@@ -80,7 +82,7 @@ public class CreatorCatalogHandlerTests
         [
             () => new CreateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new CreateReleaseCommand(new CreateReleaseRequest("X")), default),
             () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
-            () => new CreateTrackHandler(_db, _creator, TimeProvider.System).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
+            () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
             () => new UpdateTrackHandler(_db, _creator, TimeProvider.System).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X")), default),
         ];
 
@@ -118,7 +120,7 @@ public class CreatorCatalogHandlerTests
         Func<Task>[] writes =
         [
             () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
-            () => new CreateTrackHandler(_db, _creator, TimeProvider.System).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
+            () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
             () => new UpdateTrackHandler(_db, _creator, TimeProvider.System).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X")), default),
         ];
 
@@ -132,7 +134,7 @@ public class CreatorCatalogHandlerTests
         Artist artist = await SeedArtistAsync(_creator.UserId);
         Release release = await SeedReleaseAsync(artist);
 
-        CreatorTrackResponse result = await new CreateTrackHandler(_db, _creator, TimeProvider.System)
+        CreatorTrackResponse result = await new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>())
             .Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "First Light")), default);
 
         result.Status.Should().Be(nameof(TrackStatus.Uploaded));
@@ -146,7 +148,7 @@ public class CreatorCatalogHandlerTests
         Artist artist = await SeedArtistAsync(_creator.UserId);
         Release release = await SeedReleaseAsync(artist);
 
-        Func<Task> act = () => new CreateTrackHandler(_db, _creator, TimeProvider.System)
+        Func<Task> act = () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>())
             .Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X", Guid.NewGuid())), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>();

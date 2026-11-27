@@ -76,6 +76,11 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
             if (a.AvatarUrl is not null) values.Add(a.AvatarUrl);
         }
 
+        // 12. Track.OriginalObjectKey (risk-areas P3): bare keys under audio/original/. Soft-deleted tracks protect
+        //     their originals too. IgnoreQueryFilters: approved usage (architecture.md).
+        values.AddRange((await db.Tracks.IgnoreQueryFilters()
+            .Where(t => t.OriginalObjectKey != null).Select(t => t.OriginalObjectKey).ToListAsync(ct))!);
+
         // 11. Studio.CoverImageUrl — never written today; Studio has no tenant filter.
         values.AddRange((await db.Studios
             .Where(s => s.CoverImageUrl != null).Select(s => s.CoverImageUrl).ToListAsync(ct))!);

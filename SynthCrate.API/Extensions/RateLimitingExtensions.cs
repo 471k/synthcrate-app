@@ -31,8 +31,8 @@ public static class RateLimitingExtensions
         // PostConfigure<TDep1, TDep2> resolves both dependencies from DI at startup —
         // the correct pattern for options that depend on other services.
         services.AddOptions<RateLimiterOptions>()
-            .PostConfigure<IConnectionMultiplexer, ILoggerFactory>(
-                (opt, redis, loggerFactory) =>
+            .PostConfigure<IConnectionMultiplexer, ILoggerFactory, IConfiguration>(
+                (opt, redis, loggerFactory, configuration) =>
                 {
                     IDatabase db = redis.GetDatabase();
                     ILogger logger = loggerFactory.CreateLogger("SynthCrate.RateLimiter");
@@ -59,6 +59,13 @@ public static class RateLimitingExtensions
                     AddRedisPolicy(
                         opt, db, logger, "billing", permitLimit: 20, window: TimeSpan.FromMinutes(1),
                         partitionKeySelector: AuthenticatedPartitionKey);
+
+                    // Risk-areas P3.4: upload and track-creation limits, per signed-in user (every one of these
+                    // endpoints requires a creator). Values are placeholders (F5) in RateLimits:<Policy>:PermitLimit
+                    // and :WindowSeconds; the defaults below apply when unset.
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "upload-presign", 10, 3600);
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "upload-complete", 20, 3600);
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "track-create", 30, 3600);
                 });
 
         return services;
@@ -73,6 +80,17 @@ public static class RateLimitingExtensions
     // point for every policy, so a user-id claim would never have been present).
     private static string AuthenticatedPartitionKey(HttpContext httpContext) =>
         httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
+
+    private static void AddConfiguredUserPolicy(
+        RateLimiterOptions opt, IDatabase redis, ILogger logger, IConfiguration configuration,
+        string policyName, int defaultPermitLimit, int defaultWindowSeconds)
+    {
+        IConfigurationSection section = configuration.GetSection($"RateLimits:{policyName}");
+        int permitLimit = section.GetValue("PermitLimit", defaultPermitLimit);
+        int windowSeconds = section.GetValue("WindowSeconds", defaultWindowSeconds);
+        AddRedisPolicy(opt, redis, logger, policyName, permitLimit, TimeSpan.FromSeconds(windowSeconds),
+            partitionKeySelector: AuthenticatedPartitionKey);
+    }
 
     private static void AddRedisPolicy(
         RateLimiterOptions opt,

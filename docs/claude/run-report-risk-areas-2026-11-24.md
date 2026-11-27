@@ -10,7 +10,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P0 Gates (no code)
 - [x] P1 Foundations
 - [x] P2 AI provenance
-- [ ] P3 Upload abuse
+- [x] P3 Upload abuse
 - [ ] P4 Play-count and chart fraud
 - [ ] P5 Impersonation, rights claims, takedowns
 - [ ] P6 Catalog-scale SEO
@@ -284,3 +284,132 @@ peer convention, and is stated plainly in Help. Not re-searched in this session 
 **Benchmark note.** Spotify's DDEX-style per-role AI credits are the model for the vocals/editing fields (prompt
 P2 benchmark, not re-searched this session). SynthCrate diverges by having the creator declare, mandatory and
 public, with no detector (F10).
+
+## P3. Upload abuse: done
+
+**Built (backend).**
+- **3.1 Upload flow** (design choice D11c, staging → sniff → copy):
+  - `POST /api/v1/creator/tracks/{id}/original-upload` (`CreatorAndAbove`, guard, suspended 403, rate limit
+    `upload-presign`) checks `uploads_per_day`, `pending_uploads` and storage, builds
+    `audio/incoming/{trackId:N}/{uuid}` from ids only, records an `UploadStart` (`upload_starts`) and returns a
+    presigned PUT signed for `application/octet-stream`.
+  - `POST .../original-upload/complete` (rate limit `upload-complete`) acts only on the latest key the server
+    issued for that track.
+    - It HEADs the object: missing means 422; over `Upload:MaxBytes` or empty means the object is deleted and 422.
+    - It checks storage against the quota (over means delete, then 403).
+    - It reads the first 16 bytes with a ranged GET and sniffs them; an unknown type means delete, then 422.
+    - It copies the file to `audio/original/{trackId:N}/{uuid}.{ext}` (the extension comes from the sniffed type),
+      deletes the incoming object, runs the inspector (not configured, so `Track.InspectionPending = true`),
+      attaches the original and enqueues `HashOriginalJob`.
+  - New `IR2Service.ReadPrefixAsync` (ranged GET) and `OpenReadAsync` (stream).
+  - **R2 presign behaviour could not be verified** (no R2 access in this run). The presign signs the content
+    type only (AWSSDK's `GetPreSignedUrlRequest` has no content-length field). The completion size check is the
+    enforcement, and it is covered by an integration test against the storage fake.
+  - **Inherited presign route** (`POST /api/v1/files/presign`, images and PDFs): confirmed caller-chosen folders.
+    **Deviation:** hardened, not replaced. Folder segments must be letters, digits, `-` or `_` (validator), so no
+    name or free text reaches a key. Replacing it with a purpose enum would change the portfolio and feedback
+    upload flows in the frontend; flagged for a follow-up. Audio never uses that route.
+  - Sniffing (`Application/Uploads/AudioSniffer`, no package):
+    - WAV `RIFF….WAVE`, FLAC `fLaC`, AIFF `FORM….AIFF/AIFC`;
+    - MP3 by `ID3` or a layer-III MPEG frame header with a valid version, bitrate and sample rate (stricter than the
+      bare sync).
+  - **Inspection:** `IAudioInspector` + `NotConfiguredAudioInspector` (returns `Unavailable`). No decoder. Duration
+    and bitrate caps are not enforced (F12, F17).
+  - **Incoming cleanup.** **Deviation:** a separate `IncomingAudioCleanupJob` (hourly, one log line) deletes
+    `audio/incoming/` objects older than 24 hours. The existing orphan sweep's 7-day minimum age and
+    report-only/quarantine design don't fit a 24-hour hard delete. The sweep was extended where it matters:
+    `StoredObjectReferenceReader` now counts `Track.OriginalObjectKey` (soft-deleted tracks included), so the
+    sweep can never condemn an original.
+  - **Risk flagged:** originals live in the same bucket as public images. Their keys are unguessable
+    (`{trackId}/{uuid}`), but if the bucket's public domain serves every key, an original is reachable by anyone
+    who learns its key. "Never serve originals publicly" needs the `audio/` prefix kept off the public domain (a
+    bucket or CDN rule) or a separate private bucket. That is infrastructure, out of scope for this run (§3).
+- **3.2 Identical-file detection.** `HashOriginalJob` streams the original through SHA-256 and stores
+  `OriginalSha256` (the non-unique index from P1). Rules:
+  - same creator, identical bytes: the track fails with "This file is identical to your track "X"" and the object
+    is deleted;
+  - different creator: `Upload:DuplicateAcrossCreatorsAction` = `Allow` | `FlagForReview` (default; a
+    `DuplicateAudio` `ModerationFlag`) | `BlockPublish` (the flag plus `Track.PublishBlockedReason`, checked by
+    `Publish`).
+  - Then the track goes to `IAudioProcessingGateway`; processing starts only after the checks pass.
+  - Idempotent (skips a track already hashed or without an original); one log line per run.
+  - Near-duplicates (re-encodes, trims) are **not** detected (F9).
+- **3.3 Quotas.** `IPlanLimitService` gains creator-keyed `GetCreatorQuotaAsync` / `EnsureCreatorWithinLimitAsync`;
+  the studio-keyed members stay for dormant billing.
+  - Limits are the free plan's keys in config section `Upload` (`Limits`, `TierMultipliers`, `MaxBytes`,
+    `MaxDurationSeconds`), all placeholders (F5).
+  - **Deviation:** the limits are config values, not `Plan` columns. `Plan`'s `Max*` columns are the dormant
+    billing dimensions, and adding columns there would touch the dormant module.
+  - Effective limit = floor(plan × tier multiplier), or the admin's `CreatorLimitOverride`
+    (`creator_limit_overrides`, unique per creator and key).
+  - Counts are read from the database, uncached:
+    - `uploads_per_day`: upload starts in a rolling 24 h. When exceeded: **429** + `Retry-After` (when the oldest
+      start leaves the window).
+    - `tracks_total`: checked on track create.
+    - `storage_bytes_total`: at start, and at completion with the incoming size.
+    - `pending_uploads`: tracks with an original still `Uploaded`/`Processing`.
+    - The other three answer **403**.
+  - New `QuotaExceededException` mapped in `ExceptionMiddleware` (code `QUOTA_EXCEEDED`).
+  - Admin (`AdminOnly`, audited): `GET /api/v1/platform/creators/{id}/upload-quota`, `PUT .../upload-tier`,
+    `PUT .../upload-limit-override` (a null value removes the override).
+  - Creator: `GET /api/v1/creator/upload-quota`.
+- **3.4 Rate limits** (Redis, per signed-in user): `upload-presign` 10/h, `upload-complete` 20/h, `track-create`
+  30/h, read from `RateLimits:<policy>:PermitLimit|WindowSeconds` (placeholders, F5). 429 + `Retry-After` from the
+  existing limiter. **Deviation:** per user only, not also per IP/device. The endpoints all require a creator
+  account, and ASP.NET Core allows one policy per endpoint; a chained user+IP limiter is a follow-up.
+- Migration `AddUploadAbuseControls`: additive. `tracks` gains `InspectionPending`, `PublishBlockedReason`,
+  `RenditionBytes` and `PreviewBytes` (the last two for P7.3); new tables `upload_starts` and
+  `creator_limit_overrides`.
+
+**Built (frontend).**
+- `TrackAudioUpload` on the creator track page: a file input (`accept` = the four types), an XHR PUT with a
+  progress bar, "Cancel upload", plain messages for every refusal, the failure reason and publish hold shown,
+  `UnsavedChangesGuard` while uploading, `motion-reduce` on the spinner.
+- `UploadQuotaSummary` ("3 of 5 uploads today") with loading, error and empty states.
+- Admin `CreatorQuotaAdminPage` (`/platform/creators/:artistId/uploads`, linked from the creator profile page for
+  admins): tier and override, each behind a confirmation.
+- **Deviation:** `FileUploadField` is not used. It is bound to the generic image presign and its client-chosen
+  `keyPrefix`; the audio flow needs the server-built key and the two-step completion.
+
+**Tests.**
+- Unit (+43 → 1,707):
+  - every sniffer on valid and invalid headers, including a WAV named `.mp3` (stored `.wav`), PNG, AVI and bad MPEG
+    headers;
+  - keys from ids only; quota arithmetic, tier multipliers and override precedence;
+  - the creator quota service: rolling window with `Retry-After`, trusted tier, override, storage with incoming
+    bytes, pending count;
+  - the upload handlers: hostile title, another creator 404 with nothing minted, suspended 403, quota refusal,
+    no start, over-cap, unknown type and storage quota all deleted, valid FLAC copied and hash enqueued;
+  - `HashOriginalJob`: hash, processing and one log line; idempotent; same-creator rejection naming the track;
+    cross-creator flag by default; `BlockPublish`; `Allow`;
+  - the cleanup job; the generic-presign folder rule.
+- Integration (+9 → 270, real MySQL + an in-memory storage fake): another creator 404 on start and complete; a
+  hostile title never reaches a key and a valid FLAC is accepted (incoming deleted, original kept);
+  over-cap refused and deleted; unknown type refused and deleted; `uploads_per_day` → 429 + `Retry-After`;
+  `tracks_total` → 403 with the message; quota read; same-creator identical re-upload rejected and cross-creator
+  duplicate flagged (through `HashOriginalJob` on the real database); each upload route carries its rate-limit
+  policy.
+  - `ApiTestHost` now registers the real `PlanLimitService` (track creation needs it).
+  - The limiter's 429 path itself is covered by the existing `RedisFixedWindowRateLimiter` unit tests; the
+    integration host has no Redis.
+- Frontend (+10 tests, +1 file → 1,421 in 132): quota display and error state; upload, complete and announce;
+  daily-limit refusal; client-side over-cap; wrong-type refusal; cancel mid-upload (nothing completed); failed
+  transfer; failure reason shown; admin override confirmation (cancel sends nothing, confirm sends it).
+
+**Help.**
+- `helpContent.ts`: new `creator-upload-limits` and `admin-creator-upload-limits`. The upload/publishing article
+  (`creator-ai-provenance`) gains an upload step and links to the limits.
+- `user-manual/index.html`: matching sections and anchors.
+- `creatorTour.ts`: the "Your tracks" step mentions the upload and its limits.
+- **No admin tour change.** The prompt says the existing admin tour's "users" step covers the quota editor, but
+  no such step exists. The editor is reached from a creator's profile and is described in
+  `admin-creator-upload-limits`. No listener change.
+
+**Placeholders (F5):** `Upload:MaxBytes` 300 MiB, `Upload:MaxDurationSeconds` 900 (not enforced),
+`Upload:Limits` 5/day, 50 tracks, 5 GiB, 3 pending; `Upload:TierMultipliers` 1/2/4;
+`Upload:DuplicateAcrossCreatorsAction` FlagForReview; rate limits 10/20/30 per hour.
+
+**Inherited defect noted (not fixed):** `RateLimitingExtensions` builds Redis keys as `rl:{policy}:{client IP}`,
+so IP-partitioned policies keep the client IP in clear in Redis (TTL'd to the window). CLAUDE.md forbids IPs in
+clear in logs or rows; a Redis key is neither, but it is the same exposure. Hashing the partition key is a small
+follow-up.

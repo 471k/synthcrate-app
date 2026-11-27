@@ -427,6 +427,38 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("conduct_reports", (string)null);
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.CreatorLimitOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("LimitKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("SetByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<long>("Value")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArtistId", "LimitKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_creator_limit_overrides_artist_id_limit_key");
+
+                    b.ToTable("creator_limit_overrides", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.ExchangeRate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1716,6 +1748,9 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<bool>("InspectionPending")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<long?>("OriginalBytes")
                         .HasColumnType("bigint");
 
@@ -1732,15 +1767,25 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasColumnType("char(64)")
                         .IsFixedLength();
 
+                    b.Property<long?>("PreviewBytes")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("PreviousStatus")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("PublishBlockedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime(6)");
 
                     b.Property<Guid>("ReleaseId")
                         .HasColumnType("char(36)");
+
+                    b.Property<long?>("RenditionBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -1923,6 +1968,40 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasDatabaseName("ix_traffic_events_created_at");
 
                     b.ToTable("traffic_events", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.UploadStart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("IncomingKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArtistId", "StartedAt")
+                        .HasDatabaseName("ix_upload_starts_artist_id_started_at");
+
+                    b.HasIndex("TrackId", "CompletedAt")
+                        .HasDatabaseName("ix_upload_starts_track_id_completed_at");
+
+                    b.ToTable("upload_starts", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.UserOnboardingState", b =>
@@ -2238,6 +2317,15 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.CreatorLimitOverride", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Artist", null)
+                        .WithMany()
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.FeedbackMessage", b =>
                 {
                     b.HasOne("SynthCrate.Domain.Entities.FeedbackReport", null)
@@ -2410,6 +2498,21 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Navigation("Artist");
 
                     b.Navigation("Release");
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.UploadStart", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Artist", null)
+                        .WithMany()
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Provenance.TrackProvenance", b =>

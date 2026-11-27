@@ -20,7 +20,12 @@ public record CreatorTrackResponse(
     Guid? GenreId,
     DateTime? PublishedAt,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    long? OriginalBytes = null,
+    string? OriginalContentType = null,
+    string? FailureReason = null,
+    bool InspectionPending = false,
+    string? PublishBlockedReason = null);
 
 /// <summary>A release with its tracks, for the creator's catalog editor.</summary>
 public record CreatorReleaseWithTracksResponse(CreatorReleaseResponse Release, List<CreatorTrackResponse> Tracks);

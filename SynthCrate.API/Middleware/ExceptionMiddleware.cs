@@ -57,6 +57,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             CancellationQuoteChangedException => (StatusCodes.Status409Conflict, ex.Message, "CANCELLATION_QUOTE_CHANGED"),
             ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message, null),
             SubscriptionRequiredException => (StatusCodes.Status402PaymentRequired, ex.Message, null),
+            // Upload quotas (risk-areas P3.3): time-based ones are 429 with Retry-After, the rest 403.
+            QuotaExceededException { RetryAfter: not null } => (StatusCodes.Status429TooManyRequests, ex.Message, "QUOTA_EXCEEDED"),
+            QuotaExceededException => (StatusCodes.Status403Forbidden, ex.Message, "QUOTA_EXCEEDED"),
             PlanLimitExceededException => (StatusCodes.Status403Forbidden, ex.Message, "PLAN_LIMIT_EXCEEDED"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
@@ -71,6 +74,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 
         if (statusCode == StatusCodes.Status500InternalServerError)
             logger.LogError(ex, "Unhandled exception");
+
+        if (ex is QuotaExceededException { RetryAfter: TimeSpan retryAfter })
+            context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";

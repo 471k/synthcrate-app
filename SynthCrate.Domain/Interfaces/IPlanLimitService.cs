@@ -1,4 +1,5 @@
 using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Uploads;
 
 namespace SynthCrate.Domain.Interfaces;
 
@@ -66,4 +67,18 @@ public interface IPlanLimitService
     /// the studio that actually gained the new artist.
     /// </summary>
     Task InvalidateUsageCacheAsync(Guid studioId, QuotaType quotaType, CancellationToken ct = default);
+
+    // ── Creator-keyed upload limits (risk-areas P3.3) ────────────────────────
+    // The studio-keyed members above stay for the dormant billing code. These read the free plan's upload limit
+    // keys (configuration, placeholders), multiply them by the creator's trust tier and apply any admin override.
+    // Counts come straight from the database, never a cache, so a just-made upload is counted at once.
+
+    /// <summary>Every upload limit for one creator: used, effective limit, override.</summary>
+    Task<CreatorQuotaSnapshot> GetCreatorQuotaAsync(Guid artistId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Throws <c>QuotaExceededException</c> when adding <paramref name="additional"/> (an upload, a track, or bytes)
+    /// would pass the creator's limit. <c>uploads_per_day</c> carries a Retry-After.
+    /// </summary>
+    Task EnsureCreatorWithinLimitAsync(Guid artistId, CreatorQuota quota, long additional = 1, CancellationToken ct = default);
 }

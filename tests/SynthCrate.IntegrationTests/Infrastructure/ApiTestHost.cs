@@ -59,6 +59,15 @@ public static class ApiTestHost
                     services.AddSingleton(Substitute.For<IRealtimeNotifier>());
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<IR2Service>());
+                    // Creator upload limits (risk-areas P3): the real service on the test database, default options.
+                    services.AddSingleton<Microsoft.Extensions.Caching.Distributed.IDistributedCache>(
+                        new Microsoft.Extensions.Caching.Distributed.MemoryDistributedCache(
+                            Microsoft.Extensions.Options.Options.Create(new Microsoft.Extensions.Caching.Memory.MemoryDistributedCacheOptions())));
+                    services.AddSingleton(Substitute.For<IDormantStudioContext>());
+                    services.AddLogging();
+                    services.AddOptions<SynthCrate.Application.Uploads.UploadOptions>();
+                    services.AddScoped<IPlanLimitService, PlanLimitService>();
+                    services.AddSingleton<IAudioInspector, NotConfiguredAudioInspector>();
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));

@@ -8,6 +8,7 @@ using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Domain.Uploads;
 
 namespace SynthCrate.Application.Catalog.Commands;
 
@@ -76,7 +77,7 @@ public class UpdateReleaseValidator : AbstractValidator<UpdateReleaseCommand>
 /// </summary>
 public record CreateTrackCommand(CreateTrackRequest Request) : IRequest<CreatorTrackResponse>;
 
-public class CreateTrackHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock)
+public class CreateTrackHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock, IPlanLimitService limits)
     : IRequestHandler<CreateTrackCommand, CreatorTrackResponse>
 {
     public async Task<CreatorTrackResponse> Handle(CreateTrackCommand command, CancellationToken ct)
@@ -85,6 +86,7 @@ public class CreateTrackHandler(IAppDbContext db, ICurrentUser currentUser, Time
         Release release = await CatalogOwnershipGuard.LoadOwnedReleaseAsync(db, req.ReleaseId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
         await EnsureGenreExistsAsync(db, req.GenreId, ct);
+        await limits.EnsureCreatorWithinLimitAsync(release.ArtistId, CreatorQuota.TracksTotal, 1, ct); // tracks_total (P3.3)
 
         string title = req.Title.Trim();
         Guid id = Guid.NewGuid();

@@ -7,6 +7,7 @@ import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { apiErrorMessage, useGetCreatorTrackQuery, usePublishTrackMutation } from "../tracksApi";
 import { STATUS_LABELS } from "../tracks.types";
 import { ProvenanceForm } from "./ProvenanceForm";
+import { TrackAudioUpload } from "./TrackAudioUpload";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
@@ -47,6 +48,12 @@ export function CreatorTrackPage() {
           </p>
         )}
       </header>
+
+      <Card>
+        <CardContent className="pt-6">
+          <TrackAudioUpload track={track} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="pt-6">

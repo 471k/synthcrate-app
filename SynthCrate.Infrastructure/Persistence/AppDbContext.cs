@@ -26,6 +26,8 @@ public class AppDbContext(
     // --- Catalog reference data and moderation signals (no filter) ---
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<UploadStart> UploadStarts => Set<UploadStart>();
+    public DbSet<CreatorLimitOverride> CreatorLimitOverrides => Set<CreatorLimitOverride>();
     public DbSet<AiGenerator> AiGenerators => Set<AiGenerator>();
     public DbSet<AttestationWording> AttestationWordings => Set<AttestationWording>();
     public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();

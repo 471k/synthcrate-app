@@ -14,6 +14,8 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<UploadStart> UploadStarts => Set<UploadStart>();
+    public DbSet<CreatorLimitOverride> CreatorLimitOverrides => Set<CreatorLimitOverride>();
     public DbSet<AiGenerator> AiGenerators => Set<AiGenerator>();
     public DbSet<AttestationWording> AttestationWordings => Set<AttestationWording>();
     public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();

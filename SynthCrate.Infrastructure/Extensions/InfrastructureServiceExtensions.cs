@@ -208,6 +208,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISubscriptionAccessService, SubscriptionAccessService>();
         services.AddScoped<IPlanLimitService, PlanLimitService>();
+        // Upload limits and rules (risk-areas P3); every value is a placeholder (F5), defaults in UploadOptions.
+        services.Configure<SynthCrate.Application.Uploads.UploadOptions>(configuration.GetSection(SynthCrate.Application.Uploads.UploadOptions.SectionName));
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();
 

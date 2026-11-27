@@ -36,5 +36,6 @@ public static class CreatorCatalogMapping
         new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt);
 
     public static CreatorTrackResponse Map(Track t) =>
-        new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt);
+        new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt,
+            t.OriginalBytes, t.OriginalContentType, t.FailureReason, t.InspectionPending, t.PublishBlockedReason);
 }

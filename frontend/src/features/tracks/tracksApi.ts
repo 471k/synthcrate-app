@@ -4,19 +4,21 @@ import type {
   AdminAiGenerator,
   AiGenerator,
   AttestationWording,
+  CreatorQuota,
   CreatorRelease,
   CreatorReleasePage,
   CreatorTrack,
   CreatorTrackProvenance,
   PublicTrack,
   SaveTrackProvenanceRequest,
+  StartOriginalUploadResponse,
 } from "./tracks.types";
 
 /** Tracks, releases and their AI provenance (risk-areas P2): the creator's editor, public pages, admin lists. */
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -49,6 +51,32 @@ export const tracksApi = createApi({
     publishTrack: builder.mutation<CreatorTrack, string>({
       query: (id) => ({ url: `creator/tracks/${id}/publish`, method: "POST" }),
       invalidatesTags: (_r, _e, id) => [{ type: "Track", id }, "MyCatalog"],
+    }),
+    startOriginalUpload: builder.mutation<StartOriginalUploadResponse, string>({
+      query: (id) => ({ url: `creator/tracks/${id}/original-upload`, method: "POST" }),
+      invalidatesTags: ["Quota"],
+    }),
+    completeOriginalUpload: builder.mutation<CreatorTrack, string>({
+      query: (id) => ({ url: `creator/tracks/${id}/original-upload/complete`, method: "POST" }),
+      invalidatesTags: (_r, _e, id) => [{ type: "Track", id }, "MyCatalog", "Quota"],
+    }),
+    getMyUploadQuota: builder.query<CreatorQuota, void>({
+      query: () => "creator/upload-quota",
+      providesTags: ["Quota"],
+    }),
+    getCreatorUploadQuota: builder.query<CreatorQuota, string>({
+      query: (artistId) => `platform/creators/${artistId}/upload-quota`,
+      providesTags: (_r, _e, artistId) => [{ type: "Quota", id: artistId }],
+    }),
+    setUploadTier: builder.mutation<CreatorQuota, { artistId: string; tier: CreatorQuota["tier"] }>({
+      query: ({ artistId, tier }) => ({ url: `platform/creators/${artistId}/upload-tier`, method: "PUT", body: { tier } }),
+      invalidatesTags: (_r, _e, { artistId }) => [{ type: "Quota", id: artistId }],
+    }),
+    setLimitOverride: builder.mutation<CreatorQuota, { artistId: string; limitKey: string; value: number | null }>({
+      query: ({ artistId, limitKey, value }) => ({
+        url: `platform/creators/${artistId}/upload-limit-override`, method: "PUT", body: { limitKey, value },
+      }),
+      invalidatesTags: (_r, _e, { artistId }) => [{ type: "Quota", id: artistId }],
     }),
     getAiGenerators: builder.query<AiGenerator[], void>({
       query: () => "ai-generators",
@@ -96,6 +124,12 @@ export const {
   useUpdateAiGeneratorMutation,
   useGetAttestationWordingsQuery,
   useCreateAttestationWordingMutation,
+  useStartOriginalUploadMutation,
+  useCompleteOriginalUploadMutation,
+  useGetMyUploadQuotaQuery,
+  useGetCreatorUploadQuotaQuery,
+  useSetUploadTierMutation,
+  useSetLimitOverrideMutation,
 } = tracksApi;
 
 /** The server's plain-language message from an RTK Query error, or a fallback. */

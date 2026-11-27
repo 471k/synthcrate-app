@@ -27,7 +27,8 @@ public class PlanLimitServiceTests
         new() { RecipientId = studioId, RecipientType = NotificationRecipientType.Studio, Channel = NotificationChannel.Email, Body = "b" };
 
     private PlanLimitService CreateSut() =>
-        new(_db, _dormantStudio, _cache, NullLogger<PlanLimitService>.Instance);
+        new(_db, _dormantStudio, _cache, NullLogger<PlanLimitService>.Instance,
+            Options.Create(new SynthCrate.Application.Uploads.UploadOptions()), TimeProvider.System);
 
     private async Task<Guid> SeedPlanAndSubscription(Plan plan)
     {

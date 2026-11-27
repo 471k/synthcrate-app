@@ -43,6 +43,65 @@ public class Track : AuditedEntity
     public string? HiddenReason { get; private set; }
     public Guid? TakenDownByDecisionId { get; private set; }
 
+    /// <summary>
+    /// Duration and bitrate checks need audio inspection, which is decision F12; until an inspector exists every
+    /// accepted original is marked pending inspection (risk-areas P3.1).
+    /// </summary>
+    public bool InspectionPending { get; private set; }
+
+    /// <summary>Set when publishing is blocked by an upload rule (a cross-creator duplicate under BlockPublish).</summary>
+    public string? PublishBlockedReason { get; private set; }
+
+    /// <summary>Stored rendition and preview sizes (risk-areas P7.3): null until the audio worker exists (F12).</summary>
+    public long? RenditionBytes { get; private set; }
+    public long? PreviewBytes { get; private set; }
+
+    /// <summary>
+    /// Records an accepted original (risk-areas P3.1): a key the server built, the sniffed content type and the size
+    /// read from storage. Allowed while the track waits for audio or after a failed upload, which it resets.
+    /// </summary>
+    public void AttachOriginal(string objectKey, string contentType, long bytes, bool inspectionPending, DateTime now)
+    {
+        if (Status is not (TrackStatus.Uploaded or TrackStatus.Failed))
+            throw new BusinessRuleViolationException($"Audio can be uploaded only before the track is processed; it is {Status}.");
+        Status = TrackStatus.Uploaded;
+        FailureReason = null;
+        OriginalObjectKey = objectKey;
+        OriginalContentType = contentType;
+        OriginalBytes = bytes;
+        OriginalSha256 = null;
+        PublishBlockedReason = null;
+        InspectionPending = inspectionPending;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Stores the SHA-256 of the stored original (HashOriginalJob, P3.2).</summary>
+    public void RecordOriginalHash(string sha256Hex, DateTime now)
+    {
+        OriginalSha256 = sha256Hex;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Rejects the stored original after acceptance (an identical re-upload by the same creator, P3.2): the track
+    /// fails with the reason and forgets the file, whose object the caller deletes.
+    /// </summary>
+    public void RejectOriginal(string reason, DateTime now)
+    {
+        MarkFailed(reason, now);
+        OriginalObjectKey = null;
+        OriginalContentType = null;
+        OriginalBytes = null;
+        OriginalSha256 = null;
+        InspectionPending = false;
+    }
+
+    public void BlockPublish(string reason, DateTime now)
+    {
+        PublishBlockedReason = reason;
+        UpdatedAt = now;
+    }
+
     /// <summary>How the track was made (risk-areas P2). Required, complete and attested before publishing.</summary>
     public TrackProvenance? Provenance { get; private set; }
 
@@ -91,6 +150,8 @@ public class Track : AuditedEntity
     public void Publish(DateTime now, IReadOnlySet<int> knownAttestationVersions)
     {
         RequireStatus(TrackStatus.Processed, "be published");
+        if (PublishBlockedReason is not null)
+            throw new BusinessRuleViolationException(PublishBlockedReason);
         if (Provenance is null)
             throw new BusinessRuleViolationException("Before publishing, declare how this track was made (AI provenance).");
         if (!Provenance.IsComplete)

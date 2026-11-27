@@ -147,6 +147,12 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5, minute: 30));
 
+        // Risk-areas P3.1: abandoned audio uploads (audio/incoming/ older than 24 hours) are deleted hourly.
+        recurringJobs.AddOrUpdate<IncomingAudioCleanupJob>(
+            "incoming-audio-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 15));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),

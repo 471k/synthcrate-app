@@ -18,5 +18,8 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs) : IJobScheduler
         backgroundJobs.Schedule<GracePeriodEndJob>(
             j => j.ExecuteAsync(studioId, default), enqueueAt);
 
+    public void EnqueueHashOriginal(Guid trackId) =>
+        backgroundJobs.Enqueue<HashOriginalJob>(j => j.RunAsync(trackId, default));
+
     public void CancelJob(string jobId) => backgroundJobs.Delete(jobId);
 }
