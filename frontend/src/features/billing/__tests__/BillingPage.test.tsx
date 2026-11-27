@@ -165,8 +165,8 @@ function makeStore() {
     middleware: (gd) => gd().concat(billingApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "fake-token", role: "label_manager", pendingReferralCode: null, impersonation: null } as any,
-      ui:   { readOnlyError: null, sessionExpired: false, studioSuspended: false, planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false },
+      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "fake-token", role: "label_manager", pendingReferralCode: null } as any,
+      ui:   { readOnlyError: null, sessionExpired: false, planLimitError: null },
     },
   });
 }

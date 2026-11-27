@@ -15,7 +15,7 @@ function makeStore(planLimitError: string | null, role: "label_manager" | "creat
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: null, token: null, role } as any,
-      ui:   { readOnlyError: null, sessionExpired: false, studioSuspended: false, planLimitError, impersonationScopeError: null, impersonationSessionExpired: false },
+      ui:   { readOnlyError: null, sessionExpired: false, planLimitError },
     },
   });
 }

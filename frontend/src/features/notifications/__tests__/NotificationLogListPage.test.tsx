@@ -63,7 +63,7 @@ function makeStore() {
     middleware: (gd) => gd().concat(notificationsApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u1", email: "owner@test.com" }, token: "fake-token", role: "label_manager", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u1", email: "owner@test.com" }, token: "fake-token", role: "label_manager", pendingReferralCode: null } as any,
     },
   });
 }

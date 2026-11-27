@@ -15,7 +15,7 @@ function makeStore(role: "admin" | "label_manager" = "admin") {
         user: { id: "u1", email: "test@test.com", name: "Gabriel" },
         token: "tok",
         role,
-        pendingReferralCode: null, impersonation: null,
+        pendingReferralCode: null,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any,
     },

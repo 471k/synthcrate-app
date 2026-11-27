@@ -130,7 +130,7 @@ function makeSignedInStore(token: string, refreshToken: string) {
       auth: {
         user: { id: "user-0001", email: "owner@test.com", role: "label_manager" },
         token, refreshToken, role: "label_manager",
-        pendingReferralCode: null, impersonation: null,
+        pendingReferralCode: null,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any,
     },

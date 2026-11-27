@@ -87,8 +87,6 @@ afterAll(() => server.close());
 type StoreOverrides = {
   readOnlyError?:  string | null;
   planLimitError?: string | null;
-  impersonationScopeError?:     string | null;
-  impersonationSessionExpired?: boolean;
 };
 
 function makeStore(overrides: StoreOverrides = {}) {
@@ -110,8 +108,8 @@ function makeStore(overrides: StoreOverrides = {}) {
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "fake", role: "label_manager", pendingReferralCode: null, impersonation: null } as any,
-      ui:   { readOnlyError: overrides.readOnlyError ?? null, sessionExpired: false, studioSuspended: false, planLimitError: overrides.planLimitError ?? null, impersonationScopeError: overrides.impersonationScopeError ?? null, impersonationSessionExpired: overrides.impersonationSessionExpired ?? false },
+      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "fake", role: "label_manager", pendingReferralCode: null } as any,
+      ui:   { readOnlyError: overrides.readOnlyError ?? null, sessionExpired: false, planLimitError: overrides.planLimitError ?? null },
     },
   });
 }
@@ -261,12 +259,12 @@ describe("OwnerLayout", () => {
   });
 
   it("PlanLimitBanner is hidden when there is no plan limit error", () => {
-    renderLayout({ planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false });
+    renderLayout({ planLimitError: null });
     expect(screen.queryByText(/upgrade the plan/i)).not.toBeInTheDocument();
   });
 
   it("PlanLimitBanner is visible when planLimitError is set in ui state", () => {
-    renderLayout({ planLimitError: "This studio's plan allows up to 6 artists. Upgrade the plan to continue.", impersonationScopeError: null, impersonationSessionExpired: false });
+    renderLayout({ planLimitError: "This studio's plan allows up to 6 artists. Upgrade the plan to continue." });
     expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /manage subscription/i })).toBeInTheDocument();
   });
