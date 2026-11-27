@@ -66,6 +66,12 @@ public static class RateLimitingExtensions
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "upload-presign", 10, 3600);
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "upload-complete", 20, 3600);
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "track-create", 30, 3600);
+
+                    // Risk-areas P4.1: the anonymous play endpoints. Per signed-in user, else per hashed client
+                    // address (never the address in clear in the Redis key). RateLimits:plays overrides the default.
+                    IConfigurationSection plays = configuration.GetSection("RateLimits:plays");
+                    AddRedisPolicy(opt, db, logger, "plays", plays.GetValue("PermitLimit", 120),
+                        TimeSpan.FromSeconds(plays.GetValue("WindowSeconds", 60)), partitionKeySelector: HashedClientPartitionKey);
                 });
 
         return services;
@@ -80,6 +86,15 @@ public static class RateLimitingExtensions
     // point for every policy, so a user-id claim would never have been present).
     private static string AuthenticatedPartitionKey(HttpContext httpContext) =>
         httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
+
+    /// <summary>The user id when signed in, else a SHA-256 of the client address: no address in clear in Redis.</summary>
+    private static string HashedClientPartitionKey(HttpContext httpContext)
+    {
+        string? userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is not null) return "u:" + userId;
+        string address = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return "a:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(address)));
+    }
 
     private static void AddConfiguredUserPolicy(
         RateLimiterOptions opt, IDatabase redis, ILogger logger, IConfiguration configuration,

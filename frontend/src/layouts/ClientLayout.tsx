@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Compass, KeyRound, Mail, PenLine, Trash2 } from "lucide-react";
+import { BarChart3, Compass, KeyRound, Mail, PenLine, Trash2 } from "lucide-react";
 import { ReadOnlyBanner } from "@/shared/components/ReadOnlyBanner";
 import { PlanLimitBanner } from "@/shared/components/PlanLimitBanner";
 import { UserMenu } from "@/shared/components/UserMenu";
@@ -26,6 +26,7 @@ const NAV_SECTIONS: NavSection[] = [
     id: "overview",
     entries: [
       { label: "Discover", href: "/discover", icon: <Compass className={ICON} />, tourId: "listener-discover-nav" },
+      { label: "Charts",   href: "/charts/top-100", icon: <BarChart3 className={ICON} />, tourId: "listener-charts-nav" },
     ],
   },
   {

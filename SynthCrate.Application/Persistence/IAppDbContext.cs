@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Charts;
+using SynthCrate.Domain.Plays;
 using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Application.Persistence;
@@ -18,6 +20,12 @@ public interface IAppDbContext
     // Catalog reference data and moderation signals — no filter
     DbSet<Genre> Genres { get; }
     DbSet<ModerationFlag> ModerationFlags { get; }
+    DbSet<ChartSnapshot> ChartSnapshots { get; }
+    DbSet<ChartSnapshotEntry> ChartSnapshotEntries { get; }
+    DbSet<StaffPick> StaffPicks { get; }
+    DbSet<PlayEvent> PlayEvents { get; }
+    DbSet<TrackPlayDailyAggregate> TrackPlayDailyAggregates { get; }
+    DbSet<PlayExclusionDailyAggregate> PlayExclusionDailyAggregates { get; }
     DbSet<UploadStart> UploadStarts { get; }
     DbSet<CreatorLimitOverride> CreatorLimitOverrides { get; }
     DbSet<AiGenerator> AiGenerators { get; }

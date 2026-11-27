@@ -50,7 +50,8 @@ try
 
     Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder healthChecksBuilder = builder.Services.AddHealthChecks()
         .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
-        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
+        .AddCheck<PlayRetentionHealthCheck>("play-retention", tags: ["config"]);
 
     // Skip registering the Stripe check entirely when no key is configured, rather than
     // letting it report Unhealthy — Cash deposits are a fully independent code path, so an
@@ -153,6 +154,25 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 15));
 
+        // Risk-areas P4: the play fraud sweep every two minutes, aggregates hourly, charts daily (after aggregation),
+        // and the play-event retention purge daily (a no-op that says so while Retention:PlayEventDays is unset, F1).
+        recurringJobs.AddOrUpdate<PlayFraudSweepJob>(
+            "play-fraud-sweep",
+            j => j.RunAsync(CancellationToken.None),
+            "*/2 * * * *");
+        recurringJobs.AddOrUpdate<PlayAggregationJob>(
+            "play-aggregation",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 5));
+        recurringJobs.AddOrUpdate<ChartComputeJob>(
+            "chart-compute",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 3, minute: 15));
+        recurringJobs.AddOrUpdate<PlayEventRetentionPurgeJob>(
+            "play-event-retention-purge",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 4, minute: 15));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
@@ -240,6 +260,7 @@ try
     app.MapConductReportEndpoints();
     app.MapCreatorCatalogEndpoints();
     app.MapCatalogEndpoints();
+    app.MapPlayEndpoints();
     app.MapAccountEndpoints();
 
     app.Run();

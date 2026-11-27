@@ -237,6 +237,112 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Charts.ChartSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ChartType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("ComputedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("GenreId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PeriodType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GenreId");
+
+                    b.HasIndex("ChartType", "GenreId", "IsCurrent")
+                        .HasDatabaseName("ix_chart_snapshots_chart_type_genre_id_is_current");
+
+                    b.HasIndex("ChartType", "GenreId", "PeriodStart", "Version")
+                        .HasDatabaseName("ix_chart_snapshots_chart_type_genre_id_period_start_version");
+
+                    b.ToTable("chart_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Charts.ChartSnapshotEntry", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChartEligiblePlays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PreviousRank")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("SnapshotId", "Rank");
+
+                    b.HasIndex("TrackId")
+                        .HasDatabaseName("ix_chart_snapshot_entries_track_id");
+
+                    b.ToTable("chart_snapshot_entries", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Charts.StaffPick", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("AddedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SortOrder")
+                        .HasDatabaseName("ix_staff_picks_sort_order");
+
+                    b.HasIndex("TrackId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_staff_picks_track_id");
+
+                    b.ToTable("staff_picks", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.Artist", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2032,6 +2138,135 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("user_onboarding_states");
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Plays.PlayEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ClientEventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DeviceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ExclusionReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("IpPrefixHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("IsAuthenticated")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ListenedMs")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ListenerUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("PepperVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("TrackDurationMsAtPlay")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("UaClass")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedAt")
+                        .HasDatabaseName("ix_play_events_processed_at");
+
+                    b.HasIndex("ClientEventId", "TrackId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_play_events_client_event_id_track_id");
+
+                    b.HasIndex("DeviceHash", "ReceivedAt")
+                        .HasDatabaseName("ix_play_events_device_hash_received_at");
+
+                    b.HasIndex("IpPrefixHash", "ReceivedAt")
+                        .HasDatabaseName("ix_play_events_ip_prefix_hash_received_at");
+
+                    b.HasIndex("ListenerUserId", "ReceivedAt")
+                        .HasDatabaseName("ix_play_events_listener_user_id_received_at");
+
+                    b.HasIndex("TrackId", "ReceivedAt")
+                        .HasDatabaseName("ix_play_events_track_id_received_at");
+
+                    b.ToTable("play_events", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Plays.PlayExclusionDailyAggregate", b =>
+                {
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.HasKey("TrackId", "Date", "Reason");
+
+                    b.ToTable("play_exclusion_daily_aggregates", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Plays.TrackPlayDailyAggregate", b =>
+                {
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ChartEligiblePlays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DistinctChartEligibleListeners")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QualifiedPlays")
+                        .HasColumnType("int");
+
+                    b.HasKey("TrackId", "Date");
+
+                    b.HasIndex("Date")
+                        .HasDatabaseName("ix_track_play_daily_aggregates_date");
+
+                    b.ToTable("track_play_daily_aggregates", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Provenance.AiGenerator", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2317,6 +2552,38 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Charts.ChartSnapshot", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Genre", null)
+                        .WithMany()
+                        .HasForeignKey("GenreId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Charts.ChartSnapshotEntry", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Charts.ChartSnapshot", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Charts.StaffPick", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.CreatorLimitOverride", b =>
                 {
                     b.HasOne("SynthCrate.Domain.Entities.Artist", null)
@@ -2515,6 +2782,33 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Plays.PlayEvent", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Plays.PlayExclusionDailyAggregate", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Plays.TrackPlayDailyAggregate", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Provenance.TrackProvenance", b =>
                 {
                     b.HasOne("SynthCrate.Domain.Provenance.AttestationWording", null)
@@ -2545,6 +2839,11 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasForeignKey("TrackId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Charts.ChartSnapshot", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.Artist", b =>

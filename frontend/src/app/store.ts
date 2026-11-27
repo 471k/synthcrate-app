@@ -3,6 +3,7 @@ import type { UnknownAction } from "@reduxjs/toolkit";
 import { authApi } from "@/features/auth/authApi";
 import { accountApi } from "@/features/account/accountApi";
 import { tracksApi } from "@/features/tracks/tracksApi";
+import { playsApi } from "@/features/plays/playsApi";
 import authReducer, { logout, setCredentials } from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import notificationsReducer from "@/features/notifications/notificationsSlice";
@@ -28,6 +29,7 @@ const appReducer = combineReducers({
   [authApi.reducerPath]:           authApi.reducer,
   [accountApi.reducerPath]:        accountApi.reducer,
   [tracksApi.reducerPath]:         tracksApi.reducer,
+  [playsApi.reducerPath]:          playsApi.reducer,
   [artistsApi.reducerPath]:        artistsApi.reducer,
   [filesApi.reducerPath]:          filesApi.reducer,
   [billingApi.reducerPath]:        billingApi.reducer,
@@ -85,6 +87,7 @@ export const store = configureStore({
       authApi.middleware,
       accountApi.middleware,
       tracksApi.middleware,
+      playsApi.middleware,
       artistsApi.middleware,
       filesApi.middleware,
       billingApi.middleware,

@@ -11,7 +11,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P1 Foundations
 - [x] P2 AI provenance
 - [x] P3 Upload abuse
-- [ ] P4 Play-count and chart fraud
+- [x] P4 Play-count and chart fraud
 - [ ] P5 Impersonation, rights claims, takedowns
 - [ ] P6 Catalog-scale SEO
 - [ ] P7 Audio cost
@@ -413,3 +413,149 @@ public, with no detector (F10).
 so IP-partitioned policies keep the client IP in clear in Redis (TTL'd to the window). CLAUDE.md forbids IPs in
 clear in logs or rows; a Redis key is neither, but it is the same exposure. Hashing the partition key is a small
 follow-up.
+
+## P4. Play-count and chart fraud: done
+
+**Built (backend).**
+- **4.1 Two-step ingestion** (design choice **D11a**: stateless signed tokens, single use enforced at completion):
+  - `POST /api/v1/plays/start`, anonymous, rate limit `plays`. The track must be publicly visible (else 404, nothing
+    recorded). **No database write.** Returns an HMAC-SHA256 token over `{trackId, issuedAt, deviceHash, tokenId,
+    source}` (base64url payload + MAC) and its expiry (`Plays:TokenTtlSeconds`, 7200). `source` (Web, Embed, Api) is
+    added to the prompt's claim list so an embed play cannot be relabelled at completion.
+  - `POST /api/v1/plays/complete`, anonymous, rate limit `plays`, 202 with no body.
+    - Signature checked in constant time; expiry enforced; tokens dated more than 5 minutes in the future rejected;
+      a bad or expired token is 422 ("start the play again").
+    - Single use through Redis `SET NX` on the token id with the TTL (`RedisPlayTokenReplayStore`). A replay whose
+      `(ClientEventId, TrackId)` row exists writes nothing; otherwise one `TokenReplay` row.
+    - The unique index `ix_play_events_client_event_id_track_id` absorbs a race as "already recorded", never 500
+      (integration test).
+    - Server-side timing: `now - issuedAt + tolerance < listenedMs` gives `ImplausibleTiming`; under
+      `Plays:MinListenSeconds` gives `BelowThreshold`. The track must still be visible (else 404).
+    - Exactly one `PlayEvent`; no counter touched (integration test checks the aggregates stay empty).
+  - **`Plays:IngestionEnabled` defaults to false**: both routes answer 404 (the live convention for a switched-off
+    feature); with the switch on but `Plays:TokenKey` or `Plays:HashPepper` unset, 503.
+  - `load-tests/play-ingestion.js` (k6, constant arrival rate, thresholds on errors and p95, 429 counted as
+    expected) is written and **not run**. Phi runs it on staging before turning the switch on anywhere.
+- **4.2 Identifiers** (`Application/Plays/PlayCrypto.cs`, `Infrastructure/Services/PlayServices.cs`):
+  - IPv4 truncated to /24 and IPv6 to /48 (IPv4-mapped IPv6 treated as IPv4) **before** HMAC-SHA256 with the
+    pepper; `PepperVersion` stored per row.
+  - Device id = HMAC of the IP-prefix hash and the user-agent class. The cookie id joins only when
+    `Plays:UseDeviceCookie` is true; it is false (F19), so **no cookie is set or read for plays, and device dedupe
+    is weaker as a result**: listeners behind one /24 with the same browser class share a device id. Signed-in
+    plays dedupe by account.
+  - Only the user-agent class is stored (`Browser`, `KnownBot`, `Headless`, `Unknown`). Nothing is logged.
+- **4.3 `PlayEvent`** with exactly the prompt's fields and indexes (migration `AddPlaysAndCharts`; it also creates
+  the aggregate, chart and staff-pick tables).
+- **4.4–4.5 Sweep, aggregation and retention** (`Application/Plays/PlayProcessing.cs`, jobs in
+  `Infrastructure/Jobs/PlayJobs.cs`, each `[DisableConcurrentExecution]`, one log line per run):
+  - `PlayFraudSweepJob` every 2 minutes, up to 10 batches of `Plays:SweepBatchSize` (1000). Rules in order:
+    1. an ingestion reason stands;
+    2. `BotUserAgent`, then `HeadlessClient`;
+    3. `TrackNotVisible`;
+    4. `SelfPlay` (listener is the track's creator);
+    5. `DuplicateWithinWindow` (an earlier counted play of the track by the same account, or device when
+       anonymous, within the window);
+    6. `VelocityAccount`, `VelocityDevice`, `VelocityIpRange` (past hour);
+    7. the per-track, per-device daily cap;
+    8. chart-only `EmbedNotCounted` / `AnonymousNotCounted` while F7 is off.
+    Each row is saved as it is judged, so later rows see earlier verdicts; a processed row is never re-judged.
+  - **Deviation:** the daily cap is recorded as `DuplicateWithinWindow`. The prompt's reason list has no code
+    for it, and adding one would change the agreed list.
+  - `PlayAggregationJob` hourly: recomputes yesterday and today. Qualified = no exclusion, or a chart-only one;
+    chart-eligible = no exclusion; distinct listeners = accounts plus anonymous devices.
+  - `PlayEventRetentionPurgeJob` daily: deletes processed rows older than `Retention:PlayEventDays` in batches
+    of 5,000. Unset (the default, F1): logs "retention not configured: 0 deleted", and the `play-retention`
+    health check reports Degraded (tagged `config`, not `ready`, so it never takes a pod out of service).
+- **4.6 Charts** (`Application/Charts/ChartComputer.cs`, `ChartComputeJob` daily at 03:15):
+  - Weekly periods, Monday to Sunday UTC. Score = distinct chart-eligible listeners; ties go to chart-eligible
+    plays, then the track id (deterministic). **F8, flagged.**
+  - `OverallTop100`; `GenreTop100` per genre with plays; `Hype` = creators on the `New` upload trust tier or
+    under `Charts:Hype:MaxCreatorPlays` (1000) all-time chart-eligible plays (F8); `StaffPicks` curated.
+  - Recompute writes version n+1 and supersedes the current snapshot per type and genre; old versions kept.
+    `PreviousRank` from the latest snapshot of the week before.
+  - **Deviation (schedule):** on Mondays the job recomputes the week just ended (so the chart closes with all
+    seven days and isn't replaced by a few hours of the new week); Tuesday to Sunday it updates the week in
+    progress.
+  - Takedown propagation: `IJobScheduler.EnqueueChartRebuildForTrack` → `ChartSnapshotRebuildJob` recomputes every
+    period whose current snapshot ranks the track. **No caller yet:** hide, takedown and suspension handlers
+    don't exist before P5; P5's decision handlers enqueue it. Until then the read-side filter is the guarantee.
+  - `GET /api/v1/charts/{type}?genre=&after=&limit=`, anonymous, `public-read`. Reads the stored snapshot, never
+    computes. Re-applies `ChartEligibility` on read (integration test: a hidden track disappears before the
+    rebuild). Pages by rank cursor; `Cache-Control: public, max-age=300`. **Deviation:** "invalidated on rebuild"
+    becomes a 5-minute HTTP cache: there is no server cache to invalidate, and the read-side filter covers a
+    takedown inside those 5 minutes.
+  - Staff picks: `GET/POST/DELETE /api/v1/platform/staff-picks` (AdminOnly; POST and DELETE audited as
+    `chart.staff_pick_added` and `chart.staff_pick_removed`). Only a publicly visible track can be added (409
+    when already picked). The public chart skips a pick that stops being visible.
+- **4.7 Views:**
+  - `GET /api/v1/creator/tracks/{id}/stats` (`CreatorAndAbove` + `CatalogOwnershipGuard`): totals plus coarse
+    categories (automated, repeats, own plays, too short, while not visible, chart-only).
+    **Deviation:** a `WhileNotVisible` category so `TrackNotVisible` isn't hidden inside another group.
+  - `GET /api/v1/platform/tracks/{id}/play-exclusions` (AdminOnly): exact reason codes. The prompt's
+    `/api/admin/...` follows the codebase's `/api/v1/platform/...` admin convention.
+- `architecture.md`: the planned AllowAnonymous rows for plays and charts are now final rows with their
+  mitigations; new Feature Module Map row "Plays and charts".
+- Rate limit `plays` (120 per minute, `RateLimits:plays`): partitioned per user, else by a **SHA-256 of the client
+  address**, so this new policy keeps no address in clear in Redis (the inherited IP-keyed policies still do; see P3).
+- **No Redis in tests:** the integration host uses an in-memory replay store, and the limiter's 429 + `Retry-After`
+  path stays covered by the existing `RedisFixedWindowRateLimiter` unit tests (same as P3). The route metadata test
+  proves the policy is attached.
+
+**Built (frontend, `features/plays`).**
+- Public `/charts/:type` (`/charts` redirects to Top 100): navigation between Top 100, Hype and Staff picks,
+  rank movement (up, down, same, New, with screen-reader text), period and update time, loading, error (retry)
+  and empty states, and the F7 note.
+  - `charts` added to `PUBLIC_INDEXABLE` (SEO route coverage).
+  - "Charts" added to the site header and the listener menu (`listener-charts-nav`).
+  - A genre's chart opens with `?genre=`; **gap:** there is no public genre list to link from until P6's catalog
+    reads.
+- `TrackStatsPanel` on `/creator/tracks/:id` once a track has been published: the two totals, the chart-only
+  note, the five "not counted" groups with plain explanations, and loading, error and empty states.
+- Admin `/platform/charts` ("Charts" in the admin menu, `admin-charts-nav`): staff picks with add (paste a link
+  or slug) and remove behind a confirmation; picks no longer public are marked; the play inspector takes a track
+  id and shows exact reason counts.
+- **No player integration.** There is no audio playback yet (renditions and previews come later), so nothing
+  calls `/plays/start` from the UI. The API and the load test are ready for the player.
+
+**Tests.**
+- Unit (+54 → 1,761):
+  - tokens: round trip, tampered payload, wrong key, garbage, expired, far future;
+  - identifiers: same /24 hashes the same; neighbouring /24s in one /23 differ; IPv6 /48; mapped IPv4; no address
+    in the hash; pepper dependence; cookie ignored while the switch is off; user-agent classes;
+  - ingestion: hidden track 404 with no row; start writes nothing; one clean row; `ImplausibleTiming`;
+    `BelowThreshold`; same-event replay writes nothing and a new-event replay writes one `TokenReplay`;
+    invalid and expired tokens 422; switch off 404; no key or pepper 503; validators;
+  - sweep: every reason with its own fixture (bot, headless, not visible, self, duplicate by account and by
+    device, each velocity cap, daily cap, anonymous and embed chart-only), ingestion reasons stand, idempotent;
+  - aggregation (hand-computed fixture, run twice); retention unset and set;
+  - charts: Monday week start, ranking and tie-break, exclusions and hidden tracks, versioning, previous rank,
+    genre and Hype filters (including a New-tier creator over the cap), rebuild, read-side filter and cursor
+    paging, empty and unknown-genre reads, creator categories with another creator 404, admin exact codes, staff
+    picks.
+- Integration (+12 → 282, real MySQL): hidden-track start 404 with no row; one row with hashed identifiers only and
+  no aggregate touched; token replay; unique-key race absorbed (202, one row); forged token 422; switch off 404;
+  creator stats another creator 404, listener 403, the inspector admin-only; the sweep, aggregation and chart SQL
+  on MySQL with the chart filtered on read and the rebuild dropping a hidden track; retention purge on MySQL;
+  staff picks admin-only and on the public chart; unknown chart 404 and genre rules; rate-limit policy metadata.
+- Frontend (+6 tests, +1 file → 1,427 in 133): chart list with movement and period; empty chart; stats panel shows
+  only coarse groups; staff-pick removal only after confirmation; add from a pasted link; inspector.
+  - `listenerTour.test.ts`: the expectation now includes the new Charts step between Discover and Help. This is
+    an intended change: the test pins the tour to the listener's menu, and the menu gained Charts (same precedent
+    as `artistNavSections.test.tsx` in P2).
+
+**Help.**
+- `helpContent.ts` and `user-manual/index.html`: `listener-charts` ("How the charts work"; it says anonymous and
+  embed plays don't count toward charts yet, which stays true while F7 is false), `creator-play-counts-and-filtering`
+  ("How plays are counted"), and `admin-charts` ("Staff picks and the play inspector").
+- Tours: `listenerTour.ts` gains a Charts step; `adminTour.ts` gains a Charts step that covers the inspector;
+  `creatorTour.ts` extends the "Your tracks" step to mention play counts. **Deviation:** no separate creator stats
+  step, because the panel lives on a track page and tour steps target the persistent menu (a step whose target is
+  missing is skipped).
+
+**Placeholders (F7, F8, F1, F19):** `Plays:MinListenSeconds` 30, `DedupeWindowMinutes` 30, `Velocity` 60/60/300 per
+hour, `MaxCountedPerTrackPerDevicePerDay` 5, `TokenTtlSeconds` 7200, `TimingToleranceSeconds` 5,
+`Charts:CountAnonymousPlays` false, `Charts:CountEmbedPlays` false, `Charts:Size` 100, `Charts:Hype:MaxCreatorPlays`
+1000, `Retention:PlayEventDays` unset, `Plays:UseDeviceCookie` false.
+
+**Secrets.** `Plays:TokenKey` and `Plays:HashPepper` exist only as option names; tests generate keys at runtime.
+No value is in source, config, tests or docs.

@@ -23,6 +23,7 @@ const PUBLIC_INDEXABLE: ReadonlySet<string> = new Set([
   "s",
   "artist",
   "track", // risk-areas P2: public track pages
+  "charts", // risk-areas P4: public weekly charts
 ]);
 
 interface RouteNode {

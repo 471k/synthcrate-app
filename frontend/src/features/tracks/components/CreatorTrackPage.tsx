@@ -8,6 +8,7 @@ import { apiErrorMessage, useGetCreatorTrackQuery, usePublishTrackMutation } fro
 import { STATUS_LABELS } from "../tracks.types";
 import { ProvenanceForm } from "./ProvenanceForm";
 import { TrackAudioUpload } from "./TrackAudioUpload";
+import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
@@ -48,6 +49,14 @@ export function CreatorTrackPage() {
           </p>
         )}
       </header>
+
+      {(track.status === "Published" || track.status === "Hidden" || track.status === "TakenDown") && (
+        <Card>
+          <CardContent className="pt-6">
+            <TrackStatsPanel trackId={id} />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardContent className="pt-6">

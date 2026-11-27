@@ -42,6 +42,11 @@ export const adminTourSteps: TourStep[] = [
     body: "The AI generator list creators choose from, and the attestation wording they accept before publishing.",
   },
   {
+    targetSelector: '[data-tour="admin-charts-nav"]',
+    title: "Charts",
+    body: "Curate the Staff picks chart, and look up exactly why a track's plays were excluded when a creator asks.",
+  },
+  {
     targetSelector: '[data-tour="admin-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",

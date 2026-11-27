@@ -277,6 +277,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Listener <span class="chev">▾</span></button>
         <ul class="nav-section-list">
           <li><a href="#sign-up-listener" data-nav-link>Create a listener account</a></li>
+          <li><a href="#listener-charts" data-nav-link>How the charts work</a></li>
         </ul>
       </div>
     </div>
@@ -294,6 +295,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
           <li><a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></li>
           <li><a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></li>
+          <li><a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a></li>
         </ul>
       </div>
     </div>
@@ -311,6 +313,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-plans" data-nav-link>Manage plans</a></li>
           <li><a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a></li>
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits</a></li>
+          <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
         </ul>
       </div>
     </div>
@@ -531,6 +534,24 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#sign-up-creator" data-nav-link>Create a creator account</a> · <a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a></p>
 </section>
 
+<section id="listener-charts" data-role="listener">
+<h2><span class="role-badge role-listener">Listener</span> How the charts work</h2>
+<p class="lede">SynthCrate&#x27;s charts are weekly: Top 100, Hype (emerging creators), each genre&#x27;s Top 100, and Staff picks chosen by the team. Tracks are ranked by how many different listeners played them.</p>
+<p><strong>For:</strong> Everyone</p>
+<p><strong>Where:</strong> <code>/charts/top-100</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Charts&quot; in the menu, or in the site header, to see this week&#x27;s Top 100.</li>
+<li>Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre&#x27;s chart opens from that genre&#x27;s page.</li>
+<li>Each row shows the rank, the movement since last week (an arrow up or down, or &quot;New&quot;), the track and its creator. Select a track to open its page.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A week runs Monday to Sunday (UTC). Charts are updated once a day; on Mondays the chart shows the week that just ended, complete.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> What counts is the number of different listeners, not repeat plays: playing one track over and over moves it very little.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Plays filtered as automated, repeated plays, and a creator playing their own track never count.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> For now, plays by visitors who aren&#x27;t signed in and plays in embedded players don&#x27;t count toward charts. Sign in for your plays to count.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A track that is removed from SynthCrate leaves the charts straight away.</div>
+</section>
+
 <section id="sign-up-creator" data-role="creator">
 <h2><span class="role-badge role-creator">Creator</span> Create a creator account</h2>
 <p class="lede">A creator account comes with a public profile and a portfolio you can add work to.</p>
@@ -675,6 +696,25 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
 </section>
 
+<section id="creator-play-counts-and-filtering" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> How plays are counted</h2>
+<p class="lede">Each published track shows its plays and how many count toward charts. Plays that look automated, are repeats, are your own, or stop too early are filtered out, and you see how many in each group.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/creator/tracks</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the track under &quot;My Tracks&quot;. Once it is published, the &quot;Plays&quot; panel appears at the top.</li>
+<li>&quot;Plays&quot; is every play that counts toward the track&#x27;s play count. &quot;Counting toward charts&quot; is the part of those that also counts for the charts.</li>
+<li>Under &quot;Not counted&quot; you see how many plays were filtered, in broad groups: filtered as automated, repeats, your own plays, too short, and plays while the track wasn&#x27;t public.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Counts update every hour. A play is checked a few minutes after it happens, so a brand-new play can take up to an hour to appear.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Only broad groups are shown, never the exact rules: telling everyone the exact limits would make them easy to get around.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> For now, plays by visitors who aren&#x27;t signed in and plays in embedded players count as plays but not toward charts. The panel says how many of yours that is.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Buying plays or using scripts to play your own tracks doesn&#x27;t help: those plays are filtered out and never count.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If a number looks wrong, contact support with the track&#x27;s link. An admin can see exactly why each excluded play was left out.</div>
+<p><strong>Related:</strong> <a href="#listener-charts" data-nav-link>How the charts work</a>, <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
+</section>
+
 <section id="admin-overview" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> The platform overview</h2>
 <p class="lede">The admin's home page lists the back-office tools.</p>
@@ -794,6 +834,26 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> An override replaces the tier&#x27;s value for that limit; it is not multiplied.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every change is recorded in the audit log.</div>
 <p><strong>Related:</strong> <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+</section>
+
+<section id="admin-charts" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Staff picks and the play inspector</h2>
+<p class="lede">Under Charts you curate the Staff picks chart and look up why a track&#x27;s plays were excluded, by exact reason code, to answer a creator&#x27;s question.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/charts</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Charts&quot; in the admin menu.</li>
+<li>To add a staff pick, paste the track&#x27;s link (or its slug) under &quot;Add a track&quot; and choose Add. Only public tracks can be added; new picks go to the end of the list.</li>
+<li>To remove one, choose Remove and confirm. It leaves the public chart straight away.</li>
+<li>To answer a dispute, paste the track&#x27;s id under &quot;Play inspector&quot; and choose Inspect. You see its total plays, plays counting toward charts, and every excluded play grouped by its exact reason.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A staff pick whose track stops being public is marked &quot;not public, hidden from the chart&quot; and is skipped on the public chart until it is public again.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Reason codes: BotUserAgent and HeadlessClient (automated software), VelocityAccount, VelocityDevice and VelocityIpRange (too many plays in an hour), DuplicateWithinWindow (a repeat, or over the daily limit per device), SelfPlay, BelowThreshold, ImplausibleTiming, TokenReplay, TrackNotVisible, and AnonymousNotCounted or EmbedNotCounted (counted as plays, not for charts).</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Creators only ever see broad groups. Don&#x27;t share exact thresholds with them.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Play counting is off until the staging load test has run (Plays:IngestionEnabled). Every threshold is a placeholder until Product sets it.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Adding and removing staff picks is recorded in the audit log.</div>
+<p><strong>Related:</strong> <a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a>, <a href="#listener-charts" data-nav-link>How the charts work</a></p>
 </section>
 
   </main>

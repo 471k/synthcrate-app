@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Charts;
+using SynthCrate.Domain.Plays;
 using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Infrastructure.Persistence;
@@ -26,6 +28,12 @@ public class AppDbContext(
     // --- Catalog reference data and moderation signals (no filter) ---
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<ChartSnapshot> ChartSnapshots => Set<ChartSnapshot>();
+    public DbSet<ChartSnapshotEntry> ChartSnapshotEntries => Set<ChartSnapshotEntry>();
+    public DbSet<StaffPick> StaffPicks => Set<StaffPick>();
+    public DbSet<PlayEvent> PlayEvents => Set<PlayEvent>();
+    public DbSet<TrackPlayDailyAggregate> TrackPlayDailyAggregates => Set<TrackPlayDailyAggregate>();
+    public DbSet<PlayExclusionDailyAggregate> PlayExclusionDailyAggregates => Set<PlayExclusionDailyAggregate>();
     public DbSet<UploadStart> UploadStarts => Set<UploadStart>();
     public DbSet<CreatorLimitOverride> CreatorLimitOverrides => Set<CreatorLimitOverride>();
     public DbSet<AiGenerator> AiGenerators => Set<AiGenerator>();

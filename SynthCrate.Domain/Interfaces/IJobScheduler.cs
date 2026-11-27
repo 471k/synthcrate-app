@@ -16,5 +16,8 @@ public interface IJobScheduler
     /// <summary>Hashes a track's stored original and applies the duplicate-file rules (risk-areas P3.2).</summary>
     void EnqueueHashOriginal(Guid trackId);
 
+    /// <summary>Recomputes the charts that rank a track once it is no longer visible (risk-areas P4.6).</summary>
+    void EnqueueChartRebuildForTrack(Guid trackId);
+
     void CancelJob(string jobId);
 }

@@ -187,6 +187,13 @@ export function PublicPageHeader() {
           >
             Discover
           </Link>
+          <Link
+            to="/charts/top-100"
+            className="text-xs text-muted-foreground hover:text-foreground
+                       transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
+          >
+            Charts
+          </Link>
 
           {token ? (
             <AuthenticatedNav user={user} role={role} />

@@ -1,0 +1,44 @@
+import { createApi } from "@reduxjs/toolkit/query/react";
+import { baseQuery } from "@/shared/api/baseQuery";
+import type { Chart, ChartSlug, StaffPick, TrackPlayExclusions, TrackStats } from "./plays.types";
+
+/** Play counts, public charts, the admin play inspector and staff picks (risk-areas P4). */
+export const playsApi = createApi({
+  reducerPath: "playsApi",
+  baseQuery,
+  tagTypes: ["Stats", "Chart", "StaffPicks"],
+  endpoints: (builder) => ({
+    getTrackStats: builder.query<TrackStats, string>({
+      query: (trackId) => `creator/tracks/${trackId}/stats`,
+      providesTags: (_r, _e, id) => [{ type: "Stats", id }],
+    }),
+    getChart: builder.query<Chart, { type: ChartSlug; genre?: string }>({
+      query: ({ type, genre }) => ({ url: `charts/${type}`, params: { limit: 100, ...(genre ? { genre } : {}) } }),
+      providesTags: (_r, _e, { type }) => [{ type: "Chart", id: type }],
+    }),
+    getTrackPlayExclusions: builder.query<TrackPlayExclusions, string>({
+      query: (trackId) => `platform/tracks/${trackId}/play-exclusions`,
+    }),
+    getStaffPicks: builder.query<StaffPick[], void>({
+      query: () => "platform/staff-picks",
+      providesTags: ["StaffPicks"],
+    }),
+    addStaffPick: builder.mutation<StaffPick, { trackSlug: string }>({
+      query: (body) => ({ url: "platform/staff-picks", method: "POST", body }),
+      invalidatesTags: ["StaffPicks", { type: "Chart", id: "staff-picks" }],
+    }),
+    removeStaffPick: builder.mutation<void, string>({
+      query: (id) => ({ url: `platform/staff-picks/${id}`, method: "DELETE" }),
+      invalidatesTags: ["StaffPicks", { type: "Chart", id: "staff-picks" }],
+    }),
+  }),
+});
+
+export const {
+  useGetTrackStatsQuery,
+  useGetChartQuery,
+  useLazyGetTrackPlayExclusionsQuery,
+  useGetStaffPicksQuery,
+  useAddStaffPickMutation,
+  useRemoveStaffPickMutation,
+} = playsApi;

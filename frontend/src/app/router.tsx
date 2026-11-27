@@ -4,6 +4,7 @@ import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
 import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
 import { AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, PublicTrackPage } from "@/features/tracks";
+import { ChartPage, ChartsAdminPage } from "@/features/plays";
 import { BillingPage, SubscribePage } from "@/features/billing";
 import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
 import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
@@ -131,6 +132,8 @@ export const routes = [
   { path: "/discover",        element: <DiscoverPage /> },
   { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
   { path: "/track/:slug",             element: <PublicTrackPage /> },
+  { path: "/charts",                  element: <Navigate to="/charts/top-100" replace /> },
+  { path: "/charts/:type",            element: <ChartPage /> },
 
   // ── Public policy / legal surfaces ───────────────────────────────────────────
   { path: "/privacy",         element: <PrivacyPolicyPage /> },
@@ -179,6 +182,7 @@ export const routes = [
                   { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
                   { path: "conduct-reports",   element: <ErrorBoundary><ConductReportInboxPage /></ErrorBoundary> },
                   { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
+                  { path: "charts",            element: <ErrorBoundary><ChartsAdminPage /></ErrorBoundary> },
                   { path: "creators/:artistId/uploads", element: <ErrorBoundary><CreatorQuotaAdminPage /></ErrorBoundary> },
                 ],
               },

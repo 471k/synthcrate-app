@@ -210,6 +210,18 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPlanLimitService, PlanLimitService>();
         // Upload limits and rules (risk-areas P3); every value is a placeholder (F5), defaults in UploadOptions.
         services.Configure<SynthCrate.Application.Uploads.UploadOptions>(configuration.GetSection(SynthCrate.Application.Uploads.UploadOptions.SectionName));
+
+        // Play counting and charts (risk-areas P4). Ingestion is off by default; the token key and hash pepper come from
+        // the environment or Vault only (Plays__TokenKey, Plays__HashPepper). Thresholds are placeholders (F7, F8).
+        services.Configure<SynthCrate.Application.Plays.PlayOptions>(configuration.GetSection(SynthCrate.Application.Plays.PlayOptions.SectionName));
+        services.Configure<SynthCrate.Application.Plays.ChartOptions>(configuration.GetSection(SynthCrate.Application.Plays.ChartOptions.SectionName));
+        services.Configure<SynthCrate.Application.Plays.RetentionOptions>(configuration.GetSection(SynthCrate.Application.Plays.RetentionOptions.SectionName));
+        services.AddScoped<IPlayClientContext, HttpPlayClientContext>();
+        services.AddSingleton<IPlayTokenReplayStore, RedisPlayTokenReplayStore>();
+        services.AddScoped<SynthCrate.Application.Plays.PlayFraudSweeper>();
+        services.AddScoped<SynthCrate.Application.Plays.PlayAggregator>();
+        services.AddScoped<SynthCrate.Application.Plays.PlayRetentionPurger>();
+        services.AddScoped<SynthCrate.Application.Charts.ChartComputer>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();
 
