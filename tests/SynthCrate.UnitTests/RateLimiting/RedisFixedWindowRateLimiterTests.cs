@@ -108,7 +108,7 @@ public class RedisFixedWindowRateLimiterTests
                 Arg.Any<RedisKey[]>(),
                 Arg.Any<RedisValue[]>(),
                 Arg.Any<CommandFlags>())
-            .Returns<Task<RedisResult>>(_ => throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, "test"));
+            .Returns<Task<RedisResult>>(_ => throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, CommandFlags.None, "test", null, CommandStatus.Unknown));
 
         RedisFixedWindowRateLimiter limiter = Create(db);
 
@@ -126,7 +126,7 @@ public class RedisFixedWindowRateLimiterTests
                 Arg.Any<RedisKey[]>(),
                 Arg.Any<RedisValue[]>(),
                 Arg.Any<CommandFlags>())
-            .Returns<Task<RedisResult>>(_ => throw new RedisTimeoutException("test", CommandStatus.Unknown));
+            .Returns<Task<RedisResult>>(_ => throw new RedisTimeoutException(CommandFlags.None, "test", CommandStatus.Unknown));
 
         RedisFixedWindowRateLimiter limiter = Create(db);
 
@@ -144,7 +144,7 @@ public class RedisFixedWindowRateLimiterTests
                 Arg.Any<RedisKey[]>(),
                 Arg.Any<RedisValue[]>(),
                 Arg.Any<CommandFlags>())
-            .Returns<Task<RedisResult>>(_ => throw new RedisTimeoutException("Timeout key=rl:test:127.0.0.1", CommandStatus.Sent));
+            .Returns<Task<RedisResult>>(_ => throw new RedisTimeoutException(CommandFlags.None, "Timeout key=rl:test:127.0.0.1", CommandStatus.Sent));
         CapturingLogger<RedisFixedWindowRateLimiterTests> logger = new();
         RedisFixedWindowRateLimiter limiter = new(db, "rl:test:127.0.0.1", Limit, Window, logger);
 
@@ -177,7 +177,7 @@ public class RedisFixedWindowRateLimiterTests
                 Arg.Any<RedisKey[]>(),
                 Arg.Any<RedisValue[]>(),
                 Arg.Any<CommandFlags>())
-            .Returns<Task<RedisResult>>(_ => throw new RedisTimeoutException(RealisticTimeoutMessage, CommandStatus.Sent));
+            .Returns<Task<RedisResult>>(_ => throw new RedisTimeoutException(CommandFlags.None, RealisticTimeoutMessage, CommandStatus.Sent));
         CapturingLogger<RedisFixedWindowRateLimiterTests> logger = new();
         RedisFixedWindowRateLimiter limiter = new(db, "rl:public-write:203.0.113.7", Limit, Window, logger);
 
@@ -228,7 +228,7 @@ public class RedisFixedWindowRateLimiterTests
                 Arg.Any<RedisValue[]>(),
                 Arg.Any<CommandFlags>())
             .Returns<Task<RedisResult>>(_ => throw new RedisConnectionException(
-                ConnectionFailureType.SocketFailure, "test", new IOException("reset")));
+                ConnectionFailureType.SocketFailure, CommandFlags.None, "test", new IOException("reset"), CommandStatus.Unknown));
         CapturingLogger<RedisFixedWindowRateLimiterTests> logger = new();
         RedisFixedWindowRateLimiter limiter = new(db, "rl:test:127.0.0.1", Limit, Window, logger);
 
@@ -275,7 +275,7 @@ public class RedisFixedWindowRateLimiterTests
     {
         IDatabase db = Substitute.For<IDatabase>();
         db.StringGet(Arg.Any<RedisKey>(), Arg.Any<CommandFlags>())
-            .Returns(_ => throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, "test"));
+            .Returns(_ => throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, CommandFlags.None, "test", null, CommandStatus.Unknown));
 
         RedisFixedWindowRateLimiter limiter = Create(db);
 

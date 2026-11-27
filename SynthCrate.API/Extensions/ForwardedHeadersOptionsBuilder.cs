@@ -87,7 +87,7 @@ public static class ForwardedHeadersOptionsBuilder
                     $"{configKey} entry '{cidr}' is not a valid CIDR (e.g. \"10.0.0.0/8\").", ex);
             }
 
-            options.KnownNetworks.Add(new IPNetwork(parsed.BaseAddress, parsed.PrefixLength));
+            options.KnownIPNetworks.Add(parsed);
         }
     }
 }
