@@ -1,0 +1,23 @@
+namespace SynthCrate.Contracts.Responses;
+
+/// <summary>A release as its owner sees it (statuses as their enum names).</summary>
+public record CreatorReleaseResponse(
+    Guid Id,
+    string Title,
+    string Slug,
+    string Status,
+    DateTime? PublishedAt,
+    DateTime CreatedAt,
+    DateTime UpdatedAt);
+
+/// <summary>A track as its owner sees it (statuses as their enum names).</summary>
+public record CreatorTrackResponse(
+    Guid Id,
+    Guid ReleaseId,
+    string Title,
+    string Slug,
+    string Status,
+    Guid? GenreId,
+    DateTime? PublishedAt,
+    DateTime CreatedAt,
+    DateTime UpdatedAt);

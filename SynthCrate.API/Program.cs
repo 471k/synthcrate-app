@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Infrastructure.Persistence.Seed;
+using SynthCrate.Infrastructure.Services;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -31,6 +32,8 @@ try
             .Enrich.FromLogContext());
 
     builder.Services.AddInfrastructure(builder.Configuration);
+    // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
+    builder.Services.AddAudioProcessing(builder.Environment);
 
     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
@@ -229,6 +232,8 @@ try
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
     app.MapConductReportEndpoints();
+    app.MapCreatorCatalogEndpoints();
+    app.MapAccountEndpoints();
 
     app.Run();
 }

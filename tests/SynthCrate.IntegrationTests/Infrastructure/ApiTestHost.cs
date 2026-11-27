@@ -1,0 +1,126 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using FluentValidation;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
+using SynthCrate.API.Extensions;
+using SynthCrate.API.Middleware;
+using SynthCrate.Application.Common.Behaviors;
+using SynthCrate.Application.Persistence;
+using SynthCrate.Domain.Interfaces;
+using SynthCrate.Infrastructure.Persistence;
+using SynthCrate.Infrastructure.Services;
+
+namespace SynthCrate.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// A real pipeline (exception middleware, JWT auth, policies, MediatR + validators) on the test database, mapping
+/// only the endpoint groups a test names. Same shape as OwnershipEndpointTests' host, shared for the risk-areas tests.
+/// Outside services are substitutes unless a test replaces them.
+/// </summary>
+public static class ApiTestHost
+{
+    private const string SigningKeyValue = "api-test-host-signing-key-at-least-32-bytes!";
+
+    public static async Task<IHost> StartAsync(
+        DatabaseFixture fixture,
+        Action<IEndpointRouteBuilder> mapEndpoints,
+        Action<IServiceCollection>? configureServices = null)
+    {
+        IHostBuilder builder = new HostBuilder()
+            .UseDefaultServiceProvider(options =>
+            {
+                options.ValidateOnBuild = false;
+                options.ValidateScopes = false;
+            })
+            .ConfigureWebHost(webBuilder =>
+            {
+                webBuilder.UseTestServer();
+                webBuilder.ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    services.AddHttpContextAccessor();
+                    services.AddSingleton(TimeProvider.System);
+                    services.AddScoped<ICurrentUser, CurrentUserService>();
+                    services.AddSingleton(Substitute.For<IIdentityService>());
+                    services.AddSingleton(Substitute.For<IRealtimeNotifier>());
+                    services.AddSingleton(Substitute.For<IJobScheduler>());
+                    services.AddSingleton(Substitute.For<IR2Service>());
+
+                    services.AddDbContext<AppDbContext>(options =>
+                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                    services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+                    Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
+                    services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
+                    services.AddValidatorsFromAssembly(applicationAssembly);
+                    services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+
+                    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                        .AddJwtBearer(o =>
+                        {
+                            o.TokenValidationParameters = new TokenValidationParameters
+                            {
+                                ValidIssuer = "iss",
+                                ValidAudience = "aud",
+                                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                                ClockSkew = TimeSpan.Zero,
+                            };
+                        });
+                    services.AddApiAuthorization();
+                    configureServices?.Invoke(services);
+                });
+                webBuilder.Configure(app =>
+                {
+                    app.UseMiddleware<ExceptionMiddleware>();
+                    app.UseRouting();
+                    app.UseAuthentication();
+                    app.UseAuthorization();
+                    app.UseEndpoints(mapEndpoints);
+                });
+            });
+
+        return await builder.StartAsync();
+    }
+
+    public static string Token(Guid userId, string role) =>
+        new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            issuer: "iss", audience: "aud",
+            claims:
+            [
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim(ClaimTypes.Role, role),
+            ],
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                SecurityAlgorithms.HmacSha256)));
+
+    public static async Task<HttpResponseMessage> SendAsync(
+        HttpClient client, HttpMethod method, string url, string? token, object? body = null)
+    {
+        using HttpRequestMessage request = new(method, url);
+        if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
+        if (token is not null) request.Headers.Authorization = new("Bearer", token);
+        return await client.SendAsync(request);
+    }
+
+    public static async Task<string?> ReadMessageAsync(HttpResponseMessage response)
+    {
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.GetProperty("message").GetString();
+    }
+}

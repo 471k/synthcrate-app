@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Compass, KeyRound, Mail, PenLine } from "lucide-react";
+import { Compass, KeyRound, Mail, PenLine, Trash2 } from "lucide-react";
 import { ReadOnlyBanner } from "@/shared/components/ReadOnlyBanner";
 import { PlanLimitBanner } from "@/shared/components/PlanLimitBanner";
 import { UserMenu } from "@/shared/components/UserMenu";
@@ -34,6 +34,7 @@ const NAV_SECTIONS: NavSection[] = [
     entries: [
       { label: "Change password", href: "/account/change-password", icon: <KeyRound className={ICON} /> },
       { label: "Change email",    href: "/account/change-email",    icon: <Mail className={ICON} /> },
+      { label: "Delete account",  href: "/account/delete",          icon: <Trash2 className={ICON} /> },
     ],
   },
 ];

@@ -9,6 +9,10 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
 {
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<Artist> Artists => Set<Artist>();
+    public DbSet<Release> Releases => Set<Release>();
+    public DbSet<Track> Tracks => Set<Track>();
+    public DbSet<Genre> Genres => Set<Genre>();
+    public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
     public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Studio> Studios => Set<Studio>();

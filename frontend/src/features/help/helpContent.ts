@@ -129,6 +129,26 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: ["Until you confirm, you keep signing in with your current address."],
   },
   {
+    id: "account-delete",
+    roles: EVERYONE,
+    title: "Delete your account: what goes and what stays",
+    route: "/account/delete",
+    keywords: ["delete account", "close account", "remove account", "erase", "privacy", "account"],
+    summary: "Deleting your account signs you out for good. A creator's published work stays public, detached from the account.",
+    steps: [
+      "Open your account menu and choose \"Delete account\". Listeners also find it in the menu under Account.",
+      "Read what happens, enter your password and choose \"Delete my account\".",
+      "Confirm in the dialog. You are signed out and can't sign in again.",
+    ],
+    tips: [
+      "Deleted: your sign-in, your saved images, your tour progress and the notifications sent to you.",
+      "Stays: a creator's profile, tracks and releases, public under the same name. Only an admin can edit them afterwards.",
+      "Stays without your name: reviews and reports you wrote, and support conversations.",
+      "Signed in with Google or Apple only? You need a password to confirm; contact support instead.",
+    ],
+    relatedArticleIds: ["contact-support"],
+  },
+  {
     id: "discover-browse",
     roles: EVERYONE,
     title: "Browse work on Discover",

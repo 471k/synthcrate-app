@@ -47,6 +47,15 @@ public class Review
         return review;
     }
 
+    /// <summary>The label a review shows once its author's account is deleted (placeholder wording, F1/L1).</summary>
+    public const string DeletedAuthorName = "Deleted account";
+
+    /// <summary>
+    /// The author deleted their account: the review stays (it is part of the reviewed page's record) and keeps its
+    /// author id, but no longer shows their name (risk-areas P1.7).
+    /// </summary>
+    public void AnonymiseAuthor() => AuthorName = DeletedAuthorName;
+
     public void Respond(string response)
     {
         if (string.IsNullOrWhiteSpace(response))

@@ -27,8 +27,10 @@ query means the same thing whoever runs it.
 
 ## Query filters: soft delete only
 
-Six entities carry a global filter, and each filter is **only** `DeletedAt == null`: `Artist`, `PortfolioImage`,
-`NotificationLog`, `HelpSearchLog`, `PromoCode`, `StudioCredentialRef`. The template's tenant half of every filter
+Eight entities carry a global filter, and each filter is **only** `DeletedAt == null`: `Artist`, `PortfolioImage`,
+`NotificationLog`, `HelpSearchLog`, `PromoCode`, `StudioCredentialRef`, and since the risk-areas run's P1 the catalog's
+`Release` and `Track`. Public catalog visibility is one rule, `Application/Catalog/CatalogVisibility` (status,
+suspension, soft delete); no public query writes its own. The template's tenant half of every filter
 went with tenancy. **Decided 2026-11-27 (E5): soft delete stays a non-tenant `DeletedAt` global filter**, not an
 explicit part of each visibility rule (Decisions Log).
 

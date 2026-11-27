@@ -19,6 +19,12 @@ public class AppDbContext(
 {
     // --- Soft-delete filtered (DeletedAt == null) ---
     public DbSet<Artist> Artists => Set<Artist>();
+    public DbSet<Release> Releases => Set<Release>();
+    public DbSet<Track> Tracks => Set<Track>();
+
+    // --- Catalog reference data and moderation signals (no filter) ---
+    public DbSet<Genre> Genres => Set<Genre>();
+    public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
     public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
 
@@ -90,6 +96,9 @@ public class AppDbContext(
         // and the DeletedAt half stays as the interim soft-delete rule (2.1 item 6, E5).
         builder.Entity<PromoCode>().HasQueryFilter(p => p.DeletedAt == null);
         builder.Entity<Artist>().HasQueryFilter(a => a.DeletedAt == null);
+        // Catalog (risk-areas P1): the same soft-delete rule (Decisions Log 2026-11-27); visibility is CatalogVisibility.
+        builder.Entity<Release>().HasQueryFilter(r => r.DeletedAt == null);
+        builder.Entity<Track>().HasQueryFilter(t => t.DeletedAt == null);
         builder.Entity<PortfolioImage>().HasQueryFilter(p => p.DeletedAt == null);
         builder.Entity<NotificationLog>().HasQueryFilter(n => n.DeletedAt == null);
         builder.Entity<HelpSearchLog>().HasQueryFilter(h => h.DeletedAt == null);

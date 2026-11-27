@@ -42,7 +42,7 @@ the doc in the same change. Never reconstruct a signature from memory; open the 
    - Every **read of a non-public row** goes through the same guard; public reads use the catalog
      visibility rule.
    - Every such write and non-public read gets an integration test proving another user gets 404.
-   - **As long as any global query filter exists** (today: six soft-delete filters), `IgnoreQueryFilters()` is
+   - **As long as any global query filter exists** (today: eight soft-delete filters), `IgnoreQueryFilters()` is
      allowed only with an explicit `admin` check or a row in the approved-usages table in
      `architecture.md`.
 2. **RBAC at the endpoint.** `.RequireAuthorization("<Policy>")` on every endpoint, except `/auth`,

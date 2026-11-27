@@ -11,6 +11,12 @@ public interface IAppDbContext
 {
     // Soft-delete filtered
     DbSet<Artist> Artists { get; }
+    DbSet<Release> Releases { get; }
+    DbSet<Track> Tracks { get; }
+
+    // Catalog reference data and moderation signals — no filter
+    DbSet<Genre> Genres { get; }
+    DbSet<ModerationFlag> ModerationFlags { get; }
     DbSet<PortfolioImage> PortfolioImages { get; }
     DbSet<NotificationLog> NotificationLogs { get; }
 

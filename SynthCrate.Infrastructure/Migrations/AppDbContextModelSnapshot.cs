@@ -243,6 +243,9 @@ namespace SynthCrate.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<DateTime?>("AccountDeletedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("AvatarUrl")
                         .HasMaxLength(512)
                         .HasColumnType("varchar(512)");
@@ -284,8 +287,22 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
 
+                    b.Property<DateTime?>("SuspendedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UploadTrustTier")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("New");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("char(36)");
@@ -299,6 +316,9 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ix_artists_slug");
+
+                    b.HasIndex("SuspendedAt")
+                        .HasDatabaseName("ix_artists_suspended_at");
 
                     b.HasIndex("UserId")
                         .IsUnique()
@@ -542,6 +562,37 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("feedback_reports");
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Genre", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid?>("ParentGenreId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentGenreId")
+                        .HasDatabaseName("ix_genres_parent_genre_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_genres_slug");
+
+                    b.ToTable("genres", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.HelpSearchLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -580,6 +631,49 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasDatabaseName("ix_help_search_logs_query_created_at");
 
                     b.ToTable("help_search_logs", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.ModerationFlag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_moderation_flags_status_created_at");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("ix_moderation_flags_target");
+
+                    b.ToTable("moderation_flags", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.NotificationLog", b =>
@@ -896,6 +990,73 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasDatabaseName("ix_referral_redemptions_code_id");
 
                     b.ToTable("referral_redemptions", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Release", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CoverObjectKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("HiddenReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid?>("TakenDownByDecisionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_releases");
+
+                    b.HasIndex("ArtistId")
+                        .HasDatabaseName("ix_releases_artist_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_releases_slug");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_releases_status");
+
+                    b.ToTable("releases", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.Review", b =>
@@ -1526,6 +1687,107 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("subscription_revenue_events", (string)null);
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Track", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid?>("GenreId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("HiddenReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<long?>("OriginalBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("OriginalContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("OriginalObjectKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("OriginalSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ReleaseId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid?>("TakenDownByDecisionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tracks");
+
+                    b.HasIndex("ArtistId")
+                        .HasDatabaseName("ix_tracks_artist_id");
+
+                    b.HasIndex("GenreId")
+                        .HasDatabaseName("ix_tracks_genre_id");
+
+                    b.HasIndex("OriginalSha256")
+                        .HasDatabaseName("ix_tracks_original_sha256");
+
+                    b.HasIndex("ReleaseId")
+                        .HasDatabaseName("ix_tracks_release_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tracks_slug");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_tracks_status");
+
+                    b.ToTable("tracks", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.TrafficDailyAggregate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1751,6 +2013,14 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Genre", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Genre", null)
+                        .WithMany()
+                        .HasForeignKey("ParentGenreId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.PlanPrice", b =>
                 {
                     b.HasOne("SynthCrate.Domain.Entities.Plan", "Plan")
@@ -1792,6 +2062,17 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasForeignKey("ReferralCodeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Release", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Artist", "Artist")
+                        .WithMany()
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Artist");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.Review", b =>
@@ -1873,6 +2154,30 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasConstraintName("fk_subscription_revenue_events_subscriptions");
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Track", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.Artist", "Artist")
+                        .WithMany()
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SynthCrate.Domain.Entities.Genre", null)
+                        .WithMany()
+                        .HasForeignKey("GenreId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SynthCrate.Domain.Entities.Release", "Release")
+                        .WithMany("Tracks")
+                        .HasForeignKey("ReleaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Artist");
+
+                    b.Navigation("Release");
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.Artist", b =>
                 {
                     b.Navigation("Portfolio");
@@ -1893,6 +2198,11 @@ namespace SynthCrate.Infrastructure.Migrations
             modelBuilder.Entity("SynthCrate.Domain.Entities.ReferralCode", b =>
                 {
                     b.Navigation("Redemptions");
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Entities.Release", b =>
+                {
+                    b.Navigation("Tracks");
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.Studio", b =>

@@ -215,14 +215,16 @@ What exists after the extraction. "Owner" is the column the ownership rule compa
 | Promo codes (dormant) | `PromoCodeEndpoints`, `Application/PromoCodes` | `features/promo-codes` | studio | Behind `Features:PromoCodes` |
 | Referrals (dormant) | `ReferralEndpoints`, `MapPlatformReferralEndpoints`, `Application/Referrals` | admin referral page | studio | Redemption went with studio registration. Behind `Features:Referrals` |
 | Studio (entity only) | `Studio`, `Application/Studios` (`StudioCurrencyLock`, always false) | none | — | No endpoints; kept because the dormant modules key on it |
+| Catalog (risk-areas P1) | `CreatorCatalogEndpoints` (`/api/v1/creator/releases`, `/tracks`), `Application/Catalog` (`CatalogVisibility`, `CatalogSlugs`, commands), `Application/Charts/ChartEligibility`, `Common/Guards/CatalogOwnershipGuard` | none yet (P2–P6) | `Release`/`Track` → `Artist.UserId`; public reads through `CatalogVisibility` | `Release` (Draft/Published/Hidden/TakenDown) and `Track` (Uploaded→Processing→Processed→Published, Failed, Hidden, TakenDown) with restorable status; `Genre`; `ModerationFlag` (queue in P5). A suspended creator cannot write or upload (403). `IAudioProcessingGateway` seam (dev gateway only in Development/Testing) |
+| Account deletion (risk-areas P1.7) | `AccountEndpoints` (`POST /api/v1/account/delete`), `Application/Account` | `features/account` (`/account/delete`) | the caller | Re-confirms the password; deletes private rows and the Identity user; a creator profile is detached (`UserId` null, `AccountDeletedAt`) and its published work stays public |
 
 ---
 
 ## IgnoreQueryFilters() Approved Usages
 
-The only global filters are the six soft-delete ones (database.md). So an `IgnoreQueryFilters()` call means "this
-read also sees soft-deleted rows" on `Artist`, `PortfolioImage`, `NotificationLog`, `HelpSearchLog`, `PromoCode`
-and `StudioCredentialRef`, and **does nothing** on any other entity. Every call in retained code was kept as it was
+The only global filters are the eight soft-delete ones (database.md). So an `IgnoreQueryFilters()` call means "this
+read also sees soft-deleted rows" on `Artist`, `PortfolioImage`, `NotificationLog`, `HelpSearchLog`, `PromoCode`,
+`StudioCredentialRef`, `Release` and `Track`, and **does nothing** on any other entity. Every call in retained code was kept as it was
 (extraction 2.1 item 6); the 11 removed during tenancy went with the studio queries they belonged to.
 
 **Counts (production projects, code only, comments excluded):** 230 at the seed → 77 after deleting the tattoo
@@ -253,6 +255,8 @@ unfiltered entities. "Template #" is the number the template's table gave the ro
 | `Infrastructure/Services/PlanLimitService.cs` | NotificationLog | Dormant plan-limit counting | — |
 | `Application/Platform/Queries/GetHelpSearchInsightsQuery.cs` | HelpSearchLog | Admin aggregate of Help searches | 39 |
 | `Infrastructure/Services/Pok/PokAuthClient.cs` (credential) | StudioCredentialRef | Dormant POK credential lookup; `DeletedAt == null` restated | — |
+| `Application/Catalog/CatalogSlugs.cs` (×2) | Track, Release | A new slug must not reuse a soft-deleted page's address (risk-areas P1) | — |
+| `Application/Account/Commands/DeleteMyAccountCommand.cs` (×3) | HelpSearchLog, NotificationLog, Artist | Account deletion removes the account's soft-deleted private rows too, and detaches a soft-deleted creator profile, so no row keeps pointing at the deleted account (risk-areas P1.7) | — |
 
 **No-ops (the entity has no filter; kept per 2.1 item 6, safe to remove in a later change):**
 `Studio` ×12 (`ActivateSubscriptionManuallyCommand`, `AdminGenerateReferralCodeCommand`,
@@ -283,6 +287,10 @@ mitigation in the same change (CLAUDE.md rule 2).
 | `POST /api/v1/public/artists/{slug}/view`, `POST /api/v1/public/traffic/beacon` | Anonymous visit counting | `public-write` rate limit; the view counter writes only to Redis; the beacon stores no IP in clear |
 | `GET /api/v1/social/{platform}/callback` | OAuth provider redirect | `public-write` rate limit; the signed `state` parameter is trusted, not the caller or the route value |
 | `POST /api/v1/webhooks/stripe/billing` (Billing, dormant) | Stripe calls it | Mapped only with `Features:Billing:Enabled`; Stripe signature verified |
+| *Planned by the risk-areas run (not mapped yet; each becomes final in the phase that builds it):* public catalog reads: tracks, releases, creators, genres, charts, SEO payload, sitemaps, robots, AI-generator list, embed data (P2, P4, P6) | Public catalog | The single visibility rule (`CatalogVisibility`) on every query; HTTP/Redis cache; `public-read` per-IP limit |
+| *Planned:* `POST /api/v1/plays/start` (P4) | Anonymous play start | Per-IP/device limit; **no database write**; returns an HMAC token; behind `Plays:IngestionEnabled` (default false) |
+| *Planned:* `POST /api/v1/plays/complete` (P4) | Anonymous play completion | Single-use token (Redis), wall-clock plausibility, per-IP/device limit; writes one row |
+| *Planned:* `POST /api/v1/reports` (P5) | Anonymous content report | Per-IP/device limit, honeypot, field length caps; writes one row; no other effect |
 
 Removed with their features (template rows): studio pages and embed, guest booking, public slots/services/
 deposits, shared designs, unsubscribe, Instagram data deletion, the unsigned POK webhook, the external API.
@@ -340,3 +348,8 @@ commit; only those still governing retained code are restated here.
 | 2026-11-27 | P3: table names snake_case through `TableNaming` (a loop at the end of `OnModelCreating`, explicit map for Identity and data-protection tables: `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`, `data_protection_keys`); `hangfire_*` and `__EFMigrationsHistory` excluded; columns unchanged; baseline regenerated as `20261127170553_InitialBaseline` + `20261127170616_HangfireSchema` (SQL verbatim) | Claude (pre-run cleanup) | Phi's snake_case decision above; no naming-convention package. Older local databases must be recreated |
 | 2026-11-27 | P4: direct `PackageReference` overrides in Infrastructure: `MySqlConnector` 2.4.0 → 2.6.1 (GHSA-473q-m89c-ghf8) and `System.Data.SqlClient` 4.4.0 → 4.8.6 (GHSA-8g2p-5pqh-5jmc, GHSA-98g6-xh36-x2p7) | Claude (pre-run cleanup) | Neither parent (Pomelo 9.0.0, Hangfire.MySqlStorage 2.0.3 → Dapper 1.50.5) has a release with the fix. Remove each pin when its parent ships one |
 | 2026-11-27 | P5: `ForwardedHeadersOptions.KnownIPNetworks` replaces the deprecated `KnownNetworks`/`IPNetwork` (ASPDEPR005); rate-limiter tests use the StackExchange.Redis exception overloads with `CommandFlags` (CS0618). Build warnings: 0 | Claude (pre-run cleanup) | One-line equivalents; trusted-proxy behaviour unchanged (`ForwardedHeadersTests`) |
+| 2026-11-27 | Risk-areas P1: the prompt's `CreatorProfile` is the existing `Artist`, adapted in place (suspension, `UploadTrustTier`, `AccountDeletedAt`, `DetachFromAccount`); display name = first + last name | Claude (risk-areas P1) | "Adapt if present": renaming the entity and its table would churn every module for no behaviour |
+| 2026-11-27 | Risk-areas P1: `Release` and `Track` carry the same non-tenant `DeletedAt` filter as the other soft-deleted entities (eight filters now); public visibility is `CatalogVisibility` alone, which also restates `DeletedAt` | Claude (risk-areas P1) | Follows the 2026-11-27 soft-delete decision; restating keeps the rule right for a query that had to ignore filters |
+| 2026-11-27 | Risk-areas P1: a suspended creator's own writes (create/edit release or track, presigned upload) answer **403** with a message naming the suspension; an admin acting on their rows is not refused | Claude (risk-areas P1) | They act on their own rows, so 404 would hide nothing; moderation and support need admin access. The removed subscription gate is not restored (Decisions Log above) |
+| 2026-11-27 | Risk-areas P1.7: account deletion deletes the Identity user and private rows (saved images, onboarding state, Help searches, in-app notifications), unlinks traffic events, keeps reviews, conduct reports, support threads and the audit log with names dropped (review author shown as "Deleted account", placeholder), and detaches a creator profile (its work stays public). Password re-confirmation only: OAuth-only accounts can't self-delete yet | Claude (risk-areas P1) | Instructions §7.4 ("deletion keeps the work"); retention of kept rows is L1/F1 (Legal). A fresh-OAuth-sign-in path needs an auth-time claim, which is Auth code, out of the run's scope |
+| 2026-11-27 | Risk-areas routes follow the live convention: the prompt's `/api/...` become `/api/v1/...`, its `/api/admin/...` become `/api/v1/platform/...` | Claude (risk-areas P0) | Every live group is versioned and admin endpoints live under `platform` |

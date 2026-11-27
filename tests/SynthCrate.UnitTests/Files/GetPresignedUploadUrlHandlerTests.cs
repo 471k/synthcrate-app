@@ -4,7 +4,9 @@ using NSubstitute;
 using SynthCrate.Application.Files.Queries;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.UnitTests.Helpers;
 
@@ -16,7 +18,24 @@ public class GetPresignedUploadUrlHandlerTests
     // Keys are prefixed with the caller's user id (P2); the template prefixed the caller's studio.
     private readonly FakeCurrentUser _user = FakeCurrentUser.Artist();
 
-    private GetPresignedUploadUrlHandler CreateSut() => new(_r2, _user);
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+
+    private GetPresignedUploadUrlHandler CreateSut() => new(_r2, _user, _db);
+
+    [Fact]
+    public async Task Handle_SuspendedCreator_IsRefusedWithoutAUrl()
+    {
+        Artist artist = new() { UserId = _user.UserId, FirstName = "Ana", LastName = "Kola", Email = "ana@test.local" };
+        artist.Suspend("test", DateTime.UtcNow);
+        _db.Artists.Add(artist);
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => CreateSut().Handle(
+            new GetPresignedUploadUrlQuery(new PresignUploadRequest("", "image/png")), default);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default);
+    }
 
     [Fact]
     public void GetPresignedUploadUrlQuery_IsQuotaCheckedForStorageBytes()

@@ -52,6 +52,12 @@ public class ConductReport
             AttachmentUrls = attachmentUrls?.ToList() ?? [],
         };
 
+    /// <summary>
+    /// The reporter deleted their account: the report stays with its ids (it records what the reported creator did)
+    /// and drops the reporter's name (risk-areas P1.7).
+    /// </summary>
+    public void AnonymiseReporter() => ReporterName = string.Empty;
+
     public void UpdateStatus(ReportStatus status, string? resolutionNote)
     {
         Status = status;

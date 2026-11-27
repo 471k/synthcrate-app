@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
+import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
 import { BillingPage, SubscribePage } from "@/features/billing";
 import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
 import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
@@ -236,6 +237,11 @@ export const routes = [
                 path: "account/change-email",
                 element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
                 children: [{ index: true, element: <ErrorBoundary><RequestChangeEmailPage /></ErrorBoundary> }],
+              },
+              {
+                path: "account/delete",
+                element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><DeleteAccountPage /></ErrorBoundary> }],
               },
             ],
           },
