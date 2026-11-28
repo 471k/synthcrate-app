@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Starts SynthCrate locally: compose MySQL + Redis, the API on the host (http://localhost:5078, the port Vite
+# proxies /api and /hubs to) and the Vite dev server (http://localhost:5199). Idempotent: anything already up is
+# reused. Run from the repo root. Never prints .env values.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+SKILL_DIR=.claude/skills/run-synthcrate-app
+RUN_DIR="$SKILL_DIR/.run"          # gitignored: logs
+mkdir -p "$RUN_DIR"
+API_URL=http://localhost:5078
+WEB_URL=http://localhost:5199
+
+# 1. .env: create from .env.example with random local secrets when missing (values are never echoed).
+if [ ! -f .env ]; then
+  python - <<'PY'
+import re, secrets
+src = open(".env.example", encoding="utf-8").read()
+vals = {
+    "MYSQL_HOST_PORT": "3307", "REDIS_HOST_PORT": "6380",
+    "JWT_SECRET_KEY": secrets.token_urlsafe(48),
+    "HANGFIRE_DASHBOARD_USERNAME": "sc-dev-" + secrets.token_hex(3),
+    "HANGFIRE_DASHBOARD_PASSWORD": secrets.token_urlsafe(24),
+    "GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+}
+out = []
+for line in src.splitlines():
+    m = re.match(r"^([A-Z0-9_]+)=", line)
+    if m and m.group(1) in vals:
+        line = f"{m.group(1)}={vals.pop(m.group(1))}"
+    out.append(line)
+open(".env", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+print(".env created with generated local secrets")
+PY
+fi
+set -a; . ./.env; set +a
+: "${MYSQL_HOST_PORT:=3306}" "${REDIS_HOST_PORT:=6379}"
+
+# 2. MySQL + Redis only (never `docker compose up` everything, never `down -v`).
+docker compose up -d mysql redis >/dev/null
+for i in $(seq 1 40); do
+  docker exec synthcrate_mysql mysql -uroot -proot -e "select 1" >/dev/null 2>&1 && break
+  sleep 3
+done
+docker exec synthcrate_redis redis-cli ping >/dev/null
+
+# 3. API on the host. It applies migrations on startup (Migrations:ApplyOnStartup), creating synthcrate_dev.
+if [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)" != 200 ]; then
+  (
+    export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="$API_URL"
+    export ConnectionStrings__Default="Server=127.0.0.1;Port=${MYSQL_HOST_PORT};Database=synthcrate_dev;User=root;Password=root;AllowPublicKeyRetrieval=true;"
+    export Redis__ConnectionString="127.0.0.1:${REDIS_HOST_PORT},connectTimeout=500,syncTimeout=500,abortConnect=false"
+    export Jwt__SecretKey="$JWT_SECRET_KEY" Jwt__Issuer="${JWT_ISSUER:-synthcrate-dev}" Jwt__Audience="${JWT_AUDIENCE:-synthcrate-dev}"
+    export Hangfire__DashboardUsername="$HANGFIRE_DASHBOARD_USERNAME" Hangfire__DashboardPassword="$HANGFIRE_DASHBOARD_PASSWORD"
+    nohup dotnet run --project SynthCrate.API --no-launch-profile > "$RUN_DIR/api.log" 2>&1 &
+  )
+  for i in $(seq 1 80); do
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)" = 200 ] && break
+    sleep 3
+  done
+fi
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready")" = 200 ] || { echo "API not ready; see $RUN_DIR/api.log"; exit 1; }
+echo "API ready: $API_URL"
+
+# 4. Vite on 5199 (5173 belongs to another app on this machine).
+if [ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/" || true)" != 200 ]; then
+  (cd frontend && nohup corepack pnpm exec vite --port 5199 --strictPort > "../$RUN_DIR/vite.log" 2>&1 &)
+  for i in $(seq 1 40); do
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/" || true)" = 200 ] && break
+    sleep 2
+  done
+fi
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/api/v1/charts/top-100")" = 200 ] || { echo "Vite proxy to the API failed; see $RUN_DIR/vite.log"; exit 1; }
+echo "Web ready: $WEB_URL (proxying /api to $API_URL)"
