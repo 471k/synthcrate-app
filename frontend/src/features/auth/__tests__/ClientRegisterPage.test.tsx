@@ -92,6 +92,14 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ClientRegisterPage", () => {
+  // UX9 (2026-11-28): the listener sign-up states its one concrete benefit and nothing about studios.
+  it("says what a listener account is for, without tattoo-studio wording", () => {
+    renderPage();
+    expect(screen.getByText("Create a free listener account.")).toBeInTheDocument();
+    expect(screen.getByText("Your plays count toward the charts while you're signed in.")).toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toMatch(/tattoo|studio|appointment|booking/i);
+  });
+
   it("shows the registration form even when studioId is missing (studio-less signup)", () => {
     renderPage("/client-register");
     expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();

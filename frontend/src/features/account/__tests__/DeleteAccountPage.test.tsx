@@ -51,7 +51,7 @@ describe("DeleteAccountPage", () => {
   it("says what is deleted and what stays before anything happens", () => {
     renderPage();
     expect(screen.getByText(/published tracks, releases and profile stay public/i)).toBeInTheDocument();
-    expect(screen.getByText(/saved images, tour progress and notifications are deleted/i)).toBeInTheDocument();
+    expect(screen.getByText(/your tour progress and notifications are deleted/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/your password/i)).toBeInTheDocument();
   });
 

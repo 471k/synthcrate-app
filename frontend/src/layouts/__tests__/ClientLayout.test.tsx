@@ -182,8 +182,8 @@ describe("ClientLayout", () => {
 
   it("ReadOnlyBanner is visible when readOnlyError is set in ui state", () => {
     renderLayout({ readOnlyError: "This action is blocked in read-only mode." });
-    // A client is told to contact the studio, with no link to owner-only Billing.
-    expect(screen.getByText(/contact the studio directly/i)).toBeInTheDocument();
+    // A listener gets the neutral sentence, with no link to owner-only Billing.
+    expect(screen.getByText(/changes can't be saved right now/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
   });
@@ -197,7 +197,7 @@ describe("ClientLayout", () => {
     renderLayout({ planLimitError: "This studio's plan allows up to 6 artists. Upgrade the plan to continue." });
     expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask the studio owner to upgrade the plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/this account has reached a plan limit/i)).toBeInTheDocument();
   });
 
   it("active nav link gets the primary highlight class", () => {

@@ -5,13 +5,11 @@ import { clearReadOnlyError } from "@/features/ui/uiSlice";
 import { Role } from "@/shared/types/roles";
 
 // Shown to the people who can't fix the subscription themselves. The server's message is written for
-// the owner ("Subscribe to re-enable write access"), and /billing is owner/admin only, so an artist or a
-// client gets a sentence that says why changes aren't saving and who can sort it out, and no link to a
-// page that would refuse them.
-const ARTIST_MESSAGE =
-  "Changes can't be saved right now because the studio's subscription needs attention. The studio owner can sort this out, and everything works again once they do.";
-const CLIENT_MESSAGE =
-  "This studio can't take changes online right now. To book or change an appointment, please contact the studio directly.";
+// the owner ("Subscribe to re-enable write access"), and /billing is owner/admin only, so a creator or a
+// listener gets a neutral sentence and no link to a page that would refuse them. (Both lines named the
+// tattoo studio until UX9, 2026-11-28; the read-only state belongs to the dormant Billing module.)
+const ARTIST_MESSAGE = "Changes can't be saved right now. Please try again later.";
+const CLIENT_MESSAGE = "Changes can't be saved right now. Please try again later.";
 
 export function ReadOnlyBanner() {
   const message  = useAppSelector((s) => s.ui.readOnlyError);

@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/ui/button";
 interface NotFoundPageProps {
   homePath:      string;
   homeLabel:     string;
-  /** Guests also get a way into the public studio directory. */
+  /** Guests also get a way into the public catalog. */
   showDiscover?: boolean;
 }
 
@@ -28,12 +28,12 @@ export function NotFoundPage({ homePath, homeLabel, showDiscover = false }: NotF
           The page you&apos;re looking for doesn&apos;t exist or has moved. Check the link, or carry on from here.
         </p>
         <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
-          <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+          <Button asChild>
             <Link to={homePath}>{homeLabel}</Link>
           </Button>
           {showDiscover && (
             <Button asChild variant="outline">
-              <Link to="/discover">Discover studios</Link>
+              <Link to="/discover">Browse music</Link>
             </Button>
           )}
         </div>

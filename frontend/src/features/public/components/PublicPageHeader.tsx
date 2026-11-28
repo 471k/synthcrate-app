@@ -114,24 +114,6 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
           >
             Dashboard
           </Link>
-          <Link
-            role="menuitem"
-            to="/book"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
-                       hover:bg-muted/40 transition-colors"
-          >
-            Book appointment
-          </Link>
-          <Link
-            role="menuitem"
-            to="/saved"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
-                       hover:bg-muted/40 transition-colors"
-          >
-            Saved
-          </Link>
           <div className="border-t border-border/40 mt-1 pt-1">
             <button
               role="menuitem"

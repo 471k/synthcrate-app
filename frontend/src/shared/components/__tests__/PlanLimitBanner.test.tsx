@@ -55,13 +55,15 @@ describe("PlanLimitBanner", () => {
   it("does not show an upgrade link for role artist", () => {
     renderBanner(DEFAULT_MESSAGE, "creator");
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask the studio owner to upgrade the plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/this account has reached a plan limit/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ask the studio owner/i)).not.toBeInTheDocument();
   });
 
   it("does not show an upgrade link for role client", () => {
     renderBanner(DEFAULT_MESSAGE, "listener");
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask the studio owner to upgrade the plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/this account has reached a plan limit/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ask the studio owner/i)).not.toBeInTheDocument();
   });
 
   it("dismiss button clears the state", async () => {

@@ -6,7 +6,7 @@ Prompt: `docs/claude/overnight-prompt-tattoo-remnant-removal-2026-11-28.md`. Bra
 ## Progress
 
 - [x] P1 Unpublish the tattoo-era marketing pages
-- [ ] P2 Neutral copy on live screens
+- [x] P2 Neutral copy on live screens
 - [ ] P3 Brand assets (placeholders)
 - [ ] P4 Legal pages: remove tattoo-specific statements
 - [ ] P5 Dead tattoo-era email code
@@ -63,7 +63,7 @@ templates vs string literals and JSX text), then every string literal and JSX te
 | `frontend/src/features/platform/components/PlanEditPage.tsx:478` | "Appointments/mo" input (with "Artists" and locations) | P2 hide |
 | `frontend/public/manifest.json:4` | "Appointment booking and studio management for tattoo studios." | P2 |
 | `frontend/src/features/public/components/PublicPageHeader.tsx:124` | **not in the prompt:** signed-in account menu "Book appointment" → `/book` (no such route) | P2 remove the item |
-| `SynthCrate.Application/Plans/Commands/UpdatePlanCommand.cs:75` | **not in the prompt:** "N subscribed studio(s) on this …" (Plans admin is live) | P2 "subscriber(s)" |
+| `SynthCrate.Application/Plans/Commands/UpdatePlanCommand.cs:75` | **not in the prompt:** "N subscribed studio(s) on this …" | **Reclassified dormant-only in P2:** thrown only when un-snapshotted `Subscription` rows exist, and only the dormant Billing module creates them; left unchanged |
 | `frontend/scripts/generate-og-image.mjs:17-18 and frontend/public/og-image.png, icons, favicon` | TattooOS share image, "T" icons, Vite favicon | P3 |
 | `frontend/src/features/public/components/PrivacyPolicyPage.tsx:38-84 (8 lines)` | bookings, consent forms, health data, body maps, tattoo history, studios | P4 |
 | `frontend/src/features/public/components/TermsOfServicePage.tsx:33-41` | "booking, deposit, consent-form, and studio-management tooling for tattoo studios", §3 Bookings | P4 |
@@ -156,3 +156,57 @@ deleted. Both are fixed in P2 with the tattoo hits and listed there.
 - **Verified:** build 0/0, format clean, unit 1,805, SEO integration tests 7/7, lint 0 errors, vitest 1,405 in 137
   files, `accessibility.spec.ts` 34/34.
 - **Help:** No Help change: no article or manual section links to the unpublished pages. No tour change.
+
+## P2: Neutral copy on live screens — done
+
+**Replaced (exact strings from the prompt):**
+
+| File | Before | After |
+|---|---|---|
+| `LoginPage.tsx` | "Run your studio. Book clients. Manage your team." | "Charts and new music made with AI." |
+| `ClientRegisterPage.tsx` | "Create a client account to book appointments." | "Create a free listener account." |
+| same (`CardDescription`) | "Free client account — book, track, and manage your appointments." | "Your plays count toward the charts while you're signed in." |
+| `NotFoundPage.tsx` | "Discover studios"; home button `bg-violet-600 hover:bg-violet-700 text-white` | "Browse music"; home button uses the default `Button` variant (tokens only). Its props comment "public studio directory" → "public catalog" |
+| `ReadOnlyBanner.tsx` | studio-subscription line (creator) and "book or change an appointment … contact the studio" (listener) | both "Changes can't be saved right now. Please try again later." (comment rewritten) |
+| `PlanLimitBanner.tsx` | "Ask the studio owner to upgrade the plan." | "This account has reached a plan limit." |
+| `baseQuery.ts` fallbacks | "Your studio is in read-only mode." / "This studio's plan limit was reached." | "This account is in read-only mode." / "This account's plan limit was reached." |
+| `HelpInsightsPage.tsx` | "What studio users searched for…" | "What users searched for…" |
+| `PlanManagementPage.tsx` | "N studio(s) subscribed" (title, aria-label, delete warning); "Create your first plan to allow studios to subscribe." | "N subscriber(s)" (aria-label "N subscriber(s) on {plan}"); "Create your first plan." |
+| `public/manifest.json` `description` | "Appointment booking and studio management for tattoo studios." | `SITE_META_DESCRIPTION` |
+
+**Plans admin (labels only):** the list line no longer shows the artists and appointments limits (only storage), and
+the edit form no longer renders the Artists, Appointments/mo and Locations inputs (nor the Locations "not enforced"
+note). Their values stay in the form's values, loaded from the plan, and go back unchanged on save (test below), so
+`Plan`, its columns and `PlanLimitService` are untouched. **Recorded:** the plan model needs redesign with
+monetization; its artists/appointments/locations limits belong to the tattoo product and nothing in the music
+product reads them.
+
+**Visible hits not in the prompt, fixed by the same rules:**
+- `PublicPageHeader.tsx`: the signed-in account menu's "Book appointment" (→ `/book`) and, beside it, "Saved"
+  (→ `/saved`): neither route exists (the first went with the tattoo domain, the second with UX5's saved images).
+  Both items removed. (The "Saved" item was a browse-run miss: its inventory grep did not match `/saved`.)
+- `DeleteAccountPage.tsx`: "your saved images, tour progress and notifications are deleted" → "your tour progress and
+  notifications are deleted" (saved images no longer exist; the Help article was already fixed by the browse run).
+
+**Left, flagged:** `PlanLimitService`'s server message ("This studio's plan allows up to N … Upgrade the plan to
+continue.") reaches the banner only through the dormant plan model: the presigned-upload query is quota-checked
+against the dormant studio's plan (Free: 1 GB) and that studio's `StorageUsageBytes`, which only the studio-prefix
+storage reconciliation sets. §2 forbids touching `PlanLimitService`; when it does fire, the banner adds "This account
+has reached a plan limit." after it. Also noticed, not tattoo text: the sign-in and listener sign-up cards still show
+the pen icon (`PenLine`) beside the wordmark, which UX6 replaced only in the header (design follow-up).
+
+**Tests:** `LoginPage.test.tsx` (new subtitle, hero-section lookups, new "no tattoo wording" case);
+`ClientRegisterPage.test.tsx` (new case: both strings, no `/tattoo|studio|appointment|booking/i`); `router.test.tsx`
+(404: "Browse music", no tattoo wording; owner case); `ReadOnlyBanner.test.tsx` (creator and listener cases rewritten
+for the neutral sentence, no tattoo wording); `PlanLimitBanner.test.tsx`; `ArtistLayout.test.tsx` and
+`ClientLayout.test.tsx` (banner text); `HelpInsightsPage.test.tsx` (new case); `PlanManagementPage.test.tsx`
+(subscriber strings); `PlanEditPage.test.tsx` (fixture now has appointments 15 and locations 2; new case: the three
+fields are absent and a save sends 5/15/2 back; the Unlimited case uses Notifications/mo, now the first field);
+`PublicPageHeader.test.tsx` (no "Book appointment" or "Saved" item); `DeleteAccountPage.test.tsx`; new
+`scripts/__tests__/manifest.test.ts` (description equals `SITE_META_DESCRIPTION`, no tattoo wording).
+
+**Help:** No Help change: `sign-up-listener` (rewritten by the browse run) and `admin-plans` ("the plans on offer and
+their limits") neither quote a replaced string nor name a hidden limit, in `helpContent.ts` or the manual. Tour:
+`admin-plans-nav` unchanged, as the prompt says.
+**Verified:** `tsc -b` clean, lint 0 errors (7 warnings, unchanged), vitest 1,411 in 138 files, Playwright
+`accessibility`, `critical-path` and `mobile-header` specs 96/96 (both schemes). No backend change in P2.

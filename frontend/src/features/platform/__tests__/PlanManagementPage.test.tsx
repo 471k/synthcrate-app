@@ -249,8 +249,8 @@ describe("PlanManagementPage", () => {
 
     await user.click(screen.getByRole("button", { name: /delete starter plan/i }));
 
-    // "4 studios" is in a <strong> element; "are on this plan" is a sibling text node
-    expect(screen.getByText("4 studios")).toBeInTheDocument();
+    // "4 subscribers" is in a <strong> element; "are on this plan" is a sibling text node
+    expect(screen.getByText("4 subscribers")).toBeInTheDocument();
     expect(screen.getByText(/are on this plan/i)).toBeInTheDocument();
   });
 
@@ -375,10 +375,10 @@ describe("PlanManagementPage", () => {
   it("subscriber count has an accessible aria-label describing plan name and count", async () => {
     renderPage();
     await screen.findByText("Starter");
-    const spans = document.querySelectorAll('[aria-label*="studios subscribed to"]');
+    const spans = document.querySelectorAll('[aria-label*="subscribers on"]');
     expect(spans.length).toBe(2); // One for Starter, one for Pro
-    const starterSpan = document.querySelector('[aria-label*="subscribed to Starter"]');
-    expect(starterSpan?.getAttribute("aria-label")).toMatch(/4 studios subscribed to Starter/i);
+    const starterSpan = document.querySelector('[aria-label*="on Starter"]');
+    expect(starterSpan?.getAttribute("aria-label")).toMatch(/4 subscribers on Starter/i);
   });
 
   // ── Price display ──────────────────────────────────────────────────

@@ -420,7 +420,8 @@ describe("unknown URLs", () => {
     const testRouter = renderAt("/no-such-page", null);
     expect(await screen.findByRole("heading", { name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /go to the home page/i })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: /discover studios/i })).toHaveAttribute("href", "/discover");
+    expect(screen.getByRole("link", { name: /^browse music$/i })).toHaveAttribute("href", "/discover");
+    expect(document.body.textContent ?? "").not.toMatch(/tattoo|studio|appointment|booking/i);
     expect(testRouter.state.location.pathname).toBe("/no-such-page");
   });
 
@@ -428,7 +429,7 @@ describe("unknown URLs", () => {
     renderAt("/no-such-page", Role.LabelManager);
     expect(await screen.findByRole("heading", { name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /back to synthcrate/i })).toHaveAttribute("href", "/artists/me");
-    expect(screen.queryByRole("link", { name: /discover studios/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /browse music/i })).not.toBeInTheDocument();
   });
 });
 
