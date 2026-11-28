@@ -32,6 +32,8 @@ public sealed record LoadedTarget(ModerationTargetType Type, Guid Id, string Tit
 /// </summary>
 public static class ModerationTargets
 {
+    private const string SuspendedStatus = "Suspended";
+
     public static readonly ModerationTargetType[] Reportable =
         [ModerationTargetType.Track, ModerationTargetType.Release, ModerationTargetType.CreatorProfile];
 
@@ -56,7 +58,7 @@ public static class ModerationTargets
                 Artist? artist = await db.Artists.FirstOrDefaultAsync(a => a.Id == id, ct);
                 return artist is null
                     ? null
-                    : new LoadedTarget(type, id, $"{artist.FirstName} {artist.LastName}".Trim(), artist.IsSuspended ? "Suspended" : "Active", artist, null, null);
+                    : new LoadedTarget(type, id, $"{artist.FirstName} {artist.LastName}".Trim(), artist.IsSuspended ? SuspendedStatus : "Active", artist, null, null);
             default:
                 return null;
         }
@@ -119,7 +121,7 @@ public static class ModerationTargets
     {
         if (decision.Action == ModerationAction.Suspend)
         {
-            target.Creator.Unsuspend(now);
+            if (!await AnotherSuspensionHoldsAsync(db, decision, ct)) target.Creator.Unsuspend(now);
             return;
         }
         if (decision.Action is not (ModerationAction.Hide or ModerationAction.TakeDown)) return;
@@ -146,6 +148,28 @@ public static class ModerationTargets
             if (laterInForce) target.Release!.ReplaceRememberedStatus(frozen, now);
             else target.Release!.RestoreTo(target.Release.PreviousStatus ?? frozen, ParseOrNull<ReleaseStatus>(olderInForce?.PreviousStatus), now);
         }
+    }
+
+    /// <summary>
+    /// Whether another suspension keeps the creator suspended once this one is reversed: a later suspension still in
+    /// force (it stands on its own), or, when this decision found the creator already suspended, an earlier one still in
+    /// force. An earlier one that was reversed, or a suspension an admin lifted before this decision (it froze
+    /// "Active"), does not hold.
+    /// </summary>
+    private static async Task<bool> AnotherSuspensionHoldsAsync(IAppDbContext db, ModerationDecision decision, CancellationToken ct)
+    {
+        List<Guid> reversed = await db.ModerationAppeals.Where(a => a.Status == AppealStatus.Upheld).Select(a => a.DecisionId).ToListAsync(ct);
+        var inForce = await db.ModerationDecisions.AsNoTracking()
+            .Where(d => d.Id != decision.Id && d.TargetType == decision.TargetType && d.TargetId == decision.TargetId
+                     && d.Action == ModerationAction.Suspend && !reversed.Contains(d.Id))
+            .Select(d => new { d.DecidedAt, d.PreviousStatus })
+            .ToListAsync(ct);
+        bool wasAlreadySuspended = decision.PreviousStatus == SuspendedStatus;
+        // Two decisions in the same instant: the one that found the creator already suspended came second.
+        bool IsLater(DateTime at, string? previous) =>
+            at > decision.DecidedAt || (at == decision.DecidedAt && previous == SuspendedStatus && !wasAlreadySuspended);
+        return inForce.Any(d => IsLater(d.DecidedAt, d.PreviousStatus))
+            || (wasAlreadySuspended && inForce.Any(d => !IsLater(d.DecidedAt, d.PreviousStatus)));
     }
 
     /// <summary>Hide and takedown decisions on the same target, other than this one, not reversed by an upheld appeal.</summary>

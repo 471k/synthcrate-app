@@ -191,6 +191,32 @@ public class ModerationHandlerTests
         (await StatusAsync(track.Id)).Should().Be(TrackStatus.Published);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StackedSuspensions_TheCreatorStaysSuspendedUntilBothAreReversed(bool newerFirst)
+    {
+        (Track track, FakeCurrentUser owner) = await SeedAsync();
+        ModerationDecisionResponse first = await DecideAsync(ModerationTargetType.CreatorProfile, track.ArtistId, "Suspend");
+        if (newerFirst) _clock.Advance(TimeSpan.FromMinutes(5)); // also covers two decisions in the same instant
+        ModerationDecisionResponse second = await DecideAsync(ModerationTargetType.CreatorProfile, track.ArtistId, "Suspend");
+        second.PreviousStatus.Should().Be("Suspended");
+        SubmitAppealHandler appeals = new(_db, owner, Options.Create(_options), _clock);
+        async Task UpholdAsync(Guid decisionId)
+        {
+            await appeals.Handle(new SubmitAppealCommand(decisionId, "Please review."), default);
+            ModerationAppeal appeal = await _db.ModerationAppeals.SingleAsync(a => a.DecisionId == decisionId);
+            await AppealDecider().Handle(new DecideAppealCommand(appeal.Id, new DecideAppealRequest(true, null)), default);
+        }
+        async Task<bool> SuspendedAsync() => (await _db.Artists.AsNoTracking().SingleAsync(a => a.Id == track.ArtistId)).IsSuspended;
+
+        await UpholdAsync(newerFirst ? second.Id : first.Id);
+        (await SuspendedAsync()).Should().BeTrue("the other suspension still applies");
+
+        await UpholdAsync(newerFirst ? first.Id : second.Id);
+        (await SuspendedAsync()).Should().BeFalse();
+    }
+
     [Fact]
     public async Task ARejectedAppeal_ChangesNothing_AndAnAppealIsDecidedOnce()
     {
@@ -272,6 +298,32 @@ public class ModerationHandlerTests
         await _cache.Received(1).RemoveAsync(
             Arg.Is<IReadOnlyCollection<string>>(k => k.Contains(CatalogCacheKeys.Track(track.Slug)) && k.Contains(CatalogCacheKeys.SeoTrack(track.Slug))),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ATrackTakedown_AlsoRemovesItsReleaseAndCreatorPages_FromTheCache()
+    {
+        (Track track, _) = await SeedAsync();
+        Artist creator = await _db.Artists.SingleAsync(a => a.Id == track.ArtistId);
+        creator.SetSlug("ada-synth");
+        await _db.SaveChangesAsync();
+        string releaseSlug = (await _db.Releases.SingleAsync(r => r.Id == track.ReleaseId)).Slug;
+
+        await DecideAsync(ModerationTargetType.Track, track.Id, "TakeDown");
+
+        await _cache.Received(1).RemoveAsync(
+            Arg.Is<IReadOnlyCollection<string>>(k =>
+                k.Contains(CatalogCacheKeys.SeoRelease(releaseSlug)) && k.Contains(CatalogCacheKeys.Release(releaseSlug))
+                && k.Contains(CatalogCacheKeys.SeoCreator("ada-synth")) && k.Contains(CatalogCacheKeys.Creator("ada-synth"))),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void CacheKeys_IgnoreTheSlugsLetterCase_SoAMixedCaseUrlIsRemovedOnTakedown()
+    {
+        CatalogCacheKeys.SeoTrack("My-Track").Should().Be(CatalogCacheKeys.SeoTrack("my-track"));
+        CatalogCacheKeys.ForRelease("Some-EP").Should().Equal(CatalogCacheKeys.ForRelease("some-ep"));
+        CatalogCacheKeys.SeoCreator("Ada-Synth").Should().Be("seo:creator:ada-synth");
     }
 
     [Fact]

@@ -4,7 +4,12 @@ import { Button } from "@/shared/components/ui/button";
 import { Label } from "@/shared/components/ui/label";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
-import { apiErrorMessage, useCompleteOriginalUploadMutation, useStartOriginalUploadMutation } from "../tracksApi";
+import {
+  apiErrorMessage,
+  useCompleteOriginalUploadMutation,
+  useGetMyUploadQuotaQuery,
+  useStartOriginalUploadMutation,
+} from "../tracksApi";
 import type { CreatorTrack } from "../tracks.types";
 import { UploadQuotaSummary } from "./UploadQuotaSummary";
 
@@ -36,6 +41,8 @@ function formatMb(bytes: number): string {
 export function TrackAudioUpload({ track }: { track: CreatorTrack }) {
   const [startUpload] = useStartOriginalUploadMutation();
   const [completeUpload] = useCompleteOriginalUploadMutation();
+  // Same cached read as the limits summary: a file over the size cap is refused before a start uses a daily upload.
+  const { data: quota } = useGetMyUploadQuotaQuery();
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -47,6 +54,12 @@ export function TrackAudioUpload({ track }: { track: CreatorTrack }) {
   async function onFile(file: File) {
     setError(null);
     setAnnouncement("");
+    const knownMax = quota?.maxFileBytes;
+    if (knownMax != null && file.size > knownMax) {
+      setError(`That file is ${formatMb(file.size)}; the most allowed is ${formatMb(knownMax)}. It didn't use one of today's uploads.`);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     const started = await startUpload(track.id);
     if ("error" in started) {
       setError(apiErrorMessage(started.error, "The upload could not be started. Please try again."));

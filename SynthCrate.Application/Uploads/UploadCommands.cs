@@ -46,7 +46,9 @@ public class StartOriginalUploadHandler(
         await limits.EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.UploadsPerDay, 1, ct);
         bool alreadyPending = track.OriginalObjectKey is not null && track.Status == TrackStatus.Uploaded;
         await limits.EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.PendingUploads, alreadyPending ? 0 : 1, ct);
-        await limits.EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.StorageBytesTotal, 1, ct);
+        // A first upload needs some room left; a replacement is checked on completion for the storage it adds.
+        if (track.OriginalBytes is null or 0)
+            await limits.EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.StorageBytesTotal, 1, ct);
 
         string incomingKey = AudioKeys.Incoming(track.Id);
         DateTime now = clock.GetUtcNow().UtcDateTime;
@@ -108,13 +110,19 @@ public class CompleteOriginalUploadHandler(
         if (stat.SizeBytes == 0)
             await RefuseAsync(start, new BusinessRuleViolationException(UnsupportedMessage), ct);
 
-        try
+        // A replacement frees the current original once it is accepted, and usage already counts that original, so
+        // only the growth is checked; a file no larger than the one it replaces never fails the storage quota.
+        long growth = stat.SizeBytes - (track.OriginalBytes ?? 0);
+        if (growth > 0)
         {
-            await limits.EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.StorageBytesTotal, stat.SizeBytes, ct);
-        }
-        catch (QuotaExceededException ex)
-        {
-            await RefuseAsync(start, ex, ct);
+            try
+            {
+                await limits.EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.StorageBytesTotal, growth, ct);
+            }
+            catch (QuotaExceededException ex)
+            {
+                await RefuseAsync(start, ex, ct);
+            }
         }
 
         byte[] head = await r2.ReadPrefixAsync(start.IncomingKey, AudioSniffer.PrefixLength, ct);
@@ -168,23 +176,24 @@ public static class QuotaMapping
         _ => key,
     };
 
-    public static CreatorQuotaResponse Map(CreatorQuotaSnapshot s) =>
+    public static CreatorQuotaResponse Map(CreatorQuotaSnapshot s, long? maxFileBytes = null) =>
         new(s.Tier.ToString(),
             s.Items.Select(i => new CreatorQuotaItemResponse(i.Key, Label(i.Key), i.Used, i.Limit, i.Overridden)).ToList(),
-            s.UploadsPerDayResetsAt);
+            s.UploadsPerDayResetsAt,
+            maxFileBytes);
 }
 
 /// <summary>The caller's own upload limits ("3 of 5 uploads today"). A caller without a creator profile gets 404.</summary>
 public record GetMyUploadQuotaQuery : IRequest<CreatorQuotaResponse>;
 
-public class GetMyUploadQuotaHandler(IAppDbContext db, ICurrentUser currentUser, IPlanLimitService limits)
+public class GetMyUploadQuotaHandler(IAppDbContext db, ICurrentUser currentUser, IPlanLimitService limits, IOptions<UploadOptions> options)
     : IRequestHandler<GetMyUploadQuotaQuery, CreatorQuotaResponse>
 {
     public async Task<CreatorQuotaResponse> Handle(GetMyUploadQuotaQuery query, CancellationToken ct)
     {
         Guid artistId = await db.Artists.Where(a => a.UserId == currentUser.UserId).Select(a => a.Id).FirstOrDefaultAsync(ct);
         if (artistId == Guid.Empty) throw new NotFoundException(nameof(Artist), currentUser.UserId);
-        return QuotaMapping.Map(await limits.GetCreatorQuotaAsync(artistId, ct));
+        return QuotaMapping.Map(await limits.GetCreatorQuotaAsync(artistId, ct), options.Value.MaxBytes);
     }
 }
 

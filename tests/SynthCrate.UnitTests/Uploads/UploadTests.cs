@@ -321,6 +321,30 @@ public class UploadFlowTests
         await _r2.Received(1).DeleteAsync(key, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(600L, 300L)]
+    [InlineData(900L, null)]
+    [InlineData(2000L, null)]
+    public async Task Complete_AReplacement_ChecksOnlyTheStorageItAdds(long currentBytes, long? checkedGrowth)
+    {
+        Track track = await SeedAsync(_creator.UserId);
+        track.AttachOriginal($"audio/original/{track.Id:N}/old.flac", "audio/flac", currentBytes, true, DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+        await Start(_creator).Handle(new StartOriginalUploadCommand(track.Id), default);
+        string key = _db.UploadStarts.Single().IncomingKey;
+        _r2.HeadAsync(key, Arg.Any<CancellationToken>()).Returns(new R2ObjectStat(900, "e"));
+        _r2.ReadPrefixAsync(key, AudioSniffer.PrefixLength, Arg.Any<CancellationToken>())
+            .Returns(Encoding.ASCII.GetBytes("fLaC\0\0\0\"\0\0\0\0\0\0\0\0"));
+
+        await Complete().Handle(new CompleteOriginalUploadCommand(track.Id), default);
+
+        if (checkedGrowth is long growth)
+            await _limits.Received(1).EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.StorageBytesTotal, growth, Arg.Any<CancellationToken>());
+        else
+            await _limits.DidNotReceive().EnsureCreatorWithinLimitAsync(track.ArtistId, CreatorQuota.StorageBytesTotal, Arg.Any<long>(), Arg.Any<CancellationToken>());
+        _db.Tracks.Single().OriginalBytes.Should().Be(900);
+    }
+
     [Fact]
     public async Task Complete_ValidFlac_CopiesToItsPermanentKey_AndEnqueuesTheHash()
     {
@@ -396,11 +420,34 @@ public class HashOriginalJobTests
     public async Task IsIdempotent()
     {
         Track t = await TrackWithOriginalAsync(Guid.NewGuid(), "New");
+        // A successful hand-off moves the track on, as the real gateways do.
+        _processing.SubmitAsync(t.Id, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            _db.Tracks.Single(x => x.Id == t.Id).BeginProcessing(DateTime.UtcNow);
+            return _db.SaveChangesAsync();
+        });
         await Sut().RunAsync(t.Id);
         await Sut().RunAsync(t.Id);
 
         await _processing.Received(1).SubmitAsync(t.Id, Arg.Any<CancellationToken>());
         _logger.Entries.Last().Message.Should().Contain("already hashed");
+    }
+
+    [Fact]
+    public async Task AFailedHandOff_IsRetried_WithoutHashingAgain()
+    {
+        Track t = await TrackWithOriginalAsync(Guid.NewGuid(), "New");
+        _processing.SubmitAsync(t.Id, Arg.Any<CancellationToken>()).Returns(Task.FromException(new HttpRequestException("worker down")), Task.CompletedTask);
+
+        Func<Task> first = () => Sut().RunAsync(t.Id);
+        await first.Should().ThrowAsync<HttpRequestException>();
+        _db.Tracks.Single().OriginalSha256.Should().Be(Sha(), "the hash was saved before the hand-off failed");
+
+        await Sut().RunAsync(t.Id); // Hangfire's retry
+
+        await _processing.Received(2).SubmitAsync(t.Id, Arg.Any<CancellationToken>());
+        await _r2.Received(1).OpenReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _logger.Entries.Last().Message.Should().Contain("handed to processing again");
     }
 
     [Fact]

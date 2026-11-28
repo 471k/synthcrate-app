@@ -53,6 +53,8 @@ export interface CreatorQuota {
   tier: "New" | "Standard" | "Trusted";
   items: CreatorQuotaItem[];
   uploadsPerDayResetsAt: string | null;
+  /** The largest file accepted, on the creator's own read; checked before an upload starts. */
+  maxFileBytes?: number | null;
 }
 
 export interface CreatorReleaseWithTracks {

@@ -167,6 +167,73 @@ public class ChartTests
     }
 
     [Fact]
+    public async Task RecomputingAnOlderWeek_KeepsTheNewerLiveChartCurrent()
+    {
+        Track lastWeek = await PlaySeed.VisibleTrackAsync(_db, Now.AddDays(-14));
+        Track thisWeek = await PlaySeed.VisibleTrackAsync(_db, Now.AddDays(-14));
+        await PlaysAsync(lastWeek, listeners: 2, at: Now.AddDays(-7));
+        await PlaysAsync(thisWeek, listeners: 1);
+        await Computer().ComputeAsync(Week.AddDays(-7), default);
+        await Computer().ComputeAsync(Week, default);
+
+        await Computer().ComputeAsync(Week.AddDays(-7), default);
+
+        ChartSnapshot live = await _db.ChartSnapshots.SingleAsync(s => s.ChartType == ChartType.OverallTop100 && s.IsCurrent);
+        live.PeriodStart.Should().Be(Week);
+        List<ChartSnapshot> older = await _db.ChartSnapshots
+            .Where(s => s.ChartType == ChartType.OverallTop100 && s.PeriodStart == Week.AddDays(-7)).OrderBy(s => s.Version).ToListAsync();
+        older.Select(s => (s.Version, s.IsCurrent)).Should().Equal((1, false), (2, false));
+    }
+
+    [Fact]
+    public async Task RebuildForATrackOnAnOlderGenreChart_LeavesTheLiveOverallChartInPlace_AndEmptiesTheGenreChart()
+    {
+        Guid genre = Guid.NewGuid();
+        Track inGenre = await PlaySeed.VisibleTrackAsync(_db, Now.AddDays(-14), genreId: genre);
+        Track other = await PlaySeed.VisibleTrackAsync(_db, Now.AddDays(-14));
+        await PlaysAsync(inGenre, listeners: 1, at: Now.AddDays(-7));
+        await PlaysAsync(other, listeners: 1);
+        await Computer().ComputeAsync(Week.AddDays(-7), default);
+        await Computer().ComputeAsync(Week, default); // the genre had no plays this week: its live chart is last week's
+
+        inGenre.TakeDown(Guid.NewGuid(), Now);
+        await _db.SaveChangesAsync();
+        await Computer().RebuildForTrackAsync(inGenre.Id, default);
+
+        ChartSnapshot overall = await _db.ChartSnapshots.SingleAsync(s => s.ChartType == ChartType.OverallTop100 && s.IsCurrent);
+        overall.PeriodStart.Should().Be(Week);
+        (await CurrentEntriesAsync(ChartType.OverallTop100)).Select(e => e.TrackId).Should().Equal(other.Id);
+        (await CurrentEntriesAsync(ChartType.GenreTop100, genre)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RebuildAfterARestore_PutsTheTrackBackOnTheLiveChart()
+    {
+        Track a = await PlaySeed.VisibleTrackAsync(_db, Now);
+        Track b = await PlaySeed.VisibleTrackAsync(_db, Now);
+        await PlaysAsync(a, listeners: 2);
+        await PlaysAsync(b, listeners: 1);
+        await Computer().ComputeAsync(Week, default);
+        a.TakeDown(Guid.NewGuid(), Now);
+        await _db.SaveChangesAsync();
+        await Computer().RebuildForTrackAsync(a.Id, default);
+
+        a.Restore(Now);
+        await _db.SaveChangesAsync();
+        await Computer().RebuildForTrackAsync(a.Id, default);
+
+        (await CurrentEntriesAsync(ChartType.OverallTop100)).Select(e => (e.TrackId, e.Rank)).Should().Equal((a.Id, 1), (b.Id, 2));
+    }
+
+    [Fact]
+    public void LiveWeek_IsTheWeekInProgress_OrOnMondaysTheWeekJustEnded()
+    {
+        Computer().LiveWeekStart().Should().Be(Week);
+        new ChartComputer(_db, Options.Create(_options), new MutableTimeProvider(new DateTime(2026, 11, 30, 3, 15, 0, DateTimeKind.Utc)))
+            .LiveWeekStart().Should().Be(Week);
+    }
+
+    [Fact]
     public async Task ChartRead_FiltersVisibilityOnRead_AndPagesByRank()
     {
         Track a = await PlaySeed.VisibleTrackAsync(_db, Now);

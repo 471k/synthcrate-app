@@ -472,7 +472,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Accepted: WAV, FLAC, AIFF and MP3. Anything else is refused and deleted, whatever its name.",
       "Uploading the exact same file as one of your other tracks is refused; the message names that track.",
       "If someone else's track has the exact same file, yours is flagged for an admin to review.",
-      "The daily limit counts uploads you started in the last 24 hours. When you reach it, the message says you can upload again once the oldest is 24 hours old.",
+      "The daily limit counts uploads you started in the last 24 hours. When you reach it, the message says you can upload again once the oldest is 24 hours old. A file that is too large is refused before the upload starts, so it doesn't count.",
       "The limits shown now are provisional and may change.",
     ],
     relatedArticleIds: ["creator-ai-provenance"],

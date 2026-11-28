@@ -10,5 +10,9 @@ public record StartOriginalUploadResponse(string UploadUrl, string SignedContent
 /// <summary>One upload limit as it applies to the creator now.</summary>
 public record CreatorQuotaItemResponse(string Key, string Label, long Used, long Limit, bool Overridden);
 
-/// <summary>A creator's upload limits (risk-areas P3.3); <c>UploadsPerDayResetsAt</c> is when a daily slot frees up.</summary>
-public record CreatorQuotaResponse(string Tier, List<CreatorQuotaItemResponse> Items, DateTime? UploadsPerDayResetsAt);
+/// <summary>
+/// A creator's upload limits (risk-areas P3.3); <c>UploadsPerDayResetsAt</c> is when a daily slot frees up.
+/// <c>MaxFileBytes</c> (the creator's own read only) lets the client refuse a file that is too large before starting
+/// an upload, which would use one of the day's uploads.
+/// </summary>
+public record CreatorQuotaResponse(string Tier, List<CreatorQuotaItemResponse> Items, DateTime? UploadsPerDayResetsAt, long? MaxFileBytes = null);

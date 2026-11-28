@@ -118,6 +118,23 @@ describe("TrackAudioUpload", () => {
     expect(completeCalls).toBe(0);
   });
 
+  it("refuses a file over the known size cap without starting an upload", async () => {
+    let starts = 0;
+    server.use(
+      http.get(`${API}/creator/upload-quota`, () => HttpResponse.json({ ...QUOTA, maxFileBytes: 1000 })),
+      http.post(`${API}/creator/tracks/t1/original-upload`, () => {
+        starts += 1;
+        return HttpResponse.json({ uploadUrl: "https://r2.test/put", signedContentType: "application/octet-stream", expiresAt: "", maxBytes: 1000, acceptedFormats: ["WAV"] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithStore(<TrackAudioUpload track={TRACK} />);
+    expect(await screen.findByText("3 of 5 uploads today")).toBeInTheDocument();
+    await user.upload(screen.getByLabelText(/choose an audio file/i), new File([new Uint8Array(2000)], "big.wav", { type: "audio/wav" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't use one of today's uploads/);
+    expect(starts).toBe(0);
+  });
+
   it("shows the server's message when the file is refused (wrong type)", async () => {
     server.use(http.post(`${API}/creator/tracks/t1/original-upload/complete`, () =>
       HttpResponse.json({ status: 422, message: "That file isn't a WAV, FLAC, AIFF or MP3 audio file, so it was not accepted." }, { status: 422 })));

@@ -11,18 +11,24 @@ public interface ICatalogCache
     Task RemoveAsync(IReadOnlyCollection<string> keys, CancellationToken ct);
 }
 
-/// <summary>One place for every public catalog cache key, so a takedown invalidates exactly what the readers cache.</summary>
+/// <summary>
+/// One place for every public catalog cache key, so a takedown invalidates exactly what the readers cache. Slugs are
+/// lowercased: stored slugs are lowercase and MySQL matches a route slug whatever its case, so a mixed-case URL must
+/// share the stored slug's key or a takedown would leave it cached.
+/// </summary>
 public static class CatalogCacheKeys
 {
-    public static string Track(string slug) => $"catalog:track:{slug}";
-    public static string Release(string slug) => $"catalog:release:{slug}";
-    public static string Creator(string slug) => $"catalog:creator:{slug}";
-    public static string SeoTrack(string slug) => $"seo:track:{slug}";
-    public static string SeoRelease(string slug) => $"seo:release:{slug}";
-    public static string SeoCreator(string slug) => $"seo:creator:{slug}";
-    public static string Embed(string slug) => $"embed:track:{slug}";
-    public static string SeoGenre(string slug) => $"seo:genre:{slug}";
-    public static string SeoChart(string slug) => $"seo:chart:{slug}";
+    public static string Track(string slug) => $"catalog:track:{Normalize(slug)}";
+    public static string Release(string slug) => $"catalog:release:{Normalize(slug)}";
+    public static string Creator(string slug) => $"catalog:creator:{Normalize(slug)}";
+    public static string SeoTrack(string slug) => $"seo:track:{Normalize(slug)}";
+    public static string SeoRelease(string slug) => $"seo:release:{Normalize(slug)}";
+    public static string SeoCreator(string slug) => $"seo:creator:{Normalize(slug)}";
+    public static string Embed(string slug) => $"embed:track:{Normalize(slug)}";
+    public static string SeoGenre(string slug) => $"seo:genre:{Normalize(slug)}";
+    public static string SeoChart(string slug) => $"seo:chart:{Normalize(slug)}";
+
+    private static string Normalize(string slug) => slug.ToLowerInvariant();
 
     /// <summary>The chart pages' SEO payloads: any visibility change can alter a chart.</summary>
     public static IEnumerable<string> ForCharts() => [SeoChart("top-100"), SeoChart("hype"), SeoChart("staff-picks")];

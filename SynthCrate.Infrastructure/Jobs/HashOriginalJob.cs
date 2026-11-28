@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Uploads;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.Domain.Moderation;
 
@@ -21,8 +22,10 @@ namespace SynthCrate.Infrastructure.Jobs;
 /// A file that passes goes on to audio processing (<see cref="IAudioProcessingGateway"/>).
 /// Near-duplicates (re-encodes, trimmed copies) are not detected: that is decision F9.
 ///
-/// Idempotent: a track whose hash is already stored, or that has no original, is skipped. Exactly one Information
-/// line per run, ids and outcome only.
+/// Idempotent: a track that has no original is skipped, and one whose hash is already stored is not hashed again. If
+/// that track is still <c>Uploaded</c> (the hash was saved but handing it to processing failed, so Hangfire retried),
+/// it is handed to processing again; otherwise it is skipped. Exactly one Information line per run, ids and outcome
+/// only.
 /// </summary>
 public class HashOriginalJob(
     IAppDbContext db,
@@ -42,7 +45,12 @@ public class HashOriginalJob(
     {
         Track? track = await db.Tracks.FirstOrDefaultAsync(t => t.Id == trackId, ct);
         if (track?.OriginalObjectKey is null) return "skipped (no original)";
-        if (track.OriginalSha256 is not null) return "skipped (already hashed)";
+        if (track.OriginalSha256 is not null)
+        {
+            if (track.Status != TrackStatus.Uploaded) return "skipped (already hashed)";
+            await processing.SubmitAsync(track.Id, ct);
+            return "already hashed, handed to processing again";
+        }
 
         string sha256;
         await using (Stream stream = await r2.OpenReadAsync(track.OriginalObjectKey, ct))

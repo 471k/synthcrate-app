@@ -17,6 +17,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P7 Audio cost
 - [x] P8 Accessibility, states, confirmations, end-to-end
 - [x] P9 Close
+- [x] Post-run review fixes (2026-11-28, before the PR)
 
 ## 0.1 Git
 
@@ -1225,3 +1226,45 @@ PLAYWRIGHT_BASE_URL=http://localhost:5199 corepack pnpm exec playwright test
 
 Nothing was pushed. `feat/risk-areas-hardening` stays local, per the runbook. Merging the pre-run cleanup and this
 branch into `main` is Phi's call.
+
+## Post-run review fixes (2026-11-28, before the PR)
+
+Phi asked for the branch to be reviewed and its PR opened when ready. Before that, the pre-run cleanup was merged into
+`main` as PR #18, with a merge commit, so this branch's history stays a clean continuation. A `/code-review high` of
+`main...feat/risk-areas-hardening` found nine defects and one minor one, all in this run's own code. All ten are fixed
+in one commit, with tests:
+
+| # | Area | Defect | Fix |
+|---|---|---|---|
+| 1 | Charts | A rebuild that recomputed an older week (a genre chart left over from last week) retired the live Top 100 and Hype charts of the current week. | `WriteAsync` only supersedes current snapshots that are not for a later week; an older week's new version is kept as history. A genre chart left with no eligible track gets an empty version. |
+| 2 | Charts | `ChartComputeJob` and `ChartSnapshotRebuildJob` lock per method, so they could run together and write two current versions with the same number. | Both jobs take one Hangfire distributed lock, `ChartComputer.LockResource`. No unique index: `GenreId` is nullable and MySQL treats NULLs as distinct, so it would not cover the overall charts. |
+| 3 | Moderation | A track takedown left its release and creator SEO payloads, which list the track, cached for up to 10 minutes. | Propagation also removes the release and creator keys of every affected track, whatever the target type. |
+| 4 | Moderation | Upholding an appeal against one suspension lifted it even while another suspension still applied. | The creator stays suspended while a later suspension is in force, or an earlier one when this decision found them already suspended. Same-instant decisions are ordered by their frozen status. |
+| 5 | Uploads | Replacing a track's audio counted the old and new file against storage, so a valid replacement near the limit was refused. | Completion checks only the growth (none when the new file is no larger). The start step's "any room left" check is skipped for a replacement. |
+| 6 | Uploads (frontend) | Picking a file that was too large used up one of the day's uploads before the size check. | `GET /creator/upload-quota` now returns `maxFileBytes`, which only the creator's own read fills. The uploader refuses a file over that size before calling start. The post-start check stays as a fallback. |
+| 7 | SEO | Leaving a slug that once redirected to another creator kept the redirect pointing at that earlier owner. | The existing row is retargeted to the latest holder (`SlugRedirect.Retarget`). |
+| 8 | SEO | A mixed-case slug URL got its own cache key, so a takedown left that copy cached. | `CatalogCacheKeys` lowercases every slug. |
+| 9 | Uploads | If handing a track to processing failed after its hash was saved, every retry skipped it as "already hashed". | A hashed track still `Uploaded` is handed to processing again. |
+| 10 (minor) | Charts | A track restored on appeal stayed off the charts until the daily run, because the rebuild only recomputed weeks that still ranked it. | The rebuild also recomputes the live week (`ChartComputer.LiveWeekStart`, which the daily job now uses too). |
+
+**Test changes:**
+- 13 new unit tests and one new vitest case.
+- `HashOriginalJobTests.IsIdempotent` changed because the behaviour changed (fix 9). Its fake gateway now moves the track to `Processing`, as a real hand-off does. Its assertions are unchanged.
+
+**Help:** the upload-limits article and the user manual say that a file that is too large does not count toward the
+daily limit. No tour change.
+
+**Suites after the fixes:**
+- build: 0 warnings;
+- unit: 1,795;
+- integration: 314;
+- frontend: vitest 1,446 in 135 files, lint 0 errors / 7 warnings, `tsc` clean;
+- format: clean;
+- packages: no drift.
+
+**Local dev database (runbook stage 4, done now):**
+- Created a gitignored `.env` from `.env.example`. The required local secrets are random values generated at runtime and never printed. `MYSQL_HOST_PORT=3307`, because the native MySQL80 service holds 3306.
+- Started only the compose `mysql` service (`synthcrate_mysql`, database `synthcrate_dev`).
+- Applied every migration with `dotnet ef database update`.
+- Checked with a read-only query: 68 tables, all matching `^[a-z][a-z0-9_]*$`, `hangfire_*` or `__EFMigrationsHistory`.
+- Compose Redis still hardcodes host port 6379, which the Pena e Artë Redis container holds. Remap it before starting the API locally, and never point this app at that container.

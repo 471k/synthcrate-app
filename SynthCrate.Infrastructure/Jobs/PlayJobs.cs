@@ -1,4 +1,5 @@
 using Hangfire;
+using Hangfire.Storage;
 using Microsoft.Extensions.Logging;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Plays;
@@ -53,26 +54,35 @@ public class PlayEventRetentionPurgeJob(PlayRetentionPurger purger, ILogger<Play
 
 /// <summary>Computes the weekly charts daily (risk-areas P4.6): the week in progress, or on Mondays the week just ended.</summary>
 [DisableConcurrentExecution(timeoutInSeconds: 1800)]
-public class ChartComputeJob(ChartComputer charts, TimeProvider clock, ILogger<ChartComputeJob> logger)
+public class ChartComputeJob(ChartComputer charts, JobStorage storage, ILogger<ChartComputeJob> logger)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
-        // Monday closes last week with its full seven days and keeps it current, so the chart is never replaced by
-        // a few hours of the new week; Tuesday to Sunday update the week in progress.
-        DateOnly week = charts.CurrentWeekStart();
-        if (clock.GetUtcNow().UtcDateTime.DayOfWeek == DayOfWeek.Monday) week = week.AddDays(-7);
+        // Hangfire locks [DisableConcurrentExecution] per job method, so the compute and rebuild jobs share a named
+        // lock too: two snapshot writers would otherwise read the same current snapshot and version.
+        using IStorageConnection connection = storage.GetConnection();
+        using IDisposable chartLock = connection.AcquireDistributedLock(ChartComputer.LockResource, ChartJobLock.Timeout);
+        DateOnly week = charts.LiveWeekStart();
         int written = await charts.ComputeAsync(week, ct);
         logger.LogInformation("ChartComputeJob: {Snapshots} snapshots written for the week of {WeekStart}", written, week);
     }
 }
 
-/// <summary>Recomputes the charts that rank a track after it stops being visible (takedown, hide, suspension).</summary>
+/// <summary>Recomputes the charts that rank a track after it stops being visible (takedown, hide, suspension) or comes back.</summary>
 [DisableConcurrentExecution(timeoutInSeconds: 1800)]
-public class ChartSnapshotRebuildJob(ChartComputer charts, ILogger<ChartSnapshotRebuildJob> logger)
+public class ChartSnapshotRebuildJob(ChartComputer charts, JobStorage storage, ILogger<ChartSnapshotRebuildJob> logger)
 {
     public async Task RunAsync(Guid trackId, CancellationToken ct = default)
     {
+        using IStorageConnection connection = storage.GetConnection();
+        using IDisposable chartLock = connection.AcquireDistributedLock(ChartComputer.LockResource, ChartJobLock.Timeout);
         int written = await charts.RebuildForTrackAsync(trackId, ct);
         logger.LogInformation("ChartSnapshotRebuildJob {TrackId}: {Snapshots} snapshots written", trackId, written);
     }
+}
+
+/// <summary>How long a chart job waits for <see cref="ChartComputer.LockResource"/> (a compute can take minutes).</summary>
+internal static class ChartJobLock
+{
+    public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(30);
 }
