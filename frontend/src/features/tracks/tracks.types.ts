@@ -128,6 +128,108 @@ export interface PublicProvenance {
   summary: string;
 }
 
+/** AI detection (P3.1): the public state of a track's latest completed scan. Numbers only when "Scored". */
+export type AiDetectionState = "Scored" | "Inconclusive" | "NotScanned" | "Hidden";
+export type AiDetectionVerdict = "Human-made" | "Fully AI-generated" | "AI-generated, processed";
+
+export interface PublicAiDetection {
+  state: AiDetectionState;
+  aiInvolvementPercent: number | null;
+  verdict: AiDetectionVerdict | null;
+  likelyGenerator: string | null;
+  vocalsAiPercent: number | null;
+  instrumentalAiPercent: number | null;
+  partialAnalysis: boolean;
+  analyzedSeconds: number | null;
+  scannedAt: string | null;
+  detectorVersion: string | null;
+}
+
+export type AiScanStatus = "Pending" | "Running" | "Completed" | "Failed" | "Skipped";
+
+/** AI detection (P3.1): the creator's view of an owned track's detection. */
+export interface CreatorAiDetection {
+  public: PublicAiDetection;
+  hiddenByAdmin: boolean;
+  latestStatus: AiScanStatus | null;
+  latestFailureCode: string | null;
+  probabilityAi: number | null;
+  confidence: number | null;
+  declaredGenerator: string | null;
+  declaredVocals: VocalsMode | null;
+  reviewRequestOpen: boolean;
+  hasCompletedScan: boolean;
+  nextRescanDue: string | null;
+}
+
+/** AI detection (P3.1): one scan row on the admin page. */
+export interface AdminAiScan {
+  id: string;
+  trackId: string;
+  trackTitle: string;
+  trackSlug: string;
+  creatorName: string;
+  trigger: "Upload" | "Rescan" | "AdminRequest" | "CreatorReviewRequest";
+  status: AiScanStatus;
+  priority: number;
+  attempts: number;
+  requestedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  nextAttemptAt: string | null;
+  vendor: string;
+  vendorModelVersion: string | null;
+  audioSource: string | null;
+  durationSeconds: number | null;
+  analyzedDurationSeconds: number | null;
+  probabilityAi: number | null;
+  confidence: number | null;
+  prediction: "HumanMade" | "PureAi" | "ProcessedAi" | null;
+  mostLikelyGenerator: string | null;
+  vocalsAiProbability: number | null;
+  instrumentalAiProbability: number | null;
+  windowCount: number | null;
+  aiWindowCount: number | null;
+  aiInvolvementPercent: number | null;
+  meanWindowAiScore: number | null;
+  chunkThresholdUsed: number | null;
+  failureCode: string | null;
+  scoreHidden: boolean;
+  scoreHiddenReason: string | null;
+}
+
+export interface AdminAiScanPage {
+  items: AdminAiScan[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminAiScanDetail {
+  scan: AdminAiScan;
+  vendorResponseJson: string | null;
+}
+
+export interface AiDetectionStatus {
+  enabled: boolean;
+  configured: boolean;
+  vendorTermsReviewed: boolean;
+  vendor: string;
+  usedToday: number;
+  limitPerDay: number;
+  usedThisMonth: number;
+  limitPerMonth: number;
+  vendorRemainingDaily: number | null;
+  vendorRemainingMonthly: number | null;
+  pausedUntil: string | null;
+  pending: number;
+  failedLast7Days: number;
+  tracksInScope: number;
+  rescanIntervalDays: number;
+  backlogFitsInterval: boolean;
+  fullRescanDays: number | null;
+}
+
 export interface PublicTrack {
   id: string;
   title: string;
@@ -140,6 +242,7 @@ export interface PublicTrack {
   durationMs: number | null;
   publishedAt: string | null;
   provenance: PublicProvenance | null;
+  aiDetection: PublicAiDetection;
 }
 
 export const VOCALS_LABELS: Record<VocalsMode, string> = {

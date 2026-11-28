@@ -44,7 +44,8 @@ public record PublicTrackResponse(
     string? GenreName,
     int? DurationMs,
     DateTime? PublishedAt,
-    PublicProvenanceResponse? Provenance);
+    PublicProvenanceResponse? Provenance,
+    PublicAiDetectionResponse AiDetection);
 
 /// <summary>Provenance as listeners see it: no attestation details beyond the fact it was given.</summary>
 public record PublicProvenanceResponse(

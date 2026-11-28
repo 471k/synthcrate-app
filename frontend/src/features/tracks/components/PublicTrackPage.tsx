@@ -3,6 +3,7 @@ import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogL
 import { SeoHead } from "@/features/seo/SeoHead";
 import { useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
+import { AiDetectionPanel } from "./AiDetectionPanel";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
 
 function formatDuration(ms: number): string {
@@ -47,6 +48,7 @@ export function PublicTrackPage() {
             {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
           </header>
           {track.provenance && <ProvenancePanel provenance={track.provenance} />}
+          <AiDetectionPanel detection={track.aiDetection} />
           <div className="flex justify-end">
             <ReportDialog targetType="Track" targetId={track.id} targetTitle={track.title} />
           </div>

@@ -209,6 +209,18 @@ Always use structured properties. Never string interpolation in logs, and never 
 The request middleware enriches every log with `user_id` and `request_id` automatically — do not add them
 manually per log line. (The template's `tenant_id` enrichment went with tenancy.)
 
+## AI detection pipeline (2026-11-28)
+
+`HashOriginalJob` requests an `Upload` scan (`IAiScanRequester`, one open scan per track) in the same save as the hash,
+and only on its success path. `AiDetectionDispatchJob` (every minute, one at a time) drains pending scans under the
+vendor quota kept in Redis (`IAiDetectionQuota`), presigns the original for `AiDetection:PresignedUrlTtlMinutes`, calls
+`IAiMusicDetector` (SH Labs adapter; the fake on the Testing environment only), saves after each scan, and raises the
+mismatch flags (`AiScanFlagRules`); `AiDetectionRescanSweepJob` queues the periodic rescan. Read models map the latest
+**completed** scan through `AiDetectionText.ToPublic` only. Detection never gates, removes or ranks anything (AD6).
+**Never log the presigned URL** (a bearer credential to unreleased audio), the API key or a request body: the SH Labs
+client has every HTTP logger removed, and adapter tests assert no log line carries them. The key comes only from
+`AiDetection__ShLabs__ApiKey` or Vault.
+
 ## Clocks
 
 Two defect classes, each with its own fix. Name the class in the PR so the fix matches it.

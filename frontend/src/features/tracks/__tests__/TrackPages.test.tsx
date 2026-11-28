@@ -20,6 +20,7 @@ const TRACK = {
   releaseTitle: "Night Drive", releaseSlug: "night-drive", genreName: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z",
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"], disclosureText: null,
     summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+  aiDetection: { state: "Scored", aiInvolvementPercent: 75, verdict: "Fully AI-generated", likelyGenerator: "Suno", vocalsAiPercent: 92, instrumentalAiPercent: null, partialAnalysis: true, analyzedSeconds: 300, scannedAt: "2026-11-27T00:00:00Z", detectorVersion: "v4.3" },
 };
 
 let updates: unknown[] = [];

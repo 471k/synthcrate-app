@@ -163,6 +163,31 @@ export interface DecisionRequest {
   countsAsStrike: boolean;
 }
 
+/** The system signals the queue shows (risk-areas P1.5 and P5; the three AI ones from AI detection P1.3). */
+export type ModerationFlagType =
+  | "DuplicateAudio"
+  | "ProtectedNameMatch"
+  | "RepeatOffenderThreshold"
+  | "ReporterAbuse"
+  | "AiScanScoresHuman"
+  | "AiVocalsDeclarationMismatch"
+  | "AiScanReviewRequested";
+
+export const FLAG_TYPE_LABELS: Record<ModerationFlagType, string> = {
+  DuplicateAudio: "Duplicate audio",
+  ProtectedNameMatch: "Protected name match",
+  RepeatOffenderThreshold: "Repeat strikes",
+  ReporterAbuse: "Reporter whose reports keep being dismissed",
+  AiScanScoresHuman: "Scores as human-made",
+  AiVocalsDeclarationMismatch: "Vocals don't match the declaration",
+  AiScanReviewRequested: "Creator asked for an AI review",
+};
+
+/** A flag type's label; an unknown type (a newer server) shows as sent rather than blank. */
+export function flagTypeLabel(type: string): string {
+  return (FLAG_TYPE_LABELS as Record<string, string>)[type] ?? type;
+}
+
 export interface ModerationFlag {
   id: string;
   type: string;

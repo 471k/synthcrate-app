@@ -21,6 +21,12 @@ export const creatorTourSteps: TourStep[] = [
     body: "Each published track has its own public page and link. Search engines and link previews show the same title, description and AI provenance.",
   },
   {
+    // On a track's page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="creator-ai-detection-panel"]',
+    title: "AI detection",
+    body: "Your track's scan result, which is also public. Think it's wrong? Ask for a review.",
+  },
+  {
     targetSelector: '[data-tour="creator-moderation-nav"]',
     title: "Moderation notices",
     body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal.",

@@ -21,6 +21,12 @@ export const listenerTourSteps: TourStep[] = [
     body: "If a track copies your work, impersonates someone or breaks the rules, report it here. Our team reviews every report.",
   },
   {
+    // On a track page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="listener-ai-score"]',
+    title: "AI detection",
+    body: "How much of this track an automated detector found to be AI. It's an estimate and can be wrong.",
+  },
+  {
     targetSelector: '[data-tour="listener-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",

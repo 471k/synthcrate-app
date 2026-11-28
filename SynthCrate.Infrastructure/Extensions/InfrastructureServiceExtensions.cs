@@ -210,6 +210,13 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPlanLimitService, PlanLimitService>();
         // Upload limits and rules (risk-areas P3); every value is a placeholder (F5), defaults in UploadOptions.
         services.Configure<SynthCrate.Application.Uploads.UploadOptions>(configuration.GetSection(SynthCrate.Application.Uploads.UploadOptions.SectionName));
+        // AI music detection (AI detection prompt 2026-11-28): on by default (AD3); thresholds are placeholders (O4),
+        // limits default to SH Labs' free plan (O1); the key comes from AiDetection__ShLabs__ApiKey or Vault only.
+        services.AddOptions<SynthCrate.Application.AiDetection.AiDetectionOptions>()
+            .Bind(configuration.GetSection(SynthCrate.Application.AiDetection.AiDetectionOptions.SectionName))
+            .Validate(o => o.RescanIntervalDays is >= 1 and <= 365, "AiDetection:RescanIntervalDays must be between 1 and 365.")
+            .Validate(o => o.ChunkAiThreshold is >= 0 and <= 100, "AiDetection:ChunkAiThreshold must be between 0 and 100.")
+            .Validate(o => o.MaxAttempts >= 1, "AiDetection:MaxAttempts must be at least 1.");
 
         // Play counting and charts (risk-areas P4). Ingestion is off by default; the token key and hash pepper come from
         // the environment or Vault only (Plays__TokenKey, Plays__HashPepper). Thresholds are placeholders (F7, F8).

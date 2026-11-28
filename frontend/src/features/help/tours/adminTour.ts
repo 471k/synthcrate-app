@@ -42,6 +42,11 @@ export const adminTourSteps: TourStep[] = [
     body: "The AI generator list creators choose from, and the attestation wording they accept before publishing.",
   },
   {
+    targetSelector: '[data-tour="admin-ai-detection-nav"]',
+    title: "AI detection",
+    body: "Scan results for every track, quota and backlog, and controls to rescan or hide a disputed public score.",
+  },
+  {
     targetSelector: '[data-tour="admin-charts-nav"]',
     title: "Charts",
     body: "Curate the Staff picks chart, and look up exactly why a track's plays were excluded when a creator asks.",

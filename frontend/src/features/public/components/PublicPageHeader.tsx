@@ -32,10 +32,10 @@ export function BrandMark() {
         <circle cx="12" cy="5" r="2" fill="currentColor" stroke="none" />
         <line x1="8" y1="9" x2="16" y2="9" />
       </svg>
-      {/* Hidden below 360px, as in the app shell's header: signed out, the header's links ran 39px past a 320px
-          screen (found by slice 6e's pass; 1.4.10 reflow). The link keeps its aria-label and the pen mark, so it is
-          still named and visible. */}
-      <Wordmark className="text-sm max-[359px]:hidden" />
+      {/* Hidden below 400px: signed out, the header's links ran 39px past a 320px screen (slice 6e; 1.4.10 reflow),
+          and still 16px past a 360px one (found by the AI detection run's 360px pass, 2026-11-28). The link keeps its
+          aria-label and the pen mark, so it is still named and visible. */}
+      <Wordmark className="text-sm max-[399px]:hidden" />
     </Link>
   );
 }

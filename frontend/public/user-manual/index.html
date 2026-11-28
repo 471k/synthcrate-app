@@ -269,6 +269,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></li>
           <li><a href="#contact-support" data-nav-link>Contact support</a></li>
           <li><a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></li>
+          <li><a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></li>
         </ul>
       </div>
     </div>
@@ -295,6 +296,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#creator-notifications" data-nav-link>Check your notifications</a></li>
           <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
           <li><a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></li>
+          <li><a href="#creator-ai-detection" data-nav-link>Your track&#x27;s AI detection result</a></li>
           <li><a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></li>
           <li><a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a></li>
           <li><a href="#creator-moderation-notices-and-appeals" data-nav-link>Moderation notices and appeals</a></li>
@@ -317,6 +319,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
+          <li><a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></li>
           <li><a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></li>
           <li><a href="#admin-audio-cost-model" data-nav-link>Estimate audio storage and delivery costs</a></li>
         </ul>
@@ -534,9 +537,27 @@ ol.steps li { margin: 6px 0; }
 <li>Read &quot;How this track was made&quot; below it: the generator and its version, the vocals (instrumental, AI-generated, human, or a mix) and whether a person edited or arranged the audio.</li>
 <li>Any extra note from the creator appears under the details.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. SynthCrate does not run AI detection.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see &quot;What the AI involvement percentage means&quot;.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Think a track is labelled wrongly, or impersonates someone? Contact support with the track&#x27;s link.</div>
-<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
+<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a> · <a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></p>
+</section>
+
+<section id="listener-ai-detection-score" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> What the AI involvement percentage means</h2>
+<p class="lede">SynthCrate scans every track with an automated AI-music detector (SH Labs) and shows how much of the track sounded AI-generated.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a track page. The &quot;AI detection&quot; panel is below &quot;How this track was made&quot;.</li>
+<li>The percentage is the share of the track&#x27;s 10-second sections that the detector scored as AI. It isn&#x27;t a quality score, and it isn&#x27;t a certainty.</li>
+<li>&quot;Verdict&quot; is the detector&#x27;s overall call: human-made, fully AI-generated, or AI-generated and processed. &quot;Likely generator&quot; names the AI tool it thinks was used, when it can tell.</li>
+<li>&quot;Inconclusive&quot; means the detector wasn&#x27;t confident enough to give a number. &quot;Not scanned yet&quot; means the scan hasn&#x27;t run. &quot;Under review&quot; means our team is checking a disputed score.</li>
+<li>Tracks longer than five minutes are scored on their first five minutes.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Detectors can be wrong, especially on mastered or processed audio.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Tracks are rescanned about every 30 days as the detector improves.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Think the score is wrong? Report the track (see &quot;Report a track&quot;).</div>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#listener-report-content" data-nav-link>Report a track</a></p>
 </section>
 
 <section id="sign-up-listener" data-role="listener">
@@ -700,7 +721,24 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> If the attestation wording changes, you are asked to accept the new wording the next time you save. Tracks you already published keep the version you accepted.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> You can correct the details of a published track later; every change is recorded.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> The attestation text shown now is a placeholder until Legal provides the final wording.</div>
-<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a>, <a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></p>
+<div class="callout callout-tip"><strong>Tip:</strong> After upload, an automated detector scans the audio and shows an AI involvement percentage on your public page. See &quot;Your track&#x27;s AI detection result&quot;.</div>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a>, <a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a>, <a href="#creator-ai-detection" data-nav-link>Your track&#x27;s AI detection result</a></p>
+</section>
+
+<section id="creator-ai-detection" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Your track&#x27;s AI detection result</h2>
+<p class="lede">After upload, an automated detector (SH Labs) scans your track&#x27;s audio. The result is on your track page and, publicly, on the track&#x27;s page.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/creator/tracks</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Scans run within minutes of your upload, and again automatically about every 30 days.</li>
+<li>Open &quot;My Tracks&quot;, then the track. The &quot;AI detection&quot; section shows the result, what you declared beside what was detected, and the detector&#x27;s raw figures.</li>
+<li>The AI involvement percentage, the verdict, the likely generator and the vocals and instrumental scores are public on your track&#x27;s page. The raw certainty and confidence figures are shown only to you.</li>
+<li>Think the result is wrong? Choose &quot;Ask for a review&quot;. The track is scanned again and an admin looks at the result; your public page keeps the current score until then.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically.</div>
+<p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a> · <a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></p>
 </section>
 
 <section id="creator-upload-limits" data-role="creator">
@@ -918,7 +956,7 @@ ol.steps li { margin: 6px 0; }
 <li>In the report, read the details and the reporter&#x27;s contact (never shown to the creator), choose &quot;Assign to me&quot;, and add internal notes as you go.</li>
 <li>Under &quot;Decide&quot;, choose the action and the ground, write the facts and circumstances (the creator reads these), and tick &quot;Counts as a strike&quot; if it should. Choose &quot;Record decision&quot;. Take-downs, suspensions and dismissals ask you to confirm.</li>
 <li>Under &quot;Appeals&quot;, read the creator&#x27;s appeal next to the original statement. &quot;Uphold and restore&quot; (after confirming) reverses the decision; &quot;Reject&quot; leaves it in place. Either way the creator is told.</li>
-<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
+<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed, a track that scores as human-made, vocals that don&#x27;t match the declaration, and a creator&#x27;s request to review an AI scan) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
 <li>Under &quot;Protected names&quot;, add the names of artists who could be impersonated. A creator whose name matches raises a flag; nothing is blocked.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Take down removes the content and its page answers that it was removed; Hide removes it quietly. Both disappear from charts at once.</div>
@@ -927,7 +965,27 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> Flags never act on their own, and nothing suspends anyone automatically.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every assignment, note, decision and appeal outcome is recorded in the audit log.</div>
-<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a>, <a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></p>
+</section>
+
+<section id="admin-ai-detection" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Monitor AI detection and handle disputed scores</h2>
+<p class="lede">AI Detection shows whether scanning is set up, how much of the vendor&#x27;s quota is used, every scan with its result, and the controls to rescan a track or hide a disputed public score.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/ai-detection</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;AI Detection&quot; in the menu. The status card shows whether detection is on and configured, today&#x27;s and this month&#x27;s usage against the plan limits, what the vendor reports as remaining, any pause after a rate limit, pending and failed scans, and the tracks in scope.</li>
+<li>&quot;Backlog fits the rescan interval&quot; says whether the whole catalog can be rescanned every interval, plus new uploads, within the daily and monthly limits. When it says no, it tells you how long a full rescan takes at the current limit.</li>
+<li>In the scans table, filter by status, and choose &quot;Details&quot; to open a scan with every stored field and the detector&#x27;s raw response (with a copy button).</li>
+<li>Choose &quot;Rescan now&quot; to queue a new scan for a track. It uses one request from today&#x27;s quota.</li>
+<li>Choose &quot;Hide public score&quot; and give a reason to hide a disputed score from the track&#x27;s public page; the creator still sees it. &quot;Show public score&quot; puts it back.</li>
+<li>The three AI flags (a track that scores as human-made, vocals that don&#x27;t match the declaration, a creator&#x27;s request for a review) appear under &quot;Flags&quot; in Moderation, each with a link to the track&#x27;s scans.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> Creators&#x27; audio is sent to SH Labs for every scan; Legal must review their data terms before launch.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Limits and thresholds are configuration (AiDetection in the settings), not page controls.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every rescan and every hide or show is in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a> · <a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a> · <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>
 
 <section id="admin-seo-and-sitemaps" data-role="admin">

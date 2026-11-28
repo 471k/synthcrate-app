@@ -1,6 +1,6 @@
 # AI-detection vendor at ingestion (F10)
 
-**Owner:** Phi · **Status:** not built (risk-areas run, 2026-11-28)
+**Owner:** Phi · **Status:** built (SH Labs), 2026-11-28 — `overnight-prompt-ai-detection-2026-11-28.md`, run report `docs/claude/run-report-ai-detection-2026-11-28.md`. F10 is closed: SH Labs now, SoundPatrol later (`docs/specs/ai-detection-soundpatrol.md`). The sections below are kept as the history of the question.
 
 ## Question
 Should uploads go through an AI-music detector, which one, and what would SynthCrate do with the result?
@@ -27,8 +27,14 @@ Nothing that detects:
 1. **Declaration check:** a creator who declares "human vocals" on a track a detector scores as fully synthetic
    raises a moderation flag for review. No automatic action.
 2. **Fraud signal:** detector output joined with play-fraud signals (P4) to spot farms of generated filler.
-3. **Not** a publishing gate, and **not** shown publicly as a verdict (detectors have error rates; a public "AI
-   score" would mislead).
+3. **Not** a publishing gate (AD6: detection never gates, removes, demotes or ranks anything).
+4. **Shown publicly (decision AD2, Phi, 2026-11-28),** as an "AI involvement" percentage (the share of analysed
+   10-second windows scoring as AI, AD5) on the track page only, with the verdict, likely generator and stem scores.
+   This replaces the earlier "not shown publicly as a verdict" position. Mitigations: below a confidence floor the page
+   says "Inconclusive" with no number; the scan date and detector are shown with "It can be wrong" and a Help link;
+   creators can ask for a review; admins can hide a public score (audited, reversible); results never reach JSON-LD,
+   meta descriptions, the crawler shell or catalog cards (O3). No peer shows a public number (Traxsource shows labels):
+   a deliberate divergence.
 
 ## Options
 - **Vendor API** (Beatdapp, SH Labs, SoundPatrol, Deezer when available): fastest; per-track cost; audio leaves the
