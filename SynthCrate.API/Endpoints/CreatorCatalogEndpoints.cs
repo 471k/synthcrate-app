@@ -36,6 +36,9 @@ public static class CreatorCatalogEndpoints
         group.MapGet("/upload-quota", GetMyUploadQuota).RequireAuthorization("CreatorAndAbove");
         // AI detection P3.2: the creator's scan view of an owned track (ownership guard: 404 for others).
         group.MapGet("/tracks/{id:guid}/ai-detection", GetAiDetection).RequireAuthorization("CreatorAndAbove");
+        // AI detection P4: one open review per track (409 otherwise), per-user rate limit reused from track creation.
+        group.MapPost("/tracks/{id:guid}/ai-detection/review-request", RequestAiReview)
+             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("track-create");
     }
 
     private static async Task<IResult> CreateRelease(CreateReleaseRequest request, ISender mediator, CancellationToken ct)
@@ -61,6 +64,12 @@ public static class CreatorCatalogEndpoints
 
     private static async Task<IResult> GetAiDetection(Guid id, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetCreatorAiDetectionQuery(id), ct));
+
+    private static async Task<IResult> RequestAiReview(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new RequestAiReviewCommand(id), ct);
+        return Results.Accepted();
+    }
 
     private static async Task<IResult> GetTrack(Guid id, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetCreatorTrackQuery(id), ct));

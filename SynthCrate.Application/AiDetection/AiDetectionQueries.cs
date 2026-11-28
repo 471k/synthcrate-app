@@ -133,7 +133,12 @@ public class ListAiScansHandler(IAppDbContext db) : IRequestHandler<ListAiScansQ
         // Anonymous rows (hence var): EF translates ordering and paging over them, not over a constructor projection.
         var rows = scans.Join(db.Tracks.AsNoTracking(), s => s.TrackId, t => t.Id, (s, t) => new
         {
-            Scan = s, t.Title, t.Slug, t.Artist.FirstName, t.Artist.LastName, t.AiScoreHiddenReason,
+            Scan = s,
+            t.Title,
+            t.Slug,
+            t.Artist.FirstName,
+            t.Artist.LastName,
+            t.AiScoreHiddenReason,
         });
 
         int total = await rows.CountAsync(ct);
@@ -235,4 +240,47 @@ public class SetAiScoreVisibilityValidator : AbstractValidator<SetAiScoreVisibil
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason for hiding the AI score.").MaximumLength(300).When(x => x.Hidden);
         RuleFor(x => x.Reason).MaximumLength(300);
     }
+}
+
+// ── Creator: ask for a review of a scan (P4) ───────────────────────────────────
+
+/// <summary>
+/// A creator asks an admin to review their track's AI scan (AI detection P4). Ownership guard (404 for others) and the
+/// suspension rule (403). 409 while a review is open; 422 before the first completed scan. Raises an
+/// <c>AiScanReviewRequested</c> flag (no free text from the creator) and queues a <c>CreatorReviewRequest</c> rescan.
+/// Audited. The public page keeps the current score until the new scan completes.
+/// </summary>
+public record RequestAiReviewCommand(Guid TrackId) : IRequest<Unit>, IAuditableCommand
+{
+    public string AuditAction => "AiDetection.ReviewRequested";
+    public string AuditTargetType => nameof(Track);
+    public Guid AuditTargetId => TrackId;
+}
+
+public class RequestAiReviewHandler(IAppDbContext db, ICurrentUser user, IAiScanRequester requester, TimeProvider clock)
+    : IRequestHandler<RequestAiReviewCommand, Unit>
+{
+    public const string AlreadyOpenMessage = "A review is already open for this track.";
+    public const string NotScannedMessage = "This track hasn't been scanned yet.";
+
+    public async Task<Unit> Handle(RequestAiReviewCommand c, CancellationToken ct)
+    {
+        Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, c.TrackId, user, ct);
+        CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, user);
+        if (await AiScanReads.ReviewOpenAsync(db, track.Id, ct)) throw new ConflictException(AlreadyOpenMessage);
+        TrackAiScan scan = await AiScanReads.LatestCompletedAsync(db, track.Id, ct)
+            ?? throw new BusinessRuleViolationException(NotScannedMessage);
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        db.ModerationFlags.Add(new ModerationFlag(ModerationFlagType.AiScanReviewRequested, ModerationTargetType.Track, track.Id,
+            $"Creator asked for a review of AI scan {scan.Id}.", now));
+        await requester.RequestAsync(track.Id, AiScanTrigger.CreatorReviewRequest, now, ct);
+        await db.SaveChangesAsync(ct);
+        return Unit.Value;
+    }
+}
+
+public class RequestAiReviewValidator : AbstractValidator<RequestAiReviewCommand>
+{
+    public RequestAiReviewValidator() => RuleFor(x => x.TrackId).NotEmpty();
 }

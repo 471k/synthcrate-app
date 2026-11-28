@@ -10,7 +10,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 - [x] P1 Domain, persistence, configuration, vendor port
 - [x] P2 Scan requests, dispatcher, rescan sweep
 - [x] P3 Read models and API
-- [ ] P4 Creator review request
+- [x] P4 Creator review request
 - [ ] P5 Public and creator UI
 - [ ] P6 Admin UI
 - [ ] P7 Accessibility and end-to-end pass
@@ -193,3 +193,23 @@ Local note: port 5173 belongs to another app on this machine, so e2e runs use Sy
   card and scan list/detail answer, unknown status filter 422).
 
 **Help:** no Help change yet (P5–P6 carry it).
+
+## P4: Creator review request — done
+
+- `RequestAiReviewCommand` (`Application/AiDetection/AiDetectionQueries.cs`): ownership guard (404), `EnsureNotSuspended`
+  (403), 409 "A review is already open for this track." while an `AiScanReviewRequested` flag is open, 422 "This track
+  hasn't been scanned yet." before the first completed scan; raises the flag with the detail "Creator asked for a review
+  of AI scan {ScanId}." (no creator text) and queues a `CreatorReviewRequest` rescan (priority 1); audited
+  `AiDetection.ReviewRequested`.
+- `POST /api/v1/creator/tracks/{id}/ai-detection/review-request` in `CreatorCatalogEndpoints`: `CreatorAndAbove`, the
+  per-user `track-create` rate limit reused (the prompt's first option), answers 202.
+- **Reading taken:** "1 per track per 24 h, enforced in the handler via the open flag" is implemented as one open review
+  per track (the flag stays open until an admin resolves it), plus the per-user rate limit. A second request after an
+  admin resolves the flag is allowed at once.
+- Tests: unit `RequestAiReviewTests` (flag wording and queued rescan, 409, 422 with no flag). Integration (in
+  `AiDetectionEndpointTests`): another creator 404, a listener 403, unscanned 422, first request 202, second 409; the flag
+  appears in the admin flags list (`GetModerationFlagsQuery`) with no creator text; a `CreatorReviewRequest` scan is
+  pending; an audit row; the creator view shows the open review while the public result stays "Scored"; a suspended
+  creator gets 403.
+
+**Help:** carried by P5's creator article.

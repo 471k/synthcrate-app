@@ -169,6 +169,65 @@ public class AiDetectionEndpointTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task AReviewRequest_IsTheOwners_RaisesAFlagTheAdminSees_AndQueuesARescan_ThenRefusesASecond()
+    {
+        Guid ownerId = Guid.NewGuid();
+        (Artist artist, Track track) = await PublishedAsync(ownerId);
+        (_, Track unscanned) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        TrackAiScan scan = await CompletedScanAsync(track.Id, 95);
+        Guid intruder = Guid.NewGuid();
+        await CatalogSeed.ArtistAsync(fixture, intruder);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string url = $"/api/v1/creator/tracks/{track.Id}/ai-detection/review-request";
+        string owner = ApiTestHost.Token(ownerId, "creator");
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, url, ApiTestHost.Token(intruder, "creator"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, url, ApiTestHost.Token(Guid.NewGuid(), "listener"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{unscanned.Id}/ai-detection/review-request", owner))
+            .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, url, owner)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        HttpResponseMessage second = await ApiTestHost.SendAsync(client, HttpMethod.Post, url, owner);
+        second.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await second.Content.ReadAsStringAsync()).Should().Contain("A review is already open for this track.");
+
+        // The flag is in the admin's flags list, with no creator text; a rescan is queued; the action is audited.
+        using IServiceScope scope = host.Services.CreateScope();
+        List<ModerationFlagResponse> flags = await scope.ServiceProvider.GetRequiredService<ISender>()
+            .Send(new SynthCrate.Application.Moderation.GetModerationFlagsQuery("Open"));
+        ModerationFlagResponse flag = flags.Should().ContainSingle(f => f.TargetId == track.Id).Subject;
+        flag.Type.Should().Be("AiScanReviewRequested");
+        flag.Detail.Should().Be($"Creator asked for a review of AI scan {scan.Id}.");
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        (await db.TrackAiScans.SingleAsync(s => s.TrackId == track.Id && s.Status == AiScanStatus.Pending))
+            .Trigger.Should().Be(AiScanTrigger.CreatorReviewRequest);
+        (await db.AuditLogEntries.SingleAsync(a => a.TargetId == track.Id)).Action.Should().Be("AiDetection.ReviewRequested");
+
+        // The creator's view now says a review is open.
+        CreatorAiDetectionResponse view = (await (await ApiTestHost.SendAsync(client, HttpMethod.Get,
+            $"/api/v1/creator/tracks/{track.Id}/ai-detection", owner)).Content.ReadFromJsonAsync<CreatorAiDetectionResponse>())!;
+        view.ReviewRequestOpen.Should().BeTrue();
+        view.LatestStatus.Should().Be("Pending");
+        view.Public.State.Should().Be("Scored", "the public page keeps the current score until the new scan completes");
+    }
+
+    [Fact]
+    public async Task ASuspendedCreatorsReviewRequest_Is403()
+    {
+        Guid ownerId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, ownerId, suspended: true);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        await CompletedScanAsync(track.Id, 95);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{track.Id}/ai-detection/review-request",
+            ApiTestHost.Token(ownerId, "creator"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task EveryPlatformRoute_Is403ForACreatorAndAListener()
     {
         (_, Track track) = await PublishedAsync();
