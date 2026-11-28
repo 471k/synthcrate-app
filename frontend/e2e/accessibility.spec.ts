@@ -291,6 +291,13 @@ const CATALOG_GENRE = {
   tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" }],
 };
 
+const CATALOG_CREATOR = {
+  id: "a1", name: "Ana Kola", slug: "ana", bio: "Synthwave from Tirana.", profileImageUrl: null,
+  socialLinks: [{ platform: "YouTube", handle: "anakola", isVerified: true, profileUrl: "https://www.youtube.com/@anakola" }],
+  tracks: [catalogTrack("t1", "Night Drive")],
+  releases: [{ id: "r1", title: "Night Drive EP", slug: "night-drive-ep", publishedAt: "2026-11-27T00:00:00Z", trackCount: 1 }],
+};
+
 interface ThemedCatalogPage {
   name: string;
   path: string;
@@ -342,6 +349,12 @@ const THEMED_CATALOG_PAGES: ThemedCatalogPage[] = [
     path: "/release/night-drive-ep",
     mock: (page) => page.route("**/api/v1/releases/night-drive-ep", (r) => r.fulfill(json(CATALOG_RELEASE))),
     ready: (page) => expect(page.getByRole("heading", { level: 1, name: "Night Drive EP" })).toBeVisible(),
+  },
+  {
+    name: "creator",
+    path: "/artist/ana",
+    mock: (page) => page.route("**/api/v1/creators/ana", (r) => r.fulfill(json(CATALOG_CREATOR))),
+    ready: (page) => expect(page.getByRole("heading", { level: 1, name: "Ana Kola" })).toBeVisible(),
   },
 ];
 

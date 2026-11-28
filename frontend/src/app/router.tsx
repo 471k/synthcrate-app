@@ -21,7 +21,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { ArtistPortfolioPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
+import { PublicCreatorPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
 import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
@@ -130,7 +130,7 @@ export const routes = [
   // Direct creator sign-up (P2, Phi 2026-11-25).
   { path: "/creator-register", element: <CreatorRegisterPage /> },
   { path: "/discover",        element: <DiscoverPage /> },
-  { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  { path: "/artist/:slug",            element: <PublicCreatorPage /> },
   { path: "/track/:slug",             element: <PublicTrackPage /> },
   { path: "/release/:slug",           element: <PublicReleasePage /> },
   { path: "/genre/:slug",             element: <GenrePage /> },

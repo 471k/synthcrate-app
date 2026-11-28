@@ -4,7 +4,6 @@ using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Social;
 using SynthCrate.Contracts.Responses.Public;
 using SynthCrate.Domain.Entities;
-using SynthCrate.Domain.Enums;
 
 namespace SynthCrate.Application.Public.Queries;
 
@@ -21,9 +20,10 @@ public class GetPublicArtistHandler(IAppDbContext db)
         Artist? artist = await db.Artists
             .IgnoreQueryFilters()
             .Include(a => a.Portfolio)
-            .FirstOrDefaultAsync(a => a.Slug == query.Slug && a.DeletedAt == null, ct);
+            .FirstOrDefaultAsync(a => a.Slug == query.Slug && a.DeletedAt == null && a.SuspendedAt == null, ct);
 
-        // The template also hid an artist whose studio was inactive; studios went with tenancy (P2).
+        // A suspended creator is hidden here as everywhere else (UX3; CatalogVisibility). The template also hid an
+        // artist whose studio was inactive; studios went with tenancy (P2).
         if (artist is null) return null;
 
         // Artist-level review aggregate.
@@ -37,16 +37,7 @@ public class GetPublicArtistHandler(IAppDbContext db)
         bool isOwnProfile = query.CurrentUserId.HasValue
                          && artist.UserId == query.CurrentUserId;
 
-        // Approved: public portfolio query — same class as the other reads in this handler.
-        List<SocialAccountLink> artistSocialLinks = await db.SocialAccountLinks
-            .Where(s => s.SubjectType == SocialLinkSubjectType.Artist && s.SubjectId == artist.Id)
-            .OrderBy(s => s.Platform)
-            .ToListAsync(ct);
-
-        IReadOnlyList<PublicSocialLinkResponse> socialLinks = artistSocialLinks
-            .Select(s => new PublicSocialLinkResponse(
-                s.Platform.ToString(), s.Handle, s.IsVerified, SocialProfileUrlBuilder.Build(s.Platform, s.Handle)))
-            .ToList();
+        IReadOnlyList<PublicSocialLinkResponse> socialLinks = await PublicSocialLinks.ForArtistAsync(db, artist.Id, ct);
 
         return new PublicArtistResponse(
             artist.Id,

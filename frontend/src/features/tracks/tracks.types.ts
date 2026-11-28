@@ -181,6 +181,18 @@ export interface PublicCatalogTrack {
   generatorName: string | null;
 }
 
+/** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */
+export interface PublicCreator {
+  id: string;
+  name: string;
+  slug: string;
+  bio: string | null;
+  profileImageUrl: string | null;
+  socialLinks: { platform: string; handle: string; isVerified: boolean; profileUrl: string }[];
+  tracks: PublicCatalogTrack[];
+  releases: { id: string; title: string; slug: string; publishedAt: string | null; trackCount: number }[];
+}
+
 /** `GET /api/v1/tracks`: the newest publicly visible tracks (UX2). */
 export interface PublicTrackList {
   tracks: PublicCatalogTrack[];

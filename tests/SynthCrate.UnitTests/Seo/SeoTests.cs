@@ -281,6 +281,16 @@ public class PublicCatalogValidatorTests
     public void LatestPublicTracks_AllowsOneToFifty(int limit, bool valid) =>
         new GetLatestPublicTracksValidator().Validate(new GetLatestPublicTracksQuery(limit)).IsValid.Should().Be(valid);
 
+    [Theory]
+    [InlineData("ana-kola", true)]
+    [InlineData("", false)]
+    public void PublicCreator_RequiresASlug(string slug, bool valid) =>
+        new GetPublicCreatorValidator().Validate(new GetPublicCreatorQuery(slug)).IsValid.Should().Be(valid);
+
+    [Fact]
+    public void PublicCreator_RejectsASlugOver120Characters() =>
+        new GetPublicCreatorValidator().Validate(new GetPublicCreatorQuery(new string('a', 121))).IsValid.Should().BeFalse();
+
     [Fact]
     public void PublicGenreList_HasNothingToReject() =>
         new GetPublicGenreListValidator().Validate(new GetPublicGenreListQuery()).IsValid.Should().BeTrue();

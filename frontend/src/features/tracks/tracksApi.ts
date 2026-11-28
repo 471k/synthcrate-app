@@ -10,6 +10,7 @@ import type {
   CreatorTrack,
   CreatorTrackProvenance,
   PublicGenre,
+  PublicCreator,
   PublicGenreList,
   PublicRelease,
   PublicTrack,
@@ -95,6 +96,10 @@ export const tracksApi = createApi({
     getPublicGenre: builder.query<PublicGenre, string>({
       query: (slug) => `genres/${encodeURIComponent(slug)}`,
     }),
+    /** The public music creator page (UX3). */
+    getPublicCreator: builder.query<PublicCreator, string>({
+      query: (slug) => `creators/${encodeURIComponent(slug)}`,
+    }),
     /** The catalog front page's "New tracks" (UX2). */
     getLatestPublicTracks: builder.query<PublicTrackList, number | void>({
       query: (limit) => ({ url: "tracks", params: { limit: limit ?? 12 } }),
@@ -139,6 +144,7 @@ export const {
   useGetPublicTrackQuery,
   useGetPublicReleaseQuery,
   useGetPublicGenreQuery,
+  useGetPublicCreatorQuery,
   useGetLatestPublicTracksQuery,
   useGetPublicGenreListQuery,
   useGetAdminAiGeneratorsQuery,

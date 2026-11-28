@@ -24,6 +24,7 @@ public static class SeoEndpoints
         pub.MapGet("/embed/{type}/{slug}", GetEmbed).AllowAnonymous().RequireRateLimiting("public-read");
 
         app.MapGet("/api/v1/releases/{slug}", GetRelease).AllowAnonymous().RequireRateLimiting("public-read");
+        app.MapGet("/api/v1/creators/{slug}", GetCreator).AllowAnonymous().RequireRateLimiting("public-read");
         app.MapGet("/api/v1/genres", GetGenreList).AllowAnonymous().RequireRateLimiting("public-read");
         app.MapGet("/api/v1/genres/{slug}", GetGenre).AllowAnonymous().RequireRateLimiting("public-read");
 
@@ -73,6 +74,9 @@ public static class SeoEndpoints
 
     private static async Task<IResult> GetRelease(string slug, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPublicReleaseQuery(slug), ct));
+
+    private static async Task<IResult> GetCreator(string slug, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetPublicCreatorQuery(slug), ct));
 
     private static async Task<IResult> GetGenreList(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPublicGenreListQuery(), ct));

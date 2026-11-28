@@ -1,3 +1,5 @@
+using SynthCrate.Contracts.Responses.Public;
+
 namespace SynthCrate.Contracts.Responses;
 
 /// <summary>
@@ -29,6 +31,16 @@ public record PublicReleaseTrackResponse(Guid Id, string Title, string Slug, int
 
 /// <summary>A public genre page (risk-areas P6): the genre and its most recent publicly visible tracks.</summary>
 public record PublicGenreResponse(Guid Id, string Name, string Slug, List<ChartTrackResponse> Tracks);
+
+/// <summary>
+/// A public creator page (UX3): who they are, their linked social accounts, their visible tracks (newest first, at most
+/// 50) and their releases with at least one visible track. No portfolio, rating, review count or own-profile flag.
+/// </summary>
+public record PublicCreatorResponse(
+    Guid Id, string Name, string Slug, string? Bio, string? ProfileImageUrl,
+    List<PublicSocialLinkResponse> SocialLinks, List<ChartTrackResponse> Tracks, List<PublicCreatorReleaseResponse> Releases);
+
+public record PublicCreatorReleaseResponse(Guid Id, string Title, string Slug, DateTime? PublishedAt, int TrackCount);
 
 /// <summary>The newest publicly visible tracks (UX2, the catalog front page).</summary>
 public record PublicTrackListResponse(List<ChartTrackResponse> Tracks);
