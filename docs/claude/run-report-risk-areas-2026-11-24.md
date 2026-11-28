@@ -15,7 +15,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P5 Impersonation, rights claims, takedowns
 - [x] P6 Catalog-scale SEO
 - [x] P7 Audio cost
-- [ ] P8 Accessibility, states, confirmations, end-to-end
+- [x] P8 Accessibility, states, confirmations, end-to-end
 - [ ] P9 Close
 
 ## 0.1 Git
@@ -940,3 +940,83 @@ No value is in source, config, tests or docs.
 `AverageRenditionBytes` 3,360,000, `AverageListenFraction` 0.6, `AssumedCacheHitRatio` 0 (no CDN),
 `RenditionsPerTrack` 2, and the transcode real-time factor (an input, unmeasured). Questions for Finance are in the
 spec.
+
+## P8. Accessibility, states, confirmations, end-to-end: done
+
+**Audit of every view added in P2–P7.** Evidence is either a test name (Testing Library unit test, axe scan in
+`e2e/risk-areas-a11y.spec.ts`, or a flow in `e2e/risk-areas-flows.spec.ts`) or a code read. "Fixed" marks a defect
+found and fixed in this phase.
+
+| View | States (loading / error / empty) | Destructive confirmations | Keyboard, focus, labels | Async announced | AA contrast (axe, light + dark) | 360 px | Touch ≥ 44 px | Reduced motion |
+|---|---|---|---|---|---|---|---|---|
+| ProvenanceForm, CreatorTrackPage, CreatorCatalogPage (P2) | pass (P2 tests) | n/a (no delete) | pass (labelled, native controls; creator flow e2e) | pass (`LiveAnnouncement`) | not scanned (P2 tests cover roles) | pass (flow at 360) | pass (`min-h-11`) | pass (`motion-reduce` on spinners) |
+| PublicTrackPage + SeoHead (P2/P6) | pass (404, 410, loading tests) | n/a | pass | n/a | **pass** | pass | pass | n/a |
+| AiGeneratorsAdminPage (P2) | pass | pass (remove from list confirmed) | pass | pass | not scanned | not run | pass | pass |
+| TrackAudioUpload, UploadQuotaSummary, CreatorQuotaAdmin (P3) | pass | pass (override confirmed; cancel upload is reversible) | pass (file input labelled; e2e uploads) | pass | not scanned | pass (flow at 360) | pass | pass (spinner) |
+| ChartPage (P4) | pass | n/a | pass (`aria-current`, sr-only movement text) | n/a | **pass** | pass | pass (chart nav 44 px) | n/a |
+| TrackStatsPanel (P4) | pass (incl. "No plays yet") | n/a | pass | n/a | not scanned | pass | n/a | n/a |
+| ChartsAdminPage (P4) | pass | pass (remove staff pick confirmed) | pass | pass | **pass** | not run | pass | n/a |
+| ReportDialog (P5) | pass (success, error) | n/a | pass (focus trap, opened from the keyboard, honeypot out of the tab order and hidden from AT) | pass (`role=status` success) | **pass** (rights fields open) | pass (flow at 360) | pass | pass |
+| ModerationQueuePage (P5) | pass (incl. error test) | pass: take down and suspend confirmed; **Fixed: dismiss now confirmed**; uphold confirmed; remove protected name confirmed | pass; **Fixed: tabs were 40 px** | **Fixed:** flag, appeal and protected-name results were not announced | **pass** | pass (flow at 360, drawer) | **Fixed** | pass |
+| ModerationNoticesPage, CreatorSuspensionPanel (P5) | pass | pass (suspend and lift confirmed) | pass | pass | **pass** (notices) | pass (flow at 360) | pass | n/a |
+| PublicReleasePage, GenrePage (P6) | pass (tests) | n/a | pass | n/a | **pass** | not run at 360 | pass | n/a |
+| AudioCostPage, AudioCostBanner (P7) | pass (tests) | n/a (read-only) | pass (labelled number inputs, keyboard submit test) | pass (`aria-live` results) | **pass** | **Fixed:** the table widened the page; it now scrolls on its own | pass | pass |
+
+- Focus return after dialogs: Radix dialogs restore focus to the opener, including those opened from state.
+  Exercised by the queue and report flows.
+- Skip link: unchanged. The public pages keep `main#main-content`; the full e2e suite (134 tests in two colour
+  schemes) passes.
+
+**Defects found and fixed in new code** (separate `fix(...)` commits):
+1. `fix(seo)`: a response without the payload's shape crashed `useSeoHead` and took a public page down. Found by
+   the existing `public-page-breakpoints` e2e test, whose catch-all mock answers `[]`. The head is now left
+   untouched (test added).
+2. `fix(public)`: the P4 "Charts" header link pushed the site header 34 px past a 320 px screen. Found by the same
+   e2e test. It shows from the `sm` breakpoint; listeners keep Charts in their menu.
+3. `fix(moderation)`: dismissals now ask for confirmation; flag, appeal and protected-name results are announced;
+   tabs meet 44 px (test added).
+4. `fix(audio-cost)`: the estimate table scrolls on its own at 360 px.
+
+**End-to-end flows** (`e2e/risk-areas-flows.spec.ts`, each at desktop and 360 px, both colour schemes; 12 runs
+pass):
+- **Deviation:** the suite's convention is the Vite dev server with the API mocked by Playwright routes
+  (`playwright.config.ts`); a live stack would also need Redis, which this sandbox doesn't run. The specs use a
+  small stateful stand-in for the backend. The server half of each flow is proven by the integration tests on
+  MySQL:
+  - `PlayEndpointTests`: start, complete, sweep, aggregates, charts;
+  - `ModerationEndpointTests`: report → takedown → 410 → notice → appeal → restored, plus every hiding level;
+  - `SeoEndpointTests`: payload, shell, embed, sitemap shard after a takedown.
+- **Creator:** sign in → create release and track → upload an invalid file (plain refusal) then a valid one →
+  provenance → attest → publish → public page → the chart, with its F7 note.
+  - There is no audio player yet, so the anonymous play and "play counted" steps are the server tests' (P4), not the
+    browser's.
+- **Moderation:** anonymous report (rights claim, contact fields) → admin queue → TakeDown behind the confirmation →
+  public page "This track was removed" (410) → chart without it → creator notice → appeal → admin "Uphold and
+  restore" behind the confirmation → public page back.
+  - Removal from the SEO payload, sitemap shard, embed and public API is asserted server-side (P5 and P6 integration
+    tests).
+- **Quota:** past the daily limit the creator reads the plain-language 429 message.
+- **Axe:** `e2e/risk-areas-a11y.spec.ts` scans (WCAG 2.1 AA, both colour schemes, 14 runs pass) the public track,
+  chart, release and genre pages, the open report dialog, creator notices, and the admin moderation, charts and
+  audio cost pages. It uses the already-present `@axe-core/playwright`; no package added.
+- Whole e2e suite after the fixes: **134 passed** (light and dark), plus the 26 new runs.
+
+**Environment notes:**
+- Chromium for Playwright was installed locally (`playwright install chromium`, a browser binary, not a package).
+- Port 5173 was already serving a different local app ("TattooOS"). Playwright's `reuseExistingServer` would have
+  tested it, so this run used this app's own dev server on port 5199 (`PLAYWRIGHT_BASE_URL`). The other process was
+  not touched. Worth knowing for anyone running the suite on this machine.
+
+**Inherited defects recorded, not fixed (outside P2–P7):**
+- `index.html` `<title>` still reads "booking & studio management for tattoo shops".
+- `PublicPageHeader` shows a "Register studio" link.
+- `ArtistPortfolioPage` image alt texts say "Tattoo by…".
+- The cookie notice covers the bottom of the screen at 360 px until acknowledged.
+
+**Help.** Two sentences changed under existing ids, in `helpContent.ts` and the manual:
+- `admin-moderation-queue`: "Take-downs, suspensions and dismissals ask you to confirm."
+- `listener-charts`: "in the site header on wider screens."
+Otherwise no Help change: the articles already describe the intended behaviour.
+
+**Counts:** frontend 1,445 tests in 135 files (+2 tests); backend unchanged (unit 1,782, integration 314); e2e 134
+existing plus 26 new runs, all passing.
