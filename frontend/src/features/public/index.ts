@@ -1,7 +1,8 @@
 export { publicApi, useGetPublicPlansQuery, useGetPublicArtistQuery, useGetArtistReviewsQuery } from "./publicApi";
 export type { PublicPlanResponse, PublicPlanPriceResponse, PublicArtistResponse, PublicArtistSummary, ReviewResponse, ReviewListResponse, PortfolioImageResponse, PortfolioFeedArgs } from "./publicApi";
 export { savedImagesApi, useGetSavedImageIdsQuery, useGetSavedImagesQuery, useSaveImageMutation, useUnsaveImageMutation } from "./savedImagesApi";
-export { ArtistPortfolioPage } from "./components/ArtistPortfolioPage";
+export { PublicCreatorPage } from "./components/PublicCreatorPage";
+export { PublicCatalogLayout } from "./components/PublicCatalogLayout";
 export { DiscoverPage } from "./components/DiscoverPage";
 export { ReviewSection } from "./components/ReviewSection";
 export { PublicPageHeader, AuthenticatedNav } from "./components/PublicPageHeader";

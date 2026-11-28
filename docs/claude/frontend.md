@@ -283,6 +283,18 @@ or test name. Check width and spacing too, not height alone.
 
 ---
 
+## Public catalog layout (UX1, 2026-11-28)
+
+`features/public/components/PublicCatalogLayout.tsx` is the one shell of the public catalog: `/` (signed out),
+`/charts/*`, `/genre/*`, `/track/*`, `/release/*` and `/artist/*`. It sets `data-theme="after-hours"` (the palette
+follows `prefers-color-scheme`; it is not forced dark), renders `PublicPageHeader`, `<main id="main-content">` and
+`SiteFooter`. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
+creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width. **Every new public catalog page
+uses it** rather than building its own header/main/footer. Sign-in, marketing, policy pages, `/discover` and embeds
+stay outside it and keep the unscoped palette.
+
+---
+
 ## Component Rules
 
 - One component per file. File name matches component name.

@@ -12,8 +12,8 @@ export const playsApi = createApi({
       query: (trackId) => `creator/tracks/${trackId}/stats`,
       providesTags: (_r, _e, id) => [{ type: "Stats", id }],
     }),
-    getChart: builder.query<Chart, { type: ChartSlug; genre?: string }>({
-      query: ({ type, genre }) => ({ url: `charts/${type}`, params: { limit: 100, ...(genre ? { genre } : {}) } }),
+    getChart: builder.query<Chart, { type: ChartSlug; genre?: string; limit?: number }>({
+      query: ({ type, genre, limit }) => ({ url: `charts/${type}`, params: { limit: limit ?? 100, ...(genre ? { genre } : {}) } }),
       providesTags: (_r, _e, { type }) => [{ type: "Chart", id: type }],
     }),
     getTrackPlayExclusions: builder.query<TrackPlayExclusions, string>({

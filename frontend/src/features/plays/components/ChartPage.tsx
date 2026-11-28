@@ -1,7 +1,6 @@
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
-import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
-import { SiteFooter } from "@/shared/components/SiteFooter";
+import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { useMemo } from "react";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { Button } from "@/shared/components/ui/button";
@@ -19,7 +18,7 @@ function formatDay(day: string): string {
 }
 
 function Movement({ entry }: { entry: ChartEntry }) {
-  if (entry.previousRank === null) return <span className="text-xs font-medium text-primary">New</span>;
+  if (entry.previousRank === null) return <span className="text-xs font-medium text-link">New</span>;
   const delta = entry.previousRank - entry.rank;
   if (delta > 0)
     return (
@@ -75,10 +74,9 @@ export function ChartPage() {
   if (!valid) return <Navigate to="/charts/top-100" replace />;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <PublicCatalogLayout>
       {type !== "genre-top-100" && <SeoHead type="chart" slug={type} />}
-      <PublicPageHeader />
-      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10">
+      <div className="space-y-6">
         <header className="space-y-3">
           <h1 className="text-2xl font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{CHART_DESCRIPTIONS[type]}</p>
@@ -147,8 +145,7 @@ export function ChartPage() {
             )}
           </section>
         )}
-      </main>
-      <SiteFooter />
-    </div>
+      </div>
+    </PublicCatalogLayout>
   );
 }

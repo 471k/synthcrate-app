@@ -7,8 +7,10 @@ using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Public.Queries;
+using SynthCrate.Application.Social;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Contracts.Responses;
+using SynthCrate.Contracts.Responses.Public;
 using SynthCrate.Domain.Charts;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
@@ -129,6 +131,89 @@ public class GetPublicGenreValidator : AbstractValidator<GetPublicGenreQuery>
 {
     public GetPublicGenreValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
 }
+
+// ── Public creator page (UX3) ────────────────────────────────────────────────
+
+/// <summary>
+/// A public creator page (UX3): bio, photo, linked social accounts, visible tracks and releases. Visibility rule; a
+/// suspended or soft-deleted creator is 404, an old slug 301. No portfolio, rating, review count or own-profile flag.
+/// </summary>
+public record GetPublicCreatorQuery(string Slug) : IRequest<PublicCreatorResponse>;
+
+public class GetPublicCreatorHandler(IAppDbContext db, SeoPayloadBuilder seo) : IRequestHandler<GetPublicCreatorQuery, PublicCreatorResponse>
+{
+    public async Task<PublicCreatorResponse> Handle(GetPublicCreatorQuery q, CancellationToken ct)
+    {
+        Artist? a = await db.Artists.AsNoTracking().WherePubliclyVisible().FirstOrDefaultAsync(x => x.Slug == q.Slug, ct);
+        if (a is null)
+        {
+            await seo.BuildAsync(SeoPageType.Creator, q.Slug, ct); // throws the right 301/404
+            throw new NotFoundException(nameof(Artist), q.Slug);
+        }
+        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.ArtistId == a.Id)
+            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id).Take(50).ToListAsync(ct);
+        // Releases with at least one visible track (the sitemap's rule), newest first, with that visible-track count.
+        List<PublicCreatorReleaseResponse> releases = await db.Releases.AsNoTracking().WherePubliclyVisible().Where(r => r.ArtistId == a.Id)
+            .Select(r => new { r.Id, r.Title, r.Slug, r.PublishedAt, TrackCount = db.Tracks.WherePubliclyVisible().Count(t => t.ReleaseId == r.Id) })
+            .Where(r => r.TrackCount > 0)
+            .OrderByDescending(r => r.PublishedAt).ThenByDescending(r => r.Id)
+            .Select(r => new PublicCreatorReleaseResponse(r.Id, r.Title, r.Slug, r.PublishedAt, r.TrackCount))
+            .ToListAsync(ct);
+        List<PublicSocialLinkResponse> socialLinks = await PublicSocialLinks.ForArtistAsync(db, a.Id, ct);
+        // Distinct by track id (ui-reference §8: a benchmark listed one track twice).
+        List<ChartTrackResponse> trackRows = tracks.DistinctBy(t => t.Id).Select(ChartTracks.Map).ToList();
+        return new PublicCreatorResponse(a.Id, PublicTrackMapping.CreatorName(a), a.Slug!, a.Bio, a.ProfileImageUrl, socialLinks, trackRows, releases);
+    }
+}
+
+public class GetPublicCreatorValidator : AbstractValidator<GetPublicCreatorQuery>
+{
+    public GetPublicCreatorValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+}
+
+// ── Catalog front page (UX2) ─────────────────────────────────────────────────
+
+/// <summary>The newest publicly visible tracks (UX2, the home page's "New tracks"). Anonymous; visibility rule.</summary>
+public record GetLatestPublicTracksQuery(int Limit) : IRequest<PublicTrackListResponse>;
+
+public class GetLatestPublicTracksHandler(IAppDbContext db) : IRequestHandler<GetLatestPublicTracksQuery, PublicTrackListResponse>
+{
+    public async Task<PublicTrackListResponse> Handle(GetLatestPublicTracksQuery q, CancellationToken ct)
+    {
+        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible()
+            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id).Take(q.Limit).ToListAsync(ct);
+        return new PublicTrackListResponse(tracks.Select(ChartTracks.Map).ToList());
+    }
+}
+
+public class GetLatestPublicTracksValidator : AbstractValidator<GetLatestPublicTracksQuery>
+{
+    public GetLatestPublicTracksValidator() => RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+}
+
+/// <summary>
+/// The genres the home page lists (UX2): those with at least <see cref="SeoOptions.MinVisibleItemsToIndex"/> visible
+/// tracks, the same rule as the genre sitemap shard, so the root page never links to a noindex genre page.
+/// </summary>
+public record GetPublicGenreListQuery : IRequest<PublicGenreListResponse>;
+
+public class GetPublicGenreListHandler(IAppDbContext db, IOptions<SeoOptions> options) : IRequestHandler<GetPublicGenreListQuery, PublicGenreListResponse>
+{
+    public async Task<PublicGenreListResponse> Handle(GetPublicGenreListQuery q, CancellationToken ct)
+    {
+        int min = options.Value.MinVisibleItemsToIndex;
+        List<PublicGenreListItemResponse> genres = await db.Genres.AsNoTracking()
+            .Where(g => db.Tracks.WherePubliclyVisible().Count(t => t.GenreId == g.Id) >= min)
+            .OrderBy(g => g.Name)
+            .Select(g => new PublicGenreListItemResponse(g.Id, g.Name, g.Slug))
+            .ToListAsync(ct);
+        return new PublicGenreListResponse(genres);
+    }
+}
+
+public class GetPublicGenreListValidator : AbstractValidator<GetPublicGenreListQuery>;
 
 // ── Sitemaps and robots.txt ──────────────────────────────────────────────────
 

@@ -21,7 +21,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { ArtistPortfolioPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
+import { PublicCreatorPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
 import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
@@ -70,9 +70,8 @@ export function getRoleRedirectPath(role: Role): string {
 
 function IndexRedirect() {
   const role = useAppSelector((s) => s.auth.role);
-  // Unauthenticated root visit now lands on the public Home surface (PENA-102)
-  // instead of being bounced straight into /discover. Authenticated users still
-  // go to their role home.
+  // A signed-out visit to / gets the catalog front page (UX2, 2026-11-28): charts, new tracks and genres.
+  // Signed-in users still go to their role home (a listener lands on /discover, where the tour mounts).
   if (!role) return <HomePage />;
   return <Navigate to={getRoleRedirectPath(role)} replace />;
 }
@@ -131,7 +130,7 @@ export const routes = [
   // Direct creator sign-up (P2, Phi 2026-11-25).
   { path: "/creator-register", element: <CreatorRegisterPage /> },
   { path: "/discover",        element: <DiscoverPage /> },
-  { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  { path: "/artist/:slug",            element: <PublicCreatorPage /> },
   { path: "/track/:slug",             element: <PublicTrackPage /> },
   { path: "/release/:slug",           element: <PublicReleasePage /> },
   { path: "/genre/:slug",             element: <GenrePage /> },

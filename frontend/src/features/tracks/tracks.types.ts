@@ -171,6 +171,38 @@ export interface PublicRelease {
   tracks: { id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null }[];
 }
 
+/** A track row on the catalog front page (UX2): the same shape as a chart entry's track. */
+export interface PublicCatalogTrack {
+  id: string;
+  title: string;
+  slug: string;
+  creatorName: string;
+  creatorSlug: string | null;
+  generatorName: string | null;
+}
+
+/** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */
+export interface PublicCreator {
+  id: string;
+  name: string;
+  slug: string;
+  bio: string | null;
+  profileImageUrl: string | null;
+  socialLinks: { platform: string; handle: string; isVerified: boolean; profileUrl: string }[];
+  tracks: PublicCatalogTrack[];
+  releases: { id: string; title: string; slug: string; publishedAt: string | null; trackCount: number }[];
+}
+
+/** `GET /api/v1/tracks`: the newest publicly visible tracks (UX2). */
+export interface PublicTrackList {
+  tracks: PublicCatalogTrack[];
+}
+
+/** `GET /api/v1/genres`: the genres with enough visible tracks to be indexed (UX2). */
+export interface PublicGenreList {
+  genres: { id: string; name: string; slug: string }[];
+}
+
 /** A public genre page (risk-areas P6): the genre's most recent publicly visible tracks. */
 export interface PublicGenre {
   id: string;

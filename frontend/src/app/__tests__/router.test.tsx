@@ -1,5 +1,7 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { describe, it, expect, afterEach, beforeAll, afterAll } from "vitest";
+import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -11,6 +13,8 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { RoleGuard, AppRoot, getRoleRedirectPath, loginPathFor, routes } from "@/app/router";
 import { Role } from "@/shared/types/roles";
+import { playsApi } from "@/features/plays/playsApi";
+import { tracksApi } from "@/features/tracks/tracksApi";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -349,6 +353,51 @@ describe("public policy routes", () => {
     const contactRouter = renderAt("/contact");
     expect(await screen.findByRole("heading", { name: /^contact$/i })).toBeInTheDocument();
     expect(contactRouter.state.location.pathname).toBe("/contact");
+  });
+});
+
+// ── The home page (UX2) ────────────────────────────────────────────────────────────
+// A guest at / gets the catalog front page; a signed-in user is still sent to their role home.
+
+describe("index route", () => {
+  const server = setupServer(
+    http.get("http://localhost/api/v1/charts/:type", () => HttpResponse.json({
+      chartType: "OverallTop100", genreSlug: null, periodStart: null, periodEnd: null, version: null, computedAt: null, nextCursor: null, entries: [],
+    })),
+    http.get("http://localhost/api/v1/tracks", () => HttpResponse.json({ tracks: [] })),
+    http.get("http://localhost/api/v1/genres", () => HttpResponse.json({ genres: [] })),
+  );
+  beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+  afterAll(() => server.close());
+
+  function renderAt(path: string, role: string | null) {
+    const store = configureStore({
+      reducer: { auth: authReducer, ui: uiReducer, [playsApi.reducerPath]: playsApi.reducer, [tracksApi.reducerPath]: tracksApi.reducer },
+      middleware: (gd) => gd().concat(playsApi.middleware, tracksApi.middleware),
+      preloadedState: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        auth: { user: role ? { id: "u1", email: "user@test.com" } : null, token: role ? "fake" : null, role, pendingReferralCode: null } as any,
+        ui: { readOnlyError: null, sessionExpired: false, planLimitError: null },
+      },
+    });
+    const testRouter = createMemoryRouter(routes, { initialEntries: [path] });
+    render(
+      <Provider store={store}>
+        <RouterProvider router={testRouter} />
+      </Provider>,
+    );
+    return testRouter;
+  }
+
+  it("shows a guest the catalog front page at /", async () => {
+    const testRouter = renderAt("/", null);
+    expect(await screen.findByText("New music made with AI, charted every week. Every track shows how it was made.")).toBeInTheDocument();
+    expect(testRouter.state.location.pathname).toBe("/");
+  });
+
+  it("still redirects a listener at / to /discover", async () => {
+    const testRouter = renderAt("/", Role.Listener);
+    await waitFor(() => expect(testRouter.state.location.pathname).toBe("/discover"));
   });
 });
 

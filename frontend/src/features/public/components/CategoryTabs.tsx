@@ -1,5 +1,5 @@
-// Shared segmented category filter — used by both PortfolioFeed.tsx (public Discover feed)
-// and ArtistPortfolioPage.tsx (an artist's own public portfolio page).
+// Segmented category filter used by PortfolioFeed.tsx (public Discover feed). The template's public portfolio page
+// (ArtistPortfolioPage.tsx) also used it until UX3 replaced that page with the music creator page.
 
 import { CATEGORIES } from "./categoryConstants";
 

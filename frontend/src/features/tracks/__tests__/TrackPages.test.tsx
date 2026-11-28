@@ -71,6 +71,14 @@ describe("PublicTrackPage", () => {
     expect(screen.getByText(/3:05/)).toBeInTheDocument();
   });
 
+  it("renders inside the public catalog layout with the After Hours palette (UX1)", async () => {
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
+    const scope = document.querySelectorAll('[data-theme="after-hours"]');
+    expect(scope).toHaveLength(1);
+    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
+  });
+
   it("says not found for a track that isn't public", async () => {
     renderAt("/track/hidden", "/track/:slug", <PublicTrackPage />);
     expect(await screen.findByRole("heading", { name: /track not found/i })).toBeInTheDocument();

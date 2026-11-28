@@ -89,6 +89,14 @@ describe("ChartPage", () => {
     expect(screen.getByText(/neither do plays by visitors who aren't signed in/)).toBeInTheDocument();
   });
 
+  it("renders inside the public catalog layout with the After Hours palette (UX1)", async () => {
+    renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    const scope = document.querySelectorAll('[data-theme="after-hours"]');
+    expect(scope).toHaveLength(1);
+    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
+  });
+
   it("says so when nothing has charted yet", async () => {
     renderAt("/charts/hype", "/charts/:type", <ChartPage />);
     expect(await screen.findByText(/No tracks have charted yet this week/)).toBeInTheDocument();
