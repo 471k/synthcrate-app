@@ -4,7 +4,6 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Common;
-using SynthCrate.Application.ConductReports.Commands;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Public;
 using SynthCrate.Application.Public.Queries;
@@ -132,9 +131,6 @@ public static class PublicEndpoints
             await mediator.Send(new GetArtistReviewsQuery(slug), ct);
         return Results.Ok(result);
     }
-
-    private static bool TryParseReportCategory(string raw, out ReportCategory category) =>
-        Enum.TryParse(raw, ignoreCase: true, out category) && Enum.IsDefined(category);
 
     private static async Task<IResult> RecordArtistView(
         string slug,

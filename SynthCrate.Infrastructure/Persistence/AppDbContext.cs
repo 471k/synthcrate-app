@@ -79,8 +79,12 @@ public class AppDbContext(
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();
 
-    // --- Trust & safety conduct reports (no filter; readability decided by ConductReport.IsReadableBy) ---
-    public DbSet<ConductReport> ConductReports => Set<ConductReport>();
+    // --- Content reports and moderation (risk-areas P5; no filter, only admins read reports and decisions) ---
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<SynthCrate.Domain.Moderation.ModerationDecision> ModerationDecisions => Set<SynthCrate.Domain.Moderation.ModerationDecision>();
+    public DbSet<SynthCrate.Domain.Moderation.ModerationAppeal> ModerationAppeals => Set<SynthCrate.Domain.Moderation.ModerationAppeal>();
+    public DbSet<SynthCrate.Domain.Moderation.ModerationNote> ModerationNotes => Set<SynthCrate.Domain.Moderation.ModerationNote>();
+    public DbSet<SynthCrate.Domain.Moderation.ProtectedName> ProtectedNames => Set<SynthCrate.Domain.Moderation.ProtectedName>();
 
     // --- Traffic analytics (no filter; admin-only reads) ---
     public DbSet<TrafficEvent> TrafficEvents => Set<TrafficEvent>();
@@ -230,28 +234,6 @@ public class AppDbContext(
             .HasQueryFilter(c => c.DeletedAt == null);
 
 
-        builder.Entity<ConductReport>(entity =>
-        {
-            entity.ToTable("conduct_reports");
-            entity.HasKey(r => r.Id);
-
-            entity.Property(r => r.Category).HasConversion<string>().HasMaxLength(32).IsRequired();
-            entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
-            entity.Property(r => r.Reason).HasMaxLength(2000).IsRequired();
-            entity.Property(r => r.ReporterName).HasMaxLength(200).IsRequired();
-            entity.Property(r => r.ResolutionNote).HasMaxLength(2000);
-
-            // Same JSON column conversion as FeedbackReport.AttachmentUrls above.
-            entity.Property(r => r.AttachmentUrls)
-                  .HasConversion(
-                      v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                      v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
-                  .HasColumnType("json");
-
-            // No HasQueryFilter — who may read a report is decided by ConductReport.IsReadableBy.
-            entity.HasIndex(r => r.ArtistId);
-            entity.HasIndex(r => r.Status);
-        });
 
         // Last, so it sees every table: snake_case names everywhere (Phi, 2026-11-27). The framework map goes first so
         // Identity gets readable names instead of the naive asp_net_* conversion.

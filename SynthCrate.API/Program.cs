@@ -257,7 +257,7 @@ try
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
-    app.MapConductReportEndpoints();
+    app.MapModerationEndpoints();
     app.MapCreatorCatalogEndpoints();
     app.MapCatalogEndpoints();
     app.MapPlayEndpoints();

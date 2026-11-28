@@ -18,7 +18,7 @@ import { logout } from "@/features/auth/authSlice";
 import { FeedbackDialog } from "@/features/feedback";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
-import { useGetMyConductReportsAsArtistQuery } from "@/features/conduct-reports";
+import { useGetMyNoticesQuery } from "@/features/moderation";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 
@@ -30,16 +30,16 @@ export function ArtistLayout() {
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
 
   const { data: myArtist } = useGetMyArtistQuery();
-  const { data: openConductReports } = useGetMyConductReportsAsArtistQuery();
-  const openConductReportCount = (openConductReports ?? []).filter((r) => r.status === "Open").length;
+  const { data: notices } = useGetMyNoticesQuery();
+  const appealableCount = (notices ?? []).filter((n) => n.canAppeal).length;
   const navSections: NavSection[] = withNavBadges(
     buildArtistSections({
-      reportsHref:   "/conduct-reports",
+      noticesHref:   "/creator/moderation",
       portfolioHref: myArtist ? `/artists/${myArtist.id}` : null,
       notifications: true,
       tourIds:       true,
     }),
-    { "Conduct Reports": openConductReportCount },
+    { "Moderation notices": appealableCount },
   );
 
   function handleLogout() {

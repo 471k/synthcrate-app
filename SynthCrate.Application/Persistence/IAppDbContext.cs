@@ -72,8 +72,12 @@ public interface IAppDbContext
     // Dormant POK credential pointer, studio-keyed; soft-delete filtered
     DbSet<StudioCredentialRef> StudioCredentialRefs { get; }
 
-    // Trust & safety conduct reports — no filter; readability decided by ConductReport.IsReadableBy
-    DbSet<ConductReport> ConductReports { get; }
+    // Content reports and moderation (risk-areas P5) — no filter; only admins read reports and decisions.
+    DbSet<ContentReport> ContentReports { get; }
+    DbSet<SynthCrate.Domain.Moderation.ModerationDecision> ModerationDecisions { get; }
+    DbSet<SynthCrate.Domain.Moderation.ModerationAppeal> ModerationAppeals { get; }
+    DbSet<SynthCrate.Domain.Moderation.ModerationNote> ModerationNotes { get; }
+    DbSet<SynthCrate.Domain.Moderation.ProtectedName> ProtectedNames { get; }
 
     // Traffic analytics — no filter; admin-only reads
     DbSet<TrafficEvent> TrafficEvents { get; }

@@ -51,7 +51,11 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<TrafficDailyAggregate> TrafficDailyAggregates => Set<TrafficDailyAggregate>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();
-    public DbSet<ConductReport> ConductReports => Set<ConductReport>();
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<SynthCrate.Domain.Moderation.ModerationDecision> ModerationDecisions => Set<SynthCrate.Domain.Moderation.ModerationDecision>();
+    public DbSet<SynthCrate.Domain.Moderation.ModerationAppeal> ModerationAppeals => Set<SynthCrate.Domain.Moderation.ModerationAppeal>();
+    public DbSet<SynthCrate.Domain.Moderation.ModerationNote> ModerationNotes => Set<SynthCrate.Domain.Moderation.ModerationNote>();
+    public DbSet<SynthCrate.Domain.Moderation.ProtectedName> ProtectedNames => Set<SynthCrate.Domain.Moderation.ProtectedName>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

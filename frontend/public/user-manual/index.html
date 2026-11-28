@@ -278,6 +278,7 @@ ol.steps li { margin: 6px 0; }
         <ul class="nav-section-list">
           <li><a href="#sign-up-listener" data-nav-link>Create a listener account</a></li>
           <li><a href="#listener-charts" data-nav-link>How the charts work</a></li>
+          <li><a href="#listener-report-content" data-nav-link>Report a track</a></li>
         </ul>
       </div>
     </div>
@@ -290,12 +291,12 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#creator-profile" data-nav-link>Edit your creator profile</a></li>
           <li><a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></li>
           <li><a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></li>
-          <li><a href="#creator-conduct-reports" data-nav-link>See conduct reports about you</a></li>
           <li><a href="#creator-notifications" data-nav-link>Check your notifications</a></li>
           <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
           <li><a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></li>
           <li><a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></li>
           <li><a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a></li>
+          <li><a href="#creator-moderation-notices-and-appeals" data-nav-link>Moderation notices and appeals</a></li>
         </ul>
       </div>
     </div>
@@ -308,12 +309,12 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-live-traffic" data-nav-link>See who's on the site right now</a></li>
           <li><a href="#admin-audit-log" data-nav-link>Review the audit log</a></li>
           <li><a href="#admin-feedback" data-nav-link>Read feedback and answer support requests</a></li>
-          <li><a href="#admin-conduct-reports" data-nav-link>Resolve conduct reports</a></li>
           <li><a href="#admin-help-insights" data-nav-link>Review Help search insights</a></li>
           <li><a href="#admin-plans" data-nav-link>Manage plans</a></li>
           <li><a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a></li>
-          <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits</a></li>
+          <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
+          <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
         </ul>
       </div>
     </div>
@@ -328,7 +329,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="role-badge role-everyone">Everyone</span> — what anyone can do, signed in or not: browse Discover, open creators' pages, sign in, manage an account, contact support.</li>
 <li><span class="role-badge role-listener">Listener</span> — a person with a listener account: saves work they like and leaves reviews.</li>
 <li><span class="role-badge role-creator">Creator</span> — a person who publishes work: a public profile, a portfolio, linked social accounts. The label-manager role is not open yet; its account sees the creator's tools.</li>
-<li><span class="role-badge role-admin">Admin</span> — the SynthCrate team: live traffic, the audit log, feedback and support, conduct reports, Help insights and plans.</li>
+<li><span class="role-badge role-admin">Admin</span> — the SynthCrate team: live traffic, the audit log, feedback and support, moderation, Help insights and plans.</li>
 </ul>
 <h3>How to use this manual</h3>
 <p>Pick a role in the menu, then a guide. Each guide's address ends in its name (for example <code>#discover-browse</code>), so you can link straight to it. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.</p>
@@ -342,7 +343,7 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>On a computer, the menu sits on the left of every signed-in page. On a phone or small tablet, tap the menu button (three lines) at the top left to open it.</li>
 <li>Menu items are grouped under small headings. The page you're on is highlighted.</li>
-<li>A red number next to an item means something needs your attention, for example an open conduct report or unread feedback.</li>
+<li>A red number next to an item means something needs your attention, for example an open report or unread feedback.</li>
 <li>If the menu is longer than the screen, scroll inside it; the page behind it stays put.</li>
 <li>For more room, click the panel button at the top left, next to the SynthCrate name (or press Ctrl+B, Cmd+B on a Mac), to shrink the menu to a strip of icons. Hover over an icon to see its name. Click the button again to bring the labels back. The menu remembers your choice on this device.</li>
 </ol>
@@ -552,6 +553,25 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> A track that is removed from SynthCrate leaves the charts straight away.</div>
 </section>
 
+<section id="listener-report-content" data-role="listener">
+<h2><span class="role-badge role-listener">Listener</span> Report a track</h2>
+<p class="lede">Open the track&#x27;s page and choose &quot;Report&quot;. Anyone can report, signed in or not; the creator never sees who reported them.</p>
+<p><strong>For:</strong> Everyone</p>
+<p><strong>Where:</strong> any track page</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>On the track&#x27;s page, choose &quot;Report&quot; under the track details.</li>
+<li>Choose what is wrong and describe it in &quot;Details&quot;.</li>
+<li>If the track uses your work without permission, or impersonates you or another artist, also give your name, an email we can reply to, and confirm the good-faith statement. For a rights claim you can add a link to your original work.</li>
+<li>Choose &quot;Send report&quot;. You see a confirmation when it has been sent.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Our team reviews every report. Nothing changes on the track until we decide to act.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If you gave your email, we tell you when we&#x27;ve reviewed the report.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Your name and email are shared only with the SynthCrate team, never with the creator.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The good-faith statement shown in the form is placeholder wording until Legal provides the final text.</div>
+<p><strong>Related:</strong> <a href="#listener-charts" data-nav-link>How the charts work</a></p>
+</section>
+
 <section id="sign-up-creator" data-role="creator">
 <h2><span class="role-badge role-creator">Creator</span> Create a creator account</h2>
 <p class="lede">A creator account comes with a public profile and a portfolio you can add work to.</p>
@@ -615,19 +635,6 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> If the pop-up doesn't open, allow pop-ups for this site and try again.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> An account marked &quot;Not available on this server yet&quot; can't be connected on this installation.</div>
-</section>
-
-<section id="creator-conduct-reports" data-role="creator">
-<h2><span class="role-badge role-creator">Creator</span> See conduct reports about you</h2>
-<p class="lede">&quot;Conduct Reports&quot; lists any reports filed about you and where each one stands.</p>
-<p><strong>For:</strong> Creator, Label manager</p>
-<p><strong>Where:</strong> <code>/conduct-reports</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Open &quot;Conduct Reports&quot; in the menu (the page is titled &quot;Reports About Me&quot;). A red number next to it counts open reports.</li>
-<li>Each report shows its category, when it was filed, the reason given and its status: Open, Reviewing, Resolved or Dismissed. High-severity reports are marked.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> The SynthCrate team reviews every report. You don't need to do anything for a report to be looked at.</div>
 </section>
 
 <section id="creator-notifications" data-role="creator">
@@ -715,6 +722,25 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#listener-charts" data-nav-link>How the charts work</a>, <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
 </section>
 
+<section id="creator-moderation-notices-and-appeals" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Moderation notices and appeals</h2>
+<p class="lede">When our team hides, removes or warns about one of your tracks, releases or your profile, you get a notice explaining why. You can appeal it once.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/creator/moderation</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Moderation notices&quot; in the menu. A number next to it counts notices you can still appeal.</li>
+<li>Each notice shows what we decided, the ground, the facts we relied on, whether it started from a report, and your options.</li>
+<li>To appeal, explain in &quot;Appeal this decision&quot; why you think it is wrong (you can include links, for example to your project files) and choose &quot;Send appeal&quot;.</li>
+<li>The notice then shows where your appeal stands. If it is upheld, the content goes back to exactly how it was before the decision.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> You can appeal each decision once, within the appeal window shown on the notice (30 days for now).</div>
+<div class="callout callout-tip"><strong>Tip:</strong> You also get each notice by email and in your notifications.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A suspended account can still read its notices and appeal.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Some wording on notices is placeholder text marked [PLACEHOLDER] until Legal provides the final text.</div>
+<p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
+</section>
+
 <section id="admin-overview" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> The platform overview</h2>
 <p class="lede">The admin's home page lists the back-office tools.</p>
@@ -767,20 +793,6 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-warn"><strong>Note:</strong> An internal note is for admins only. It is never shown to the person who sent the feedback.</div>
 </section>
 
-<section id="admin-conduct-reports" data-role="admin">
-<h2><span class="role-badge role-admin">Admin</span> Resolve conduct reports</h2>
-<p class="lede">Conduct Reports lists every report about a creator. High-severity reports are marked.</p>
-<p><strong>Where:</strong> <code>/platform/conduct-reports</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Open &quot;Conduct Reports&quot; in the menu. A red number counts open reports.</li>
-<li>Filter by status or by category.</li>
-<li>Open a report to read its reason and see who filed it and which creator it is about.</li>
-<li>Set its status: Reviewing, Resolved or Dismissed. The creator sees the status on their own Conduct Reports page, and a receipt at the top of your page links to the audit entry.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Only admins see who filed a report.</div>
-</section>
-
 <section id="admin-help-insights" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> Review Help search insights</h2>
 <p class="lede">Help Insights shows what people search for in Help, including searches that found nothing.</p>
@@ -822,7 +834,7 @@ ol.steps li { margin: 6px 0; }
 </section>
 
 <section id="admin-creator-upload-limits" data-role="admin">
-<h2><span class="role-badge role-admin">Admin</span> Change a creator&#x27;s upload limits</h2>
+<h2><span class="role-badge role-admin">Admin</span> Change a creator&#x27;s upload limits, or suspend them</h2>
 <p class="lede">Each creator&#x27;s upload limits come from the free plan, multiplied by their trust tier (New, Standard or Trusted). You can change the tier or override one limit for one creator.</p>
 <p><strong>For:</strong> Admin</p>
 <h3>Steps</h3>
@@ -854,6 +866,30 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> Play counting is off until the staging load test has run (Plays:IngestionEnabled). Every threshold is a placeholder until Product sets it.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Adding and removing staff picks is recorded in the audit log.</div>
 <p><strong>Related:</strong> <a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a>, <a href="#listener-charts" data-nav-link>How the charts work</a></p>
+</section>
+
+<section id="admin-moderation-queue" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Work the moderation queue</h2>
+<p class="lede">Moderation holds every report, your decisions with their statements of reasons, creators&#x27; appeals, flags the system raised, and the protected names list.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/moderation</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Moderation&quot; in the menu. A red number counts open reports. Rights claims and impersonation reports are marked High priority.</li>
+<li>Filter by status, reason, what was reported, or who it is assigned to. Choose a report&#x27;s title to open it.</li>
+<li>In the report, read the details and the reporter&#x27;s contact (never shown to the creator), choose &quot;Assign to me&quot;, and add internal notes as you go.</li>
+<li>Under &quot;Decide&quot;, choose the action and the ground, write the facts and circumstances (the creator reads these), and tick &quot;Counts as a strike&quot; if it should. Choose &quot;Record decision&quot;. Take-downs and suspensions ask you to confirm.</li>
+<li>Under &quot;Appeals&quot;, read the creator&#x27;s appeal next to the original statement. &quot;Uphold and restore&quot; (after confirming) reverses the decision; &quot;Reject&quot; leaves it in place. Either way the creator is told.</li>
+<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
+<li>Under &quot;Protected names&quot;, add the names of artists who could be impersonated. A creator whose name matches raises a flag; nothing is blocked.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Take down removes the content and its page answers that it was removed; Hide removes it quietly. Both disappear from charts at once.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Each decision freezes its statement of reasons. Later edits to the track never change what the creator was told.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The creator and the reporter are notified by email, in the app, and live if they are online.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Flags never act on their own, and nothing suspends anyone automatically.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every assignment, note, decision and appeal outcome is recorded in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>
 
   </main>

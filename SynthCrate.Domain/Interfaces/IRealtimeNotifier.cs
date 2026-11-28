@@ -15,4 +15,10 @@ public interface IRealtimeNotifier
     /// NotificationHub's conditional auto-join into "platform:admin-notifications".
     /// </summary>
     Task NotifyAdminsAsync(string eventName, object payload, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sends to one signed-in user's connections (the "user:{id}" group every NotificationHub connection joins).
+    /// Payloads carry ids only (risk-areas P5: ModerationDecisionIssued, ModerationAppealDecided, ReportResolved).
+    /// </summary>
+    Task NotifyUserAsync(Guid userId, string eventName, object payload, CancellationToken ct = default);
 }

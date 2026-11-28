@@ -12,7 +12,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P2 AI provenance
 - [x] P3 Upload abuse
 - [x] P4 Play-count and chart fraud
-- [ ] P5 Impersonation, rights claims, takedowns
+- [x] P5 Impersonation, rights claims, takedowns
 - [ ] P6 Catalog-scale SEO
 - [ ] P7 Audio cost
 - [ ] P8 Accessibility, states, confirmations, end-to-end
@@ -559,3 +559,180 @@ hour, `MaxCountedPerTrackPerDevicePerDay` 5, `TokenTtlSeconds` 7200, `TimingTole
 
 **Secrets.** `Plays:TokenKey` and `Plays:HashPepper` exist only as option names; tests generate keys at runtime.
 No value is in source, config, tests or docs.
+
+## P5. Impersonation, rights claims, takedowns: done
+
+**Built (backend).**
+- **5.1 Entities, adapted in place** (one migration, `AddModeration`):
+  - `ConductReport` became `ContentReport` (`git mv`, same table renamed `conduct_reports` → `content_reports`). The
+    migration is hand-edited to rename and reshape rather than drop:
+    - `ArtistId` → `TargetId` with `TargetType = CreatorProfile`; `Reason` → `ExplanationText`;
+      `ResolvedAt` → `ClosedAt`; status `Resolved` → `Actioned`;
+    - `AttachmentUrls`, `Category` and `ResolutionNote` are dropped (F16: text and URLs only), and the reporter
+      fields become nullable;
+    - the new fields are the prompt's exact list, plus `ClosedAt`.
+    The `Down` reverses the shape. Only `Up` was run, by the integration fixture on MySQL; `Down` is untested.
+  - New entities: `ModerationDecision` (every field in the prompt, plus `CreatorArtistId`), `ModerationAppeal`
+    (unique per decision), `ModerationNote`, and `ProtectedName` (unique normalised name).
+    `ModerationFlag` is P1's, unchanged.
+  - `CreatorArtistId` (deviation, an extra field): the creator who owned the target at decision time. It decides
+    whose notices a decision appears in and whose strikes it counts toward, and it survives a track being deleted.
+  - Vocabulary: `ModerationTargetType.Report` added, for reporter-abuse flags, and never a report target.
+    `NotificationRecipientType.Reporter` added (RecipientId = the report id; the reporter may be anonymous).
+  - Name normalisation (`NameNormalizer`): case-fold, strip diacritics, drop punctuation and spaces.
+- **5.2 Behaviour:**
+  - A decision calls the target's own state method: Track and Release `Hide`/`TakeDown`, creator `Suspend`;
+    `Warn` and `Dismiss` change nothing. Action/target fit is enforced (422):
+    - Track and Release: Dismiss, Warn, Hide, TakeDown.
+    - CreatorProfile: Dismiss, Warn, Suspend.
+  - **Upheld appeal restores exactly.** P1's single `PreviousStatus` slot could not unwind stacked decisions.
+    **Deviation:** `Track`/`Release` gain `RestoreTo` and `ReplaceRememberedStatus`, and
+    `ModerationTargets.RestoreAsync` uses the decisions still in force. Tested both ways:
+    - Hidden then TakenDown, reversing the takedown leaves it Hidden, and reversing the hide then publishes it.
+    - Reversing the hide first keeps the takedown, and reversing that then publishes.
+    - Same-instant decisions are ordered by the takedown's own decision id.
+  - A rejected appeal changes nothing. An appeal is decided once (409).
+  - The statement of reasons is built once and frozen as JSON (`FreezeStatement` refuses a second write). Later
+    edits to the target, or a changed appeal window, never alter it (unit and integration tests).
+  - Signals, all unset by default (F14) and each raising at most one open flag:
+    - `RepeatOffenderThreshold` from `CountsAsStrike` decisions in `Moderation:RepeatOffender:WindowDays`;
+    - `ReporterAbuse` from dismissed reports per reporter account, or per device hash for anonymous reports.
+    `Moderation:AutoSuspend` exists as a documented `false`; **no code path suspends anyone automatically**.
+- **5.3 Endpoints** (routes follow the codebase's `/api/v1` and `/api/v1/platform` conventions):
+  - `POST /api/v1/reports`: anonymous, rate limit `report-create` (10 per hour, per user, else per hashed client
+    address). Honeypot `Website` (filled: 202, nothing stored); validators and length caps.
+    - Rights claims and impersonation need name, email and good faith (422 otherwise).
+    - The claimed-work URL must be http(s) and is never fetched.
+    - The target must be publicly visible (404).
+    - It writes one row (client address only as the play pepper's truncated hash) and nothing else.
+    - No CAPTCHA (F13).
+  - Admin (`AdminOnly`, every write `IAuditableCommand`, ids and vocabulary only):
+    - reports: `GET .../moderation/reports` (offset-paged; filters status, reason, target type, assignee
+      `me`/`unassigned`/id; open first, then High priority, then oldest), `GET .../reports/{id}` (reporter contact,
+      target, notes, decisions), `POST .../assign`, `/notes`, `/decisions`;
+    - `POST .../moderation/decisions` (admin-initiated);
+    - `GET .../flags`, `POST .../flags/{id}/resolve`;
+    - `GET .../appeals`, `POST .../appeals/{id}/decide`;
+    - `GET/POST/DELETE .../protected-names`;
+    - creators: `GET /platform/creators/{id}/moderation` (status, strikes, open flags; added for the admin page),
+      `POST .../suspend` (a Suspend decision with its statement), `POST .../unsuspend`.
+  - Creator (`CreatorAndAbove`): `GET /api/v1/creator/moderation`, `POST .../{decisionId}/appeal`.
+    - One appeal per decision (409), within `Moderation:AppealWindowDays` (30, F2; 422 after it).
+    - Another creator's decision is 404; a dismissal is not appealable (422).
+    - A suspended creator can still read notices and appeal.
+  - Notifications (`ModerationNotifier`): per recipient, an in-app `NotificationLog` row plus an email row when an
+    address exists (creator: the profile email; reporter: the report's email). There is no `NotificationService`
+    class: the notifier composes `INotificationService` and `NotificationLog`, matching the existing commands.
+    - A failed email is recorded (`IsSuccess = false`) and logged by ids only; the integration test asserts no
+      address or name appears in captured logs.
+    - SignalR to `user:{id}` with ids only: `ModerationDecisionIssued`, `ModerationAppealDecided`,
+      `ReportResolved` (new `IRealtimeNotifier.NotifyUserAsync`; recorded in `architecture.md`).
+- **5.4 Takedown propagation** (`ModerationPropagation`, after every visibility-changing decision, unsuspension and
+  upheld appeal):
+  1. Removes catalog, SEO and embed cache keys for every affected track, release and creator page.
+     `ICatalogCache` (Redis via `IDistributedCache`) and `CatalogCacheKeys` are new and shared with P6.
+  2. Enqueues P4's chart rebuild for every affected track.
+     - **Gap until P6:** sitemap shard regeneration does not exist yet.
+  3. **D11b:** the public track read answers **410 Gone** (`GoneException`, standard error body, none of the
+     content) when the track or its release is taken down. Any other hidden level (hidden, draft, suspended creator)
+     stays 404.
+  4. The audit entry comes from `IAuditableCommand`.
+- **Protected names:** screened on a creator rename (`UpdateArtistCommand`) and when a creator publishes
+  (`PublishTrackCommand`). Adding a name scans every existing creator.
+  - **Deviation:** creator creation itself (`RegisterCreatorCommand`) is not hooked because it lives in the Auth
+    area (§3). The publish hook covers the moment work becomes public.
+  - Tracks have no separate artist-credit field, so there is nothing else to screen.
+- **Removed with the old module** (replaced by the above; each a deliberate removal):
+  - `Application/ConductReports` (guard, projections, status command, two queries), `ConductReportEndpoints` routes
+    (`/artists/me/conduct-reports`, `/conduct-reports/{id}/status`, `/platform/conduct-reports`), their contracts,
+    `ReportCategory`, `ReportStatus`, `ReportCategoryClassifier`, an unused category parser in `PublicEndpoints`.
+  - The orphan reader's source 5 (conduct-report attachments: content reports hold no stored objects).
+  - Their tests: 5 unit files (21 cases) and 1 integration file (2 cases). Reported creators no longer read
+    reports about themselves; they see decisions (P5.3).
+- **Existing tests changed** (intended):
+  - `TableNamingIntegrationTests` samples `content_reports` instead of `conduct_reports`.
+  - `AccountDeletionIntegrationTests` seeds a `ContentReport` and asserts name and email are cleared.
+  - `StoredObjectReferenceReaderTests` drops source 5 and keeps the other sources' cases.
+  - `clock-reads-baseline.txt` lowered through the ratchet's own update switch (the old entity's two clock reads
+    are gone).
+
+**Built (frontend).**
+- `features/conduct-reports` is replaced by `features/moderation`.
+- `ReportDialog` (Radix dialog, focus trap, keyboard-openable) on public track pages:
+  - reason select, with conditional contact fields, claimed-work URL and impersonated name;
+  - good-faith checkbox with placeholder wording;
+  - honeypot `aria-hidden`, `tabIndex=-1` and off-screen;
+  - success and error states.
+  There is no public release page yet, so there is no release entry point.
+- `ModerationQueuePage` (`/platform/moderation`; the old `/platform/conduct-reports` redirects):
+  - reports `DataTable` with filters and paging, and a detail drawer with target, reporter, notes, assignment and
+    the decision form;
+  - **confirmation for TakeDown and Suspend** (cancel sends nothing);
+  - flags, appeals ("Uphold and restore" behind a confirmation, Reject) and protected names (remove behind a
+    confirmation);
+  - loading, error and empty states throughout.
+- `ModerationNoticesPage` (`/creator/moderation`; the old `/conduct-reports` redirects, which keeps the dormant
+  label-manager layout's link working): the frozen statement, appeal form, appeal status, and the "No notices"
+  empty state.
+- `CreatorSuspensionPanel` on the admin per-creator page (`/platform/creators/:artistId/uploads`, now titled
+  "Creator limits and suspension"): status, strikes and open flags; suspend (ground and facts) and lift, both
+  confirmed.
+- Menus:
+  - admin "Conduct Reports" → "Moderation" (`admin-moderation-nav`, badge = open reports);
+  - creator "Conduct Reports" → "Moderation notices" (`creator-moderation-nav`, badge = notices still appealable);
+  - platform overview tile updated.
+- Removed with the old feature: two test files (9 cases).
+- Updated tests (intended, the menu changed): `AdminLayout`, `ArtistLayout`, `artistNavSections`, `creatorTour`,
+  `listenerTour` (new report-button step), `PlatformOverview`. `OwnerLayout.test.tsx` changes only the removed
+  module's import; `OwnerLayout.tsx` (the dormant label-manager stub) is untouched.
+- `receipts.ts` drops `ConductReport.StatusUpdated` (the backend no longer writes it; the receipt test checks that).
+
+**Tests.**
+- Unit (net +5 → 1,766: 33 new moderation tests; the removed conduct-report files, counted with their theory cases, and the reader's source-5 case make up the difference):
+  - domain: contact rules, priority, anonymisation; normalisation cases; the frozen statement; dismissal never a
+    strike nor appealable; action/target fit;
+  - handlers: every action's state change; misfit 422; both restore orders and a rejected appeal; appeal ownership,
+    once, window, dismissal; report closing and 409; the statement unchanged after edits; propagation keys and
+    chart jobs (and none for a warning); creator notified in app, by email and live, with a failed email logging no
+    address; reporter notified; strike and reporter-abuse signals off while unset and once at the threshold;
+    protected names flag, never block, 409 on duplicates; report filing (honeypot, hashes, hidden 404); the report
+    validator; notices own-only.
+- Integration (net +20 → 302):
+  - the authorization matrix for all 16 admin routes (401, 403 listener, 403 creator, open to admin);
+  - anonymous report writes one row and nothing else (no decision, no email, no cache change); the honeypot stores
+    nothing; hidden-target 404; rights-claim contact 422;
+  - the full flow: report, assign, note, TakeDown with confirmation semantics server-side, then:
+    - 410 on the page and filtered from the chart;
+    - cache keys removed; notification rows for creator and reporter; reporter email sent; no PII in captured logs;
+    - the creator's notice with the frozen statement after a later edit;
+    - appeal, second appeal 409, admin upholds: Published and 200 again;
+  - every hiding level: hidden 404, release taken down 410, suspended creator 404, all off the chart, and
+    unsuspend restores;
+  - creators see only their own notices and get 404 appealing another's;
+  - the `report-create` policy metadata.
+  - "Excluded from every public surface that exists": catalog read and chart read exist today. The SEO payload,
+    sitemap shard, embed data and public API arrive in P6, whose tests cover them. There is no search.
+- Frontend (net −1 → 1,426 in 132):
+  - report dialog keyboard open, honeypot hidden from people and assistive tech, simple send, contact validation
+    then send;
+  - queue take-down confirmation (cancel sends nothing, confirm sends), warning without confirmation, error state;
+  - notices empty, appeal sent, appeal status instead of the form.
+
+**Help.**
+- `helpContent.ts` and `user-manual/index.html`:
+  - new `listener-report-content`, `creator-moderation-notices-and-appeals` and `admin-moderation-queue`;
+  - removed `creator-conduct-reports` and `admin-conduct-reports` (their features are gone);
+  - FAQ "Someone reported my track" rewritten;
+  - "open conduct report" wording generalised.
+- **Deviation:** there is no admin "users" article. Suspension is added to `admin-creator-upload-limits` (now
+  "Change a creator's upload limits, or suspend them"), the article for the page where it lives.
+- Tours:
+  - `listenerTour.ts`: report-button step, on track pages only, skipped elsewhere;
+  - `creatorTour.ts`: "Moderation notices" step;
+  - `adminTour.ts`: "Moderation" step.
+- Placeholder policy wording is shown marked `[PLACEHOLDER: Legal wording pending]` (ground texts, redress
+  information, the good-faith statement, reporter outcome wording).
+
+**Placeholders and open decisions:** `Moderation:AppealWindowDays` 30 (F2); `Moderation:RepeatOffender:*` and
+`Moderation:ReporterAbuse:*` unset (F14); `report-create` 10 per hour (F13); all statement wording (F2); D11b (410 vs
+404) flagged for the Decisions Log in P9.

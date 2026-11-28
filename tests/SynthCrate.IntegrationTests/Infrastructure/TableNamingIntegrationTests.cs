@@ -73,7 +73,7 @@ public class TableNamingIntegrationTests(DatabaseFixture fixture)
         }
 
         tables.Should().Contain(["artists", "users", "roles", "user_roles", "data_protection_keys", "portfolio_images",
-            "audit_log_entries", "saved_portfolio_images", "conduct_reports"]);
+            "audit_log_entries", "saved_portfolio_images", "content_reports"]); // conduct_reports became content_reports (risk-areas P5)
         tables.Where(t => !t.StartsWith("hangfire_", StringComparison.OrdinalIgnoreCase)
                        && !t.Equals("__EFMigrationsHistory", StringComparison.OrdinalIgnoreCase))
               .Where(t => !SnakeCase.IsMatch(t))

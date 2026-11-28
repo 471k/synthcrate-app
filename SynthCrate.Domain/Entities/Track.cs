@@ -197,6 +197,34 @@ public class Track : AuditedEntity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Moderation restore across stacked decisions (risk-areas P5.2): back to <paramref name="status"/>, the status the
+    /// reversed decision replaced, remembering <paramref name="previous"/> when that status is itself Hidden or
+    /// TakenDown (hidden, then taken down: reversing the takedown leaves it hidden, and reversing the hide then
+    /// publishes it again).
+    /// </summary>
+    public void RestoreTo(TrackStatus status, TrackStatus? previous, DateTime now)
+    {
+        if (Status is not (TrackStatus.Hidden or TrackStatus.TakenDown))
+            throw new BusinessRuleViolationException($"Only a hidden or taken-down track can be restored; it is {Status}.");
+        Status = status;
+        PreviousStatus = status is TrackStatus.Hidden or TrackStatus.TakenDown ? previous : null;
+        if (status != TrackStatus.Hidden) HiddenReason = null;
+        if (status != TrackStatus.TakenDown) TakenDownByDecisionId = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// An earlier decision was reversed while a later one still applies: the later one, when reversed, must return the
+    /// track to <paramref name="previous"/> instead of the status the reversed decision had set.
+    /// </summary>
+    public void ReplaceRememberedStatus(TrackStatus previous, DateTime now)
+    {
+        if (Status is not (TrackStatus.Hidden or TrackStatus.TakenDown)) return;
+        PreviousStatus = previous;
+        UpdatedAt = now;
+    }
+
     private void RequireStatus(TrackStatus expected, string action)
     {
         if (Status != expected)

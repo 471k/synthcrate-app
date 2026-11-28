@@ -21,7 +21,7 @@ describe("PlatformOverview (Billing off)", () => {
       [/live traffic/i, "/platform/traffic"],
       [/audit log/i, "/platform/audit-log"],
       [/feedback/i, "/platform/feedback"],
-      [/conduct reports/i, "/platform/conduct-reports"],
+      [/moderation/i, "/platform/moderation"],
       [/help insights/i, "/platform/help-insights"],
       [/plans/i, "/platform/plans"],
     ] as const) {

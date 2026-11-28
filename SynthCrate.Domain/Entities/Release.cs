@@ -80,4 +80,32 @@ public class Release : AuditedEntity
         TakenDownByDecisionId = null;
         UpdatedAt = now;
     }
+
+    /// <summary>
+    /// Moderation restore across stacked decisions (risk-areas P5.2): back to <paramref name="status"/>, the status the
+    /// reversed decision replaced, remembering <paramref name="previous"/> when that status is itself Hidden or
+    /// TakenDown (hidden, then taken down: reversing the takedown leaves it hidden, and reversing the hide then
+    /// publishes it again).
+    /// </summary>
+    public void RestoreTo(ReleaseStatus status, ReleaseStatus? previous, DateTime now)
+    {
+        if (Status is not (ReleaseStatus.Hidden or ReleaseStatus.TakenDown))
+            throw new BusinessRuleViolationException($"Only a hidden or taken-down release can be restored; it is {Status}.");
+        Status = status;
+        PreviousStatus = status is ReleaseStatus.Hidden or ReleaseStatus.TakenDown ? previous : null;
+        if (status != ReleaseStatus.Hidden) HiddenReason = null;
+        if (status != ReleaseStatus.TakenDown) TakenDownByDecisionId = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// An earlier decision was reversed while a later one still applies: the later one, when reversed, must return the
+    /// release to <paramref name="previous"/> instead of the status the reversed decision had set.
+    /// </summary>
+    public void ReplaceRememberedStatus(ReleaseStatus previous, DateTime now)
+    {
+        if (Status is not (ReleaseStatus.Hidden or ReleaseStatus.TakenDown)) return;
+        PreviousStatus = previous;
+        UpdatedAt = now;
+    }
 }

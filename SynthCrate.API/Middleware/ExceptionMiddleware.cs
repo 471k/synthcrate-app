@@ -50,6 +50,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
                                                 string.Join("; ", ve.Errors.Select(e => e.ErrorMessage)), null),
             NotFoundException => (StatusCodes.Status404NotFound, ex.Message, null),
             ConflictException => (StatusCodes.Status409Conflict, ex.Message, null),
+            GoneException => (StatusCodes.Status410Gone, ex.Message, null),
             // Unique-index race (e.g. two reviews of one image by the same user) — 1062 = duplicate key
             DbUpdateException { InnerException: MySqlException { Number: 1062 } }
                                             => (StatusCodes.Status409Conflict,

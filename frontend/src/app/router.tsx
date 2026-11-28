@@ -21,7 +21,7 @@ import {
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
 import { ArtistPortfolioPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
-import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
+import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
 import { ArtistLayout } from "@/layouts/ArtistLayout";
@@ -180,7 +180,9 @@ export const routes = [
                   { path: "feedback",          element: <ErrorBoundary><FeedbackInboxPage /></ErrorBoundary> },
                   { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
                   { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
-                  { path: "conduct-reports",   element: <ErrorBoundary><ConductReportInboxPage /></ErrorBoundary> },
+                  { path: "moderation",        element: <ErrorBoundary><ModerationQueuePage /></ErrorBoundary> },
+                  // The template's conduct-report inbox became the moderation queue (risk-areas P5).
+                  { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
                   { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
                   { path: "charts",            element: <ErrorBoundary><ChartsAdminPage /></ErrorBoundary> },
                   { path: "creators/:artistId/uploads", element: <ErrorBoundary><CreatorQuotaAdminPage /></ErrorBoundary> },
@@ -236,14 +238,15 @@ export const routes = [
                 ],
               }] : []),
 
-              // ── Owner + Artist: conduct reports ─────────────────────────────
+              // ── Creator: moderation notices and appeals (risk-areas P5; was "conduct reports") ──
               {
-                path: "conduct-reports",
-                element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager]} />,
+                path: "creator/moderation",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ConductReportsPage /></ErrorBoundary> },
+                  { index: true, element: <ErrorBoundary><ModerationNoticesPage /></ErrorBoundary> },
                 ],
               },
+              { path: "conduct-reports", element: <Navigate to="/creator/moderation" replace /> },
 
               // ── Auth: account settings ───────────────────────────────────────
               {

@@ -132,6 +132,8 @@ public class PublishTrackHandler(IAppDbContext db, ICurrentUser currentUser, Tim
         DateTime now = clock.GetUtcNow().UtcDateTime;
         track.Publish(now, known);
         if (track.Release.Status == ReleaseStatus.Draft) track.Release.Publish(now);
+        // Risk-areas P5.1: when work goes public, the creator's name is screened against the protected names.
+        await SynthCrate.Application.Moderation.ProtectedNameScreen.ScreenCreatorAsync(db, track.Artist, now, ct);
 
         await db.SaveChangesAsync(ct);
         return CreatorCatalogMapping.Map(track);

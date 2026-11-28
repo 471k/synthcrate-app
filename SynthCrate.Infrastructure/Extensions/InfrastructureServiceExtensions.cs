@@ -222,6 +222,13 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<SynthCrate.Application.Plays.PlayAggregator>();
         services.AddScoped<SynthCrate.Application.Plays.PlayRetentionPurger>();
         services.AddScoped<SynthCrate.Application.Charts.ChartComputer>();
+
+        // Moderation (risk-areas P5). Signals' thresholds are unset by default (F14); AutoSuspend has no code path.
+        services.Configure<SynthCrate.Application.Moderation.ModerationOptions>(configuration.GetSection(SynthCrate.Application.Moderation.ModerationOptions.SectionName));
+        services.AddScoped<SynthCrate.Application.Catalog.ICatalogCache, DistributedCatalogCache>();
+        services.AddScoped<SynthCrate.Application.Moderation.ModerationPropagation>();
+        services.AddScoped<SynthCrate.Application.Moderation.ModerationNotifier>();
+        services.AddScoped<SynthCrate.Application.Moderation.ModerationSignals>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();
 

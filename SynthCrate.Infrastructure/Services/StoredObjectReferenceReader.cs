@@ -50,15 +50,13 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
         values.AddRange(await db.PortfolioImages.IgnoreQueryFilters()
             .Select(p => p.ImageUrl).ToListAsync(ct));
 
-        // Sources 5, 6 and 11 take NO IgnoreQueryFilters() because ConductReport, FeedbackReport and Studio have
-        // no query filter at all (AppDbContext: "No HasQueryFilter" on the first two; Studio has no entity
-        // block). That absence is load-bearing: if a filter is ever added to one of them, this read can miss rows
-        // and every object they reference looks orphaned. Add the bypass here in the same change.
+        // Sources 6 and 11 take NO IgnoreQueryFilters() because FeedbackReport and Studio have no query filter at
+        // all (AppDbContext: "No HasQueryFilter" on the first; Studio has no entity block). That absence is
+        // load-bearing: if a filter is ever added to one of them, this read can miss rows and every object they
+        // reference looks orphaned. Add the bypass here in the same change.
 
-        // 5. ConductReport.AttachmentUrls — JSON list; no tenant filter on this entity.
-        foreach (List<string> urls in await db.ConductReports
-                     .Select(c => c.AttachmentUrls).ToListAsync(ct))
-            values.AddRange(urls);
+        // 5. (removed) ConductReport.AttachmentUrls: the conduct report became ContentReport in risk-areas P5, which
+        //    holds text and URLs only (F16), so it references no stored object.
 
         // 6. FeedbackReport.AttachmentUrls — JSON list; no tenant filter on this entity.
         foreach (List<string> urls in await db.FeedbackReports

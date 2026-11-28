@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 using SynthCrate.Application.Plays;
@@ -30,6 +31,20 @@ public class HttpPlayClientContext(IHttpContextAccessor accessor, IOptions<PlayO
         string? cookieId = opts.UseDeviceCookie ? http.Request.Cookies[DeviceCookieName] : null;
         string deviceHash = PlayIdentity.DeviceHash(ipHash, uaClass, pepper, opts.UseDeviceCookie, cookieId);
         return new PlayClient(ipHash, deviceHash, uaClass, opts.PepperVersion);
+    }
+}
+
+/// <summary>The public catalog cache (risk-areas P5.4, P6) on <see cref="IDistributedCache"/>: Redis in every deployed environment.</summary>
+public class DistributedCatalogCache(IDistributedCache cache) : SynthCrate.Application.Catalog.ICatalogCache
+{
+    public Task<string?> GetAsync(string key, CancellationToken ct) => cache.GetStringAsync(key, ct);
+
+    public Task SetAsync(string key, string value, TimeSpan ttl, CancellationToken ct) =>
+        cache.SetStringAsync(key, value, new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl }, ct);
+
+    public async Task RemoveAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        foreach (string key in keys.Distinct()) await cache.RemoveAsync(key, ct);
     }
 }
 

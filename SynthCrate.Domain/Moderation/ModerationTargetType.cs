@@ -8,4 +8,7 @@ public enum ModerationTargetType
     CreatorProfile,
     Comment,
     Playlist,
+
+    /// <summary>A report itself, for flags about its reporter (reporter abuse, P5.2). Never a report target.</summary>
+    Report,
 }

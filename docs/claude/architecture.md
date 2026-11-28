@@ -181,7 +181,7 @@ never happened look the same.
 
 | Hub | Path | Groups | Events (server → client) |
 |---|---|---|---|
-| `NotificationHub` | `/hubs/notification` | `user:{userId}` on connect; admins also `platform:admin-notifications` | `NotificationReceived` |
+| `NotificationHub` | `/hubs/notification` | `user:{userId}` on connect; admins also `platform:admin-notifications` | `NotificationReceived`; risk-areas P5, to `user:{id}` with ids only (`IRealtimeNotifier.NotifyUserAsync`): `ModerationDecisionIssued` (the creator), `ModerationAppealDecided` (the appellant), `ReportResolved` (a signed-in reporter) |
 | `SupportHub` | `/hubs/support` | `ticket:{feedbackReportId}`, joined only by the submitter or an admin (`FeedbackReport.IsAccessibleBy`) | `SupportMessageReceived` |
 | `TrafficHub` | `/hubs/traffic` | admins | `TrafficSnapshotUpdated` (every 5 s while an admin is connected) |
 | `ScheduleHub` | `/hubs/schedule` | `user:{userId}` on connect | none (kept as the default user channel; the risk-areas run sets new events) |
@@ -206,7 +206,7 @@ What exists after the extraction. "Owner" is the column the ownership rule compa
 | Files | `FileEndpoints`, `Application/Files` | `usePresignedUpload` | `{userId}/…` key prefix | Presigned R2 uploads; a caller may reference only their own prefix |
 | Notifications | `NotificationEndpoints`, `Application/Notifications`, `NotificationHub` | `features/notifications` | recipient | Admins see platform notices; creators their own; other callers see none |
 | Feedback and support | `FeedbackEndpoints`, `Application/Feedback`, `SupportHub` | `features/feedback` | `FeedbackReport.SubmitterUserId` | Bug reports, feature requests, general feedback, support threads. Admin inbox with an internal note never returned to the submitter |
-| Conduct reports | `ConductReportEndpoints`, `Application/ConductReports` | `features/conduct-reports` | the reported creator reads; admin changes status | **No filing command or UI** (filing was appointment-gated and went with appointments) |
+| Moderation (risk-areas P5; adapted in place from the template's conduct reports) | `ModerationEndpoints` (`POST /api/v1/reports` anonymous; `/api/v1/creator/moderation` notices and appeals; admin `/api/v1/platform/moderation/*` reports, notes, assignment, decisions, flags, appeals, protected names; `/platform/creators/{id}/moderation`, `/suspend`, `/unsuspend`), `Application/Moderation` (`ModerationCommands`, `ModerationQueries`, `ModerationTargets`, `ModerationServices`: statement of reasons, propagation, notifier, signals, protected-name screen), `Application/Catalog/CatalogCache` | `features/moderation` (`ReportDialog` on public track pages, `ModerationQueuePage` at `/platform/moderation`, `ModerationNoticesPage` at `/creator/moderation`, `CreatorSuspensionPanel` on `/platform/creators/:artistId/uploads`) | reports and decisions admin-only; a creator reads and appeals only decisions on content they owned (`CreatorArtistId`, else 404) | `ContentReport` (table renamed from `conduct_reports`), `ModerationDecision` (frozen statement-of-reasons JSON, `PreviousStatus`), `ModerationAppeal` (one per decision), `ModerationNote`, `ProtectedName`, `ModerationFlag`; D11b: taken down → 410, other hidden → 404; thresholds unset (F14), no auto-suspension; policy text placeholders (F2) |
 | Help and onboarding | `HelpEndpoints`, `Application/Help`, `Application/Onboarding` | `features/help` | the caller | Search log, tour status. Help content and tours are frontend |
 | Platform (admin) | `PlatformEndpoints` (`MapPlatformEndpoints`), `TrafficHub` | `features/platform` | admin | Overview, platform stats, Help insights, audit log (filter by target), live traffic and history |
 | Plans | `BillingEndpoints.MapPlanEndpoints`, `Application/Plans` | `PlanManagementPage` | admin | Always on. One seeded core tier, **Free** |
@@ -241,7 +241,6 @@ unfiltered entities. "Template #" is the number the template's table gave the ro
 | `API/Endpoints/PublicEndpoints.cs` (artist view counter) | Artist | Anonymous slug lookup before a Redis-only counter write | — |
 | `Application/Artists/ArtistSlugHelper.cs` | Artist | A slug must be unique across all profiles, soft-deleted ones included: their slugs stay reserved (2026-11-27; until then it restated `DeletedAt == null`) | — |
 | `Application/Artists/Commands/UpdateArtistCommand.cs` | Artist | Same uniqueness check, soft-deleted profiles included, when a creator changes their slug | — |
-| `Application/ConductReports/ConductReportProjections.cs` | Artist | A report about a creator still names them after their profile is soft-deleted | — |
 | `Application/Public/Queries/GetArtistReviewsQuery.cs` | Artist | Public review read; restates `DeletedAt == null` | 19 |
 | `Application/Public/Queries/GetPublicArtistQuery.cs` | Artist | Public creator page | 2 |
 | `Application/Public/Queries/GetSitemapUrlsQuery.cs` | Artist | Public sitemap: active, non-deleted artists with a slug | 2 |
@@ -295,7 +294,7 @@ mitigation in the same change (CLAUDE.md rule 2).
 | `POST /api/v1/plays/start` (risk-areas P4) | Anonymous play start | `plays` rate limit (per user, else per hashed client address); **no database write**; the track must be publicly visible (else 404); returns an HMAC-SHA256 token (track, issue time, device hash, token id, source) with an expiry; 404 while `Plays:IngestionEnabled` is false (default), 503 while the key or pepper is unset |
 | `POST /api/v1/plays/complete` (risk-areas P4) | Anonymous play completion | `plays` rate limit; signature and expiry checked; single use through Redis `SET NX`; server-side timing plausibility; idempotent on `(ClientEventId, TrackId)` (unique index); writes at most one row holding only hashed identifiers; counts are decided later by the sweep |
 | *Planned by the risk-areas run (not mapped yet; each becomes final in the phase that builds it):* public catalog reads: releases, creators, genres, SEO payload, sitemaps, robots, embed data (P6) | Public catalog | The single visibility rule (`CatalogVisibility`) on every query; HTTP/Redis cache; `public-read` per-IP limit |
-| *Planned:* `POST /api/v1/reports` (P5) | Anonymous content report | Per-IP/device limit, honeypot, field length caps; writes one row; no other effect |
+| `POST /api/v1/reports` (risk-areas P5) | Anonymous content report | `report-create` rate limit (10 per hour per user, else per hashed client address); honeypot field (filled: 202, nothing stored); validators with length caps and an http(s)-only claimed-work URL that is stored, never fetched; the target must be publicly visible (else 404); writes one row (client address only as the truncated, peppered hash) and changes nothing else |
 
 Removed with their features (template rows): studio pages and embed, guest booking, public slots/services/
 deposits, shared designs, unsubscribe, Instagram data deletion, the unsigned POK webhook, the external API.

@@ -9,7 +9,7 @@ const TOOLS = [
   { label: "Live Traffic",    href: "/platform/traffic",         icon: Activity,      text: "Who is on the site right now, and where." },
   { label: "Audit Log",       href: "/platform/audit-log",       icon: ScrollText,    text: "Every recorded admin and account action." },
   { label: "Feedback",        href: "/platform/feedback",        icon: MessageSquare, text: "Bug reports and suggestions from users." },
-  { label: "Conduct Reports", href: "/platform/conduct-reports", icon: ShieldAlert,   text: "Reports filed about creators." },
+  { label: "Moderation",      href: "/platform/moderation",      icon: ShieldAlert,   text: "Reports, decisions, appeals and flags." },
   { label: "Help Insights",   href: "/platform/help-insights",   icon: HelpCircle,    text: "What people search for in Help." },
   { label: "Plans",           href: "/platform/plans",           icon: CreditCard,    text: "The plans on offer and their limits." },
 ] as const;

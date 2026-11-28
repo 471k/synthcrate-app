@@ -15,7 +15,7 @@ import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { authApi } from "@/features/auth/authApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { artistsApi } from "@/features/artists/artistsApi";
-import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
+import { moderationApi } from "@/features/moderation/moderationApi";
 import { OwnerLayout } from "@/layouts/OwnerLayout";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
@@ -100,11 +100,11 @@ function makeStore(overrides: StoreOverrides = {}) {
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [artistsApi.reducerPath]:        artistsApi.reducer,
-      [conductReportsApi.reducerPath]: conductReportsApi.reducer,
+      [moderationApi.reducerPath]:     moderationApi.reducer,
     },
     middleware: (gd) => gd().concat(
       billingApi.middleware, notificationsApi.middleware, onboardingApi.middleware,
-      authApi.middleware, artistsApi.middleware, conductReportsApi.middleware,
+      authApi.middleware, artistsApi.middleware, moderationApi.middleware,
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

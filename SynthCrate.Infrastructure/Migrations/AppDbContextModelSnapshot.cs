@@ -478,59 +478,102 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("audit_log_entries");
                 });
 
-            modelBuilder.Entity("SynthCrate.Domain.Entities.ConductReport", b =>
+            modelBuilder.Entity("SynthCrate.Domain.Entities.ContentReport", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
-                    b.Property<Guid>("ArtistId")
+                    b.Property<Guid?>("AssignedAdminId")
                         .HasColumnType("char(36)");
 
-                    b.Property<string>("AttachmentUrls")
-                        .IsRequired()
-                        .HasColumnType("json");
+                    b.Property<string>("ClaimedWorkUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("varchar(32)");
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("Reason")
+                    b.Property<string>("DeviceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ExplanationText")
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
 
-                    b.Property<string>("ReporterName")
-                        .IsRequired()
+                    b.Property<bool>("GoodFaithConfirmed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ImpersonatedPartyName")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
-                    b.Property<Guid>("ReporterUserId")
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("ReporterEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("varchar(320)");
+
+                    b.Property<string>("ReporterName")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("ReporterNotifiedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ReporterUserId")
                         .HasColumnType("char(36)");
 
-                    b.Property<string>("ResolutionNote")
-                        .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)");
-
-                    b.Property<DateTime?>("ResolvedAt")
-                        .HasColumnType("datetime(6)");
+                    b.Property<string>("SourceIpHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("varchar(32)");
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ArtistId");
+                    b.HasIndex("AssignedAdminId")
+                        .HasDatabaseName("ix_content_reports_assigned_admin_id");
 
-                    b.HasIndex("Status");
+                    b.HasIndex("DeviceHash", "Status")
+                        .HasDatabaseName("ix_content_reports_device_hash_status");
 
-                    b.ToTable("conduct_reports", (string)null);
+                    b.HasIndex("ReporterUserId", "Status")
+                        .HasDatabaseName("ix_content_reports_reporter_user_id_status");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("ix_content_reports_target_type_target_id");
+
+                    b.HasIndex("Status", "Priority", "CreatedAt")
+                        .HasDatabaseName("ix_content_reports_status_priority_created_at");
+
+                    b.ToTable("content_reports", (string)null);
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.CreatorLimitOverride", b =>
@@ -2138,6 +2181,193 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("user_onboarding_states");
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ModerationAppeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AppealText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<DateTime>("AppealedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("AppealedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("DecidedByAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DecisionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("OutcomeNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecisionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_moderation_appeals_decision_id");
+
+                    b.HasIndex("Status", "AppealedAt")
+                        .HasDatabaseName("ix_moderation_appeals_status_appealed_at");
+
+                    b.ToTable("moderation_appeals", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ModerationDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<bool>("AutomatedMeans")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("BasedOnNotice")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("CountsAsStrike")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("CreatorArtistId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CreatorNotifiedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("DecidedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DecidedByAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("FactsAndCircumstances")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.Property<string>("GroundCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("RedressInfoText")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.Property<Guid?>("ReportId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("StatementOfReasonsSnapshot")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("TerritorialScope")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("TargetType", "TargetId", "DecidedAt")
+                        .HasDatabaseName("ix_moderation_decisions_target_type_target_id_decided_at");
+
+                    b.ToTable("moderation_decisions", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ModerationNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "CreatedAt")
+                        .HasDatabaseName("ix_moderation_notes_report_id_created_at");
+
+                    b.ToTable("moderation_notes", (string)null);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ProtectedName", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("AddedByAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_protected_names_normalized_name");
+
+                    b.ToTable("protected_names", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Plays.PlayEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2778,6 +3008,32 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasOne("SynthCrate.Domain.Entities.Track", null)
                         .WithMany()
                         .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ModerationAppeal", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Moderation.ModerationDecision", null)
+                        .WithMany()
+                        .HasForeignKey("DecisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ModerationDecision", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.ContentReport", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("SynthCrate.Domain.Moderation.ModerationNote", b =>
+                {
+                    b.HasOne("SynthCrate.Domain.Entities.ContentReport", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -123,7 +123,9 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
             db.PortfolioImages.Add(image);
             db.SavedPortfolioImages.Add(new SavedPortfolioImage { UserId = userId, PortfolioImageId = image.Id });
             db.Reviews.Add(Review.ForArtist(reviewed.Id, userId, "Lis Tener", 4, "Nice"));
-            db.ConductReports.Add(ConductReport.ForArtist(reviewed.Id, userId, "Lis Tener", Domain.Enums.ReportCategory.Other, "Reason text", []));
+            db.ContentReports.Add(ContentReport.File(Domain.Moderation.ModerationTargetType.CreatorProfile, reviewed.Id,
+                Domain.Moderation.ReportReason.Impersonation, userId, "Lis Tener", "lis@test.local", true, "Reason text", null, null,
+                string.Empty, string.Empty, DateTime.UtcNow));
             await db.SaveChangesAsync();
         }
 
@@ -142,7 +144,8 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
         // Kept records: ids stay, the person's name goes.
         Review review = await check.Reviews.SingleAsync(r => r.AuthorUserId == userId);
         review.AuthorName.Should().Be(Review.DeletedAuthorName);
-        ConductReport report = await check.ConductReports.SingleAsync(r => r.ReporterUserId == userId);
-        report.ReporterName.Should().BeEmpty();
+        ContentReport report = await check.ContentReports.SingleAsync(r => r.ReporterUserId == userId);
+        report.ReporterName.Should().BeNull();
+        report.ReporterEmail.Should().BeNull();
     }
 }

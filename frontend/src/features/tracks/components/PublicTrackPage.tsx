@@ -5,6 +5,7 @@ import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
+import { ReportDialog } from "@/features/moderation/components/ReportDialog";
 
 function formatDuration(ms: number): string {
   const total = Math.round(ms / 1000);
@@ -54,6 +55,9 @@ export function PublicTrackPage() {
               {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
             </header>
             {track.provenance && <ProvenancePanel provenance={track.provenance} />}
+            <div className="flex justify-end">
+              <ReportDialog targetType="Track" targetId={track.id} targetTitle={track.title} />
+            </div>
           </article>
         )}
       </main>

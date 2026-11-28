@@ -49,6 +49,9 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
             artist.SetSlug(slug);
         }
 
+        // Risk-areas P5.1: a rename is screened against the protected names (a flag for admins, never a block).
+        await SynthCrate.Application.Moderation.ProtectedNameScreen.ScreenCreatorAsync(db, artist, artist.UpdatedAt, ct);
+
         try
         {
             await db.SaveChangesAsync(ct);

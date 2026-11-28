@@ -6,6 +6,7 @@ using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.Domain.Provenance;
@@ -80,15 +81,25 @@ public record GetPublicTrackQuery(string Slug) : IRequest<PublicTrackResponse>;
 
 public class GetPublicTrackHandler(IAppDbContext db) : IRequestHandler<GetPublicTrackQuery, PublicTrackResponse>
 {
+    public const string TakenDownMessage = "This content was removed.";
+
     public async Task<PublicTrackResponse> Handle(GetPublicTrackQuery query, CancellationToken ct)
     {
-        Track track = await db.Tracks.AsNoTracking()
+        Track? track = await db.Tracks.AsNoTracking()
             .WherePubliclyVisible()
             .Include(t => t.Release)
             .Include(t => t.Artist)
             .Include(t => t.Provenance!).ThenInclude(p => p.Generator)
-            .FirstOrDefaultAsync(t => t.Slug == query.Slug, ct)
-            ?? throw new NotFoundException(nameof(Track), query.Slug);
+            .FirstOrDefaultAsync(t => t.Slug == query.Slug, ct);
+        if (track is null)
+        {
+            // D11b (risk-areas P5.4): taken down by a moderation decision (the track or its release) answers 410 Gone;
+            // anything else not visible stays 404, so a draft or a hidden track is indistinguishable from none.
+            bool takenDown = await db.Tracks.AsNoTracking().AnyAsync(t => t.Slug == query.Slug
+                && (t.Status == TrackStatus.TakenDown || t.Release.Status == ReleaseStatus.TakenDown), ct);
+            if (takenDown) throw new GoneException(TakenDownMessage);
+            throw new NotFoundException(nameof(Track), query.Slug);
+        }
 
         string? genreName = track.GenreId is Guid gid
             ? await db.Genres.AsNoTracking().Where(g => g.Id == gid).Select(g => g.Name).FirstOrDefaultAsync(ct)

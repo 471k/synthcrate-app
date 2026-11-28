@@ -66,7 +66,7 @@ public class DeleteMyAccountHandler(IAppDbContext db, ICurrentUser currentUser, 
 
         foreach (TrafficEvent traffic in await db.TrafficEvents.Where(t => t.UserId == userId).ToListAsync(ct))
             traffic.DetachUser();
-        foreach (ConductReport report in await db.ConductReports.Where(r => r.ReporterUserId == userId).ToListAsync(ct))
+        foreach (ContentReport report in await db.ContentReports.Where(r => r.ReporterUserId == userId).ToListAsync(ct))
             report.AnonymiseReporter();
         foreach (Review review in await db.Reviews.Where(r => r.AuthorUserId == userId).ToListAsync(ct))
             review.AnonymiseAuthor();

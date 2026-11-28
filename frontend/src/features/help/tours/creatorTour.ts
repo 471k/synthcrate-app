@@ -15,9 +15,9 @@ export const creatorTourSteps: TourStep[] = [
     body: "Create releases and tracks here, then open a track to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how it was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts.",
   },
   {
-    targetSelector: '[data-tour="creator-conduct-reports-nav"]',
-    title: "Reports about you",
-    body: "If someone files a conduct report about you, you can read it here — their identity is never shown to you.",
+    targetSelector: '[data-tour="creator-moderation-nav"]',
+    title: "Moderation notices",
+    body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal.",
   },
   {
     targetSelector: '[data-tour="creator-notifications-bell"]',

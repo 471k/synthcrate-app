@@ -32,9 +32,9 @@ export const adminTourSteps: TourStep[] = [
       }]
     : []),
   {
-    targetSelector: '[data-tour="admin-conduct-reports-nav"]',
-    title: "Conduct reports",
-    body: "Every report filed about a creator — you can resolve any of them, whatever its severity.",
+    targetSelector: '[data-tour="admin-moderation-nav"]',
+    title: "Moderation",
+    body: "Reports about tracks, releases and creators, your decisions and their statements of reasons, creators' appeals, system flags and protected names.",
   },
   {
     targetSelector: '[data-tour="admin-ai-provenance-nav"]',

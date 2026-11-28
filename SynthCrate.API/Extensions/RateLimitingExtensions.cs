@@ -69,6 +69,11 @@ public static class RateLimitingExtensions
 
                     // Risk-areas P4.1: the anonymous play endpoints. Per signed-in user, else per hashed client
                     // address (never the address in clear in the Redis key). RateLimits:plays overrides the default.
+                    // Risk-areas P5.3: anonymous content reports, same partitioning. RateLimits:report-create overrides.
+                    IConfigurationSection reports = configuration.GetSection("RateLimits:report-create");
+                    AddRedisPolicy(opt, db, logger, "report-create", reports.GetValue("PermitLimit", 10),
+                        TimeSpan.FromSeconds(reports.GetValue("WindowSeconds", 3600)), partitionKeySelector: HashedClientPartitionKey);
+
                     IConfigurationSection plays = configuration.GetSection("RateLimits:plays");
                     AddRedisPolicy(opt, db, logger, "plays", plays.GetValue("PermitLimit", 120),
                         TimeSpan.FromSeconds(plays.GetValue("WindowSeconds", 60)), partitionKeySelector: HashedClientPartitionKey);

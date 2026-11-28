@@ -18,7 +18,7 @@ query means the same thing whoever runs it.
 | Group | Entities |
 |---|---|
 | Catalog and people | `Artist` (the creator's profile, `UserId` is its owner), `PortfolioImage`, `SocialAccountLink` (artist subject only), `Review` (artist or portfolio image), `SavedPortfolioImage` |
-| Trust and support | `ConductReport` (about an artist), `FeedbackReport` + `FeedbackMessage` (bug reports, ideas, support threads), `AuditLogEntry` |
+| Trust and support | `ContentReport` and the moderation tables (risk-areas P5; `ContentReport` was the template's `ConductReport`), `FeedbackReport` + `FeedbackMessage` (bug reports, ideas, support threads), `AuditLogEntry` |
 | Product plumbing | `NotificationLog`, `HelpSearchLog`, `UserOnboardingState`, `TrafficEvent`, `TrafficDailyAggregate`, `Plan`, `PlanPrice` |
 | Dormant, studio-keyed (architecture.md, "Feature switches") | `Studio`, `Subscription`, `SubscriptionInvoicePayment`, `SubscriptionRefund`, `SubscriptionRevenueEvent`, `PromoCode`, `ReferralCode`, `ReferralRedemption`, `StudioCredentialRef` |
 | Infrastructure | `ExchangeRate` (dormant Payments' lek display), `DataProtectionKey` |

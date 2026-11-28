@@ -10,5 +10,8 @@ public enum NotificationRecipientType
     // A platform-level notice concerning a studio (not addressed to a specific admin user) —
     // RecipientId is the studio's own Id, mirroring the Studio case's semantics. See
     // SendStudioRegisteredNotificationCommand.
-    Admin
+    Admin,
+
+    // Risk-areas P5: the person who filed a content report. RecipientId is the report's Id (the reporter may be anonymous).
+    Reporter,
 }

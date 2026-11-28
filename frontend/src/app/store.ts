@@ -20,7 +20,7 @@ import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { socialApi } from "@/features/social/socialApi";
-import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
+import { moderationApi } from "@/features/moderation/moderationApi";
 
 const appReducer = combineReducers({
   auth:          authReducer,
@@ -43,7 +43,7 @@ const appReducer = combineReducers({
   [helpApi.reducerPath]:           helpApi.reducer,
   [onboardingApi.reducerPath]:     onboardingApi.reducer,
   [socialApi.reducerPath]:         socialApi.reducer,
-  [conductReportsApi.reducerPath]: conductReportsApi.reducer,
+  [moderationApi.reducerPath]:     moderationApi.reducer,
 });
 
 type AppState = ReturnType<typeof appReducer>;
@@ -101,7 +101,7 @@ export const store = configureStore({
       helpApi.middleware,
       onboardingApi.middleware,
       socialApi.middleware,
-      conductReportsApi.middleware,
+      moderationApi.middleware,
     ),
 });
 
