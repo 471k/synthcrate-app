@@ -43,4 +43,16 @@ describe("nginx framing rules", () => {
     expect(block("= /robots.txt")).toContain("proxy_pass");
     expect(block("^~ /sitemaps/")).toContain("proxy_pass");
   });
+
+  it("falls back to a static robots.txt with the same rules when the API cannot answer", () => {
+    expect(block("= /robots.txt")).toContain("error_page 500 502 503 504 = @robots_fallback");
+    const fallback = block("@robots_fallback");
+    for (const path of ["/api/", "/hubs/", "/hangfire"]) expect(fallback).toContain(`Disallow: ${path}`);
+  });
+
+  it("keeps any other /embed/ path out of the index", () => {
+    expect(block("/embed/")).toContain("add_header X-Robots-Tag $robots_tag always");
+    // The $robots_tag map line that lists the embed prefix answers "noindex, nofollow".
+    expect(template).toMatch(/\|embed\|[^\n]*"noindex, nofollow";/);
+  });
 });

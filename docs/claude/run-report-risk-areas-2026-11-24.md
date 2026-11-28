@@ -1268,3 +1268,10 @@ daily limit. No tour change.
 - Applied every migration with `dotnet ef database update`.
 - Checked with a read-only query: 68 tables, all matching `^[a-z][a-z0-9_]*$`, `hangfire_*` or `__EFMigrationsHistory`.
 - Compose Redis still hardcodes host port 6379, which the Pena e Artë Redis container holds. Remap it before starting the API locally, and never point this app at that container.
+
+**CI on PR #19:** the "Docker images build" job's nginx smoke test failed on three checks that predate P6:
+- **Fixed in the template:** `/embed/x` must be `noindex, nofollow`. P6 had replaced the `$robots_tag` map value with a literal `noindex`; the map value is back.
+- **Fixed in the template:** `/robots.txt` must answer with no backend. A static fallback with the same Disallow rules now serves when the API returns 5xx, which also stops crawlers from treating a 5xx as "disallow everything".
+- **Changed in `ci.yml`:** the bot-UA check used `/s/:slug`, a studio route that SynthCrate removed. It now uses `/track/:slug`, a live crawler route, and asserts the same thing.
+
+The whole smoke script passed locally against the built image (on port 18081, because 8081 is reserved on this machine). `nginxFraming.test.ts` has two new cases. No Help change.

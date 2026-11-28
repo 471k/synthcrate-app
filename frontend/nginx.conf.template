@@ -139,11 +139,13 @@ server {
     location /embed/ {
         add_header X-Frame-Options DENY always;
         add_header Content-Security-Policy "frame-ancestors 'none'" always;
-        add_header X-Robots-Tag "noindex" always;
+        add_header X-Robots-Tag $robots_tag always;   # "noindex, nofollow" (the /embed prefix in the map above)
         return 404;
     }
 
     # Risk-areas P6.5: the generated robots.txt and the sitemap shards come from the API, like /sitemap.xml above.
+    # If the API cannot answer, crawlers get a static fallback with the same rules instead of a 5xx, which Google
+    # treats as "disallow everything" for a while. It names no sitemap: that comes from the API.
     location = /robots.txt {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_http_version 1.1;
@@ -151,7 +153,16 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_intercept_errors on;
+        error_page 500 502 503 504 = @robots_fallback;
         add_header X-Robots-Tag "${IS_STAGING}" always;
+    }
+
+    location @robots_fallback {
+        default_type text/plain;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "${IS_STAGING}" always;
+        return 200 "User-agent: *\nDisallow: /api/\nDisallow: /hubs/\nDisallow: /hangfire\n";
     }
 
     location ^~ /sitemaps/ {
