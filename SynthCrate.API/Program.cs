@@ -45,6 +45,9 @@ try
     builder.Services.AddApiAuthentication(builder.Configuration);
     builder.Services.AddApiAuthorization();
     builder.Services.AddApiOpenTelemetry(builder.Configuration);
+    // Risk-areas P7.4: the audio cost gauge joins the existing Prometheus export (additive; the telemetry setup is unchanged).
+    // AddOpenTelemetry() may be called again: it configures the same MeterProvider the setup above built.
+    builder.Services.AddOpenTelemetry().WithMetrics(m => m.AddMeter(SynthCrate.Infrastructure.Jobs.AudioCostMetrics.MeterName));
     builder.Services.AddApiCors(builder.Configuration, builder.Environment);
     builder.Services.AddApiRateLimiting();
 
@@ -173,6 +176,11 @@ try
             "sitemap-regeneration",
             j => j.RunAsync(null, CancellationToken.None),
             Cron.Daily(hour: 4, minute: 45));
+        // Risk-areas P7.4: the audio cost guardrail, daily. It only reports; it never pauses anything.
+        recurringJobs.AddOrUpdate<AudioCostBudgetJob>(
+            "audio-cost-budget",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 5, minute: 0));
         recurringJobs.AddOrUpdate<PlayEventRetentionPurgeJob>(
             "play-event-retention-purge",
             j => j.RunAsync(CancellationToken.None),
@@ -267,6 +275,7 @@ try
     app.MapCatalogEndpoints();
     app.MapPlayEndpoints();
     app.MapSeoEndpoints();
+    app.MapAudioCostEndpoints();
     app.MapAccountEndpoints();
 
     app.Run();

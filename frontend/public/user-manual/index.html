@@ -317,6 +317,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
           <li><a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></li>
+          <li><a href="#admin-audio-cost-model" data-nav-link>Estimate audio storage and delivery costs</a></li>
         </ul>
       </div>
     </div>
@@ -930,6 +931,26 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> App pages (dashboards, settings, admin) are not disallowed in robots.txt on purpose: they send a noindex header, which crawlers only see if they may fetch the page.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Only the /embed/ pages may be shown inside other websites.</div>
 <p><strong>Related:</strong> <a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></p>
+</section>
+
+<section id="admin-audio-cost-model" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Estimate audio storage and delivery costs</h2>
+<p class="lede">Audio cost shows what is stored now and estimates the monthly cost of a scenario from the rate card. Every figure is an estimate; Finance decides budgets.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/audio-cost</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Audio cost&quot; in the admin menu.</li>
+<li>Under &quot;What is stored now&quot;, see the audio stored today, this month&#x27;s plays and the estimated data served, and the creators using the most storage.</li>
+<li>Under &quot;Scenario&quot;, choose an illustrative preset (Low, Medium or High) or type your own numbers, then choose &quot;Estimate&quot;.</li>
+<li>Read the monthly estimate by item: storage, reads and writes, egress, and the total. Each line shows its formula; open &quot;Rate card&quot; to see the prices used and when they were checked.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Egress is free on Cloudflare R2, but every read that reaches storage is billed, so the CDN cache-hit ratio matters most at scale.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Infrequent Access is cheaper to store but charges to read back and keeps files at least 30 days. It suits originals that are rarely re-read.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Transcoding minutes are an assumption until the transcoder is measured in staging.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If a monthly budget is configured, a banner appears for admins when the daily estimate passes the alert threshold. Nothing is ever paused automatically. No budget is set yet.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The prices are settings, not code: when Cloudflare&#x27;s prices change, the rate card is updated in configuration.</div>
+<p><strong>Related:</strong> <a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></p>
 </section>
 
   </main>

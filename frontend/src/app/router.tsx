@@ -4,6 +4,7 @@ import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
 import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
 import { AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, GenrePage, PublicReleasePage, PublicTrackPage } from "@/features/tracks";
+import { AudioCostPage } from "@/features/platform/components/AudioCostPage";
 import { ChartPage, ChartsAdminPage } from "@/features/plays";
 import { BillingPage, SubscribePage } from "@/features/billing";
 import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
@@ -187,6 +188,7 @@ export const routes = [
                   { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
                   { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
                   { path: "charts",            element: <ErrorBoundary><ChartsAdminPage /></ErrorBoundary> },
+                  { path: "audio-cost",        element: <ErrorBoundary><AudioCostPage /></ErrorBoundary> },
                   { path: "creators/:artistId/uploads", element: <ErrorBoundary><CreatorQuotaAdminPage /></ErrorBoundary> },
                 ],
               },

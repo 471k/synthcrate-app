@@ -47,6 +47,11 @@ export const adminTourSteps: TourStep[] = [
     body: "Curate the Staff picks chart, and look up exactly why a track's plays were excluded when a creator asks.",
   },
   {
+    targetSelector: '[data-tour="admin-audio-cost-nav"]',
+    title: "Audio cost",
+    body: "What audio is stored now, and monthly cost estimates for any scenario from the storage rate card. Estimates only; nothing is ever paused.",
+  },
+  {
     targetSelector: '[data-tour="admin-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",

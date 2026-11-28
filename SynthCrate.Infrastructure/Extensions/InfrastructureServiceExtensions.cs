@@ -234,6 +234,10 @@ public static class InfrastructureServiceExtensions
         services.Configure<SynthCrate.Application.Seo.SeoOptions>(configuration.GetSection(SynthCrate.Application.Seo.SeoOptions.SectionName));
         services.AddScoped<SynthCrate.Application.Seo.SeoPayloadBuilder>();
         services.AddScoped<SynthCrate.Application.Seo.SitemapBuilder>();
+
+        // Audio cost estimates (risk-areas P7): rates from configuration; no budget by default (F6).
+        services.Configure<SynthCrate.Application.AudioCost.AudioCostOptions>(configuration.GetSection(SynthCrate.Application.AudioCost.AudioCostOptions.SectionName));
+        services.AddSingleton<AudioCostMetrics>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();
 

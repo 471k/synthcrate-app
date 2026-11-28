@@ -14,7 +14,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P4 Play-count and chart fraud
 - [x] P5 Impersonation, rights claims, takedowns
 - [x] P6 Catalog-scale SEO
-- [ ] P7 Audio cost
+- [x] P7 Audio cost
 - [ ] P8 Accessibility, states, confirmations, end-to-end
 - [ ] P9 Close
 
@@ -865,3 +865,78 @@ No value is in source, config, tests or docs.
 
 **Placeholders:** `Seo:MinVisibleItemsToIndex` 3, `Seo:SitemapShardMaxUrls` 45,000, `Seo:SitemapShardMaxBytes`
 45 MiB, `Seo:PayloadCacheSeconds` 600; the production domain (`AppSettings:BaseUrl`, extraction E1) is still open.
+
+## P7. Audio cost: done
+
+**Built (backend).** The full model is in `docs/specs/audio-cost-model.md` (new).
+- **7.1 Rates as configuration:** `AudioCost:Rates` holds every value the prompt lists (R2 Standard 0.015, IA 0.01,
+  IA retrieval 0.01, Class A 4.50 and Class B 0.36 per million, egress 0.00, free 10 GB-month, 1M Class A, 10M
+  Class B), plus `RatesVerifiedOn` 2026-11-24 and `RatesSource`.
+  - **IA retrieval** is added as its own key (the prompt names the fee in its note).
+  - Nothing is hard-coded: a unit test overrides the rates and gets different results.
+- **7.2 `AudioCostEstimator`:** pure, decimal arithmetic, GB decimal.
+  - Inputs: tracks, average original MB, rendition bitrates, track length, monthly plays, listen fraction, cache-hit
+    ratio, segment length, IA share, new tracks per month, IA retrieval GB, transcode real-time factor.
+  - Outputs, each line with its formula and with the free tier subtracted:
+    - Standard storage, IA storage, IA retrieval;
+    - Class A (uploads and rendition writes);
+    - Class B (plays × segments × (1 − cache-hit));
+    - egress (parametric, zero on R2).
+  - Also: a total, transcoding minutes **marked "Measure in staging"**, every input echoed, and the rate card.
+  - **Deviation:** "new tracks per month" is an extra input, because Class A writes need a monthly upload count.
+- **7.3 Metering:** `Track.RenditionBytes` and `PreviewBytes` already exist (added in P3, null until the worker, F12).
+  - `GET /api/v1/platform/audio-cost/metering`: total, originals, renditions and previews bytes, tracks with audio,
+    the top 10 creators by storage, this month's qualified plays, and **estimated** bytes served (plays × configured
+    average rendition bytes × listen fraction, labelled as an estimate).
+  - Soft-deleted tracks are not counted (no filter bypass).
+- **7.4 Estimator and guardrail:**
+  - `GET /api/v1/platform/audio-cost/estimate` (`AdminOnly`, scenario in the query string; the codebase's
+    `/platform` admin convention replaces the prompt's `/api/admin/...`) and `GET .../status`.
+  - `AudioCostBudgetJob` (daily 05:00, one log line):
+    - computes the month-to-date estimate from real rows (stored bytes prorated to the day, qualified plays, uploads
+      started);
+    - sets the gauge **`synthcrate_audio_cost_estimate_usd`** and stores the result in Redis;
+    - with `AudioCost:MonthlyBudgetUsd` set (**unset by default, F6**) and `AlertThresholdPercent` (80) crossed, flags
+      the admin banner. **It never pauses uploads or plays.**
+  - The meter is registered additively in `Program.cs` (`AddOpenTelemetry().WithMetrics(m => m.AddMeter(...))`). The
+    observability setup (`OpenTelemetryExtensions`) is untouched (§3).
+  - The gauge reports what the replica that ran the job computed.
+
+**Built (frontend).**
+- `AudioCostPage` at `/platform/audio-cost`, under "Audio cost" in the admin menu (`admin-audio-cost-nav`):
+  - Low, Medium and High presets, **labelled illustrative**;
+  - labelled number inputs, keyboard-operable, with a hint on the assumption fields;
+  - an "Estimate" submit, then a result table with captions, scoped headers and formulas, a total row, the
+    transcoding note, and the rate card with its verified date and source;
+  - the metering card;
+  - empty, loading, error and result states.
+- `AudioCostBanner` in the admin layout, shown only on an alert, with "(an estimate)" in its text.
+  `AdminLayout.test.tsx` adds the `audioCostApi` slice and a status handler (intended: the layout reads the status).
+
+**Tests.**
+- Unit (+9 → 1,782):
+  - the estimator against a hand-computed fixture (61.2 GB standard → $0.768; 300 Class A and 1M Class B inside the
+    free tiers; 1,600 GB egress free; 66.67 transcoding minutes);
+  - reads above the free tier ($3.60 for 10M billable); full cache-hit and zero plays; segmented delivery (10 reads
+    per play); Infrequent Access shift;
+  - rates read from configuration; the default rate card and its source; month-to-date proration; the validator.
+- Integration (+6 → 314):
+  - the three routes: 401 anonymous, 403 creator, 200 admin;
+  - the estimate echoes inputs and rejects bad renditions (400);
+  - metering matches seeded rows (14,000,000,001 bytes over two tracks for the seeded creator);
+  - the budget job logs exactly one line, sets the gauge to the stored estimate, and with no budget raises no alert.
+- Frontend (+6 tests, +1 file → 1,443 in 135): empty then a keyboard-submitted preset estimate with the "estimate"
+  labels and the rate card; typing into inputs; error state; metering; banner shown on an alert and hidden without
+  one.
+- `RatingDisplayTests` (an architecture guard on rating averages) flagged a `Math.Round` line next to
+  `AverageTrackSeconds` (a false match). The code was split so the rounding stands alone; the guard is unchanged.
+
+**Help.**
+- `helpContent.ts` and `user-manual/index.html`: new `admin-audio-cost-model`.
+- `adminTour.ts`: an "Audio cost" step.
+- **No creator or listener Help change:** the surface is admin-only.
+
+**Placeholders and open decisions:** `AudioCost:MonthlyBudgetUsd` unset (F6), `AlertThresholdPercent` 80,
+`AverageRenditionBytes` 3,360,000, `AverageListenFraction` 0.6, `AssumedCacheHitRatio` 0 (no CDN),
+`RenditionsPerTrack` 2, and the transcode real-time factor (an input, unmeasured). Questions for Finance are in the
+spec.

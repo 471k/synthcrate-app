@@ -14,6 +14,7 @@ import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { authApi } from "@/features/auth/authApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { moderationApi } from "@/features/moderation/moderationApi";
+import { audioCostApi } from "@/features/platform/audioCostApi";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
@@ -25,6 +26,9 @@ const server = setupServer(
   ),
   http.get("http://localhost/api/v1/platform/feedback", () =>
     HttpResponse.json([]),
+  ),
+  http.get("http://localhost/api/v1/platform/audio-cost/status", () =>
+    HttpResponse.json({ monthToDateEstimateUsd: null, monthlyBudgetUsd: null, alertThresholdPercent: 80, alert: false, computedAt: null }),
   ),
   http.get("http://localhost/api/v1/platform/moderation/reports", () =>
     HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 1 }),
@@ -51,8 +55,9 @@ function makeStore() {
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [moderationApi.reducerPath]:     moderationApi.reducer,
+      [audioCostApi.reducerPath]:      audioCostApi.reducer,
     },
-    middleware: (gd) => gd().concat(notificationsApi.middleware, feedbackApi.middleware, onboardingApi.middleware, authApi.middleware, moderationApi.middleware),
+    middleware: (gd) => gd().concat(notificationsApi.middleware, feedbackApi.middleware, onboardingApi.middleware, authApi.middleware, moderationApi.middleware, audioCostApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u4", email: "admin@platform.test" }, token: "fake", role: "admin", pendingReferralCode: null } as any,

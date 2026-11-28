@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScrollText, Share2, ShieldAlert, Sparkles } from "lucide-react";
+import { Activity, BarChart3, Calculator, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScrollText, Share2, ShieldAlert, Sparkles } from "lucide-react";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
 import { HEADER_FOLD_BELOW_REM, useHeaderFold } from "@/shared/hooks/useHeaderFold";
@@ -12,6 +12,7 @@ import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch } from "@/app/hooks";
 import { logout } from "@/features/auth/authSlice";
 import { useGetFeedbackReportsQuery } from "@/features/feedback";
+import { AudioCostBanner } from "@/features/platform/components/AudioCostBanner";
 import { useGetReportsQuery } from "@/features/moderation";
 import { useAdminNotificationHub } from "@/shared/hooks/useAdminNotificationHub";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
@@ -57,6 +58,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Moderation",      href: "/platform/moderation",      icon: <ShieldAlert className={ICON} />, tourId: "admin-moderation-nav" },
       { label: "AI Provenance",   href: "/platform/ai-provenance",   icon: <Sparkles className={ICON} />,   tourId: "admin-ai-provenance-nav" },
       { label: "Charts",          href: "/platform/charts",          icon: <BarChart3 className={ICON} />,  tourId: "admin-charts-nav" },
+      { label: "Audio cost",      href: "/platform/audio-cost",      icon: <Calculator className={ICON} />, tourId: "admin-audio-cost-nav" },
       { label: "Help Insights",   href: "/platform/help-insights",   icon: <HelpCircle className={ICON} /> },
     ],
   },
@@ -85,6 +87,7 @@ export function AdminLayout() {
   return (
     <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
+      <AudioCostBanner />
       <header ref={headerRef} className="flex items-center gap-2 px-4 sm:px-6 h-14 border-b bg-background sticky top-0 z-20">
         <SidebarToggle />
         <PenLine className="h-5 w-5" />

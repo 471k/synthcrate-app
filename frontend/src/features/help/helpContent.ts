@@ -669,6 +669,28 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     relatedArticleIds: ["admin-moderation-queue"],
   },
+  {
+    id: "admin-audio-cost-model",
+    roles: [Admin],
+    title: "Estimate audio storage and delivery costs",
+    route: "/platform/audio-cost",
+    keywords: ["audio cost", "storage cost", "r2", "cloudflare", "budget", "estimate", "bandwidth", "egress", "class b", "cdn", "infrequent access", "finance"],
+    summary: "Audio cost shows what is stored now and estimates the monthly cost of a scenario from the rate card. Every figure is an estimate; Finance decides budgets.",
+    steps: [
+      "Open \"Audio cost\" in the admin menu.",
+      "Under \"What is stored now\", see the audio stored today, this month's plays and the estimated data served, and the creators using the most storage.",
+      "Under \"Scenario\", choose an illustrative preset (Low, Medium or High) or type your own numbers, then choose \"Estimate\".",
+      "Read the monthly estimate by item: storage, reads and writes, egress, and the total. Each line shows its formula; open \"Rate card\" to see the prices used and when they were checked.",
+    ],
+    tips: [
+      "Egress is free on Cloudflare R2, but every read that reaches storage is billed, so the CDN cache-hit ratio matters most at scale.",
+      "Infrequent Access is cheaper to store but charges to read back and keeps files at least 30 days. It suits originals that are rarely re-read.",
+      "Transcoding minutes are an assumption until the transcoder is measured in staging.",
+      "If a monthly budget is configured, a banner appears for admins when the daily estimate passes the alert threshold. Nothing is ever paused automatically. No budget is set yet.",
+      "The prices are settings, not code: when Cloudflare's prices change, the rate card is updated in configuration.",
+    ],
+    relatedArticleIds: ["admin-seo-and-sitemaps"],
+  },
 ];
 
 export const FAQ_ITEMS: FaqItem[] = [
