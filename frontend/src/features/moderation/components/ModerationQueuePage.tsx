@@ -75,10 +75,10 @@ export function ModerationQueuePage() {
       <h1 className="text-xl font-semibold">Moderation</h1>
       <Tabs defaultValue="reports">
         <TabsList className="flex-wrap">
-          <TabsTrigger value="reports" className="min-h-10">Reports</TabsTrigger>
-          <TabsTrigger value="flags" className="min-h-10">Flags</TabsTrigger>
-          <TabsTrigger value="appeals" className="min-h-10">Appeals</TabsTrigger>
-          <TabsTrigger value="names" className="min-h-10">Protected names</TabsTrigger>
+          <TabsTrigger value="reports" className="min-h-11">Reports</TabsTrigger>
+          <TabsTrigger value="flags" className="min-h-11">Flags</TabsTrigger>
+          <TabsTrigger value="appeals" className="min-h-11">Appeals</TabsTrigger>
+          <TabsTrigger value="names" className="min-h-11">Protected names</TabsTrigger>
         </TabsList>
         <TabsContent value="reports"><ReportsTab /></TabsContent>
         <TabsContent value="flags"><FlagsTab /></TabsContent>
@@ -326,17 +326,21 @@ function DecisionForm({ reportId, targetType, targetTitle }: { reportId: string;
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open) setConfirming(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirming?.action === "Suspend" ? "Suspend this creator?" : `Take down "${targetTitle}"?`}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {confirming?.action === "Suspend" ? "Suspend this creator?" : confirming?.action === "Dismiss" ? "Dismiss this report?" : `Take down "${targetTitle}"?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.action === "Suspend"
                 ? "Everything they published disappears from SynthCrate at once and they can't upload. They are told why and can appeal."
-                : "It disappears from SynthCrate at once and its page answers that it was removed. The creator is told why and can appeal."}
+                : confirming?.action === "Dismiss"
+                  ? "The report is closed with no action and can't be reopened. The reporter is told it was reviewed."
+                  : "It disappears from SynthCrate at once and its page answers that it was removed. The creator is told why and can appeal."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={() => { if (confirming) void send(confirming); setConfirming(null); }}>
-              {confirming?.action === "Suspend" ? "Suspend" : "Take down"}
+              {confirming?.action === "Suspend" ? "Suspend" : confirming?.action === "Dismiss" ? "Dismiss" : "Take down"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -350,6 +354,12 @@ function DecisionForm({ reportId, targetType, targetTitle }: { reportId: string;
 function FlagsTab() {
   const { data, isLoading, isError, refetch } = useGetFlagsQuery("Open");
   const [resolve, state] = useResolveFlagMutation();
+  const [announcement, setAnnouncement] = useState("");
+  async function onResolve(id: string) {
+    setAnnouncement("");
+    const result = await resolve(id);
+    setAnnouncement("error" in result ? "The flag could not be resolved." : "Flag resolved.");
+  }
   return (
     <div className="space-y-3 pt-4">
       <p className="text-sm text-muted-foreground">Signals the system raised. A flag never acts on its own; resolve it once you have looked.</p>
@@ -369,11 +379,12 @@ function FlagsTab() {
                 <span className="font-medium">{f.type}</span> · {f.targetType} <span className="font-mono text-xs">{f.targetId}</span>
                 <span className="block text-muted-foreground">{f.detail}</span>
               </span>
-              <Button variant="outline" className="min-h-11" disabled={state.isLoading} onClick={() => void resolve(f.id)}>Resolve</Button>
+              <Button variant="outline" className="min-h-11" disabled={state.isLoading} onClick={() => void onResolve(f.id)}>Resolve</Button>
             </li>
           ))}
         </ul>
       )}
+      <LiveAnnouncement message={announcement} />
     </div>
   );
 }
@@ -382,6 +393,7 @@ function FlagsTab() {
 
 function AppealsTab() {
   const { data, isLoading, isError, refetch } = useGetAppealsQuery("Pending");
+  const [announcement, setAnnouncement] = useState("");
   return (
     <div className="space-y-3 pt-4" data-tour="admin-moderation-appeals">
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading appeals…</p>}
@@ -392,15 +404,20 @@ function AppealsTab() {
         </div>
       )}
       {data && data.length === 0 && <ResourceEmptyState icon={<Scale className="h-10 w-10" />} heading="No pending appeals" body="Creators' appeals appear here." />}
-      {data?.map((a) => <AppealCard key={a.id} appeal={a} />)}
+      {data?.map((a) => <AppealCard key={a.id} appeal={a} onDecided={setAnnouncement} />)}
+      <LiveAnnouncement message={announcement} />
     </div>
   );
 }
 
-function AppealCard({ appeal }: { appeal: ModerationAppeal }) {
+function AppealCard({ appeal, onDecided }: { appeal: ModerationAppeal; onDecided: (message: string) => void }) {
   const [note, setNote] = useState("");
   const [confirmUphold, setConfirmUphold] = useState(false);
-  const [decide, state] = useDecideAppealMutation();
+  const [decideAppeal, state] = useDecideAppealMutation();
+  async function decide(args: { id: string; upheld: boolean; outcomeNote?: string }) {
+    const result = await decideAppeal(args);
+    if (!("error" in result)) onDecided(args.upheld ? "Appeal upheld: the content is restored." : "Appeal rejected: the decision stands.");
+  }
   const noteId = `appeal-note-${appeal.id}`;
   return (
     <Card>
@@ -445,12 +462,23 @@ function ProtectedNamesTab() {
   const [remove, removeState] = useRemoveProtectedNameMutation();
   const [name, setName] = useState("");
   const [pending, setPending] = useState<ProtectedName | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   async function onAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    setAnnouncement("");
     const result = await add(name.trim());
-    if (!("error" in result)) setName("");
+    if (!("error" in result)) {
+      setAnnouncement(`${name.trim()} is now protected.`);
+      setName("");
+    }
+  }
+
+  async function onRemove(n: ProtectedName) {
+    setAnnouncement("");
+    const result = await remove(n.id);
+    if (!("error" in result)) setAnnouncement(`${n.displayName} is no longer protected.`);
   }
 
   return (
@@ -484,6 +512,7 @@ function ProtectedNamesTab() {
         <Button type="submit" className="min-h-11" disabled={addState.isLoading || !name.trim()}>Add</Button>
       </form>
       {addState.error && <p className="text-sm text-destructive-text" role="alert">{apiErrorMessage(addState.error, "The name could not be added.")}</p>}
+      <LiveAnnouncement message={announcement} />
       <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -492,7 +521,7 @@ function ProtectedNamesTab() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (pending) void remove(pending.id); setPending(null); }}>Remove</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (pending) void onRemove(pending); setPending(null); }}>Remove</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

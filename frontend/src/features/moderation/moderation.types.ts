@@ -40,8 +40,8 @@ export const ACTIONS_FOR: Record<TargetType, ModerationAction[]> = {
   Release: ["Dismiss", "Warn", "Hide", "TakeDown"],
   CreatorProfile: ["Dismiss", "Warn", "Suspend"],
 };
-/** Actions that ask for confirmation before they are sent. */
-export const CONFIRM_ACTIONS: ModerationAction[] = ["TakeDown", "Suspend"];
+/** Actions that ask for confirmation before they are sent (risk-areas P8: dismissing closes the report for good). */
+export const CONFIRM_ACTIONS: ModerationAction[] = ["TakeDown", "Suspend", "Dismiss"];
 
 export const GROUNDS: GroundCode[] = ["RightsInfringement", "Impersonation", "HatefulContent", "Spam", "MissingOrFalseAiDisclosure", "Other"];
 export const GROUND_LABELS: Record<GroundCode, string> = {

@@ -141,6 +141,23 @@ describe("ModerationQueuePage", () => {
     ]));
   });
 
+  it("asks for confirmation before dismissing a report (risk-areas P8)", async () => {
+    const user = userEvent.setup();
+    renderWith(<ModerationQueuePage />);
+    await user.click(await screen.findByRole("button", { name: /night drive/i }));
+    const drawer = await screen.findByRole("dialog");
+    await user.selectOptions(await within(drawer).findByLabelText("Action"), "Dismiss");
+    await user.type(within(drawer).getByLabelText(/facts and circumstances/i), "Not a rights issue.");
+    await user.click(within(drawer).getByRole("button", { name: /record decision/i }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("Dismiss this report?")).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(decisions).toHaveLength(0);
+    await user.click(within(drawer).getByRole("button", { name: /record decision/i }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(decisions).toHaveLength(1));
+  });
+
   it("sends a warning straight away, without a confirmation step", async () => {
     const user = userEvent.setup();
     renderWith(<ModerationQueuePage />);
