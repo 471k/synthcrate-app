@@ -116,7 +116,8 @@ export function AudioCostPage() {
         )}
         {data && !isFetching && (
           <div className="space-y-3">
-            <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[32rem] text-left text-sm">
               <caption className="sr-only">Estimated monthly cost by item</caption>
               <thead>
                 <tr className="border-b">
@@ -146,6 +147,7 @@ export function AudioCostPage() {
                 </tr>
               </tfoot>
             </table>
+            </div>
             <p className="text-sm">Transcoding: about {num(data.transcodingMinutes)} minutes per month. {data.transcodingNote}</p>
             <RateCard rates={data.rates} />
           </div>
