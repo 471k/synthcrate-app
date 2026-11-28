@@ -21,7 +21,9 @@ services:
     container_name: synthcrate_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      # Host-side port only, like MYSQL_HOST_PORT: override if something else on the host already holds
+      # 6379. The api container reaches redis:6379 on the internal Docker network either way.
+      - "${REDIS_HOST_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
 
