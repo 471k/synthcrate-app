@@ -8,7 +8,7 @@ Prompt: `docs/claude/overnight-prompt-tattoo-remnant-removal-2026-11-28.md`. Bra
 - [x] P1 Unpublish the tattoo-era marketing pages
 - [x] P2 Neutral copy on live screens
 - [x] P3 Brand assets (placeholders)
-- [ ] P4 Legal pages: remove tattoo-specific statements
+- [x] P4 Legal pages: remove tattoo-specific statements
 - [ ] P5 Dead tattoo-era email code
 - [ ] P6 Close
 
@@ -230,3 +230,54 @@ their limits") neither quote a replaced string nor name a hidden limit, in `help
   from the PNG header); favicon contains `>S<` and no `<path`; no text file in `frontend/public` names TattooOS.
 - `git grep`/`grep -r -i tattooos frontend/public`: nothing left.
 - **Help:** No Help change: no article shows or describes these images. No tour change.
+
+## P4: Legal pages: remove tattoo-specific statements, keep the structure — done
+
+Removal only: no sentence was added except the "[Pending legal review…]" markers the prompt prescribes. Where a
+sentence mixed tattoo and non-tattoo items, the whole sentence was removed (trimming it would have meant writing new
+legal text). `LawyerReviewBanner` and `HAS_FINAL_LEGAL_COPY` are untouched; both pages still show the banner.
+
+### For Legal
+
+**Privacy Policy (`/privacy`, `PrivacyPolicyPage.tsx`)**
+
+| Section | Before (removed verbatim) | After |
+|---|---|---|
+| 1. Personal data we collect | "Account and contact details (name, email, phone), booking and appointment records, uploaded designs and portfolio images, and signed consent records." | removed |
+| 1 | "**Special-category (health) data.** If you complete a client profile, we may process medical notes and allergies you provide. This is special-category data under Art. 9 GDPR / Law 124/2024. It is used only by the studio you provide it to and is **not** shared with other studios." | removed |
+| 1 | "**Portable profile (optional).** You may opt in to share your tattoo history — body-map locations, tattoo photos, and descriptions — with other studios on SynthCrate, via a separate, explicit consent you can withdraw at any time. This sharing never includes your medical notes, allergies, contact details, or payment history." | removed |
+| 1 | "**Instagram (optional).** If an artist connects an Instagram Business or Creator account, we receive the account's username and recent photo posts through Instagram's official API, and store an encrypted access token. We use them only to show those photos on the artist's public portfolio and to display a Verified badge; we never post on the artist's behalf. Disconnecting in SynthCrate, or removing SynthCrate under Instagram Settings → Apps and websites, stops all access and deletes the stored token and the synced photos: in SynthCrate immediately, and on Instagram's side as soon as Instagram notifies us of the removal. If you want your Instagram data deleted another way, contact us via the Contact page." (Instagram has no provider in SynthCrate; the photos fed the deleted portfolio.) | removed |
+| 1 (now empty) | | **"[Pending legal review.]"** |
+| 2. Purposes and legal basis | "Performance of a contract (managing your bookings, deposits and consent records); legitimate interests (securing the service, fraud prevention); consent (special-category health data, optional cross-studio profile sharing, marketing where applicable); and legal obligation (tax/accounting records)." (one sentence; it mixed tattoo and general bases) | removed |
+| 2 (now empty) | | **"[Pending legal review.]"** |
+| 3. Data retention | "Consent forms and body-map data are retained for 7 years after your last appointment or account closure — the standard body-art record-retention period — then soft-deleted and, after a 30-day grace window, permanently purged." | removed; the first sentence ("We keep records only as long as necessary for the purposes above and applicable law.") stays word for word |
+| 4. Sub-processors | "Twilio — SMS notifications" (SMS existed for booking reminders and confirmations; `SendSmsAsync` has no caller in SynthCrate) | row removed |
+| 4 | "Meta (Instagram) — optional account connection and Verified badge for artists" (no Instagram provider exists; see §1) | row removed |
+| 4 | "Payment provider (POK) — *planned, not yet live;* listed here for transparency ahead of launch" (POK was the deposit provider for bookings; its code is dormant) | row removed |
+| 4 | Cloudflare R2, Resend, hosting provider rows and the "Contact form" paragraph | unchanged |
+| 5. Your rights, 6. Controller and contact | | unchanged, word for word |
+
+**Terms of Service (`/terms`, `TermsOfServicePage.tsx`)**
+
+| Section | Before (removed verbatim) | After |
+|---|---|---|
+| 1. The service | "SynthCrate provides booking, deposit, consent-form, and studio-management tooling for tattoo studios and their clients." | **"[Pending legal review: a description of the SynthCrate music catalog service.]"** |
+| 3. Bookings, deposits and payments (whole section) | "Deposits, cancellations, no-shows and refunds are governed by each studio's configured policy, summarised on our Refund Policy page." | section removed; "4. Acceptable use" → "3.", "5. Liability and changes" → "4." |
+| 2. Accounts and eligibility, Acceptable use, Liability and changes | | unchanged, word for word ("other tenants' data" in Acceptable use is generic and was left) |
+
+**Not described anywhere yet:** the music product's real processing: accounts (name, email, password, OAuth sign-in),
+creator profiles and linked social accounts, uploaded audio and artwork, AI provenance declarations, AI-detection
+scans (audio sent to the SH Labs vendor, which is **not** in the sub-processor list; see the AI detection run's AD7
+launch blocker), play events for the charts, traffic analytics (hashed/truncated IPs), moderation reports and
+appeals, feedback and support threads. The Refund Policy page (dormant, now unrouted with Billing off) still
+describes tattoo deposits; it was out of P4's scope and stays as written until Billing returns.
+
+### Tests and Help
+
+- `PublicContentPages.test.tsx`: the old "names special-category health data and the planned payment sub-processors"
+  case asserted the removed text; replaced by two cases: each page's headings in their new numbering, the banner
+  still rendered, the pending markers, no Twilio/POK/Instagram row, and no
+  `/tattoo|studio|booking|deposit|consent form|body.?map|appointment/i` in the page.
+- Axe for `/privacy` and `/terms` (both schemes) runs in the Playwright "every SPA page" test (P6 full run).
+- **Help:** `git grep -i -E "privacy|terms"` in Help and the manual: no article links to or quotes either page (only the
+  keyword "privacy" on `account-delete`). No Help change. No tour change.
