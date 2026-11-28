@@ -40,6 +40,7 @@ public class AppDbContext(
     public DbSet<AiGenerator> AiGenerators => Set<AiGenerator>();
     public DbSet<AttestationWording> AttestationWordings => Set<AttestationWording>();
     public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();
+    public DbSet<SynthCrate.Domain.AiDetection.TrackAiScan> TrackAiScans => Set<SynthCrate.Domain.AiDetection.TrackAiScan>();
     public DbSet<TrackProvenanceHistory> TrackProvenanceHistory => Set<TrackProvenanceHistory>();
     public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();

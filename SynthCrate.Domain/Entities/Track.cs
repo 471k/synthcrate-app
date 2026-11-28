@@ -102,6 +102,25 @@ public class Track : AuditedEntity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// An admin's reason for hiding this track's AI detection score from its public page (AI detection P1.2). It
+    /// survives rescans and hides the public score only: the creator and admins still see the result.
+    /// </summary>
+    public string? AiScoreHiddenReason { get; private set; }
+
+    public void HideAiScore(string reason, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) throw new BusinessRuleViolationException("Give a reason for hiding the AI score.");
+        AiScoreHiddenReason = reason.Trim();
+        UpdatedAt = now;
+    }
+
+    public void ShowAiScore(DateTime now)
+    {
+        AiScoreHiddenReason = null;
+        UpdatedAt = now;
+    }
+
     /// <summary>How the track was made (risk-areas P2). Required, complete and attested before publishing.</summary>
     public TrackProvenance? Provenance { get; private set; }
 

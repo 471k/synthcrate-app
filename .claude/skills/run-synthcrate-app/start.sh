@@ -51,6 +51,11 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)"
     export Redis__ConnectionString="127.0.0.1:${REDIS_HOST_PORT},connectTimeout=500,syncTimeout=500,abortConnect=false"
     export Jwt__SecretKey="$JWT_SECRET_KEY" Jwt__Issuer="${JWT_ISSUER:-synthcrate-dev}" Jwt__Audience="${JWT_AUDIENCE:-synthcrate-dev}"
     export Hangfire__DashboardUsername="$HANGFIRE_DASHBOARD_USERNAME" Hangfire__DashboardPassword="$HANGFIRE_DASHBOARD_PASSWORD"
+    # Uploads and AI detection (AI detection P1.6): a dev R2 bucket and an SH Labs key from .env. Never echoed.
+    export CloudflareR2__AccountId="${R2_ACCOUNT_ID:-}" CloudflareR2__AccessKeyId="${R2_ACCESS_KEY_ID:-}"
+    export CloudflareR2__SecretAccessKey="${R2_SECRET_ACCESS_KEY:-}" CloudflareR2__BucketName="${R2_BUCKET_NAME:-}"
+    export CloudflareR2__PublicUrl="${R2_PUBLIC_URL:-}"
+    export AiDetection__ShLabs__ApiKey="${SHLABS_API_KEY:-}"
     nohup dotnet run --project SynthCrate.API --no-launch-profile > "$RUN_DIR/api.log" 2>&1 &
   )
   for i in $(seq 1 80); do

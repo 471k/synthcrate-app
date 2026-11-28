@@ -16,6 +16,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<SynthCrate.Domain.AiDetection.TrackAiScan> TrackAiScans => Set<SynthCrate.Domain.AiDetection.TrackAiScan>();
     public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
     public DbSet<ChartSnapshot> ChartSnapshots => Set<ChartSnapshot>();
     public DbSet<ChartSnapshotEntry> ChartSnapshotEntries => Set<ChartSnapshotEntry>();

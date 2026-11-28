@@ -15,6 +15,7 @@ using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Infrastructure.Persistence.Seed;
 using SynthCrate.Infrastructure.Services;
+using SynthCrate.Infrastructure.Services.AiDetection;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -34,6 +35,9 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
     builder.Services.AddAudioProcessing(builder.Environment);
+    // AI detection (AI detection prompt 2026-11-28): the fake detector on the test environment only; SH Labs when its
+    // key is set; otherwise not-configured, and scans wait as pending.
+    builder.Services.AddAiDetection(builder.Configuration, builder.Environment);
 
     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));

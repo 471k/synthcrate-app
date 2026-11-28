@@ -7,6 +7,11 @@ public enum ModerationFlagType
     ProtectedNameMatch,
     RepeatOffenderThreshold,
     ReporterAbuse,
+
+    // AI detection P1.3: raised by a completed scan or a creator's review request; they never act on their own.
+    AiScanScoresHuman,
+    AiVocalsDeclarationMismatch,
+    AiScanReviewRequested,
 }
 
 public enum ModerationFlagStatus
