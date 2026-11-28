@@ -32,20 +32,21 @@ public class NotificationServiceEmailTests
     [Fact]
     public async Task SendEmailAsync_SendsAPlainTextPartWithTheLinksKept()
     {
-        // The template used the guest-booking welcome email, removed in the extraction (2026-11-25).
-        string html = new EmailRenderer().RenderArtistInvite(
-            "Rui", "Ink & Iron", "https://app.example.test/reset-password?token=a&b=1");
+        // The template used the guest-booking welcome email, removed in the extraction (2026-11-25); this test then used
+        // the artist-invite email, deleted unused with the other tattoo-era renderers (UX9, 2026-11-28).
+        string html = new EmailRenderer().RenderEmailVerification(
+            "https://app.example.test/confirm-email?token=a&b=1");
 
-        await CreateSut().SendEmailAsync("artist@example.test", "Subject", html);
+        await CreateSut().SendEmailAsync("listener@example.test", "Subject", html);
 
         _sent!.HtmlBody.Should().Be(html);
         string text = _sent.TextBody!;
-        text.Should().StartWith("Welcome to SynthCrate");
-        text.Should().Contain("added as an artist at Ink & Iron");
-        text.Should().Contain("Set your password (https://app.example.test/reset-password?token=a&b=1)");
+        text.Should().StartWith("Confirm your SynthCrate account");
+        text.Should().Contain("Click the button below to verify your email address");
+        text.Should().Contain("Confirm Email (https://app.example.test/confirm-email?token=a&b=1)");
         text.Should().NotContain("<").And.NotContain("&amp;");
         // The <title> is not repeated as body text.
-        text.Should().NotContain("You've been invited to Ink & Iron");
+        text.Should().NotContain("Confirm your email");
     }
 
     [Fact]

@@ -9,7 +9,7 @@ Prompt: `docs/claude/overnight-prompt-tattoo-remnant-removal-2026-11-28.md`. Bra
 - [x] P2 Neutral copy on live screens
 - [x] P3 Brand assets (placeholders)
 - [x] P4 Legal pages: remove tattoo-specific statements
-- [ ] P5 Dead tattoo-era email code
+- [x] P5 Dead tattoo-era email code
 - [ ] P6 Close
 
 ## §0.1 Git and gate
@@ -281,3 +281,22 @@ describes tattoo deposits; it was out of P4's scope and stays as written until B
 - Axe for `/privacy` and `/terms` (both schemes) runs in the Playwright "every SPA page" test (P6 full run).
 - **Help:** `git grep -i -E "privacy|terms"` in Help and the manual: no article links to or quotes either page (only the
   keyword "privacy" on `account-delete`). No Help change. No tour change.
+
+## P5: Dead tattoo-era email code — done
+
+- Re-confirmed with `git grep -n -E "RenderArtistInvite|RenderStudioJoinInvite|RenderStudioRegisteredAdmin"`: no caller
+  outside `EmailRenderer.cs`, `IEmailRenderer.cs` and one test (none in a dormant module).
+- **Deleted:** `RenderArtistInvite`, `RenderStudioJoinInvite`, `RenderStudioRegisteredAdmin` and their interface members;
+  `Templates/StudioRegisteredAdmin.html`; the `_studioRegisteredAdminTemplate` field and `LoadEmbeddedTemplate` helper
+  (nothing else used them) with their now-unused `System.Globalization`/`System.Reflection` usings. The csproj is
+  untouched: its `<EmbeddedResource Include="Services\MailKit\Templates\*.html" />` now matches nothing, and the build
+  is clean.
+- **Test:** `NotificationServiceEmailTests.SendEmailAsync_SendsAPlainTextPartWithTheLinksKept` used `RenderArtistInvite`
+  only as sample HTML for the plain-text conversion; it now uses `RenderEmailVerification` (same assertions: heading
+  first, link kept in parentheses, no tags or `&amp;`, title not repeated). Kept rather than deleted so the conversion
+  keeps its test. The remaining renderer tests are unchanged and green.
+- **Flag:** `MailKit/TemplateRenderer.cs` (a generic `{{var}}` renderer) has no caller now that the only templated email
+  is gone. It is not tattoo text and the prompt does not list it, so it stays; delete it in a later cleanup if no
+  templated email is planned.
+- **Verified:** build 0/0, format clean, unit 1,805.
+- **Help:** No Help change: these emails were never sent. No tour change.
