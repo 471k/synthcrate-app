@@ -66,6 +66,16 @@ describe("useDocumentMeta", () => {
     cleanup();
   });
 
+  it("adds a robots meta tag only when robots is given, and removes it on unmount (UX4)", () => {
+    const { unmount } = renderHook(() => useDocumentMeta({ title: "Filtered", canonical: "https://example.com/discover", robots: "noindex,follow" }));
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    unmount();
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+
+    renderHook(() => useDocumentMeta({ title: "Plain", canonical: "https://example.com/discover" }));
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
   it("restores previous title on unmount", () => {
     document.title = "Previous Title";
     const { unmount } = renderHook(() =>

@@ -16,6 +16,7 @@ using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Application.Seo;
 
@@ -174,23 +175,63 @@ public class GetPublicCreatorValidator : AbstractValidator<GetPublicCreatorQuery
 
 // ── Catalog front page (UX2) ─────────────────────────────────────────────────
 
-/// <summary>The newest publicly visible tracks (UX2, the home page's "New tracks"). Anonymous; visibility rule.</summary>
-public record GetLatestPublicTracksQuery(int Limit) : IRequest<PublicTrackListResponse>;
+/// <summary>
+/// Every publicly visible track, newest first, paged and filterable (UX2's home page list, extended by UX4 for
+/// `/discover`). Filters: <c>Genre</c> (a genre slug; its tracks and its direct children's), <c>Generator</c> (an AI
+/// generator slug, inactive ones included) and <c>Vocals</c> (a <see cref="VocalsMode"/> name). An unknown genre or
+/// generator slug is 404; a track without provenance is left out whenever generator or vocals is set. Ordered by
+/// publish date then id, so paging is stable.
+/// </summary>
+public record GetPublicTrackListQuery(int Page, int PageSize, string? Genre, string? Generator, string? Vocals)
+    : IRequest<PublicTrackListResponse>;
 
-public class GetLatestPublicTracksHandler(IAppDbContext db) : IRequestHandler<GetLatestPublicTracksQuery, PublicTrackListResponse>
+public class GetPublicTrackListHandler(IAppDbContext db) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
 {
-    public async Task<PublicTrackListResponse> Handle(GetLatestPublicTracksQuery q, CancellationToken ct)
+    public async Task<PublicTrackListResponse> Handle(GetPublicTrackListQuery q, CancellationToken ct)
     {
-        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible()
+        IQueryable<Track> tracks = db.Tracks.AsNoTracking().WherePubliclyVisible();
+
+        if (!string.IsNullOrWhiteSpace(q.Genre))
+        {
+            Guid genreId = await db.Genres.AsNoTracking().Where(g => g.Slug == q.Genre).Select(g => g.Id).FirstOrDefaultAsync(ct);
+            if (genreId == Guid.Empty) throw new NotFoundException(nameof(Genre), q.Genre);
+            List<Guid> genreIds = await db.Genres.AsNoTracking().Where(g => g.Id == genreId || g.ParentGenreId == genreId)
+                .Select(g => g.Id).ToListAsync(ct);
+            tracks = tracks.Where(t => t.GenreId != null && genreIds.Contains(t.GenreId.Value));
+        }
+        if (!string.IsNullOrWhiteSpace(q.Generator))
+        {
+            Guid generatorId = await db.AiGenerators.AsNoTracking().Where(g => g.Slug == q.Generator).Select(g => g.Id).FirstOrDefaultAsync(ct);
+            if (generatorId == Guid.Empty) throw new NotFoundException(nameof(AiGenerator), q.Generator);
+            tracks = tracks.Where(t => t.Provenance != null && t.Provenance.GeneratorId == generatorId);
+        }
+        if (!string.IsNullOrWhiteSpace(q.Vocals))
+        {
+            VocalsMode vocals = Enum.Parse<VocalsMode>(q.Vocals, ignoreCase: true);
+            tracks = tracks.Where(t => t.Provenance != null && t.Provenance.VocalsMode == vocals);
+        }
+
+        int total = await tracks.CountAsync(ct);
+        List<Track> page = await tracks
             .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
-            .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id).Take(q.Limit).ToListAsync(ct);
-        return new PublicTrackListResponse(tracks.Select(ChartTracks.Map).ToList());
+            .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id)
+            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+            .ToListAsync(ct);
+        return new PublicTrackListResponse(page.Select(ChartTracks.Map).ToList(), q.Page, q.PageSize, total);
     }
 }
 
-public class GetLatestPublicTracksValidator : AbstractValidator<GetLatestPublicTracksQuery>
+public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQuery>
 {
-    public GetLatestPublicTracksValidator() => RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+    public GetPublicTrackListValidator()
+    {
+        RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
+        RuleFor(x => x.Genre).MaximumLength(120);
+        RuleFor(x => x.Generator).MaximumLength(120);
+        RuleFor(x => x.Vocals).Must(v => string.IsNullOrWhiteSpace(v) || Enum.TryParse(v, ignoreCase: true, out VocalsMode _))
+            .WithMessage("Unknown vocals filter.");
+    }
 }
 
 /// <summary>

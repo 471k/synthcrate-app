@@ -6,11 +6,13 @@ export interface DocMeta {
   description?: string;
   ogImage?:     string;
   canonical:    string;
+  /** e.g. "noindex,follow" for a filtered list view (UX4); omitted means no robots tag (indexable). */
+  robots?:      string;
 }
 
 const ATTR = "data-doc-meta";
 
-export function useDocumentMeta({ title, description, ogImage, canonical }: DocMeta): void {
+export function useDocumentMeta({ title, description, ogImage, canonical, robots }: DocMeta): void {
   useEffect(() => {
     const prevTitle = document.title;
 
@@ -45,10 +47,11 @@ export function useDocumentMeta({ title, description, ogImage, canonical }: DocM
     inject("meta", { name: "twitter:image", content: image });
 
     inject("link", { rel: "canonical", href: canonical });
+    if (robots) inject("meta", { name: "robots", content: robots });
 
     return () => {
       document.title = prevTitle;
       document.querySelectorAll(`[${ATTR}]`).forEach((el) => el.remove());
     };
-  }, [title, description, ogImage, canonical]);
+  }, [title, description, ogImage, canonical, robots]);
 }

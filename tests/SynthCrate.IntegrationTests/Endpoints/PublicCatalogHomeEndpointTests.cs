@@ -87,7 +87,7 @@ public class PublicCatalogHomeEndpointTests(DatabaseFixture fixture)
         using IHost host = await StartAsync();
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        HttpResponseMessage response = await client.GetAsync("/api/v1/tracks?limit=50");
+        HttpResponseMessage response = await client.GetAsync("/api/v1/tracks?pageSize=50");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         PublicTrackListResponse body = (await response.Content.ReadFromJsonAsync<PublicTrackListResponse>())!;
         List<Guid> ids = body.Tracks.Select(t => t.Id).ToList();
@@ -99,7 +99,7 @@ public class PublicCatalogHomeEndpointTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task LatestTracks_DefaultsToTwelve_AndRejectsALimitOutsideOneToFifty()
+    public async Task LatestTracks_DefaultsToTwelve_AndRejectsAPageSizeOutsideOneToFifty()
     {
         Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
         for (int i = 0; i < 13; i++) await PublishedAsync(artist, Far.AddDays(1).AddMinutes(i));
@@ -109,8 +109,8 @@ public class PublicCatalogHomeEndpointTests(DatabaseFixture fixture)
         PublicTrackListResponse body = (await client.GetFromJsonAsync<PublicTrackListResponse>("/api/v1/tracks"))!;
         body.Tracks.Should().HaveCount(12);
         // The app answers validation failures with 422 (ValidationExceptionHandler), as every other public read does.
-        (await client.GetAsync("/api/v1/tracks?limit=0")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        (await client.GetAsync("/api/v1/tracks?limit=51")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await client.GetAsync("/api/v1/tracks?pageSize=0")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await client.GetAsync("/api/v1/tracks?pageSize=51")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
 
     [Fact]

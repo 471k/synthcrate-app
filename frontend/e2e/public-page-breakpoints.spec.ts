@@ -1,17 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockApiFallback } from "./helpers";
 
-// The public product pages (the creator page, Discover, the portfolio feed) sit on the package's page breakpoints.
-// These pin the bands that visibly change and run the overflow pass. Measured from computed styles (grid tracks, column count), not positions, so placeholder
-// images can't move the answer. The pairs sit ON the boundary with zero margin on purpose; a sudden failure with
+// The public product pages (the creator page and Discover) sit on the package's page breakpoints. These pin the bands
+// that visibly change and run the overflow pass. Measured from computed styles and box positions, not pixels, so
+// placeholder images can't move the answer. The pairs sit ON the boundary with zero margin on purpose; a sudden failure with
 // nothing relevant in the diff is most likely a classic vertical scrollbar, not a layout regression.
 // (The template also covered the studio page and the creator page's quick-book bar; both went with the studios. The
 // portfolio page's side column and masonry tests went with that page when /artist/:slug became the music creator
-// page, UX3, 2026-11-28.)
+// page, UX3, and the Discover feed's column test with the feed when /discover became the music browse page, UX4.)
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
-const IMG = (i: number) => ({ imageId: `img-${i}`, imageUrl: `https://cdn.example.com/p${i}.jpg`, style: i % 2 ? "blackwork" : "fine-line", category: null });
 const TRACK = (i: number) => ({
   id: `t-${i}`, title: `Long Form Piece Number ${i}`, slug: `long-form-${i}`, creatorName: "Maria Silva Hoxhaj", creatorSlug: "maria-silva", generatorName: "Suno",
 });
@@ -22,10 +21,6 @@ const CREATOR = {
   tracks: Array.from({ length: 9 }, (_, i) => TRACK(i)),
   releases: [{ id: "r1", title: "A Very Long Release Title For Narrow Screens", slug: "long-release", publishedAt: "2026-11-27T00:00:00Z", trackCount: 9 }],
 };
-const FEED = Array.from({ length: 9 }, (_, i) => ({
-  ...IMG(i), artistName: "Maria Silva Hoxhaj", artistSlug: "maria-silva",
-  averageRating: 4.5, reviewCount: 8, imageAverageRating: null, imageReviewCount: 0, viewCount: 40,
-}));
 
 async function mocks(page: Page) {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
@@ -33,7 +28,10 @@ async function mocks(page: Page) {
   // The fixtures' images are served locally (a 1x1 PNG): an unresolvable host made each load wait on DNS.
   await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   await page.route("**/api/v1/creators/maria-silva", (r) => r.fulfill(json(CREATOR)));
-  await page.route("**/api/v1/public/portfolio/feed*", (r) => r.fulfill(json(FEED)));
+  // `/discover` (UX4): the track list, genres and generators.
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: CREATOR.tracks, page: 1, pageSize: 20, totalCount: CREATOR.tracks.length })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -51,14 +49,17 @@ test("creator page: the photo sits above the name below 800 and beside it from 8
   }
 });
 
-test("Discover: the feed is one column below 800, two from 800, three from 1100", async ({ page }) => {
+test("Discover: the filter bar wraps below 800 and nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
-  for (const [width, cols] of [[799, "1"], [800, "2"], [1099, "2"], [1100, "3"]] as const) {
+  for (const [width, stacked] of [[320, true], [799, true], [800, false]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/discover");
-    await expect(page.getByLabel(/Maria Silva Hoxhaj/).first()).toBeVisible();
-    const masonry = page.locator('[class*="page-lg:columns-3"]').first();
-    expect(await masonry.evaluate((el) => getComputedStyle(el).columnCount), `columns at ${width}`).toBe(cols);
+    await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+    const genre = await page.getByRole("combobox", { name: "Genre" }).boundingBox();
+    const vocals = await page.getByRole("combobox", { name: "Vocals" }).boundingBox();
+    // Below page-md each filter takes the full row (stacked); from 800 they sit side by side.
+    expect((vocals?.y ?? 0) > (genre?.y ?? 0), `filters stacked at ${width}`).toBe(stacked);
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
   }
 });
 

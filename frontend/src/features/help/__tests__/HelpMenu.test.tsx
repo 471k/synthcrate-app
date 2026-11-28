@@ -125,7 +125,7 @@ describe("HelpMenu", () => {
     renderMenu("listener" as Role);
 
     await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByText(/browse work on discover/i));
+    await user.click(screen.getByText(/browse all music on discover/i));
     await user.click(screen.getByRole("button", { name: /go to this page/i }));
 
     expect(screen.queryByRole("heading", { name: /^help$/i })).not.toBeInTheDocument();

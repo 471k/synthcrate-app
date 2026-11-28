@@ -19,7 +19,7 @@ public static class CatalogEndpoints
     {
         RouteGroupBuilder publicGroup = app.MapGroup("/api/v1");
         publicGroup.MapGet("/ai-generators", GetAiGenerators).AllowAnonymous().RequireRateLimiting("public-read");
-        publicGroup.MapGet("/tracks", GetLatestPublicTracks).AllowAnonymous().RequireRateLimiting("public-read");
+        publicGroup.MapGet("/tracks", GetPublicTrackList).AllowAnonymous().RequireRateLimiting("public-read");
         publicGroup.MapGet("/tracks/{slug}", GetPublicTrack).AllowAnonymous().RequireRateLimiting("public-read");
 
         RouteGroupBuilder admin = app.MapGroup("/api/v1/platform").RequireAuthorization("AdminOnly");
@@ -36,9 +36,13 @@ public static class CatalogEndpoints
     private static async Task<IResult> GetAiGenerators(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetAiGeneratorsQuery(), ct));
 
-    /// <summary>The newest publicly visible tracks (UX2, the home page). Not cached, so a takedown shows at once.</summary>
-    private static async Task<IResult> GetLatestPublicTracks(ISender mediator, CancellationToken ct, int limit = 12) =>
-        Results.Ok(await mediator.Send(new GetLatestPublicTracksQuery(limit), ct));
+    /// <summary>
+    /// Every publicly visible track, newest first, paged and filtered (UX2 home page, UX4 `/discover`). Not cached, so
+    /// a takedown shows at once.
+    /// </summary>
+    private static async Task<IResult> GetPublicTrackList(
+        ISender mediator, CancellationToken ct, int page = 1, int pageSize = 12, string? genre = null, string? generator = null, string? vocals = null) =>
+        Results.Ok(await mediator.Send(new GetPublicTrackListQuery(page, pageSize, genre, generator, vocals), ct));
 
     private static async Task<IResult> GetPublicTrack(string slug, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPublicTrackQuery(slug), ct));

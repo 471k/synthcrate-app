@@ -42,8 +42,8 @@ public record PublicCreatorResponse(
 
 public record PublicCreatorReleaseResponse(Guid Id, string Title, string Slug, DateTime? PublishedAt, int TrackCount);
 
-/// <summary>The newest publicly visible tracks (UX2, the catalog front page).</summary>
-public record PublicTrackListResponse(List<ChartTrackResponse> Tracks);
+/// <summary>A page of publicly visible tracks, newest first (UX2 home page; UX4 `/discover` with filters).</summary>
+public record PublicTrackListResponse(List<ChartTrackResponse> Tracks, int Page, int PageSize, int TotalCount);
 
 /// <summary>The genres with enough visible tracks to be indexed (UX2, the catalog front page).</summary>
 public record PublicGenreListResponse(List<PublicGenreListItemResponse> Genres);

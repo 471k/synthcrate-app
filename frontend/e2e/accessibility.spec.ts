@@ -41,6 +41,14 @@ async function assertNoViolations(builder: AxeBuilder, page: Page) {
 }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+/** `/discover`'s three reads (UX4): a page of tracks, the genre list and the generator list. */
+async function mockDiscover(page: Page) {
+  const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" });
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [row("t1", "Night Drive"), row("t2", "Glass Rain")], page: 2, pageSize: 20, totalCount: 85 })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+}
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const IMAGE = { imageId: "img-1", imageUrl: "https://cdn.example.com/p1.jpg", style: null, category: null };
 
@@ -71,15 +79,12 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
     });
   }
 
-  test("Discover with a feed has no violations", async ({ page }) => {
+  test("Discover with tracks and filters has no violations", async ({ page }) => {
     await mockApiFallback(page);
-    await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-    await page.route("**/api/v1/public/portfolio/feed*", (route) => route.fulfill(json([
-      { ...IMAGE, artistName: "Maria Silva", artistSlug: "maria-silva", averageRating: 4.5, reviewCount: 8,
-        imageAverageRating: null, imageReviewCount: 0, viewCount: 40 },
-    ])));
-    await page.goto("/discover");
-    await expect(page.getByLabel(/Maria Silva/).first()).toBeVisible();
+    await mockDiscover(page);
+    await page.goto("/discover?genre=synthwave&page=2");
+    await expect(page.getByRole("link", { name: "Night Drive" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Pagination" })).toBeVisible();
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
@@ -225,6 +230,7 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
   test("every SPA page renders the After Hours palette and passes axe", async ({ page }) => {
     await mockApiFallback(page);
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockDiscover(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
     const check = async (path: string) => {
       await expect(page.locator('[data-theme="after-hours"]'), path).toHaveCount(1);

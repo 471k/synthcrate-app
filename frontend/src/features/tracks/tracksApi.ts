@@ -20,6 +20,7 @@ import type {
   PublicRelease,
   PublicTrack,
   PublicTrackList,
+  PublicTrackListArgs,
   SaveTrackProvenanceRequest,
   StartOriginalUploadResponse,
 } from "./tracks.types";
@@ -138,9 +139,18 @@ export const tracksApi = createApi({
     getPublicCreator: builder.query<PublicCreator, string>({
       query: (slug) => `creators/${encodeURIComponent(slug)}`,
     }),
-    /** The catalog front page's "New tracks" (UX2). */
-    getLatestPublicTracks: builder.query<PublicTrackList, number | void>({
-      query: (limit) => ({ url: "tracks", params: { limit: limit ?? 12 } }),
+    /** Every visible track, newest first, paged and filtered (UX2 home page's "New tracks"; UX4 `/discover`). */
+    getPublicTrackList: builder.query<PublicTrackList, PublicTrackListArgs>({
+      query: ({ page, pageSize, genre, generator, vocals }) => ({
+        url: "tracks",
+        params: {
+          page: page ?? 1,
+          pageSize: pageSize ?? 12,
+          ...(genre ? { genre } : {}),
+          ...(generator ? { generator } : {}),
+          ...(vocals ? { vocals } : {}),
+        },
+      }),
     }),
     /** The catalog front page's "Genres" (UX2): only genres with enough visible tracks to be indexed. */
     getPublicGenreList: builder.query<PublicGenreList, void>({
@@ -190,7 +200,7 @@ export const {
   useGetPublicReleaseQuery,
   useGetPublicGenreQuery,
   useGetPublicCreatorQuery,
-  useGetLatestPublicTracksQuery,
+  useGetPublicTrackListQuery,
   useGetPublicGenreListQuery,
   useGetAdminAiGeneratorsQuery,
   useCreateAiGeneratorMutation,

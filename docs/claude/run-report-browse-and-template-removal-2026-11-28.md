@@ -16,7 +16,7 @@ unattended, as stage 4 of `overnight-runbook-2026-11-28.md`.
 ## Progress
 
 - [x] P1 After Hours on every SPA page (UX7); monogram placeholder (UX6)
-- [ ] P2 `/discover` as the music browse page (UX4)
+- [x] P2 `/discover` as the music browse page (UX4)
 - [ ] P3 Remove portfolio images, reviews and saved images (UX5)
 - [ ] P4 Close
 
@@ -77,3 +77,46 @@ SynthCrate's Vite on 5199 with `PLAYWRIGHT_BASE_URL=http://localhost:5199`.
 
 **Help:** no Help change. No article or manual section describes colours or the logo, the manual has no images, and no
 tour target changed.
+
+## P2: `/discover` as the music browse page (UX4) — done
+
+- Backend: UX2's `GetLatestPublicTracksQuery` is now `GetPublicTrackListQuery(Page, PageSize, Genre, Generator, Vocals)`
+  in `SeoQueries.cs`, all through `WherePubliclyVisible()`: genre = the genre or a direct child (`ParentGenreId`),
+  generator = `Provenance.GeneratorId` (inactive generators still filter), vocals = `Provenance.VocalsMode`; a track
+  without provenance is left out whenever generator or vocals is set; unknown genre or generator slug → 404; order
+  `PublishedAt` desc then `Id` desc. `PublicTrackListResponse` gains `Page`, `PageSize`, `TotalCount`. The endpoint takes
+  `page` (default 1), `pageSize` (default 12, 1–50, replacing `limit`), `genre`, `generator`, `vocals`. The home page
+  now calls `tracks?page=1&pageSize=12`.
+- **Deviation:** invalid `vocals`, `pageSize` 0/51 and `page` 0 answer **422**, not 400: the app answers every
+  validation failure with 422 (`ExceptionMiddleware`), as the UX2 run also recorded.
+- Frontend: `DiscoverPage.tsx` rewritten inside `PublicCatalogLayout` (narrow), with the shared header. The page's own
+  header and nav, the keyword search and its debounce `useEffect`, the "Content type" tabs and the `PortfolioFeed`
+  import are gone. `h1` "Discover" and the exact placeholder lede; three shadcn `Select`s ("Genre", "Made with",
+  "Vocals", each with "All") fed by `getPublicGenreList`, `getAiGenerators` and `VOCALS_LABELS`; "Clear filters" when
+  any filter is set; all state in the URL, a filter change resets `page`; the row pattern (title, creator, "Made with
+  {generator}"); numbered pagination as real links (`aria-label="Pagination"`, First / Previous / a window of ±2 /
+  Next / Last, `aria-current="page"`); loading, error with Try again, empty catalog, empty filter result, and "That
+  filter doesn't exist" for a 404.
+- **Choices recorded:** 20 tracks per page on `/discover` (the prompt names no page size; the API default stays 12 for
+  the home page). `getAiGenerators` already existed in `tracksApi.ts` (`GET /api/v1/ai-generators`, active generators by
+  `SortOrder`) and is reused rather than duplicated. The Radix `Select` cannot hold an empty value, so "All" uses an
+  internal sentinel that maps to "no filter".
+- Head: `ROUTE_META["/discover"].description` is the exact placeholder; canonical `/discover` or `/discover?page=N`;
+  filtered views `robots: "noindex,follow"`. `useDocumentMeta` gained `robots?: string` (injected like the other tags,
+  removed on unmount) with its own unit test.
+- `listenerTour.ts` step 1 body is the exact new text (selector unchanged).
+- Tests: integration `PublicTrackBrowseEndpointTests` (5: each filter alone and combined; a genre includes its direct
+  child; tracks without provenance excluded under generator and vocals; stable paging with a correct total on every
+  page; unknown genre/generator 404; bad vocals, page size and page 422; an inactive generator still filters) and the
+  UX2 test moved from `limit` to `pageSize`. Unit: the validator (page size, page, vocals names) and the robots field.
+  Vitest: `DiscoverPage.test.tsx` **replaced** (11: every state, URL filters reach the API, a chosen filter writes the
+  URL and resets the page, pagination links carry the filters with `aria-current`, noindex and canonical, no
+  tattoo/portfolio/studio/review copy, inside the layout); `HomePage.test.tsx` updated for `pageSize`;
+  `HelpMenu.test.tsx` follows the new article title. Playwright: "Discover with a feed" became "Discover with tracks and
+  filters has no violations" (the three reads mocked); the breakpoints spec's feed-column test became "the filter bar
+  wraps below 800 and nothing scrolls sideways at 320", and its overflow pass mocks the new reads. The "every SPA page"
+  test mocks them too.
+
+**Help sync:** `discover-browse` rewritten in `helpContent.ts` and the manual (title "Browse all music on Discover",
+summary, steps, keywords, related exactly as given; the location tip dropped; the manual's table of contents and the
+Related links that named the old title follow it). Tour: listener step 1 body.

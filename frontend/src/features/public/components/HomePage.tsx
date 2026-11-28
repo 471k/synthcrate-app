@@ -9,7 +9,7 @@ import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { Button } from "@/shared/components/ui/button";
 import { useGetChartQuery } from "@/features/plays/playsApi";
 import type { ChartEntry } from "@/features/plays/plays.types";
-import { useGetLatestPublicTracksQuery, useGetPublicGenreListQuery } from "@/features/tracks/tracksApi";
+import { useGetPublicGenreListQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
 import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
 
 interface SectionState {
@@ -90,7 +90,7 @@ export function HomePage() {
   const top = useGetChartQuery({ type: "top-100", limit: 10 });
   const hype = useGetChartQuery({ type: "hype", limit: 10 });
   const picks = useGetChartQuery({ type: "staff-picks", limit: 10 });
-  const latest = useGetLatestPublicTracksQuery(12);
+  const latest = useGetPublicTrackListQuery({ pageSize: 12 });
   const genres = useGetPublicGenreListQuery();
 
   const topEntries = top.data?.entries ?? [];
