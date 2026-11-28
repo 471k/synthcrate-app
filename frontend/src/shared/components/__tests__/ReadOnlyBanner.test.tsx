@@ -15,7 +15,7 @@ function makeStore(readOnlyError: string | null = null, role: string | null = "l
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: null, token: null, role } as any,
-      ui:   { readOnlyError, sessionExpired: false, studioSuspended: false, planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false },
+      ui:   { readOnlyError, sessionExpired: false, planLimitError: null },
     },
   });
 }

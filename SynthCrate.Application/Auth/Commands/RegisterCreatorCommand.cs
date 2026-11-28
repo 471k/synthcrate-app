@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SynthCrate.Application.Artists;
 using SynthCrate.Application.Persistence;
@@ -52,9 +53,19 @@ public class RegisterCreatorHandler(
                 LastName = lastName,
                 Email = req.Email.Trim(),
             };
-            artist.SetSlug(await ArtistSlugHelper.GenerateUniqueSlugAsync(db, firstName, lastName, ct));
+            string slug = await ArtistSlugHelper.GenerateUniqueSlugAsync(db, firstName, lastName, ct);
+            artist.SetSlug(slug);
             db.Artists.Add(artist);
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (DuplicateKeyViolation.IsOn(ex, ArtistSlugHelper.SlugIndexName))
+            {
+                // A concurrent sign-up took the slug after the loop above picked it. Same error as the pre-check,
+                // never a 500; the catch below still deletes the new account.
+                throw new BusinessRuleViolationException(ArtistSlugHelper.SlugTakenMessage(slug));
+            }
         }
         catch (Exception ex)
         {

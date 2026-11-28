@@ -21,7 +21,7 @@ function makeAuthStore(role: string | null) {
     middleware: (getDefault) => getDefault().concat(),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: role ? { id: "u1", email: "user@test.com" } : null, token: role ? "fake" : null, tenantId: role ? "t1" : null, role, pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: role ? { id: "u1", email: "user@test.com" } : null, token: role ? "fake" : null, role, pendingReferralCode: null } as any,
     },
   });
 }
@@ -31,8 +31,8 @@ function makeUiStore(sessionExpired: boolean, role: string | null = null) {
     reducer: { auth: authReducer, ui: uiReducer },
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: role ? { id: "u1", email: "user@test.com" } : null, token: role ? "fake" : null, tenantId: role ? "t1" : null, role, pendingReferralCode: null, impersonation: null } as any,
-      ui: { readOnlyError: null, sessionExpired, studioSuspended: false, planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false },
+      auth: { user: role ? { id: "u1", email: "user@test.com" } : null, token: role ? "fake" : null, role, pendingReferralCode: null } as any,
+      ui: { readOnlyError: null, sessionExpired, planLimitError: null },
     },
   });
 }
@@ -309,7 +309,7 @@ describe("public policy routes", () => {
       middleware: (getDefault) => getDefault().concat(),
       preloadedState: {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        auth: { user: null, token: null, role: null, pendingReferralCode: null, impersonation: null } as any,
+        auth: { user: null, token: null, role: null, pendingReferralCode: null } as any,
       },
     });
     const testRouter = createMemoryRouter(routes, { initialEntries: [path] });

@@ -28,7 +28,7 @@ function renderCard() {
     middleware: (gd) => gd().concat(platformApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u4", email: "admin@platform.test" }, token: "fake", role: "admin", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u4", email: "admin@platform.test" }, token: "fake", role: "admin", pendingReferralCode: null } as any,
     },
   });
   render(

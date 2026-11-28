@@ -60,7 +60,7 @@ A dormant entity that derived from `TenantEntity` (`PromoCode`, `StudioCredentia
 
 ## Data Protection Keys
 
-- **`DataProtectionKeys`** — global: ASP.NET Core's key ring, shared by every API replica
+- **`data_protection_keys`** (entity `DataProtectionKey`) — global: ASP.NET Core's key ring, shared by every API replica
   (`AddSharedDataProtection`, application name `SynthCrate`). It signs Identity's password-reset,
   set-password and email-confirmation tokens.
 - **Why it's in the database:** with in-memory keys, a link only works on the pod that issued it, and every
@@ -86,16 +86,16 @@ public class ArtistConfiguration : AuditedEntityConfiguration<Artist>
     {
         base.Configure(builder);
         builder.HasIndex(a => a.UserId).IsUnique().HasDatabaseName("ix_artists_user_id"); // one profile per user
-        builder.HasIndex(a => a.Slug).HasDatabaseName("ix_artists_slug");
+        builder.HasIndex(a => a.Slug).IsUnique().HasDatabaseName(ArtistSlugHelper.SlugIndexName); // ix_artists_slug
     }
 }
 ```
 
-Every foreign key has an index (the fresh baseline was checked for it). **Known gap, inherited:** `ix_artists_slug`
-is not unique. The public address's uniqueness is checked in code (`ArtistSlugHelper`, `UpdateArtistCommand`), so
-two simultaneous saves of the same slug could both pass. **Decided 2026-11-27, not yet built:** a unique index, with
-soft-deleted slugs staying reserved (the helper already counts them). **Also decided, not yet applied:** all table
-names become snake_case when the baseline is regenerated.
+Every foreign key has an index (the fresh baseline was checked for it). **`ix_artists_slug` is unique** (pre-run
+cleanup P2, 2026-11-27) and not filtered: a soft-deleted profile keeps its slug reserved. Both code checks
+(`ArtistSlugHelper`, `UpdateArtistCommand`) count soft-deleted profiles too (through an approved `IgnoreQueryFilters()`),
+and both writers turn a duplicate key on that index (`DuplicateKeyViolation.IsOn`) into the same "slug already in use"
+error (422) as the check, so a lost race is never a 500. `Artist.Slug` is nullable; MySQL treats NULLs as distinct.
 
 ---
 
@@ -108,18 +108,27 @@ names become snake_case when the baseline is regenerated.
 | Indexes | `ix_table_columns` | `ix_artists_user_id` |
 | FK constraints | `fk_table_reference` | `fk_subscriptions_plans` |
 
-**Inherited inconsistency, recorded rather than fixed:** the template named some tables in snake_case (`artists`,
-`notification_logs`, `plans`, `promo_codes`) and left others at EF's default PascalCase (`PortfolioImages`,
-`Reviews`, `ConductReports`, `FeedbackReports`, `AuditLogEntries`); the baseline keeps both. Use snake_case for a
-new table, and rename an old one only in a change of its own.
+**Table names are snake_case everywhere** (Phi, 2026-11-27; applied by the pre-run cleanup P3). You don't have to
+write it: `TableNaming.ApplySnakeCase` runs last in `AppDbContext.OnModelCreating` and converts every mapped table name
+(insert `_` at each lowercase-or-digit to uppercase boundary, then lowercase; idempotent). ASP.NET Identity and the
+data-protection key ring have an explicit map instead of the naive `asp_net_*`: `users`, `roles`, `user_roles`,
+`user_claims`, `user_logins`, `user_tokens`, `role_claims`, `data_protection_keys`. **Excluded:** Hangfire's
+`hangfire_*` tables (created by the library's own script in the `HangfireSchema` migration, kept byte-identical) and
+`__EFMigrationsHistory`. **Column names are out of scope** (not decided): they stay as EF maps the properties.
+`TableNamingIntegrationTests` pins all of this against the model and the migrated database.
+
+Local MySQL on Windows runs with `lower_case_table_names=1` and stores every table name lowercased; Linux MySQL (such as
+the docker-compose `mysql:8.4` image) keeps the case as created by default. With snake_case names the two agree.
 
 ---
 
 ## Migrations
 
-History starts at `20261126003949_InitialBaseline` (the schema) and `20261126004023_HangfireSchema` (Hangfire's
+History starts at `20261127170553_InitialBaseline` (the schema) and `20261127170616_HangfireSchema` (Hangfire's
 tables, created by migration because Hangfire's own installer is turned off). The template's 111 migrations were
-deleted, not squashed (extraction 2.1 item 8). The integration fixture applies them with `MigrateAsync()`, and
+deleted, not squashed (extraction 2.1 item 8); the baseline was regenerated once more on 2026-11-27 for snake_case
+table names and the unique artist slug (pre-run cleanup P3), with `HangfireSchema`'s SQL carried over verbatim. **A
+database built from an older baseline cannot be migrated forward: drop and recreate it.** The integration fixture applies them with `MigrateAsync()`, and
 `MigrationDiscoveryTests` pins that the model has no change the migrations miss.
 
 Always name migrations descriptively.

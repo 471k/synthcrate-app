@@ -48,7 +48,7 @@ function makeAuthStore() {
         token:               "fake-jwt-token",
         refreshToken:        null,
         role:                "label_manager" as const,
-        pendingReferralCode: null, impersonation: null,
+        pendingReferralCode: null,
       },
     },
   });

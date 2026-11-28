@@ -34,7 +34,7 @@ SynthCrate.Infrastructure/
 ├── Persistence/
 │   ├── AppDbContext.cs
 │   ├── Configurations/     IEntityTypeConfiguration per entity
-│   └── Migrations/         InitialBaseline + HangfireSchema (fresh, 2026-11-26)
+│   └── Migrations/         InitialBaseline + HangfireSchema (regenerated 2026-11-27, snake_case tables)
 ├── Services/               Identity, R2 storage, notifications (Resend email, Twilio SMS), GeoIP, social OAuth,
 │                           POK and Stripe plumbing (dormant)
 ├── Hubs/                   SignalR hubs

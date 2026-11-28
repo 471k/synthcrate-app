@@ -195,5 +195,3 @@ describe("authSlice — reducers", () => {
     expect(store.getState().auth.pendingReferralCode).toBeNull();
   });
 });
-
-// ── Support Impersonation ───────────────────────────────────────────────────────

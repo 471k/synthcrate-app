@@ -49,7 +49,7 @@ function makeStore(preloaded?: { token: string; refreshToken: string | null }) {
             token:               preloaded.token,
             refreshToken:        preloaded.refreshToken,
             role:                "listener",
-            pendingReferralCode: null, impersonation: null,
+            pendingReferralCode: null,
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
           } as any,
         }

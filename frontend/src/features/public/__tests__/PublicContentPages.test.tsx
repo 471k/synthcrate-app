@@ -20,7 +20,7 @@ function renderPublic(ui: ReactElement) {
     middleware: (getDefault) => getDefault().concat(),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: null, token: null, role: null, pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: null, token: null, role: null, pendingReferralCode: null } as any,
     },
   });
   return render(

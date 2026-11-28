@@ -19,7 +19,7 @@ function makeStore(token: string | null, role: Role | null = null) {
         token,
         role,
         refreshToken: null,
-        pendingReferralCode: null, impersonation: null,
+        pendingReferralCode: null,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any,
     },
