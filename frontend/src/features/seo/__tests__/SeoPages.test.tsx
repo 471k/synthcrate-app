@@ -111,3 +111,14 @@ describe("GenrePage", () => {
     expect(await screen.findByRole("heading", { name: "Genre not found" })).toBeInTheDocument();
   });
 });
+
+describe("useSeoHead with a malformed payload", () => {
+  it("leaves the head untouched instead of crashing the page", async () => {
+    server.use(http.get(`${API}/public/seo/release/night-drive-ep`, () => HttpResponse.json([])));
+    document.title = "Before";
+    renderAt("/release/night-drive-ep", "/release/:slug", <PublicReleasePage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Night Drive EP" })).toBeInTheDocument();
+    expect(document.title).toBe("Before");
+    expect(document.head.querySelector("[data-seo-head]")).toBeNull();
+  });
+});

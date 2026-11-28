@@ -8,9 +8,18 @@ const ATTR = "data-seo-head";
  * Twitter card and the JSON-LD script. The crawler shell renders the same payload, so what a crawler reads equals
  * what the SPA shows. The JSON-LD arrives already escaped by the server (`</script>` cannot break out).
  */
+/** A payload is applied only when it has the expected shape; anything else leaves the head untouched. */
+function isPayload(value: unknown): value is SeoPayload {
+  if (typeof value !== "object" || value === null) return false;
+  const p = value as Partial<SeoPayload>;
+  return typeof p.title === "string" && typeof p.canonical === "string" && typeof p.robots === "string"
+    && typeof p.jsonLd === "string" && typeof p.og === "object" && p.og !== null && typeof p.og.type === "string";
+}
+
 export function useSeoHead(payload: SeoPayload | undefined): void {
   useEffect(() => {
-    if (!payload) return;
+    // Defensive (risk-areas P8): a malformed response must never take a public page down.
+    if (!isPayload(payload)) return;
     const previousTitle = document.title;
     document.querySelectorAll(`[${ATTR}]`).forEach((el) => el.remove());
 
