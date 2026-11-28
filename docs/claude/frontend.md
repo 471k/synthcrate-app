@@ -1,6 +1,9 @@
 # Frontend Instructions — React 19 + Redux Toolkit
 
 > Load this file when working on anything inside `frontend/`.
+> Building or changing a public catalog page (charts, genre, track, release, creator, search, player, the track row)?
+> Also load `docs/claude/ui-reference-2026-11-28.md` for structure and Beatport/Traxsource benchmarks. This file wins
+> on anything visual.
 
 Rewritten in the extraction (2026-11-26) for the shell that remains: the template's tattoo-studio features
 (bookings, schedule, clients, designs, forms, deposits and payments, studios), its tenant header and its studio
