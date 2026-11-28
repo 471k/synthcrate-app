@@ -18,7 +18,7 @@ unattended, as stage 4 of `overnight-runbook-2026-11-28.md`.
 - [x] P1 After Hours on every SPA page (UX7); monogram placeholder (UX6)
 - [x] P2 `/discover` as the music browse page (UX4)
 - [x] P3 Remove portfolio images, reviews and saved images (UX5)
-- [ ] P4 Close
+- [x] P4 Close
 
 ## §0.1 Git and gate
 
@@ -213,3 +213,88 @@ deleted saved-work article; it now searches "detector").
   creators' work, publishing a portfolio" → "browsing and charting music, publishing tracks") and the role list
   (listener and creator lines) updated.
 - Tours: creator step 1 body (above). Listener tour unchanged after P2.
+
+## P4: Close — done
+
+### Counts against the baseline (§0.2)
+
+| Suite | Baseline (`755206a`) | Now | Why it moved |
+|---|---|---|---|
+| Release build | 0 errors, 0 warnings | 0 errors, 0 warnings | |
+| `dotnet format --verify-no-changes` | clean | clean | |
+| Unit | 1,876 | 1,805 | −71: the eight deleted unit test files (`UpdateArtistPortfolioHandlerTests`, `UpdateArtistPortfolioValidatorTests`, `GetPortfolioFeedHandlerTests`, `GetPublicArtistHandlerTests`, `RatingDisplayTests`, `CreatePortfolioImageReviewHandlerTests`, `GetArtistReviewsHandlerTests`, `RespondToReviewHandlerTests`) and one portfolio-only case in `StoredObjectReferenceReaderTests`: 60 facts and 16 theory cases removed; P2's validator theory added 5 cases |
+| Integration (Docker MySQL) | 345 | 333 | −12: `PublicPortfolioIntegrationTests` and `PublicRatingAverageIntegrationTests` deleted (facts and the rating-midpoint theory), four portfolio/review/saved cases in `OwnershipEndpointTests` and UX3's old-endpoint case in `PublicCreatorEndpointTests` removed with their endpoints (11 facts and one theory in all); `PublicTrackBrowseEndpointTests` (5) and `RemovedTemplateRoutesTests` (1) added |
+| Frontend `tsc -b` | clean | clean | |
+| Frontend lint | 0 errors, 7 warnings | 0 errors, 7 warnings | the same seven, none new |
+| Vitest | 1,465 in 139 files | 1,408 in 138 files | −57 tests: `PortfolioFeed.test.tsx` (30) and `ReviewSection.test.tsx` (23) deleted, the old Discover feed tests replaced by 11 browse tests, portfolio-tab cases dropped from `ArtistDetailPage.test.tsx`; P1 and P2 added `AppThemeScope.test.tsx`, robots and layout tests (87 removed, 30 added). Files: −2 deleted, +1 new |
+| Playwright (both colour-scheme projects) | 172 | 172 passed (15.2 min) | unchanged: five tests were rewritten one for one (Discover axe scan, overlay test, toast test, "every SPA page" palette test replacing the unscoped-pages test, Discover filter-bar breakpoint test replacing the feed-column test); none added or removed |
+
+### Docs
+
+- `architecture.md`: Module Map "Creator profile and portfolio" → "Creator profile" (portfolio removed, UX5 noted);
+  "Public catalog" row updated (what `PublicEndpoints` still serves, `DiscoverPage`, `AppThemeScope`); "Reviews" and
+  "Saved images" rows removed. AllowAnonymous: the row for `/public/artists/{slug}`, `/reviews`, `/portfolio/*` now
+  covers only `/public/plans`; the `/artists/{slug}/view` half of the view-counter/beacon row removed; the
+  `/api/v1/tracks` row lists `page`, `pageSize`, `genre`, `generator`, `vocals`. IgnoreQueryFilters section: seven
+  filters, 34 calls (11 effective, 23 no-ops), the eight rows for deleted files removed, the reference reader row ×3 →
+  ×2. No new Decisions Log row: every choice was dictated except the e2e overlay and the 400px breakpoint, both
+  recorded in this report.
+- `CLAUDE.md` rule 1: "eight soft-delete filters" → "seven" (live source beats docs).
+- `database.md`: the three entities removed from the entity table; the filter paragraph says seven; the example
+  migration name in "Migrations" no longer names `PortfolioImage`.
+- `conventions.md`: the test-naming example no longer names a deleted test. `docs/infra/backup-dr-runbook.md`: the
+  restore integrity check counts `tracks` instead of the dropped `PortfolioImages` table.
+- `ui-reference-2026-11-28.md` §1: one status line each for `/discover`, the palette and the brand mark.
+- `copy-placeholders-2026-11-28.md`: rows 9–13 (Discover lede and description, empty states, both tour bodies) were
+  already listed by the consultation and ship with this run's merge (the file's rule: a row is shipped once its run is
+  merged, so there is no separate tick mark). Added rows 22 ("My profile" menu label) and 23 (the Help and FAQ
+  sentences P3 had to rewrite).
+
+### Flagged items
+
+1. **Data gate (open decision 1).** The migration drops three tables. The "Before you deploy this branch" section at
+   the top of this report is the gate; nothing else was done about deployed environments.
+2. **Genre filter (open decision 2).** Implemented as written: the select offers `GET /api/v1/genres`; a thin genre
+   passed in the URL still filters; an unknown slug answers 404 ("That filter doesn't exist").
+3. **Robots (open decision 3).** Filtered views send `noindex,follow`; unfiltered pages stay indexable and
+   self-canonical. `DocMeta.robots` added with its own test.
+4. **Links (open decision 4).** No marketing or policy link pointed at a deleted feature; none removed.
+5. **E2E overlay.** The After Hours overlay test now opens the header's "More: help and more" dropdown (Radix
+   `DropdownMenu`) at 375px instead of the deleted Portfolio category select; the help-sheet half is unchanged.
+6. **`creator-portfolio-nav` misnomer.** The creator nav item is "My profile" but keeps the tour id
+   `creator-portfolio-nav` so tours and their tests keep their hook. Rename it in a later change if wanted.
+7. **Policy sentences for Legal.** Two sentences in `PrivacyPolicyPage.tsx` still mention portfolio images and the
+   artist's public portfolio (quoted in P3). Not edited (UX8).
+8. **Copy.** The Features page still describes portfolios and reviews (marketing copy, UX8; the tattoo-remnant run
+   handles that page).
+9. **Monogram breakpoint.** The header shows the "S" monogram below 400px and the full wordmark from 400px (P1).
+
+### Final self-check
+
+- [x] Clean Release build, no new warning codes; all suites green; counts explained (table above).
+- [x] `git diff --stat main -- '*.csproj' package.json frontend/package.json pnpm-lock.yaml frontend/pnpm-lock.yaml` empty.
+- [x] Inventory grep: outside migrations and this report it matches only the English word "Review" in unrelated
+  strings, the removed-route URLs in `RemovedTemplateRoutesTests`, prompts, earlier run reports, and docs lines that
+  say the code was removed (details in P3). No code references a removed entity, endpoint or key.
+- [x] `git grep -n 'data-theme="after-hours"' -- frontend/src ':!**/__tests__/**' ':!**/*.css'` → exactly
+  `frontend/src/shared/components/AppThemeScope.tsx`.
+- [x] No change under `Application/Charts`, `Application/Plays`, `Application/Seo/SeoPayloads.cs`, `SeoRendering.cs`,
+  `Application/Moderation`, `Application/Uploads` or the dormant modules; `index.css` changed only in comments.
+- [x] Every remaining anonymous endpoint has its AllowAnonymous row; no row names a deleted endpoint except as
+  "deleted" history inside a surviving row.
+- [x] No PII in logs (no log lines added; the deleted code's logging went with it).
+- [x] Help: `discover-browse` rewritten (P2); the six articles deleted in both places (P3); both tour bodies updated;
+  P1 stated "no Help change".
+- [x] Axe clean on every SPA page tested, light and dark (the P1 every-page test and the e2e run above).
+- [x] "Before you deploy this branch" present at the top, verbatim.
+
+### Local verify commands
+
+```bash
+dotnet build SynthCrate.slnx -c Release
+dotnet test tests/SynthCrate.UnitTests -c Release --no-build
+dotnet test tests/SynthCrate.IntegrationTests -c Release --no-build   # Docker running
+cd frontend && pnpm exec tsc -b && pnpm lint && pnpm test
+pnpm exec vite --port 5199 --strictPort &   # 5173 is taken on this machine
+PLAYWRIGHT_BASE_URL=http://localhost:5199 pnpm exec playwright test
+```

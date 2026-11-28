@@ -68,6 +68,11 @@
 - `/artist/:slug`: done by that run (UX3). `PublicCreatorPage` on `GET /api/v1/creators/{slug}`: tracks, releases, bio, social links; the old public artist read now hides suspended creators.
 - Theme: done by that run (UX1). `PublicCatalogLayout` carries the After Hours palette on `/` (signed out), `/charts/*`, `/genre/*`, `/track/*`, `/release/*`, `/artist/*`.
 
+**Done since (run-report-browse-and-template-removal-2026-11-28):**
+- `/discover`: done by that run (UX4). The music browse page: every visible track, genre / "Made with" / vocals filters, numbered `?page=N` pages; the portfolio feed is gone.
+- Palette: done by that run (UX7). One `AppThemeScope` wrapper in `main.tsx` puts every SPA page on After Hours; embeds and the crawler shell stay neutral.
+- Brand mark: done by that run (UX6). The pen icon is replaced by a Bodoni "S" monogram, a placeholder pending a real logo.
+
 Public payloads today (`frontend/src/features/tracks/tracks.types.ts`, `plays/plays.types.ts`):
 - `PublicTrack`: id, title, slug, creatorName, creatorSlug, releaseTitle, releaseSlug, genreName, durationMs, provenance.
 - `PublicRelease`: id, title, slug, creatorName, creatorSlug, publishedAt, tracks[{id, title, slug, durationMs, generatorName}].

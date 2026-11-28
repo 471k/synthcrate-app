@@ -126,7 +126,7 @@ Branch naming: `feat/portfolio-styles`, `fix/token-refresh`, `chore/update-deps`
 ```csharp
 // Test method naming: MethodName_Scenario_ExpectedResult
 [Fact]
-public async Task CreatePortfolioImageReview_SecondReview_ThrowsConflictException()
+public async Task RequestAiReview_SecondRequestWhileOneIsOpen_ThrowsConflictException()
 
 // Arrange / Act / Assert — always separated with blank lines
 [Fact]
