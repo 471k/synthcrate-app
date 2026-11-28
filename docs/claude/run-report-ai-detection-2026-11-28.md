@@ -9,7 +9,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 - [x] P0 Gates
 - [x] P1 Domain, persistence, configuration, vendor port
 - [x] P2 Scan requests, dispatcher, rescan sweep
-- [ ] P3 Read models and API
+- [x] P3 Read models and API
 - [ ] P4 Creator review request
 - [ ] P5 Public and creator UI
 - [ ] P6 Admin UI
@@ -155,3 +155,41 @@ Local note: port 5173 belongs to another app on this machine, so e2e runs use Sy
   before running the dispatcher, so each sees only its own rows.
 
 **Help:** no Help change (no user surface yet).
+
+## P3: Read models and API — done
+
+- Contracts `AiDetectionResponses.cs`: `PublicAiDetectionResponse`, `CreatorAiDetectionResponse`,
+  `AdminAiScanResponse`, `AdminAiScanDetailResponse`, `AdminAiScanPageResponse`, `AiDetectionStatusResponse`; request
+  `SetAiScoreVisibilityRequest`.
+- **Additive fields beyond §3.1** (each needed by a §P5/§P6 requirement): `CreatorAiDetectionResponse.LatestFailureCode`
+  (the "Failed → plain reason" chip) and `HasCompletedScan` (the "no completed scan" disabled reason);
+  `AdminAiScanResponse.ScoreHidden` / `ScoreHiddenReason` (the Hide/Show row action); `AiDetectionStatusResponse.FullRescanDays`
+  (the "a full rescan takes about {d} days" line).
+- `AiDetectionText` (`Application/AiDetection/AiDetectionText.cs`): the one public-state mapper `ToPublic` (latest
+  completed scan; NotScanned → Hidden → Inconclusive → Scored, in that order; Hidden and NotScanned carry no numbers
+  and no date; Inconclusive carries the scan date and detector version but no numbers), `Verdict` wording, and
+  `Backlog` (daily need = tracks in scope / interval + the last week's daily upload rate ≤ per-day limit, and the same
+  over 30 days against the monthly limit; full-rescan days = tracks / spare daily capacity).
+- `GET /api/v1/tracks/{slug}` (anonymous, `public-read`, unchanged): `PublicTrackResponse` gains `AiDetection` as its
+  last positional parameter; `PublicTrackMapping.Map` takes it; one extra `AsNoTracking` query for the latest completed
+  scan. The admin's hide reason is never public.
+- Queries and commands (`Application/AiDetection/AiDetectionQueries.cs`), each with a validator:
+  `GetCreatorAiDetectionQuery` (ownership guard, 404 for others; shows the creator the score even when hidden, with
+  `HiddenByAdmin`), `GetAiDetectionStatusQuery`, `ListAiScansQuery` (newest first, 50 a page, status and track filters),
+  `GetAiScanQuery` (with the stored response), `AdminRescanTrackCommand` (audited `AiDetection.RescanRequested`;
+  returns the open scan when one exists), `SetAiScoreVisibilityCommand` (audited `AiDetection.ScoreHidden` /
+  `AiDetection.ScoreShown`; reason required and ≤ 300 to hide). `IAiDetectionReadiness` (Infrastructure:
+  key set **and** storage not `NullR2Service`) feeds the status card's "configured".
+- Endpoints: `GET /api/v1/creator/tracks/{id}/ai-detection` in `CreatorCatalogEndpoints` (`CreatorAndAbove`); new
+  `AiDetectionEndpoints.cs` (`AdminOnly` group) with the five admin routes, mapped beside `CatalogEndpoints`. No new
+  anonymous route.
+- Tests: unit `AiDetectionTextTests` (every state branch incl. a pending scan, the confidence boundary, no windows,
+  partial analysis, verdict wording, backlog fits / does not fit on the daily and monthly limits, full-rescan days).
+  Integration `AiDetectionEndpointTests` (scored, inconclusive, unscanned and hidden public states, a pending rescan
+  does not blank a score, the hidden one has no numbers and no reason in the JSON; hidden and draft tracks still 404;
+  creator view for the owner, 404 for another creator, 403 for a listener, 200 for an admin; every `/platform/ai-detection`
+  route 403 for a creator and a listener, 401 anonymous; admin rescan creates an `AdminRequest` scan and an audit row,
+  404 for a missing track; hide needs a reason (422 without one or over 300), hide/show write two audit rows; status
+  card and scan list/detail answer, unknown status filter 422).
+
+**Help:** no Help change yet (P5–P6 carry it).

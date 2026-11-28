@@ -1,4 +1,5 @@
 using MediatR;
+using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Catalog.Commands;
 using SynthCrate.Application.Catalog.Queries;
 using SynthCrate.Application.Tracks;
@@ -33,6 +34,8 @@ public static class CreatorCatalogEndpoints
         group.MapPost("/tracks/{id:guid}/original-upload/complete", CompleteUpload)
              .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("upload-complete");
         group.MapGet("/upload-quota", GetMyUploadQuota).RequireAuthorization("CreatorAndAbove");
+        // AI detection P3.2: the creator's scan view of an owned track (ownership guard: 404 for others).
+        group.MapGet("/tracks/{id:guid}/ai-detection", GetAiDetection).RequireAuthorization("CreatorAndAbove");
     }
 
     private static async Task<IResult> CreateRelease(CreateReleaseRequest request, ISender mediator, CancellationToken ct)
@@ -55,6 +58,9 @@ public static class CreatorCatalogEndpoints
 
     private static async Task<IResult> GetMyReleases(ISender mediator, CancellationToken ct, int page = 1, int pageSize = 20) =>
         Results.Ok(await mediator.Send(new GetMyReleasesQuery(page, pageSize), ct));
+
+    private static async Task<IResult> GetAiDetection(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetCreatorAiDetectionQuery(id), ct));
 
     private static async Task<IResult> GetTrack(Guid id, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetCreatorTrackQuery(id), ct));

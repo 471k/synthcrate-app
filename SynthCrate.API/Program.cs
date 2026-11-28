@@ -288,6 +288,7 @@ try
     app.MapModerationEndpoints();
     app.MapCreatorCatalogEndpoints();
     app.MapCatalogEndpoints();
+    app.MapAiDetectionEndpoints();
     app.MapPlayEndpoints();
     app.MapSeoEndpoints();
     app.MapAudioCostEndpoints();
