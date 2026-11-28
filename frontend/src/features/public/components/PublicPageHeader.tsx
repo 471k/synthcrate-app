@@ -11,8 +11,8 @@ import { Wordmark } from "@/shared/components/Wordmark";
 export function BrandMark() {
   return (
     <Link
-      to="/discover"
-      aria-label="SynthCrate — Discover studios"
+      to="/"
+      aria-label="SynthCrate home"
       className="flex items-center gap-2 focus-visible:outline-none
                  focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1
                  rounded-sm"
@@ -32,9 +32,9 @@ export function BrandMark() {
         <circle cx="12" cy="5" r="2" fill="currentColor" stroke="none" />
         <line x1="8" y1="9" x2="16" y2="9" />
       </svg>
-      {/* Hidden below 360px, as in the app shell's header: signed out, "Discover · Sign in · Sign up · Register
-          studio" ran 39px past a 320px screen (found by slice 6e's pass; 1.4.10 reflow). The link keeps its
-          aria-label and the pen mark, so it is still named and visible. */}
+      {/* Hidden below 360px, as in the app shell's header: signed out, the header's links ran 39px past a 320px
+          screen (found by slice 6e's pass; 1.4.10 reflow). The link keeps its aria-label and the pen mark, so it is
+          still named and visible. */}
       <Wordmark className="text-sm max-[359px]:hidden" />
     </Link>
   );
@@ -163,8 +163,8 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
 }
 
 // ── PublicPageHeader ────────────────────────────────────────────────────────────
-// Self-contained sticky header for public portfolio pages (StudioPortfolioPage,
-// ArtistPortfolioPage). Reads auth state from Redux internally — no props needed.
+// Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
+// Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
 
 export function PublicPageHeader() {
   const token = useAppSelector((s) => s.auth.token);
@@ -209,23 +209,22 @@ export function PublicPageHeader() {
                 Sign in
               </Link>
               <Link
-                to="/client-register"
+                to="/register"
                 className="text-xs text-muted-foreground hover:text-foreground
                            transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
               >
                 Sign up
               </Link>
               <Link
-                to="/register"
+                to="/creator-register"
                 className="text-xs font-medium px-3 py-2 rounded-md
-                           border-2 border-violet-500 text-violet-700 dark:text-violet-400
-                           bg-violet-500/5
-                           hover:bg-violet-500/15 hover:text-violet-800 dark:hover:text-violet-300
+                           border-2 border-primary text-link
+                           hover:bg-accent
                            transition-colors
                            focus-visible:outline-none focus-visible:ring-2
-                           focus-visible:ring-violet-500"
+                           focus-visible:ring-ring"
               >
-                Register studio
+                For creators
               </Link>
             </>
           )}

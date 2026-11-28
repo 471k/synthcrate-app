@@ -267,3 +267,21 @@ public class SeoPayloadTests
         await _db.SaveChangesAsync();
     }
 }
+
+/// <summary>UX2 and UX3: validators for the catalog front page's reads and the public creator page.</summary>
+public class PublicCatalogValidatorTests
+{
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(12, true)]
+    [InlineData(50, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    [InlineData(51, false)]
+    public void LatestPublicTracks_AllowsOneToFifty(int limit, bool valid) =>
+        new GetLatestPublicTracksValidator().Validate(new GetLatestPublicTracksQuery(limit)).IsValid.Should().Be(valid);
+
+    [Fact]
+    public void PublicGenreList_HasNothingToReject() =>
+        new GetPublicGenreListValidator().Validate(new GetPublicGenreListQuery()).IsValid.Should().BeTrue();
+}

@@ -29,3 +29,11 @@ public record PublicReleaseTrackResponse(Guid Id, string Title, string Slug, int
 
 /// <summary>A public genre page (risk-areas P6): the genre and its most recent publicly visible tracks.</summary>
 public record PublicGenreResponse(Guid Id, string Name, string Slug, List<ChartTrackResponse> Tracks);
+
+/// <summary>The newest publicly visible tracks (UX2, the catalog front page).</summary>
+public record PublicTrackListResponse(List<ChartTrackResponse> Tracks);
+
+/// <summary>The genres with enough visible tracks to be indexed (UX2, the catalog front page).</summary>
+public record PublicGenreListResponse(List<PublicGenreListItemResponse> Genres);
+
+public record PublicGenreListItemResponse(Guid Id, string Name, string Slug);

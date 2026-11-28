@@ -262,6 +262,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#account-change-password" data-nav-link>Change your password</a></li>
           <li><a href="#account-change-email" data-nav-link>Change your email address</a></li>
           <li><a href="#account-delete" data-nav-link>Delete your account: what goes and what stays</a></li>
+          <li><a href="#catalog-home" data-nav-link>Browse the home page</a></li>
           <li><a href="#discover-browse" data-nav-link>Browse work on Discover</a></li>
           <li><a href="#creator-page" data-nav-link>View a creator's page</a></li>
           <li><a href="#discover-save" data-nav-link>Save work you like</a></li>
@@ -433,6 +434,21 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
 </section>
 
+<section id="catalog-home" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Browse the home page</h2>
+<p class="lede">The home page shows this week's Top 10, Hype 10 and Staff picks, the newest tracks, and the genres to explore.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open SynthCrate's home page. You don't need an account.</li>
+<li>Each list links to its full chart.</li>
+<li>Open a track to see how it was made, or a creator to hear more of their music.</li>
+<li>Pick a genre to see its newest tracks and its Top 100.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#listener-charts" data-nav-link>How the charts work</a> · <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#creator-page" data-nav-link>View a creator's page</a></p>
+</section>
+
 <section id="discover-browse" data-role="everyone">
 <h2><span class="role-badge role-everyone">Everyone</span> Browse work on Discover</h2>
 <p class="lede">Discover shows the newest portfolio work from creators. Search by keyword, narrow it by category, and open any piece to see more.</p>
@@ -452,17 +468,17 @@ ol.steps li { margin: 6px 0; }
 
 <section id="creator-page" data-role="everyone">
 <h2><span class="role-badge role-everyone">Everyone</span> View a creator's page</h2>
-<p class="lede">Each creator has a public page with their portfolio, their reviews, and any social accounts they've linked.</p>
+<p class="lede">Each creator has a public page with their tracks, their releases, their bio and any social accounts they've linked.</p>
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
-<p><strong>Where:</strong> <code>/discover</code></p>
+<p><strong>Where:</strong> <code>/artist/&lt;name&gt;</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open a creator's page from their name on Discover, or from a link someone shared.</li>
-<li>The page shows their portfolio. Click a piece to open it larger with its reviews.</li>
-<li>Linked social accounts appear on the page; a Verified badge means the creator proved the account is theirs.</li>
-<li>Use the back button at the top to return to where you came from, or to Discover.</li>
+<li>Open a creator's page from their name on a chart, a track or a release, or from a link someone shared.</li>
+<li>The page lists their tracks, newest first, and their releases. Each track shows which AI generator made it.</li>
+<li>Linked social accounts appear at the top; a Verified badge means the creator proved the account is theirs.</li>
+<li>Open a track to see the full details of how it was made, or to report it.</li>
 </ol>
-<p><strong>Related:</strong> <a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a> · <a href="#listener-report-content" data-nav-link>Report a track</a></p>
 </section>
 
 <section id="discover-save" data-role="everyone">
@@ -486,7 +502,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/discover</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open a piece of work, from Discover or from a creator's page.</li>
+<li>Open a piece of work on Discover.</li>
 <li>Under the reviews, click &quot;Write a review&quot;. If you're signed out, you're asked to sign in first.</li>
 <li>Choose a star rating and write your review, then post it.</li>
 <li>Your review appears with the others on that piece.</li>

@@ -298,7 +298,27 @@ interface ThemedCatalogPage {
   ready: (page: Page) => Promise<void>;
 }
 
+/** The catalog front page's five reads (UX2): with data, or all empty (a new catalog). */
+async function mockHome(page: Page, empty: boolean) {
+  const emptyChart = { ...CATALOG_CHART, entries: [] };
+  await page.route("**/api/v1/charts/*", (r) => r.fulfill(json(empty ? emptyChart : CATALOG_CHART)));
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: empty ? [] : [catalogTrack("t5", "Fresh One")] })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: empty ? [] : [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
+}
+
 const THEMED_CATALOG_PAGES: ThemedCatalogPage[] = [
+  {
+    name: "home",
+    path: "/",
+    mock: (page) => mockHome(page, false),
+    ready: (page) => expect(page.getByRole("link", { name: "Fresh One" })).toBeVisible(),
+  },
+  {
+    name: "home, empty catalog",
+    path: "/",
+    mock: (page) => mockHome(page, true),
+    ready: (page) => expect(page.getByText("No music yet")).toBeVisible(),
+  },
   {
     name: "chart",
     path: "/charts/top-100",

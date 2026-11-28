@@ -1,4 +1,5 @@
 using MediatR;
+using SynthCrate.Application.Seo;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
 using SynthCrate.Application.Uploads;
@@ -18,6 +19,7 @@ public static class CatalogEndpoints
     {
         RouteGroupBuilder publicGroup = app.MapGroup("/api/v1");
         publicGroup.MapGet("/ai-generators", GetAiGenerators).AllowAnonymous().RequireRateLimiting("public-read");
+        publicGroup.MapGet("/tracks", GetLatestPublicTracks).AllowAnonymous().RequireRateLimiting("public-read");
         publicGroup.MapGet("/tracks/{slug}", GetPublicTrack).AllowAnonymous().RequireRateLimiting("public-read");
 
         RouteGroupBuilder admin = app.MapGroup("/api/v1/platform").RequireAuthorization("AdminOnly");
@@ -33,6 +35,10 @@ public static class CatalogEndpoints
 
     private static async Task<IResult> GetAiGenerators(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetAiGeneratorsQuery(), ct));
+
+    /// <summary>The newest publicly visible tracks (UX2, the home page). Not cached, so a takedown shows at once.</summary>
+    private static async Task<IResult> GetLatestPublicTracks(ISender mediator, CancellationToken ct, int limit = 12) =>
+        Results.Ok(await mediator.Send(new GetLatestPublicTracksQuery(limit), ct));
 
     private static async Task<IResult> GetPublicTrack(string slug, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPublicTrackQuery(slug), ct));

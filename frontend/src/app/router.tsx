@@ -70,9 +70,8 @@ export function getRoleRedirectPath(role: Role): string {
 
 function IndexRedirect() {
   const role = useAppSelector((s) => s.auth.role);
-  // Unauthenticated root visit now lands on the public Home surface (PENA-102)
-  // instead of being bounced straight into /discover. Authenticated users still
-  // go to their role home.
+  // A signed-out visit to / gets the catalog front page (UX2, 2026-11-28): charts, new tracks and genres.
+  // Signed-in users still go to their role home (a listener lands on /discover, where the tour mounts).
   if (!role) return <HomePage />;
   return <Navigate to={getRoleRedirectPath(role)} replace />;
 }

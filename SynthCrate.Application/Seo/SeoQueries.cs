@@ -130,6 +130,49 @@ public class GetPublicGenreValidator : AbstractValidator<GetPublicGenreQuery>
     public GetPublicGenreValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
 }
 
+// ── Catalog front page (UX2) ─────────────────────────────────────────────────
+
+/// <summary>The newest publicly visible tracks (UX2, the home page's "New tracks"). Anonymous; visibility rule.</summary>
+public record GetLatestPublicTracksQuery(int Limit) : IRequest<PublicTrackListResponse>;
+
+public class GetLatestPublicTracksHandler(IAppDbContext db) : IRequestHandler<GetLatestPublicTracksQuery, PublicTrackListResponse>
+{
+    public async Task<PublicTrackListResponse> Handle(GetLatestPublicTracksQuery q, CancellationToken ct)
+    {
+        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible()
+            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id).Take(q.Limit).ToListAsync(ct);
+        return new PublicTrackListResponse(tracks.Select(ChartTracks.Map).ToList());
+    }
+}
+
+public class GetLatestPublicTracksValidator : AbstractValidator<GetLatestPublicTracksQuery>
+{
+    public GetLatestPublicTracksValidator() => RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+}
+
+/// <summary>
+/// The genres the home page lists (UX2): those with at least <see cref="SeoOptions.MinVisibleItemsToIndex"/> visible
+/// tracks, the same rule as the genre sitemap shard, so the root page never links to a noindex genre page.
+/// </summary>
+public record GetPublicGenreListQuery : IRequest<PublicGenreListResponse>;
+
+public class GetPublicGenreListHandler(IAppDbContext db, IOptions<SeoOptions> options) : IRequestHandler<GetPublicGenreListQuery, PublicGenreListResponse>
+{
+    public async Task<PublicGenreListResponse> Handle(GetPublicGenreListQuery q, CancellationToken ct)
+    {
+        int min = options.Value.MinVisibleItemsToIndex;
+        List<PublicGenreListItemResponse> genres = await db.Genres.AsNoTracking()
+            .Where(g => db.Tracks.WherePubliclyVisible().Count(t => t.GenreId == g.Id) >= min)
+            .OrderBy(g => g.Name)
+            .Select(g => new PublicGenreListItemResponse(g.Id, g.Name, g.Slug))
+            .ToListAsync(ct);
+        return new PublicGenreListResponse(genres);
+    }
+}
+
+public class GetPublicGenreListValidator : AbstractValidator<GetPublicGenreListQuery>;
+
 // ── Sitemaps and robots.txt ──────────────────────────────────────────────────
 
 /// <summary>

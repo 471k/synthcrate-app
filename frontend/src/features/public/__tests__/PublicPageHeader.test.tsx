@@ -40,10 +40,10 @@ function renderHeader(token: string | null = null, role: Role | null = null) {
 
 describe("PublicPageHeader", () => {
   describe("logged-out state", () => {
-    it("renders the brand mark with link to /discover", () => {
+    it("renders the brand mark, named 'SynthCrate home', linking to / (UX2)", () => {
       renderHeader(null);
-      const brand = screen.getByRole("link", { name: /synthcrate.*discover/i });
-      expect(brand).toHaveAttribute("href", "/discover");
+      const brand = screen.getByRole("link", { name: "SynthCrate home" });
+      expect(brand).toHaveAttribute("href", "/");
     });
 
     it("renders 'Sign in' link pointing to /login", () => {
@@ -51,20 +51,28 @@ describe("PublicPageHeader", () => {
       expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
     });
 
-    it("renders 'Sign up' link pointing to /client-register", () => {
+    it("renders 'Sign up' link pointing to /register", () => {
       renderHeader(null);
       expect(screen.getByRole("link", { name: /sign up/i })).toHaveAttribute(
         "href",
-        "/client-register",
+        "/register",
       );
     });
 
-    it("renders 'Register studio' link pointing to /register", () => {
+    it("renders 'For creators' link pointing to /creator-register (was 'Register studio')", () => {
       renderHeader(null);
-      expect(screen.getByRole("link", { name: /register studio/i })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: /for creators/i })).toHaveAttribute(
         "href",
-        "/register",
+        "/creator-register",
       );
+    });
+
+    it("has no 'studio' text anywhere", () => {
+      renderHeader(null);
+      expect(screen.getByRole("banner").textContent ?? "").not.toMatch(/studio/i);
+      for (const link of screen.getAllByRole("link")) {
+        expect(link.getAttribute("aria-label") ?? "").not.toMatch(/studio/i);
+      }
     });
 
     it("does not render the initials avatar button", () => {
@@ -79,11 +87,11 @@ describe("PublicPageHeader", () => {
       expect(screen.getByRole("button", { name: /account menu/i })).toBeInTheDocument();
     });
 
-    it("does not render 'Sign in', 'Sign up', or 'Register studio' links", () => {
+    it("does not render 'Sign in', 'Sign up', or 'For creators' links", () => {
       renderHeader("fake-token");
       expect(screen.queryByRole("link", { name: /^sign in$/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /^sign up$/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /register studio/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /for creators/i })).not.toBeInTheDocument();
     });
 
     it("clicking the avatar opens the dropdown menu", () => {

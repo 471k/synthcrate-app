@@ -238,9 +238,9 @@ describe("ArtistPortfolioPage", () => {
       expect(screen.getByRole("link", { name: "Sign up" })).toBeInTheDocument();
     });
 
-    it("renders 'Register studio' link when unauthenticated", () => {
+    it("renders 'For creators' link when unauthenticated (was 'Register studio', UX2)", () => {
       renderPage(null);
-      expect(screen.getByRole("link", { name: /register studio/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /for creators/i })).toBeInTheDocument();
     });
 
     it("renders initials avatar when authenticated", () => {
@@ -248,9 +248,9 @@ describe("ArtistPortfolioPage", () => {
       expect(screen.getByRole("button", { name: /account menu/i })).toBeInTheDocument();
     });
 
-    it("renders brand mark link to /discover", () => {
+    it("renders brand mark link to / (UX2)", () => {
       renderPage();
-      expect(screen.getByRole("link", { name: /synthcrate.*discover/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "SynthCrate home" })).toHaveAttribute("href", "/");
     });
 
     it("header is present in the loading skeleton", () => {
