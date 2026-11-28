@@ -93,6 +93,14 @@ describe("PublicReleasePage", () => {
     expect(await screen.findByRole("heading", { name: "This release was removed" })).toBeInTheDocument();
   });
 
+  it("renders inside the public catalog layout with the After Hours palette (UX1)", async () => {
+    renderAt("/release/night-drive-ep", "/release/:slug", <PublicReleasePage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Night Drive EP" })).toBeInTheDocument();
+    const scope = document.querySelectorAll('[data-theme="after-hours"]');
+    expect(scope).toHaveLength(1);
+    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
+  });
+
   it("shows loading first", () => {
     renderAt("/release/night-drive-ep", "/release/:slug", <PublicReleasePage />);
     expect(screen.getByRole("status")).toHaveTextContent(/loading the release/i);
@@ -104,6 +112,14 @@ describe("GenrePage", () => {
     renderAt("/genre/synthwave", "/genre/:slug", <GenrePage />);
     expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /synthwave top 100/i })).toHaveAttribute("href", "/charts/genre-top-100?genre=synthwave");
+  });
+
+  it("renders inside the public catalog layout with the After Hours palette (UX1)", async () => {
+    renderAt("/genre/synthwave", "/genre/:slug", <GenrePage />);
+    expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
+    const scope = document.querySelectorAll('[data-theme="after-hours"]');
+    expect(scope).toHaveLength(1);
+    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
   });
 
   it("says not found for an unknown genre", async () => {

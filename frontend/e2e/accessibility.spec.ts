@@ -244,12 +244,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
 
   test("public pages outside the four layouts keep the unscoped palette", async ({ page }) => {
     await mockApiFallback(page);
-    await page.route("**/api/v1/public/artists/maria-silva", (route) => route.fulfill(json({
-      artistId: "artist-001", name: "Maria Silva", slug: "maria-silva", bio: null, profileImageUrl: null,
-      portfolioImages: [], averageRating: null, reviewCount: 0, isOwnProfile: false, socialLinks: [],
-    })));
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    for (const path of ["/login", "/features", "/discover", "/artist/maria-silva"]) {
+    for (const path of ["/login", "/features", "/discover"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       await expect(page.locator("[data-theme]"), path).toHaveCount(0);
@@ -259,6 +255,109 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
         path,
       ).not.toBe(mode === "light" ? "#f5f1e8" : "#19161d");
     }
+  });
+
+});
+
+// ── After Hours on the public catalog (UX1, 2026-11-28) ─────────────────────────────────
+// PublicCatalogLayout carries the scope on the public catalog route families. Each page below is mocked to a loaded
+// state, then checked for exactly one scope, the After Hours canvas, an unscoped <html>, and a clean axe scan.
+
+const catalogTrack = (id: string, title: string) => ({
+  id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
+});
+const CATALOG_CHART = {
+  chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23", periodEnd: "2026-11-29", version: 3,
+  computedAt: "2026-11-25T03:15:00Z", nextCursor: null,
+  entries: [
+    { rank: 1, previousRank: 4, track: catalogTrack("t1", "Night Drive") },
+    { rank: 2, previousRank: null, track: catalogTrack("t2", "Glass Rain") },
+  ],
+};
+const CATALOG_TRACK = {
+  id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana",
+  releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: "Synthwave", durationMs: 185000,
+  publishedAt: "2026-11-27T00:00:00Z",
+  provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"],
+    disclosureText: null, summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+};
+const CATALOG_RELEASE = {
+  id: "r1", title: "Night Drive EP", slug: "night-drive-ep", creatorName: "Ana Kola", creatorSlug: "ana",
+  publishedAt: "2026-11-27T00:00:00Z",
+  tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", durationMs: 185000, generatorName: "Suno" }],
+};
+const CATALOG_GENRE = {
+  id: "g1", name: "Synthwave", slug: "synthwave",
+  tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" }],
+};
+
+interface ThemedCatalogPage {
+  name: string;
+  path: string;
+  mock: (page: Page) => Promise<void>;
+  ready: (page: Page) => Promise<void>;
+}
+
+const THEMED_CATALOG_PAGES: ThemedCatalogPage[] = [
+  {
+    name: "chart",
+    path: "/charts/top-100",
+    mock: (page) => page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(CATALOG_CHART))),
+    ready: (page) => expect(page.getByRole("link", { name: "Night Drive" })).toBeVisible(),
+  },
+  {
+    name: "genre",
+    path: "/genre/synthwave",
+    mock: (page) => page.route("**/api/v1/genres/synthwave", (r) => r.fulfill(json(CATALOG_GENRE))),
+    ready: (page) => expect(page.getByRole("heading", { level: 1, name: "Synthwave" })).toBeVisible(),
+  },
+  {
+    name: "track",
+    path: "/track/night-drive",
+    mock: (page) => page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(CATALOG_TRACK))),
+    ready: (page) => expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible(),
+  },
+  {
+    name: "release",
+    path: "/release/night-drive-ep",
+    mock: (page) => page.route("**/api/v1/releases/night-drive-ep", (r) => r.fulfill(json(CATALOG_RELEASE))),
+    ready: (page) => expect(page.getByRole("heading", { level: 1, name: "Night Drive EP" })).toBeVisible(),
+  },
+];
+
+test.describe("After Hours palette — public catalog layout (UX1)", () => {
+
+  for (const p of THEMED_CATALOG_PAGES) {
+    test(`public catalog ${p.name} page (${p.path}) renders the After Hours palette and passes axe`, async ({ page }) => {
+      await mockApiFallback(page);
+      await p.mock(page);
+      await page.goto(p.path);
+      await p.ready(page);
+      const mode = await colourScheme(page);
+
+      await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(1);
+      expect(await paintedBackground(page, '[data-theme="after-hours"]')).toBe(AFTER_HOURS[mode].canvas);
+      expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme"))).toBe(false);
+      await assertNoViolations(new AxeBuilder({ page }), page);
+    });
+  }
+
+  test("the track page's Report dialog, portalled to <body>, renders the After Hours palette and passes axe", async ({ page }) => {
+    await mockApiFallback(page);
+    await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(CATALOG_TRACK)));
+    await page.goto("/track/night-drive");
+    await expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible();
+    const mode = await colourScheme(page);
+
+    await page.getByRole("button", { name: "Report" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().length)).toBe(0);
+    // (Proves the premise: the dialog is NOT inside the themed subtree.)
+    expect(await page.evaluate(() => Boolean(document.querySelector('[role="dialog"]')?.closest("[data-theme]")))).toBe(false);
+    // DialogContent paints bg-background, i.e. the After Hours canvas (the help sheet test above asserts the same).
+    expect(await paintedBackground(page, '[role="dialog"]')).toBe(AFTER_HOURS[mode].canvas);
+    await assertNoViolations(new AxeBuilder({ page }).include('[role="dialog"]'), page);
   });
 
 });

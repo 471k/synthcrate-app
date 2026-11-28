@@ -174,9 +174,10 @@
 }
 
 /* ── After Hours: scoped palette for the authenticated role layouts (DEC01, 2026-11-03) ──
-   The four role layouts (Client/Artist/Owner/Admin) set data-theme="after-hours" on their
-   root div. Everything else (public portfolios, marketing, embeds, sign-in) keeps the
-   palette above. This is a palette, not a forced dark mode: a light set here and a dark set
+   The four role layouts (Client/Artist/Owner/Admin) and PublicCatalogLayout (the public
+   catalog: / signed out, /charts, /genre, /track, /release, /artist; UX1, 2026-11-28) set
+   data-theme="after-hours" on their root div. Sign-in, marketing, policy pages, /discover
+   and embeds keep the palette above. This is a palette, not a forced dark mode: a light set here and a dark set
    in the media block below, still following prefers-color-scheme (the Leaflet dark rules
    further down depend on that).
 

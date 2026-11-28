@@ -1,7 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { Disc3, Music } from "lucide-react";
-import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
-import { SiteFooter } from "@/shared/components/SiteFooter";
+import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
@@ -16,16 +15,6 @@ function errorStatus(error: unknown): number | undefined {
   return typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <PublicPageHeader />
-      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-4 py-10">{children}</main>
-      <SiteFooter />
-    </div>
-  );
-}
-
 /** A public release page (risk-areas P6): its tracks, with the SEO head from the shared payload. */
 export function PublicReleasePage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -33,7 +22,7 @@ export function PublicReleasePage() {
   const status = errorStatus(error);
 
   return (
-    <Shell>
+    <PublicCatalogLayout>
       <SeoHead type="release" slug={slug} />
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the release…</p>}
       {isError && (
@@ -73,7 +62,7 @@ export function PublicReleasePage() {
           )}
         </article>
       )}
-    </Shell>
+    </PublicCatalogLayout>
   );
 }
 
@@ -84,7 +73,7 @@ export function GenrePage() {
   const status = errorStatus(error);
 
   return (
-    <Shell>
+    <PublicCatalogLayout>
       <SeoHead type="genre" slug={slug} />
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the genre…</p>}
       {isError && (
@@ -119,6 +108,6 @@ export function GenrePage() {
           )}
         </section>
       )}
-    </Shell>
+    </PublicCatalogLayout>
   );
 }
