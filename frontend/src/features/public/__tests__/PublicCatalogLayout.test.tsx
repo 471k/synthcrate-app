@@ -20,12 +20,12 @@ function renderLayout(width?: "narrow" | "wide") {
   );
 }
 
-describe("PublicCatalogLayout (UX1)", () => {
-  it("renders exactly one After Hours scope around the header, main and footer", () => {
+describe("PublicCatalogLayout (UX1, UX7)", () => {
+  it("renders the header, main and footer, and does not set data-theme itself (UX7: AppThemeScope does)", () => {
     const { container } = renderLayout();
-    const scopes = container.querySelectorAll('[data-theme="after-hours"]');
-    expect(scopes).toHaveLength(1);
-    const scope = scopes[0];
+    expect(container.querySelectorAll("[data-theme]")).toHaveLength(0);
+    const scope = container.firstElementChild as HTMLElement;
+    expect(scope).toHaveClass("bg-background");
     expect(scope.querySelector("header")).not.toBeNull();
     const main = scope.querySelector("main#main-content");
     expect(main).not.toBeNull();

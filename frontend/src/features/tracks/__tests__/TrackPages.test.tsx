@@ -72,12 +72,12 @@ describe("PublicTrackPage", () => {
     expect(screen.getByText(/3:05/)).toBeInTheDocument();
   });
 
-  it("renders inside the public catalog layout with the After Hours palette (UX1)", async () => {
+  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
     renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
-    const scope = document.querySelectorAll('[data-theme="after-hours"]');
-    expect(scope).toHaveLength(1);
-    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
+    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
   it("says not found for a track that isn't public", async () => {

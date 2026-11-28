@@ -46,6 +46,15 @@ describe("PublicPageHeader", () => {
       expect(brand).toHaveAttribute("href", "/");
     });
 
+    it("shows the S monogram, not the old pen icon, in the brand mark (UX6)", () => {
+      renderHeader(null);
+      const brand = screen.getByRole("link", { name: "SynthCrate home" });
+      expect(brand.querySelector("svg")).toBeNull();
+      const monogram = Array.from(brand.querySelectorAll("span")).find((s) => s.textContent === "S");
+      expect(monogram).toBeDefined();
+      expect(monogram).toHaveAttribute("aria-hidden", "true");
+    });
+
     it("renders 'Sign in' link pointing to /login", () => {
       renderHeader(null);
       expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");

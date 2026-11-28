@@ -86,7 +86,7 @@ export function AdminLayout() {
 
   const { ref: headerRef, folded: headerFolded } = useHeaderFold<HTMLElement>(HEADER_FOLD_BELOW_REM.admin);
   return (
-    <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
       <AudioCostBanner />
       <header ref={headerRef} className="flex items-center gap-2 px-4 sm:px-6 h-14 border-b bg-background sticky top-0 z-20">

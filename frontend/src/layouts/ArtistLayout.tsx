@@ -49,7 +49,7 @@ export function ArtistLayout() {
 
   const { ref: headerRef, folded: headerFolded } = useHeaderFold<HTMLElement>(HEADER_FOLD_BELOW_REM.artist);
   return (
-    <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
       <ReadOnlyBanner />
       <PlanLimitBanner />

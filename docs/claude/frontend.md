@@ -286,12 +286,20 @@ or test name. Check width and spacing too, not height alone.
 ## Public catalog layout (UX1, 2026-11-28)
 
 `features/public/components/PublicCatalogLayout.tsx` is the one shell of the public catalog: `/` (signed out),
-`/charts/*`, `/genre/*`, `/track/*`, `/release/*` and `/artist/*`. It sets `data-theme="after-hours"` (the palette
-follows `prefers-color-scheme`; it is not forced dark), renders `PublicPageHeader`, `<main id="main-content">` and
-`SiteFooter`. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
+`/charts/*`, `/genre/*`, `/track/*`, `/release/*`, `/artist/*` and `/discover`. It renders `PublicPageHeader`,
+`<main id="main-content">` and `SiteFooter`; the palette comes from the app-wide scope below. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
 creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width. **Every new public catalog page
-uses it** rather than building its own header/main/footer. Sign-in, marketing, policy pages, `/discover` and embeds
-stay outside it and keep the unscoped palette.
+uses it** rather than building its own header/main/footer.
+
+## Theme scope and brand mark (UX6, UX7, 2026-11-28)
+
+One wrapper, `shared/components/AppThemeScope.tsx` in `main.tsx`, sets `data-theme="after-hours"` for every SPA page
+(it paints the canvas: `min-h-screen bg-background`). **Layouts and pages must not set `data-theme`.** Radix portals
+and the toaster get the palette through the `body:has([data-theme])` selectors in `index.css`. Embeds and the crawler
+shell are API-rendered and stay neutral. The palette still follows `prefers-color-scheme`.
+
+The header's brand mark is `Wordmark variant="monogram"` (a Bodoni "S", `aria-hidden`; the link carries the name),
+shown only where the full wordmark is hidden. It is a **placeholder pending a real logo**.
 
 ---
 
