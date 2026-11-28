@@ -210,6 +210,12 @@ server {
         add_header X-Robots-Tag $robots_tag always;
     }
 
+    # UX9 (2026-11-28): the tattoo-era Features and FAQ pages were deleted; old links and search results get a
+    # permanent redirect home. /pricing and /refund-policy have no rule: they return when the Billing switch does.
+    # absolute_redirect off: a relative Location, so the container's own port (8080) never leaks behind a proxy.
+    location = /features { absolute_redirect off; return 301 /; }
+    location = /faq      { absolute_redirect off; return 301 /; }
+
     # SPA fallback — client-side routes resolve to index.html. Clickjacking
     # protection applies everywhere except /embed/track|release above.
     location / {

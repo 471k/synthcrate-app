@@ -171,6 +171,19 @@ public class SeoEndpointTests(DatabaseFixture fixture)
         release.CreatorSlug.Should().Be((await ArtistAsync(artist.Id)).Slug);
     }
 
+    // UX9 (2026-11-28): /features and /faq were deleted and /pricing is routed only while Billing is on.
+    [Fact]
+    public async Task ThePagesShard_ListsExactlyTheHomePageDiscoverAndContact()
+    {
+        await RegenerateAsync();
+
+        string pages = await ShardAsync("pages-1");
+
+        List<string> locs = System.Text.RegularExpressions.Regex.Matches(pages, "<loc>([^<]+)</loc>")
+            .Select(m => m.Groups[1].Value).ToList();
+        locs.Should().BeEquivalentTo([$"{Site}/", $"{Site}/discover", $"{Site}/contact"]);
+    }
+
     [Fact]
     public async Task TheSitemap_ListsOnlyVisibleIndexablePages_AndATakedownDropsTheUrlOnRegeneration()
     {

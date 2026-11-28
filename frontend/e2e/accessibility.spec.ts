@@ -238,7 +238,8 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
       expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme")), path).toBe(false);
       await assertNoViolations(new AxeBuilder({ page }), page);
     };
-    for (const path of ["/login", "/register", "/creator-register", "/features", "/faq", "/privacy", "/discover", "/no-such-page"]) {
+    // UX9 (2026-11-28): /features and /faq were deleted (they redirect home); /contact and /terms stand in for them.
+    for (const path of ["/login", "/register", "/creator-register", "/contact", "/terms", "/privacy", "/discover", "/no-such-page"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       await expect(page.getByRole("heading").first(), path).toBeVisible();

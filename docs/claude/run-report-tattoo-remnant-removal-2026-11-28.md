@@ -1,0 +1,158 @@
+# Run report: tattoo remnant removal (UX9), 2026-11-28
+
+Prompt: `docs/claude/overnight-prompt-tattoo-remnant-removal-2026-11-28.md`. Branch `chore/tattoo-remnant-removal` from
+`main` at `38da029` (stage 5 of `overnight-runbook-2026-11-28.md`). Not pushed; no PR.
+
+## Progress
+
+- [x] P1 Unpublish the tattoo-era marketing pages
+- [ ] P2 Neutral copy on live screens
+- [ ] P3 Brand assets (placeholders)
+- [ ] P4 Legal pages: remove tattoo-specific statements
+- [ ] P5 Dead tattoo-era email code
+- [ ] P6 Close
+
+## §0.1 Git and gate
+
+`git status --short` was empty, so no checkpoint commit. The gate passed: `main` has `PublicCreatorPage.tsx` and
+`AppThemeScope.tsx` and no `PortfolioFeed.tsx` (the public-catalog run is merged at `aa06be9`, the browse run at
+`38da029`). Branch created fresh.
+
+## §0.2 Baseline
+
+`main` at `38da029` has exactly the tree of `feat/browse-and-template-removal` at `a75d2f1`, on which the runbook's
+stage 4 gate had just run every suite. These match the browse run's final counts:
+
+| Suite | Result |
+|---|---|
+| Release build | 0 errors, 0 warnings |
+| Unit | 1,805 passed |
+| Integration (Docker MySQL) | 333 passed |
+| Frontend `tsc -b` | clean |
+| Frontend lint | 0 errors, 7 warnings |
+| Vitest | 1,408 passed in 138 files |
+| Playwright (both colour-scheme projects) | 172 passed |
+
+Local note: port 5173 is another app on this machine; e2e runs use SynthCrate's Vite on 5199 with
+`PLAYWRIGHT_BASE_URL=http://localhost:5199`.
+
+## §0.3 Audit list before any change (`main` 38da029)
+
+The audit command returned **1076 hits**. A script split them first (comment lines, identifiers and log
+templates vs string literals and JSX text), then every string literal and JSX text hit was read by hand.
+
+**Visible (rendered with every feature switch off) — each must be gone by P6:**
+
+| Where | What | Handled in |
+|---|---|---|
+| `frontend/src/features/public/components/FeaturesPage.tsx` | whole page (booking, deposits, consent forms, studio pages) | P1 delete, redirect |
+| `frontend/src/features/public/components/FaqPage.tsx` | whole page (tattoo-studio software, commission, deposits, "Register your studio") | P1 delete, redirect |
+| `frontend/src/features/public/components/MarketingCtaRow.tsx:24` | "Register your studio" | P1 delete |
+| `frontend/src/features/public/components/PricingPage.tsx:57-58` | "Pick a plan for your studio. There is no commission on your bookings…" | P1 route only with billing on |
+| `frontend/src/features/public/planHighlights.ts:29-30` | "Unlimited appointments" / "Up to N appointments per month" (pricing cards) | P1 (renders only on /pricing, billing on) |
+| `frontend/src/features/public/components/RefundPolicyPage.tsx` | studio subscription refunds, deposits, bookings | P1 route and footer link only with billing on |
+| `frontend/src/shared/seo/siteRoutes.ts:33,37,42,62` | meta descriptions of /features, /pricing, /faq, /refund-policy | P1 |
+| `frontend/src/features/auth/components/LoginPage.tsx:128` | "Run your studio. Book clients. Manage your team." | P2 |
+| `frontend/src/features/auth/components/ClientRegisterPage.tsx:146,153` | "Create a client account to book appointments." / "Free client account — book, track, and manage your appointments." | P2 |
+| `frontend/src/features/public/components/NotFoundPage.tsx:36` | "Discover studios" | P2 |
+| `frontend/src/shared/components/ReadOnlyBanner.tsx:12,14` | studio subscription / "book or change an appointment" | P2 |
+| `frontend/src/shared/components/PlanLimitBanner.tsx:24` | "Ask the studio owner to upgrade the plan." | P2 |
+| `frontend/src/shared/api/baseQuery.ts:158,165` | "Your studio is in read-only mode." / "This studio's plan limit was reached." | P2 |
+| `frontend/src/features/platform/components/HelpInsightsPage.tsx:68` | "What studio users searched for…" | P2 |
+| `frontend/src/features/platform/components/PlanManagementPage.tsx:91,125,126,165,242` | "artists" / "appts/mo", "N studio(s) subscribed", "Create your first plan to allow studios to subscribe." | P2 |
+| `frontend/src/features/platform/components/PlanEditPage.tsx:478` | "Appointments/mo" input (with "Artists" and locations) | P2 hide |
+| `frontend/public/manifest.json:4` | "Appointment booking and studio management for tattoo studios." | P2 |
+| `frontend/src/features/public/components/PublicPageHeader.tsx:124` | **not in the prompt:** signed-in account menu "Book appointment" → `/book` (no such route) | P2 remove the item |
+| `SynthCrate.Application/Plans/Commands/UpdatePlanCommand.cs:75` | **not in the prompt:** "N subscribed studio(s) on this …" (Plans admin is live) | P2 "subscriber(s)" |
+| `frontend/scripts/generate-og-image.mjs:17-18 and frontend/public/og-image.png, icons, favicon` | TattooOS share image, "T" icons, Vite favicon | P3 |
+| `frontend/src/features/public/components/PrivacyPolicyPage.tsx:38-84 (8 lines)` | bookings, consent forms, health data, body maps, tattoo history, studios | P4 |
+| `frontend/src/features/public/components/TermsOfServicePage.tsx:33-41` | "booking, deposit, consent-form, and studio-management tooling for tattoo studios", §3 Bookings | P4 |
+| `SynthCrate.Infrastructure/Services/MailKit/EmailRenderer.cs:43-164, Templates/StudioRegisteredAdmin.html` | artist-invite, studio-join and studio-registered emails (never sent: no caller) | P5 delete |
+| `SynthCrate.Infrastructure/Services/PlanLimitService.cs:68,191` | "This studio's plan allows up to N … Upgrade the plan to continue." (`appointments per month`) | **Left, flagged:** reachable only through the dormant plan model (the dormant studio's plan and its studio-prefix storage count); §2 says do not touch `PlanLimitService` |
+
+**Dormant-only (rendered or sent only when a feature switch is on: the billing/referral admin pages, routed
+only behind `FEATURES.billing`/`FEATURES.referrals`, including `AdminDashboardPage`'s `BillingDashboard` branch; the
+billing/referral admin endpoints, mapped only behind `Features:Billing`/`Features:Referrals`; billing jobs scheduled
+only by billing code; POK payment messages).** Out of scope (§2, dormant modules); counted by file:
+
+- `SynthCrate.Infrastructure/Services/PokPaymentProvider.cs`: 53
+- `frontend/src/features/platform/components/SubscriptionOversightPage.tsx`: 34
+- `SynthCrate.Infrastructure/Services/Pok/PokAuthClient.cs`: 33
+- `frontend/src/features/platform/components/AdminDashboardPage.tsx`: 32
+- `frontend/src/features/platform/components/PlatformReferralPage.tsx`: 25
+- `SynthCrate.Application/Platform/Commands/AdminGenerateReferralCodeCommand.cs`: 21
+- `SynthCrate.Application/Platform/Commands/ExtendTrialCommand.cs`: 21
+- `frontend/src/features/platform/components/CashActivationForm.tsx`: 21
+- `SynthCrate.Infrastructure/Jobs/TrialExpiryWarningJob.cs`: 17
+- `SynthCrate.Infrastructure/Jobs/PastDueReminderJob.cs`: 16
+- `SynthCrate.Application/Platform/Commands/CancelSubscriptionCommand.cs`: 13
+- `frontend/src/features/platform/components/ExtendTrialReview.tsx`: 12
+- `frontend/src/features/platform/components/CancelSubscriptionReview.tsx`: 11
+- `frontend/src/features/platform/components/receipts.ts`: 7
+- `SynthCrate.Application/Platform/Queries/GetAdminCancellationQuoteQuery.cs`: 5
+- `frontend/src/features/platform/components/DataMaintenanceCard.tsx`: 5
+- `frontend/src/features/platform/components/RefundInvestigation.tsx`: 5
+- `frontend/src/features/platform/components/ConsequenceReview.tsx`: 4
+- `frontend/src/features/platform/components/subscriptionKnowledge.ts`: 4
+- `frontend/src/features/platform/components/subscriptionConsequences.ts`: 2
+- `frontend/src/features/platform/components/ActionReceipt.tsx`: 1
+
+**Internal (677 hits):** identifiers (`StudioId`, `studioName`, `maxAppointmentsPerMonth`,
+`AppointmentCreated`, `useStudioCurrency`, config keys such as `BodyMaps`, `CardDepositsEnabled`), code comments, and
+Serilog templates. Not shown to users. Counted by file in `s5-audit-before.txt` order; the top ten:
+
+- `SynthCrate.Infrastructure/Services/PlanLimitService.cs`: 32
+- `frontend/src/features/public/components/RefundPolicyPage.tsx`: 31
+- `frontend/src/features/platform/platform.types.ts`: 29
+- `frontend/src/features/platform/platformApi.ts`: 28
+- `SynthCrate.Application/Platform/Revenue/MrrInputLoader.cs`: 25
+- `SynthCrate.API/Endpoints/PlatformEndpoints.cs`: 24
+- `SynthCrate.Application/Platform/Queries/GetPlatformStatsQuery.cs`: 24
+- `SynthCrate.Infrastructure/Services/MailKit/EmailRenderer.cs`: 19
+- `SynthCrate.Infrastructure/Persistence/Seed/StripeDemoSeeder.cs`: 18
+- `SynthCrate.Infrastructure/Services/ReferralRewardService.cs`: 15
+
+**Also found by reading, outside the grep's words:** the same account menu in `PublicPageHeader.tsx` links
+"Saved" to `/saved`, a page the browse run deleted (UX5), and `DeleteAccountPage` still says saved images are
+deleted. Both are fixed in P2 with the tattoo hits and listed there.
+
+## P1: Unpublish the tattoo-era marketing pages — done
+
+- **Deleted:** `FeaturesPage.tsx`, `FaqPage.tsx`, their exports in `features/public/index.ts`, and their tests
+  `FeaturesPage.test.tsx` (4) and `FaqPage.test.tsx` (5). **`MarketingCtaRow.tsx` kept:** `PricingPage` still imports it
+  (the prompt deletes it only "if no other importer"); it renders only on `/pricing`, so only with Billing on.
+- **Router:** `/features` and `/faq` → `<Navigate to="/" replace />`; `/pricing` and `/refund-policy` render their pages
+  only when `FEATURES.billing` is on, otherwise `<Navigate to="/" replace />`.
+- **nginx (open decision 3):** `location = /features` and `location = /faq` answer `301 /`, placed before the SPA
+  fallback, with `absolute_redirect off` so the `Location` is the relative `/` (by default nginx wrote
+  `http://localhost:8080/`, the container's internal port, which would be wrong behind any proxy). Verified locally in
+  the Dockerfile's runtime image (`nginxinc/nginx-unprivileged:1.27-alpine`, template mounted): `nginx -t` passes,
+  `/features` and `/faq` answer `301` with `Location: /`, other routes unchanged. The redirect stayed (no fallback to
+  SPA-only needed).
+- **CI smoke test (`.github/workflows/ci.yml`), updated:** it asserted `/pricing`'s prerendered title and canonical,
+  which no longer exist with Billing off; `/contact` stands in. It now also asserts the 301s. Its home-page title
+  check still expected the tattoo tagline ("booking &amp; studio management"), stale since the public-catalog run
+  changed `index.html` (UX2): it now expects "charts and new music made with AI". **Flag:** CI is not run locally;
+  the image build and smoke step are verified only as far as the local nginx check above.
+- **Footer:** the Refund Policy link renders only when `FEATURES.billing` is on.
+- **`siteRoutes.ts`:** `/features` and `/faq` removed from `ROUTE_META`. `/pricing` and `/refund-policy` keep their
+  entries (their dormant pages read them) but a new `BILLING_ONLY_ROUTES` set keeps them out of `STATIC_ROUTES` unless
+  `VITE_FEATURES_BILLING=true` (read like `SITE_URL`, since the file cannot import `features.ts`), so
+  `prerender-meta.ts` writes neither. Their two descriptions still describe studios: dormant text, rewritten with
+  monetization.
+- **Backend:** `SitemapPaths.Marketing` = `"/", "/discover", "/contact"`, with a comment that turning Billing on must
+  re-add `"/pricing"`. The frontend drift test compares against the billing-off route set and says the same.
+- **In-app links to the removed pages:** none left in a live screen. The only remaining one is `MarketingCtaRow`'s
+  `/pricing` link, rendered only on the dormant `/pricing` page.
+- **Tests:** `router.test.tsx` (`/features`, `/faq`, `/pricing`, `/refund-policy` go home with Billing off; the old
+  refund-policy render case became the contact case); new `router.billing.test.tsx` (Billing mocked on: `/pricing`
+  and `/refund-policy` render, `/features` still goes home); `SiteFooter.test.tsx` (no Refund Policy link with Billing
+  off); `siteRoutes.test.ts` (route set less the billing-only pages, nothing deleted listed); `prerenderMeta.test.ts`
+  (no `features/faq/pricing/refund-policy.html`); `RouteMetaConsistency.test.tsx` (deleted pages dropped, canonical
+  case on `/contact`); new integration test `ThePagesShard_ListsExactlyTheHomePageDiscoverAndContact`
+  (`/sitemaps/pages-1.xml`). `PublicContentPages.test.tsx` needed no change (it never covered Features or FAQ; the
+  Refund Policy component and its test stay). Playwright: the "every SPA page" test visits `/contact` and `/terms`
+  instead of `/features` and `/faq`.
+- **Verified:** build 0/0, format clean, unit 1,805, SEO integration tests 7/7, lint 0 errors, vitest 1,405 in 137
+  files, `accessibility.spec.ts` 34/34.
+- **Help:** No Help change: no article or manual section links to the unpublished pages. No tour change.
