@@ -17,24 +17,11 @@ export function BrandMark() {
                  focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1
                  rounded-sm"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className="h-5 w-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <line x1="12" y1="2" x2="12" y2="18" />
-        <path d="M10 16 L12 22 L14 16" />
-        <circle cx="12" cy="5" r="2" fill="currentColor" stroke="none" />
-        <line x1="8" y1="9" x2="16" y2="9" />
-      </svg>
-      {/* Hidden below 400px: signed out, the header's links ran 39px past a 320px screen (slice 6e; 1.4.10 reflow),
-          and still 16px past a 360px one (found by the AI detection run's 360px pass, 2026-11-28). The link keeps its
-          aria-label and the pen mark, so it is still named and visible. */}
+      {/* UX6: a neutral "S" monogram replaced the tattoo-era pen icon (a placeholder pending a real logo). The full
+          wordmark hides below 400px: signed out, the header's links ran 39px past a 320px screen (slice 6e; 1.4.10
+          reflow) and still 16px past a 360px one (AI detection run, 2026-11-28). The monogram shows only there, so
+          the brand is never shown twice; the link keeps its aria-label either way. */}
+      <Wordmark variant="monogram" className="text-lg leading-none min-[400px]:hidden" />
       <Wordmark className="text-sm max-[399px]:hidden" />
     </Link>
   );

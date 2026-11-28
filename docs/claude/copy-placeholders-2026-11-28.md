@@ -32,6 +32,8 @@ that holds the string. A row is "shipped" once the run that introduces it is mer
 | 19 | Installed-app description | Same text as row 2 | `frontend/public/manifest.json` | tattoo-remnant run, P2 |
 | 20 | Social-share image | "SynthCrate" / "Charts and new music made with AI" / "Weekly charts · New tracks · How every track was made" | `frontend/public/og-image.png` via `frontend/scripts/generate-og-image.mjs` | tattoo-remnant run, P3 |
 | 21 | App icons and favicon | Bodoni "S" monogram on violet/charcoal | `frontend/public/icons/*`, `favicon.svg`, `scripts/generate-app-icons.mjs` | tattoo-remnant run, P3 |
+| 22 | Creator menu item and Help steps that name it | My profile (was "My Portfolio") | `frontend/src/layouts/artistNavSections.tsx`, `helpContent.ts`, `user-manual/index.html` | browse run, P3 |
+| 23 | Help and FAQ sentences rewritten when saving, reviews and the portfolio went | Listener sign-up: "A listener account makes your plays count toward the charts."; creator sign-up: "A creator account comes with a public profile and lets you upload and publish tracks."; FAQ "What is SynthCrate?", "Do I need an account?", "Listener or creator?" answers; manual intro and role list | `helpContent.ts`, `user-manual/index.html` | browse run, P3 |
 
 Help text (row 14) is product documentation, not marketing copy. It can stay functional; Marketing may still edit tone.
 

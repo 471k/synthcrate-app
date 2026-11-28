@@ -89,12 +89,12 @@ describe("ChartPage", () => {
     expect(screen.getByText(/neither do plays by visitors who aren't signed in/)).toBeInTheDocument();
   });
 
-  it("renders inside the public catalog layout with the After Hours palette (UX1)", async () => {
+  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
     renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
     expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
-    const scope = document.querySelectorAll('[data-theme="after-hours"]');
-    expect(scope).toHaveLength(1);
-    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
+    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
   it("says so when nothing has charted yet", async () => {

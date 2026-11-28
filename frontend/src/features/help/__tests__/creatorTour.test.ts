@@ -10,7 +10,7 @@ describe("creatorTourSteps", () => {
 
   it("targets a real nav item for every nav step", () => {
     const navTourIds = flattenNavItems(buildArtistSections({
-      noticesHref: "/creator/moderation", portfolioHref: "/artists/a1", notifications: true, tourIds: true,
+      noticesHref: "/creator/moderation", profileHref: "/artists/a1", notifications: true, tourIds: true,
     })).map((i) => i.tourId).filter(Boolean);
 
     for (const step of creatorTourSteps.filter((s) => s.targetSelector.endsWith('-nav"]'))) {

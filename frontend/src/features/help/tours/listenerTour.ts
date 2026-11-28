@@ -7,7 +7,7 @@ export const listenerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="listener-discover-nav"]',
     title: "Discover",
-    body: "Browse creators' work here, search it, and open a creator's page. Signed in, you can save pieces and leave reviews.",
+    body: "Browse every track here, newest first, and filter by genre, the AI that made it, or vocals.",
   },
   {
     targetSelector: '[data-tour="listener-charts-nav"]',

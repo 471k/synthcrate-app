@@ -104,7 +104,7 @@ scheduled as a deliberate future drill rather than run blind today. To actually 
    pricing (~$15/month ≈ ~$0.02/hour), a test lasting under an hour costs well under $1 — confirm
    the exact rate shown in the dashboard before provisioning, since pricing can change.
 3. Connect to the restored instance and confirm data integrity: row counts on `artists` and
-   `PortfolioImages` at minimum (`SELECT COUNT(*) FROM artists; SELECT COUNT(*) FROM PortfolioImages;`)
+   `tracks` at minimum (`SELECT COUNT(*) FROM artists; SELECT COUNT(*) FROM tracks;`)
    compared against the same query on the live production database from around the backup's
    timestamp.
 4. **Tear down the scratch instance immediately after confirming** (or after confirming failure

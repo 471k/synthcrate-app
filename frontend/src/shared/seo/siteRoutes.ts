@@ -43,7 +43,7 @@ export const ROUTE_META = {
   },
   "/discover": {
     title: "Discover — SynthCrate",
-    description: "Browse creators' work, search it by style or creator, and open a creator's page.",
+    description: "Browse every track on SynthCrate: filter by genre, AI generator or vocals.",
   },
   "/contact": {
     title: "Contact — SynthCrate",

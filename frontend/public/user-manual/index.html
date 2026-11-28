@@ -263,10 +263,8 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#account-change-email" data-nav-link>Change your email address</a></li>
           <li><a href="#account-delete" data-nav-link>Delete your account: what goes and what stays</a></li>
           <li><a href="#catalog-home" data-nav-link>Browse the home page</a></li>
-          <li><a href="#discover-browse" data-nav-link>Browse work on Discover</a></li>
+          <li><a href="#discover-browse" data-nav-link>Browse all music on Discover</a></li>
           <li><a href="#creator-page" data-nav-link>View a creator's page</a></li>
-          <li><a href="#discover-save" data-nav-link>Save work you like</a></li>
-          <li><a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></li>
           <li><a href="#contact-support" data-nav-link>Contact support</a></li>
           <li><a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></li>
           <li><a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></li>
@@ -291,7 +289,6 @@ ol.steps li { margin: 6px 0; }
         <ul class="nav-section-list">
           <li><a href="#sign-up-creator" data-nav-link>Create a creator account</a></li>
           <li><a href="#creator-profile" data-nav-link>Edit your creator profile</a></li>
-          <li><a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></li>
           <li><a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></li>
           <li><a href="#creator-notifications" data-nav-link>Check your notifications</a></li>
           <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
@@ -330,12 +327,12 @@ ol.steps li { margin: 6px 0; }
   <main id="main-content">
 <section id="intro" data-role="intro">
 <h1>SynthCrate User Manual</h1>
-<p class="lede">How to use SynthCrate as it is today: browsing creators' work, publishing a portfolio, and the admin back office. It carries the same guides as Help inside the app.</p>
+<p class="lede">How to use SynthCrate as it is today: browsing and charting music, publishing tracks, and the admin back office. It carries the same guides as Help inside the app.</p>
 <h3>The roles</h3>
 <ul>
 <li><span class="role-badge role-everyone">Everyone</span> — what anyone can do, signed in or not: browse Discover, open creators' pages, sign in, manage an account, contact support.</li>
-<li><span class="role-badge role-listener">Listener</span> — a person with a listener account: saves work they like and leaves reviews.</li>
-<li><span class="role-badge role-creator">Creator</span> — a person who publishes work: a public profile, a portfolio, linked social accounts. The label-manager role is not open yet; its account sees the creator's tools.</li>
+<li><span class="role-badge role-listener">Listener</span> — a person with a listener account: their plays count toward the charts.</li>
+<li><span class="role-badge role-creator">Creator</span> — a person who publishes tracks: a public profile, tracks and releases, linked social accounts. The label-manager role is not open yet; its account sees the creator's tools.</li>
 <li><span class="role-badge role-admin">Admin</span> — the SynthCrate team: live traffic, the audit log, feedback and support, moderation, Help insights and plans.</li>
 </ul>
 <h3>How to use this manual</h3>
@@ -430,9 +427,9 @@ ol.steps li { margin: 6px 0; }
 <li>Read what happens, enter your password and choose &quot;Delete my account&quot;.</li>
 <li>Confirm in the dialog. You are signed out and can&#39;t sign in again.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Deleted: your sign-in, your saved images, your tour progress and the notifications sent to you.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Deleted: your sign-in, your tour progress and the notifications sent to you.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Stays: a creator&#39;s profile, tracks and releases, public under the same name. Only an admin can edit them afterwards.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> Stays without your name: reviews and reports you wrote, and support conversations.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Stays without your name: reports you wrote, and support conversations.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Signed in with Google or Apple only? You need a password to confirm; contact support instead.</div>
 <p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
 </section>
@@ -453,20 +450,18 @@ ol.steps li { margin: 6px 0; }
 </section>
 
 <section id="discover-browse" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Browse work on Discover</h2>
-<p class="lede">Discover shows the newest portfolio work from creators. Search by keyword, narrow it by category, and open any piece to see more.</p>
+<h2><span class="role-badge role-everyone">Everyone</span> Browse all music on Discover</h2>
+<p class="lede">Discover lists every track on SynthCrate, newest first. Filter it by genre, by the AI that made it, or by its vocals.</p>
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
 <p><strong>Where:</strong> <code>/discover</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open Discover. You don't need an account to browse.</li>
-<li>Type in the search box to find work by style or creator name; the feed updates as you type.</li>
-<li>Use the category buttons above the feed to show one kind of work.</li>
-<li>Click a piece to open it larger, with the creator's name, its reviews, and a link to the creator's page.</li>
-<li>Scroll down and click &quot;Load more&quot; for older work.</li>
+<li>Open Discover. You don&#x27;t need an account.</li>
+<li>Use Genre, Made with and Vocals to narrow the list. Clear filters to see everything again.</li>
+<li>Open a track to see how it was made, or a creator to hear more of their music.</li>
+<li>Use the page numbers at the bottom for older tracks.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Discover never asks for your location: the feed is the same wherever you are.</div>
-<p><strong>Related:</strong> <a href="#discover-save" data-nav-link>Save work you like</a> · <a href="#creator-page" data-nav-link>View a creator's page</a> · <a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></p>
+<p><strong>Related:</strong> <a href="#catalog-home" data-nav-link>Browse the home page</a> · <a href="#listener-charts" data-nav-link>How the charts work</a> · <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></p>
 </section>
 
 <section id="creator-page" data-role="everyone">
@@ -482,36 +477,6 @@ ol.steps li { margin: 6px 0; }
 <li>Open a track to see the full details of how it was made, or to report it.</li>
 </ol>
 <p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a> · <a href="#listener-report-content" data-nav-link>Report a track</a></p>
-</section>
-
-<section id="discover-save" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Save work you like</h2>
-<p class="lede">When you're signed in, a bookmark on each piece in the feed saves it to your account.</p>
-<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
-<p><strong>Where:</strong> <code>/discover</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Sign in, then open Discover.</li>
-<li>Click the bookmark on a piece to save it. Click it again to remove it.</li>
-<li>Saved pieces keep their filled bookmark the next time you visit, on any device you sign in on.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Signed out, the bookmark isn't shown.</div>
-</section>
-
-<section id="portfolio-review" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Leave a review on a piece of work</h2>
-<p class="lede">Signed-in users can rate a piece of work and say what they think of it. Reviews are public.</p>
-<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
-<p><strong>Where:</strong> <code>/discover</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Open a piece of work on Discover.</li>
-<li>Under the reviews, click &quot;Write a review&quot;. If you're signed out, you're asked to sign in first.</li>
-<li>Choose a star rating and write your review, then post it.</li>
-<li>Your review appears with the others on that piece.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> You can review a piece once.</div>
-<p><strong>Related:</strong> <a href="#discover-browse" data-nav-link>Browse work on Discover</a></p>
 </section>
 
 <section id="contact-support" data-role="everyone">
@@ -562,7 +527,7 @@ ol.steps li { margin: 6px 0; }
 
 <section id="sign-up-listener" data-role="listener">
 <h2><span class="role-badge role-listener">Listener</span> Create a listener account</h2>
-<p class="lede">A listener account lets you save work you like and leave reviews. Creating one takes your name, email and a password.</p>
+<p class="lede">A listener account makes your plays count toward the charts. Creating one takes your name, email and a password.</p>
 <p><strong>Where:</strong> <code>/register</code></p>
 <h3>Steps</h3>
 <ol class="steps">
@@ -614,7 +579,7 @@ ol.steps li { margin: 6px 0; }
 
 <section id="sign-up-creator" data-role="creator">
 <h2><span class="role-badge role-creator">Creator</span> Create a creator account</h2>
-<p class="lede">A creator account comes with a public profile and a portfolio you can add work to.</p>
+<p class="lede">A creator account comes with a public profile and lets you upload and publish tracks.</p>
 <p><strong>For:</strong> Creator</p>
 <p><strong>Where:</strong> <code>/creator-register</code></p>
 <h3>Steps</h3>
@@ -623,10 +588,10 @@ ol.steps li { margin: 6px 0; }
 <li>Enter your first name, last name, email and a password (twice), then create the account.</li>
 <li>Your public profile is created at the same time, with an address made from your name. You can change that address later on your profile.</li>
 <li>We send a verification email. Open the link in it to confirm your address.</li>
-<li>Sign in, then open &quot;My Portfolio&quot; in the menu to fill in your profile and add work.</li>
+<li>Sign in, then open &quot;My profile&quot; in the menu to fill in your profile, and &quot;My Tracks&quot; to add music.</li>
 </ol>
 <div class="callout callout-warn"><strong>Note:</strong> Signing up with Google or Apple creates a listener account, not a creator account. To publish work, use the creator sign-up form.</div>
-<p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></p>
+<p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
 </section>
 
 <section id="creator-profile" data-role="creator">
@@ -636,28 +601,12 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/artists/me</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open &quot;My Portfolio&quot; in the menu (owners: &quot;My profile&quot;). The Profile tab is first.</li>
+<li>Open &quot;My profile&quot; in the menu. The Profile tab is first.</li>
 <li>Click Edit.</li>
 <li>Change your first name, last name or public profile address (the last part of your page's link), then click &quot;Save Changes&quot;.</li>
 </ol>
 <div class="callout callout-warn"><strong>Note:</strong> Changing the public profile address changes your page's link, so links you shared before stop working.</div>
-<p><strong>Related:</strong> <a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
-</section>
-
-<section id="creator-portfolio" data-role="creator">
-<h2><span class="role-badge role-creator">Creator</span> Add work to your portfolio</h2>
-<p class="lede">Add images to your portfolio and tag each one with a category and a style, so people can find it on Discover.</p>
-<p><strong>For:</strong> Creator, Label manager</p>
-<p><strong>Where:</strong> <code>/artists/me</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Open &quot;My Portfolio&quot; in the menu and choose the Portfolio tab.</li>
-<li>Click &quot;Add image&quot; and choose a JPEG, PNG or WebP file.</li>
-<li>Under each image, pick its category and style. Untagged work shows as &quot;Uncategorized&quot; and &quot;No style&quot;.</li>
-<li>To take an image down, click its remove button.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> New work appears on Discover and on your public page.</div>
-<p><strong>Related:</strong> <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#discover-browse" data-nav-link>Browse work on Discover</a></p>
+<p><strong>Related:</strong> <a href="#creator-page" data-nav-link>View a creator's page</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
 </section>
 
 <section id="creator-social-verification" data-role="creator">
@@ -667,7 +616,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/artists/me</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open &quot;My Portfolio&quot; and choose the Social tab.</li>
+<li>Open &quot;My profile&quot; and choose the Social tab.</li>
 <li>Add your handle for an account.</li>
 <li>To verify it, either connect the account (a pop-up asks you to sign in to it), or request a code, copy it into the account's bio, and click &quot;I've added it — Verify&quot;. The code starts with SYNTH-.</li>
 <li>Once verified, the account shows a Verified badge on your public page. You can remove the code from your bio afterwards.</li>

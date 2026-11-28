@@ -77,7 +77,7 @@ for (const layout of LAYOUTS) {
       await page.setViewportSize({ width: 375, height: 800 });
       await layout.open(page);
 
-      for (const name of ["Portfolio", "Social"]) {
+      for (const name of ["Profile", "Social"]) {
         const tab = page.getByRole("tab", { name });
         await tab.scrollIntoViewIfNeeded();
         await tab.click();

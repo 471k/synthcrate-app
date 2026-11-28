@@ -24,7 +24,7 @@ const chart = (chartType: string, entries: Entry[]) => ({
 const TOP = chart("OverallTop100", [{ rank: 1, previousRank: null, track: track("t1", "Night Drive") }]);
 const HYPE = chart("Hype", [{ rank: 1, previousRank: null, track: track("t2", "Glass Rain") }]);
 const PICKS = chart("StaffPicks", [{ rank: 1, previousRank: null, track: track("t3", "Low Tide", null) }]);
-const LATEST = { tracks: [track("t4", "Fresh One")] };
+const LATEST = { tracks: [track("t4", "Fresh One")], page: 1, pageSize: 12, totalCount: 1 };
 const GENRES = { genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] };
 
 let requested: string[] = [];
@@ -81,7 +81,7 @@ describe("HomePage (UX2: the catalog front page)", () => {
     expect(await within(section("New tracks")).findByRole("link", { name: "Fresh One" })).toHaveAttribute("href", "/track/fresh-one");
     expect(await within(section("Genres")).findByRole("link", { name: "Synthwave" })).toHaveAttribute("href", "/genre/synthwave");
     expect(requested.some((u) => u.includes("/charts/top-100?limit=10"))).toBe(true);
-    expect(requested.some((u) => u.includes("/tracks?limit=12"))).toBe(true);
+    expect(requested.some((u) => u.includes("/tracks?page=1&pageSize=12"))).toBe(true);
   });
 
   it("shows one section's error with a retry while the others still render", async () => {
@@ -102,7 +102,7 @@ describe("HomePage (UX2: the catalog front page)", () => {
       http.get(`${API}/charts/top-100`, () => HttpResponse.json(chart("OverallTop100", []))),
       http.get(`${API}/charts/hype`, () => HttpResponse.json(chart("Hype", []))),
       http.get(`${API}/charts/staff-picks`, () => HttpResponse.json(chart("StaffPicks", []))),
-      http.get(`${API}/tracks`, () => HttpResponse.json({ tracks: [] })),
+      http.get(`${API}/tracks`, () => HttpResponse.json({ tracks: [], page: 1, pageSize: 12, totalCount: 0 })),
       http.get(`${API}/genres`, () => HttpResponse.json({ genres: [] })),
     );
     renderHome();
@@ -133,9 +133,9 @@ describe("HomePage (UX2: the catalog front page)", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { container } = renderHome();
     await screen.findByRole("link", { name: "Fresh One" });
-    const scope = container.querySelectorAll('[data-theme="after-hours"]');
-    expect(scope).toHaveLength(1);
-    expect(scope[0].querySelector("main#main-content")).not.toBeNull();
+    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
+    expect(container.querySelectorAll("[data-theme]")).toHaveLength(0);
+    expect(container.querySelector("main#main-content")).not.toBeNull();
     expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "SynthCrate" })).toBeInTheDocument();

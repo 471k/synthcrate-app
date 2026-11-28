@@ -94,56 +94,6 @@ public class OwnershipEndpointTests(DatabaseFixture fixture)
         (await ReloadArtistAsync(own.Id)).FirstName.Should().Be("Renamed");
     }
 
-    [Fact]
-    public async Task UpdatePortfolio_AnotherCreator_Gets404_AndThePortfolioIsUnchanged()
-    {
-        Artist victim = await SeedArtistAsync(Guid.NewGuid(), "Victim", portfolioUrl: "https://img.test/original.jpg");
-        using IHost host = await BuildHost();
-        using HttpClient client = host.GetTestServer().CreateClient();
-
-        HttpResponseMessage response = await SendAsync(client, HttpMethod.Put, $"/api/v1/artists/{victim.Id}/portfolio-images",
-            BuildToken(Guid.NewGuid(), "creator"),
-            new UpdateArtistPortfolioRequest([new PortfolioImageInput("https://img.test/injected.jpg", null, null)]));
-
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await using AppDbContext db = fixture.CreateDbContext();
-        List<string> urls = await db.PortfolioImages.Where(p => p.ArtistId == victim.Id).Select(p => p.ImageUrl).ToListAsync();
-        urls.Should().Equal("https://img.test/original.jpg");
-    }
-
-    // ── Review responses ───────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task RespondToReview_AnotherCreator_Gets404_AndNoResponseIsStored()
-    {
-        Artist reviewed = await SeedArtistAsync(Guid.NewGuid(), "Reviewed");
-        Guid reviewId = await SeedArtistReviewAsync(reviewed.Id);
-        using IHost host = await BuildHost();
-        using HttpClient client = host.GetTestServer().CreateClient();
-
-        HttpResponseMessage response = await SendAsync(client, HttpMethod.Post, $"/api/v1/reviews/{reviewId}/respond",
-            BuildToken(Guid.NewGuid(), "creator"), new RespondToReviewRequest("Not mine to answer"));
-
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await using AppDbContext db = fixture.CreateDbContext();
-        (await db.Reviews.SingleAsync(r => r.Id == reviewId)).OwnerResponse.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task RespondToReview_TheReviewedCreator_Succeeds()
-    {
-        Guid userId = Guid.NewGuid();
-        Artist reviewed = await SeedArtistAsync(userId, "Reviewed");
-        Guid reviewId = await SeedArtistReviewAsync(reviewed.Id);
-        using IHost host = await BuildHost();
-        using HttpClient client = host.GetTestServer().CreateClient();
-
-        HttpResponseMessage response = await SendAsync(client, HttpMethod.Post, $"/api/v1/reviews/{reviewId}/respond",
-            BuildToken(userId, "creator"), new RespondToReviewRequest("Thank you"));
-
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-    }
-
     // ── Feedback threads ───────────────────────────────────────────────────────
 
     [Fact]
@@ -188,40 +138,13 @@ public class OwnershipEndpointTests(DatabaseFixture fixture)
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    // ── Saved images ───────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task SavedImages_OneUsersUnsave_LeavesAnotherUsersSaveAlone()
-    {
-        Artist artist = await SeedArtistAsync(Guid.NewGuid(), "Saved", portfolioUrl: "https://img.test/saved.jpg");
-        Guid imageId;
-        Guid saver = Guid.NewGuid();
-        await using (AppDbContext seed = fixture.CreateDbContext())
-        {
-            imageId = await seed.PortfolioImages.Where(p => p.ArtistId == artist.Id).Select(p => p.Id).SingleAsync();
-            seed.SavedPortfolioImages.Add(new SavedPortfolioImage { UserId = saver, PortfolioImageId = imageId });
-            await seed.SaveChangesAsync();
-        }
-        using IHost host = await BuildHost();
-        using HttpClient client = host.GetTestServer().CreateClient();
-
-        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/v1/saved-images/{imageId}",
-            BuildToken(Guid.NewGuid(), "listener"));
-
-        response.IsSuccessStatusCode.Should().BeTrue();
-        await using AppDbContext db = fixture.CreateDbContext();
-        (await db.SavedPortfolioImages.AnyAsync(s => s.UserId == saver && s.PortfolioImageId == imageId)).Should().BeTrue();
-    }
-
     // ── Seed and host helpers ──────────────────────────────────────────────────
 
-    private async Task<Artist> SeedArtistAsync(Guid userId, string firstName, string? portfolioUrl = null)
+    private async Task<Artist> SeedArtistAsync(Guid userId, string firstName)
     {
         await using AppDbContext db = fixture.CreateDbContext();
         Artist artist = new() { UserId = userId, FirstName = firstName, LastName = "Tester", Email = $"{Guid.NewGuid():N}@test.local" };
         db.Artists.Add(artist);
-        if (portfolioUrl is not null)
-            db.PortfolioImages.Add(new PortfolioImage { ArtistId = artist.Id, ImageUrl = portfolioUrl });
         await db.SaveChangesAsync();
         return artist;
     }
@@ -230,15 +153,6 @@ public class OwnershipEndpointTests(DatabaseFixture fixture)
     {
         await using AppDbContext db = fixture.CreateDbContext();
         return await db.Artists.AsNoTracking().SingleAsync(a => a.Id == artistId);
-    }
-
-    private async Task<Guid> SeedArtistReviewAsync(Guid artistId)
-    {
-        await using AppDbContext db = fixture.CreateDbContext();
-        Review review = Review.ForArtist(artistId, Guid.NewGuid(), "A Listener", 5, "Great tracks.");
-        db.Reviews.Add(review);
-        await db.SaveChangesAsync();
-        return review.Id;
     }
 
     private async Task<Guid> SeedFeedbackAsync(Guid submitterUserId)
@@ -312,9 +226,7 @@ public class OwnershipEndpointTests(DatabaseFixture fixture)
                     app.UseEndpoints(endpoints =>
                     {
                         endpoints.MapArtistEndpoints();
-                        endpoints.MapReviewEndpoints();
                         endpoints.MapFeedbackEndpoints();
-                        endpoints.MapSavedImagesEndpoints();
                     });
                 });
             });

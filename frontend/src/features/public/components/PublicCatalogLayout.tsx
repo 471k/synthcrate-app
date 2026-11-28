@@ -14,12 +14,12 @@ const MAIN_CLASSES: Record<NonNullable<PublicCatalogLayoutProps["width"]>, strin
 
 /**
  * The shared shell of the public catalog (UX1): `/` signed out, `/charts/*`, `/genre/*`, `/track/*`, `/release/*`
- * and `/artist/*`. It carries the After Hours palette (`data-theme="after-hours"`), which follows the visitor's
- * `prefers-color-scheme`. Sign-in, marketing, policy pages, `/discover` and embeds stay unscoped.
+ * and `/artist/*`. The After Hours palette comes from the one app-wide scope in `main.tsx` (`AppThemeScope`, UX7),
+ * not from this layout.
  */
 export function PublicCatalogLayout({ children, width = "narrow" }: PublicCatalogLayoutProps) {
   return (
-    <div data-theme="after-hours" className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <PublicPageHeader />
       <main id="main-content" className={MAIN_CLASSES[width]}>{children}</main>
       <SiteFooter />

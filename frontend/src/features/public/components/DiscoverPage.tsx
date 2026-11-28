@@ -1,193 +1,184 @@
-import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Search } from "lucide-react";
-import { PortfolioFeed }  from "./PortfolioFeed";
-import { AuthenticatedNav, BrandMark } from "./PublicPageHeader";
+import { Music, SearchX } from "lucide-react";
+import { PublicCatalogLayout } from "./PublicCatalogLayout";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { useAppSelector } from "@/app/hooks";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
+import { Button } from "@/shared/components/ui/button";
+import { Label } from "@/shared/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
+import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
+import { useGetAiGeneratorsQuery, useGetPublicGenreListQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
+import { VOCALS_LABELS, type VocalsMode } from "@/features/tracks/tracks.types";
 
-// ── Constants ─────────────────────────────────────────────────────────────────
+/** Tracks per page on `/discover`. */
+export const DISCOVER_PAGE_SIZE = 20;
+/** Radix Select items cannot have an empty value, so "All" uses this sentinel and maps to "no filter". */
+const ALL = "all";
+const VOCALS: VocalsMode[] = ["Instrumental", "SyntheticVocals", "HumanVocals", "MixedVocals"];
+/** How many page numbers either side of the current page the pagination shows. */
+const PAGE_WINDOW = 2;
 
-type ActiveTab = "portfolio";
-
-// ── Meta ──────────────────────────────────────────────────────────────────────
-
-function DiscoverMeta() {
-  useDocumentMeta({
-    title:       ROUTE_META["/discover"].title,
-    description: ROUTE_META["/discover"].description,
-    canonical:   `${SITE_URL}/discover`,
-  });
-  return null;
+function errorStatus(error: unknown): number | undefined {
+  return typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
 }
 
-// ── Main page ─────────────────────────────────────────────────────────────────
+function isVocals(value: string): value is VocalsMode {
+  return (VOCALS as string[]).includes(value);
+}
 
+function FilterSelect({ id, label, value, onChange, options }: {
+  id: string; label: string; value: string; onChange: (value: string) => void; options: [string, string][];
+}) {
+  return (
+    <div className="w-full space-y-1 page-md:w-56">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)}>
+        <SelectTrigger id={id} className="min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>All</SelectItem>
+          {options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * `/discover`, the music browse page (UX4, 2026-11-28): every visible track, newest first, filtered by genre, by the AI
+ * that made it or by its vocals, with numbered pages. All state lives in the URL (`?genre=&generator=&vocals=&page=`);
+ * changing a filter resets the page. Filtered views are `noindex,follow`; unfiltered pages keep a self-canonical so
+ * the whole catalog stays crawlable from one entry point. No artwork, BPM, key, play or price (ui-reference §16).
+ * The lede and description are placeholders until Marketing writes the final copy (UX8).
+ */
 export function DiscoverPage() {
-  // The template also found the visitor's location (browser geolocation, or a city looked up on OpenStreetMap's
-  // Nominatim) to show nearby studios' work; the feed has no location filter since the studios went (P2).
-  const token  = useAppSelector((s) => s.auth.token);
-  const user   = useAppSelector((s) => s.auth.user);
-  const role   = useAppSelector((s) => s.auth.role);
+  const [params, setParams] = useSearchParams();
+  const genre = params.get("genre") ?? "";
+  const generator = params.get("generator") ?? "";
+  const vocalsParam = params.get("vocals") ?? "";
+  const vocals = isVocals(vocalsParam) ? vocalsParam : undefined;
+  const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
+  const filtered = Boolean(genre || generator || vocals);
 
-  // Free-text content search, debounced with a setTimeout/cleanup — a timer side-effect, not data fetching;
-  // RTK Query still owns the actual request.
-  const [keywordInput, setKeywordInput] = useState("");
-  const [keyword,      setKeyword]      = useState("");
+  useDocumentMeta({
+    title: ROUTE_META["/discover"].title,
+    description: ROUTE_META["/discover"].description,
+    canonical: `${SITE_URL}/discover${page > 1 ? `?page=${page}` : ""}`,
+    robots: filtered ? "noindex,follow" : undefined,
+  });
 
-  useEffect(() => {
-    const id = setTimeout(() => setKeyword(keywordInput.trim()), 400);
-    return () => clearTimeout(id);
-  }, [keywordInput]);
+  const genres = useGetPublicGenreListQuery();
+  const generators = useGetAiGeneratorsQuery();
+  const list = useGetPublicTrackListQuery({
+    page, pageSize: DISCOVER_PAGE_SIZE, genre: genre || undefined, generator: generator || undefined, vocals,
+  });
 
-  // Tab state lives in the URL so a shared /discover?tab=studios link opens on the
-  // right tab instead of always defaulting to portfolio.
-  const [, setSearchParams] = useSearchParams();
-  const activeTab: ActiveTab = "portfolio";
-  function setActiveTab(tab: ActiveTab) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (tab === "portfolio") next.delete("tab");
-      else next.set("tab", tab);
-      return next;
-    }, { replace: true });
+  function setFilter(key: "genre" | "generator" | "vocals", value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    next.delete("page");
+    setParams(next);
   }
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  function clearFilters() {
+    setParams(new URLSearchParams());
+  }
+
+  function pageHref(n: number): string {
+    const next = new URLSearchParams(params);
+    if (n <= 1) next.delete("page"); else next.set("page", String(n));
+    const query = next.toString();
+    return query ? `?${query}` : "?";
+  }
+
+  const data = list.data;
+  const pageCount = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
+  const status = errorStatus(list.error);
+  const first = Math.max(1, page - PAGE_WINDOW);
+  const last = Math.min(pageCount, page + PAGE_WINDOW);
+  const pageNumbers = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
+  const clearButton = (
+    <Button variant="outline" className="min-h-11" onClick={clearFilters}>Clear filters</Button>
+  );
+
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <DiscoverMeta />
-
-      {/* ── Sticky header ───────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-[100] border-b bg-background/95 backdrop-blur-sm">
-        {/* Top row: brand + nav */}
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <BrandMark />
-
-          <nav className="flex items-center gap-1" aria-label="Site navigation">
-
-            {token ? (
-              <AuthenticatedNav user={user} role={role} />
-            ) : (
-              <>
-                <Link to="/login"
-                  className="text-xs text-muted-foreground hover:text-foreground
-                             transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
-                  Sign in
-                </Link>
-                <Link to="/register"
-                  className="text-xs text-muted-foreground hover:text-foreground
-                             transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
-                  Sign up
-                </Link>
-              </>
-            )}
-          </nav>
-        </div>
-
-        {/* Value-prop strip for logged-out visitors */}
-        {!token && (
-          <div className="px-4 pt-1 pb-2.5 border-b border-border/40">
-            <p className="text-xs text-muted-foreground max-w-sm">
-              Discover creators and their work. Browse portfolios, save what you like
-              and read reviews.
-            </p>
-          </div>
-        )}
-
-        {/* Bottom row: search + tabs. flex-wrap: below page-md the search takes the full row. */}
-        <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5 pt-2.5">
-          {/* Keyword search (Portfolio tab only) */}
-          <div className="flex flex-1 min-w-full page-md:min-w-0 items-center gap-2 max-w-full page-md:max-w-lg">
-            {activeTab === "portfolio" && (
-              <div className="relative flex-1 min-w-[110px]">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5
-                                   text-muted-foreground pointer-events-none" aria-hidden="true" />
-                <input
-                  type="search"
-                  placeholder="Search styles, artists…"
-                  value={keywordInput}
-                  onChange={(e) => setKeywordInput(e.target.value)}
-                  aria-label="Search styles or creator names"
-                  className="w-full h-9 pl-8 pr-3 rounded-md border bg-background text-xs
-                             focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1
-                             placeholder:text-muted-foreground"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Tab toggle — underline style with pronounce active state */}
-          <div
-            role="tablist"
-            aria-label="Content type"
-            className="flex items-center gap-0 border-b border-border/40"
-          >
-            {(["portfolio"] as const).map((tab) => (
-              <button
-                key={tab}
-                role="tab"
-                id={`tab-${tab}`}
-                aria-selected={activeTab === tab}
-                aria-controls={`panel-${tab}`}
-                onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 text-xs font-medium transition-colors capitalize
-                            border-b-2 -mb-px
-                            ${activeTab === tab
-                              ? "border-violet-500 text-foreground font-semibold"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
-                            }`}
-              >
-                Portfolio
-              </button>
-            ))}
-          </div>
-
-        </div>
-
+    <PublicCatalogLayout>
+      <header className="space-y-2">
+        <h1 className="text-2xl font-semibold">Discover</h1>
+        <p className="text-sm text-muted-foreground">
+          Every track on SynthCrate, newest first. Filter by genre, by the AI that made it, or by its vocals.
+        </p>
       </header>
 
-      {/* ── Content area ─────────────────────────────────────────────────── */}
-      <main className="flex-1 px-4 py-5 max-w-6xl mx-auto w-full">
-        {/* The page's one heading. The template's lived in the location hero removed in P2, which left Discover with
-            none (found by the e2e pass, P6); a heading is how a screen-reader user finds where the content starts. */}
-        <h1 className="text-lg font-semibold tracking-tight mb-4">Discover</h1>
+      <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Filters">
+        <FilterSelect id="discover-genre" label="Genre" value={genre} onChange={(v) => setFilter("genre", v)}
+          options={(genres.data?.genres ?? []).map((g) => [g.slug, g.name])} />
+        <FilterSelect id="discover-generator" label="Made with" value={generator} onChange={(v) => setFilter("generator", v)}
+          options={(generators.data ?? []).map((g) => [g.slug, g.name])} />
+        <FilterSelect id="discover-vocals" label="Vocals" value={vocals ?? ""} onChange={(v) => setFilter("vocals", v)}
+          options={VOCALS.map((v) => [v, VOCALS_LABELS[v]])} />
+        {filtered && clearButton}
+      </div>
 
-        {/* Tab panel with fade transition on switch */}
-        <div key={activeTab} className="animate-in fade-in">
-          {/* Portfolio tab */}
-          <div
-            id="panel-portfolio"
-            role="tabpanel"
-            aria-labelledby="tab-portfolio"
-            hidden={activeTab !== "portfolio"}
-          >
-            {activeTab === "portfolio" && (
-              <PortfolioFeed keyword={keyword} />
-            )}
-          </div>
-
+      {list.isLoading && <p className="text-sm text-muted-foreground" role="status">Loading tracks…</p>}
+      {list.isError && status === 404 && (
+        <div role="alert" className="space-y-2 text-sm">
+          <p className="font-medium">That filter doesn&apos;t exist</p>
+          {clearButton}
         </div>
-      </main>
-
-      {/* ── Footer ───────────────────────────────────────────────────────── */}
-      <footer className="py-5 border-t border-border/40">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col page-md:flex-row items-center
-                        justify-between gap-3 text-xs text-foreground/65">
-          <span>© {new Date().getFullYear()} SynthCrate. All rights reserved.</span>
-          <nav aria-label="Footer links" className="flex items-center gap-4">
-            {!token && (
-              <>
-                <Link to="/register" className="hover:text-foreground/80 transition-colors">
-                  Sign up
+      )}
+      {list.isError && status !== 404 && (
+        <div role="alert" className="space-y-2 text-sm">
+          <p className="text-destructive-text">The tracks could not be loaded.</p>
+          <Button variant="outline" className="min-h-11" onClick={() => void list.refetch()}>Try again</Button>
+        </div>
+      )}
+      {data && data.tracks.length === 0 && (filtered ? (
+        <ResourceEmptyState icon={<SearchX className="h-10 w-10" />} heading="No tracks match these filters"
+          body="Try another genre, generator or vocals." action={clearButton} />
+      ) : (
+        <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body="New tracks appear here as creators publish them." />
+      ))}
+      {data && data.tracks.length > 0 && (
+        <>
+          <ul className="divide-y rounded-md border" aria-label="Tracks">
+            {data.tracks.map((t) => (
+              <li key={t.id} className="px-3 py-2 text-sm">
+                <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
+                <span className="block text-xs text-muted-foreground">
+                  {t.creatorSlug ? <Link to={`/artist/${t.creatorSlug}`} className="hover:underline">{t.creatorName}</Link> : t.creatorName}
+                  {t.generatorName && <> · Made with {t.generatorName}</>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {pageCount > 1 && (
+            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1 text-sm">
+              {page > 1 && (
+                <>
+                  <Link to={pageHref(1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-3 hover:bg-accent">First</Link>
+                  <Link to={pageHref(page - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-3 hover:bg-accent">Previous</Link>
+                </>
+              )}
+              {pageNumbers.map((n) => (
+                <Link key={n} to={pageHref(n)} aria-current={n === page ? "page" : undefined}
+                  aria-label={`Page ${n}`}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-3 ${n === page ? "bg-muted font-semibold" : "hover:bg-accent"}`}>
+                  {n}
                 </Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </footer>
-    </div>
+              ))}
+              {page < pageCount && (
+                <>
+                  <Link to={pageHref(page + 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-3 hover:bg-accent">Next</Link>
+                  <Link to={pageHref(pageCount)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-3 hover:bg-accent">Last</Link>
+                </>
+              )}
+            </nav>
+          )}
+        </>
+      )}
+    </PublicCatalogLayout>
   );
 }

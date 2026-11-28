@@ -278,8 +278,16 @@ public class PublicCatalogValidatorTests
     [InlineData(0, false)]
     [InlineData(-1, false)]
     [InlineData(51, false)]
-    public void LatestPublicTracks_AllowsOneToFifty(int limit, bool valid) =>
-        new GetLatestPublicTracksValidator().Validate(new GetLatestPublicTracksQuery(limit)).IsValid.Should().Be(valid);
+    public void PublicTrackList_AllowsAPageSizeOfOneToFifty(int pageSize, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(1, pageSize, null, null, null)).IsValid.Should().Be(valid);
+
+    [Theory]
+    [InlineData(0, null, false)]
+    [InlineData(1, "HumanVocals", true)]
+    [InlineData(1, "instrumental", true)]
+    [InlineData(1, "Shouting", false)]
+    public void PublicTrackList_NeedsAPageFromOne_AndAKnownVocalsName(int page, string? vocals, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(page, 12, null, null, vocals)).IsValid.Should().Be(valid);
 
     [Theory]
     [InlineData("ana-kola", true)]

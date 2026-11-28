@@ -41,14 +41,18 @@ async function assertNoViolations(builder: AxeBuilder, page: Page) {
 }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
-const IMAGE = { imageId: "img-1", imageUrl: "https://cdn.example.com/p1.jpg", style: null, category: null };
 
-/** The signed-in creator on their own profile, with one portfolio image (so the category picker renders). */
+/** `/discover`'s three reads (UX4): a page of tracks, the genre list and the generator list. */
+async function mockDiscover(page: Page) {
+  const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" });
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [row("t1", "Night Drive"), row("t2", "Glass Rain")], page: 2, pageSize: 20, totalCount: 85 })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+}
+/** The signed-in creator on their own profile. */
 async function openOwnProfile(page: Page, tab = "") {
   await mockApiFallback(page);
-  await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-  const artist = artistFixture({ portfolioImages: [IMAGE] });
+  const artist = artistFixture();
   await page.route(`**/api/v1/artists/${ARTIST_ID}`, (route) => route.fulfill(json(artist)));
   await page.route("**/api/v1/artists/me", (route) => route.fulfill(json(artist)));
   await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
@@ -71,22 +75,19 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
     });
   }
 
-  test("Discover with a feed has no violations", async ({ page }) => {
+  test("Discover with tracks and filters has no violations", async ({ page }) => {
     await mockApiFallback(page);
-    await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-    await page.route("**/api/v1/public/portfolio/feed*", (route) => route.fulfill(json([
-      { ...IMAGE, artistName: "Maria Silva", artistSlug: "maria-silva", averageRating: 4.5, reviewCount: 8,
-        imageAverageRating: null, imageReviewCount: 0, viewCount: 40 },
-    ])));
-    await page.goto("/discover");
-    await expect(page.getByLabel(/Maria Silva/).first()).toBeVisible();
+    await mockDiscover(page);
+    await page.goto("/discover?genre=synthwave&page=2");
+    await expect(page.getByRole("link", { name: "Night Drive" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Pagination" })).toBeVisible();
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
   test("a creator's own profile, on each tab, has no violations", async ({ page }) => {
     await openOwnProfile(page);
     await assertNoViolations(new AxeBuilder({ page }), page);
-    for (const name of ["Portfolio", "Social"]) {
+    for (const name of ["Social"]) {
       await page.getByRole("tab", { name }).click();
       await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
       await assertNoViolations(new AxeBuilder({ page }), page);
@@ -126,13 +127,8 @@ const AFTER_HOURS = {
 } as const;
 // index.css's unscoped --color-background: hsl(0 0% 100%) / hsl(240 10% 3.9%).
 const UNSCOPED_BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(9, 9, 11)" } as const;
-// A toast paints --color-popover / --color-popover-foreground / --color-border (index.css).
-// Unscoped: hsl(0 0% 100%) / hsl(240 10% 3.9%) / hsl(240 5.9% 58%) light,
-//           hsl(240 10% 3.9%) / hsl(0 0% 98%) / hsl(240 5% 40%) dark.
-const UNSCOPED_TOAST = {
-  light: { bg: "rgb(255, 255, 255)", color: "rgb(9, 9, 11)",    border: "rgb(142, 142, 154)" },
-  dark:  { bg: "rgb(9, 9, 11)",      color: "rgb(250, 250, 250)", border: "rgb(97, 97, 107)" },
-} as const;
+// A toast paints --color-popover / --color-popover-foreground / --color-border (index.css). (The unscoped values are
+// pinned by toastTheme.test.ts since UX7 left no unscoped SPA page to render a toast on.)
 // After Hours: #FFFDF7 / #19161D / #80718D light, #211D26 / #F5F1E8 / #877A93 dark.
 const AFTER_HOURS_TOAST = {
   light: { bg: AFTER_HOURS.light.surface, color: "rgb(25, 22, 29)",    border: "rgb(128, 113, 141)" },
@@ -157,10 +153,13 @@ async function paintedBackground(page: Page, selector: string): Promise<string> 
   }, selector);
 }
 
-test.describe("After Hours palette — scoped to authenticated layouts", () => {
+test.describe("After Hours palette — every SPA page (UX7; the role layouts first, DEC01)", () => {
 
-  test("themed screen and its portalled overlays (select, help sheet) render the scoped palette and pass axe", async ({ page }) => {
-    await openOwnProfile(page, "?tab=portfolio");
+  // The Portfolio tab's category select was the portalled list here until UX5 removed the tab (2026-11-28); the
+  // header's "More" dropdown (a Radix DropdownMenu, shown when the header folds at narrow widths) stands in for it.
+  test("themed screen and its portalled overlays (dropdown menu, help sheet) render the scoped palette and pass axe", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openOwnProfile(page);
     const mode = await colourScheme(page);
     const palette = AFTER_HOURS[mode];
 
@@ -171,18 +170,19 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme"))).toBe(false);
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(UNSCOPED_BACKGROUND[mode]);
 
-    // Select: Radix portals the listbox to <body>, outside the layout div.
-    await page.getByRole("combobox", { name: "Portfolio category" }).click();
-    await page.getByRole("listbox").waitFor({ state: "visible", timeout: 5_000 });
-    // (Proves the premise: the listbox is NOT inside the themed subtree.)
-    expect(await page.evaluate(() => Boolean(document.querySelector('[role="listbox"]')?.closest("[data-theme]")))).toBe(false);
-    expect(await paintedBackground(page, '[role="listbox"]')).toBe(palette.surface);
+    // Dropdown menu: Radix portals the menu to <body>, outside the app's wrapper.
+    await page.getByRole("button", { name: "More: help and more" }).click();
+    await page.getByRole("menu").waitFor({ state: "visible", timeout: 5_000 });
+    // (Proves the premise: the menu is NOT inside the themed subtree.)
+    expect(await page.evaluate(() => Boolean(document.querySelector('[role="menu"]')?.closest("[data-theme]")))).toBe(false);
+    expect(await paintedBackground(page, '[role="menu"]')).toBe(palette.surface);
     // Scanned on the overlay itself: with a Radix modal open, the rest of the page is aria-hidden on purpose.
-    await assertNoViolations(new AxeBuilder({ page }).include('[role="listbox"]'), page);
+    await assertNoViolations(new AxeBuilder({ page }).include('[role="menu"]'), page);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(page.getByRole("menu")).toHaveCount(0);
 
-    // Help sheet: a Radix Dialog, also portalled to <body>.
+    // Help sheet: a Radix Dialog, also portalled to <body> (desktop width, where the header shows its own Help button).
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByRole("button", { name: "Open help menu" }).click();
     const sheet = page.getByRole("dialog", { name: "Help" });
     await expect(sheet).toBeVisible();
@@ -195,7 +195,9 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
   // Sonner's stylesheet is unlayered, so it beats every Tailwind utility; index.css themes toasts through Sonner's own
   // --normal-* variables instead. These assert the painted colours of a REAL toast — one out of scope (sign-up) and
   // one in scope (a failed profile save) — in whichever colour scheme this project runs, and scan each with axe.
-  test("toasts paint the app palette out of scope and the After Hours palette in scope, and pass axe", async ({ page }) => {
+  // UX7 (2026-11-28): there is no unscoped SPA page left, so only the in-scope half remains. The unscoped toast
+  // tokens are still pinned by toastTheme.test.ts (unit, CSS parsing).
+  test("toasts paint the After Hours palette, and pass axe", async ({ page }) => {
     const settledToast = async (text: RegExp) => {
       const toast = page.locator("[data-sonner-toast]").filter({ hasText: text }).first();
       await expect(toast).toBeVisible({ timeout: 10_000 });
@@ -206,26 +208,9 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
       });
     };
 
-    // ── Out of scope: the public sign-up page (no data-theme). The account is created but the automatic sign-in is
-    // refused, which raises a real toast. (The template used the contact form; with no contact address set, E4, the
-    // contact page has none.) ──
-    await mockApiFallback(page);
-    await page.route("**/api/v1/auth/login", (route) => route.fulfill(json({ title: "Unauthorized" }, 401)));
-    await page.goto("/register");
-    const mode = await colourScheme(page);
-    await page.getByLabel("First name").fill("Lena");
-    await page.getByLabel("Email").fill("lena@example.com");
-    await page.getByLabel("Password", { exact: true }).fill("Password123!");
-    await page.getByLabel("Confirm password", { exact: true }).fill("Password123!");
-    await page.getByRole("button", { name: "Create account" }).click();
-    const outside = await settledToast(/Account created/);
-    expect(await page.locator("[data-theme]").count()).toBe(0);
-    expect(outside).toEqual({ ...UNSCOPED_TOAST[mode], themed: false });
-    await assertNoViolations(new AxeBuilder({ page }).include("[data-sonner-toaster]"), page);
-
-    // ── In scope: a profile save the mocked API rejects fires a real toast.error. ──
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+    // ── A profile save the mocked API rejects fires a real toast.error. ──
     await openOwnProfile(page);
+    const mode = await colourScheme(page);
     await page.route(`**/api/v1/artists/${ARTIST_ID}`, async (route) => {
       if (route.request().method() === "PUT") {
         await route.fulfill(json({ title: "Bad Request", detail: "That address is taken." }, 400));
@@ -236,25 +221,32 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await page.getByRole("button", { name: "Edit" }).click();
     await page.getByRole("button", { name: /save changes/i }).click();
     const inside = await settledToast(/./);
-    // The toaster mounts beside the router, NOT inside the themed layout — the scoped
-    // colours reach it only through index.css's `body:has(...) [data-sonner-toaster]` hook.
-    expect(inside).toEqual({ ...AFTER_HOURS_TOAST[mode], themed: false });
+    // UX7: the toaster now mounts inside AppThemeScope, so it inherits the scope directly.
+    expect(inside).toEqual({ ...AFTER_HOURS_TOAST[mode], themed: true });
     await assertNoViolations(new AxeBuilder({ page }).include("[data-sonner-toaster]"), page);
   });
 
-  test("public pages outside the four layouts keep the unscoped palette", async ({ page }) => {
+  // UX7: one wrapper in main.tsx themes every SPA page, signed out and signed in.
+  test("every SPA page renders the After Hours palette and passes axe", async ({ page }) => {
     await mockApiFallback(page);
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockDiscover(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    for (const path of ["/login", "/features", "/discover"]) {
+    const check = async (path: string) => {
+      await expect(page.locator('[data-theme="after-hours"]'), path).toHaveCount(1);
+      expect(await paintedBackground(page, '[data-theme="after-hours"]'), path).toBe(AFTER_HOURS[mode].canvas);
+      expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme")), path).toBe(false);
+      await assertNoViolations(new AxeBuilder({ page }), page);
+    };
+    for (const path of ["/login", "/register", "/creator-register", "/features", "/faq", "/privacy", "/discover", "/no-such-page"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
-      await expect(page.locator("[data-theme]"), path).toHaveCount(0);
-      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), path).toBe(UNSCOPED_BACKGROUND[mode]);
-      expect(
-        await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim()),
-        path,
-      ).not.toBe(mode === "light" ? "#f5f1e8" : "#19161d");
+      await expect(page.getByRole("heading").first(), path).toBeVisible();
+      await check(path);
     }
+    // One signed-in screen.
+    await openOwnProfile(page);
+    await check("/artists/{id}");
   });
 
 });

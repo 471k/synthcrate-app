@@ -296,9 +296,21 @@ export interface PublicCreator {
   releases: { id: string; title: string; slug: string; publishedAt: string | null; trackCount: number }[];
 }
 
-/** `GET /api/v1/tracks`: the newest publicly visible tracks (UX2). */
+/** `GET /api/v1/tracks`: a page of publicly visible tracks, newest first (UX2 home page; UX4 `/discover`). */
 export interface PublicTrackList {
   tracks: PublicCatalogTrack[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+/** The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals. */
+export interface PublicTrackListArgs {
+  page?: number;
+  pageSize?: number;
+  genre?: string;
+  generator?: string;
+  vocals?: VocalsMode;
 }
 
 /** `GET /api/v1/genres`: the genres with enough visible tracks to be indexed (UX2). */

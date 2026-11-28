@@ -173,11 +173,11 @@
   }
 }
 
-/* ── After Hours: scoped palette for the authenticated role layouts (DEC01, 2026-11-03) ──
-   The four role layouts (Client/Artist/Owner/Admin) and PublicCatalogLayout (the public
-   catalog: / signed out, /charts, /genre, /track, /release, /artist; UX1, 2026-11-28) set
-   data-theme="after-hours" on their root div. Sign-in, marketing, policy pages, /discover
-   and embeds keep the palette above. This is a palette, not a forced dark mode: a light set here and a dark set
+/* ── After Hours: the palette of every SPA page (DEC01, 2026-11-03; UX7, 2026-11-28) ──
+   One wrapper, AppThemeScope in main.tsx, sets data-theme="after-hours" around the router,
+   the toaster and the banners, so every SPA page (catalog, sign-in, marketing, policy, 404,
+   the role layouts) is in scope; layouts no longer set it. Embeds and the crawler shell are
+   API-rendered and use the unscoped tokens above. This is a palette, not a forced dark mode: a light set here and a dark set
    in the media block below, still following prefers-color-scheme (the Leaflet dark rules
    further down depend on that).
 
@@ -185,11 +185,11 @@
    the reason in the comment above the first dark block.
 
    Overlays: Radix dialogs/sheets/selects/dropdowns and the onboarding tour portal to
-   <body>, outside the layout div, so they cannot inherit its attribute. The second selector
-   gives the palette to body's direct children other than #root (those portal nodes) only
-   while a themed layout is mounted; the third does the same for Sonner's toaster, which
-   mounts inside #root but beside the router, not inside a layout. Nothing goes on <html>
-   or <body> themselves, and no component needs to know about the theme.
+   <body>, outside the wrapper div, so they cannot inherit its attribute. The second selector
+   gives the palette to body's direct children other than #root (those portal nodes) while
+   the wrapper is mounted; the third covers Sonner's toaster (now inside the wrapper, so it
+   also inherits it). Nothing goes on <html> or <body> themselves, and no component needs to
+   know about the theme.
 
    `color` is set as well because body's `color: var(--color-foreground)` resolves at
    <body> (unscoped) and descendants inherit that computed colour, not the variable.

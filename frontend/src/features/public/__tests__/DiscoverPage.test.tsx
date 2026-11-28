@@ -1,276 +1,148 @@
-import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route, useSearchParams } from "react-router-dom";
-import { Provider }     from "react-redux";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
+import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, delay } from "msw";
 import { setupServer } from "msw/node";
-import authReducer    from "@/features/auth/authSlice";
-import { publicApi }  from "@/features/public/publicApi";
-import { savedImagesApi } from "@/features/public/savedImagesApi";
+
+import authReducer from "@/features/auth/authSlice";
+import { tracksApi } from "@/features/tracks/tracksApi";
 import { DiscoverPage } from "@/features/public/components/DiscoverPage";
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-function makeStore() {
-  return configureStore({
-    reducer: {
-      auth: authReducer,
-      [publicApi.reducerPath]:      publicApi.reducer,
-      [savedImagesApi.reducerPath]: savedImagesApi.reducer,
-    },
-    middleware: (gd) => gd().concat(publicApi.middleware, savedImagesApi.middleware),
-  });
-}
-
-function renderPage() {
-  render(
-    <Provider store={makeStore()}>
-      <MemoryRouter>
-        <DiscoverPage />
-      </MemoryRouter>
-    </Provider>,
-  );
-}
-
-function makeAuthStore() {
-  return configureStore({
-    reducer: {
-      auth: authReducer,
-      [publicApi.reducerPath]:      publicApi.reducer,
-      [savedImagesApi.reducerPath]: savedImagesApi.reducer,
-    },
-    middleware: (gd) => gd().concat(publicApi.middleware, savedImagesApi.middleware),
-    preloadedState: {
-      auth: {
-        user:                { id: "u-1", email: "phi@test.com", name: "Phi" },
-        token:               "fake-jwt-token",
-        refreshToken:        null,
-        role:                "label_manager" as const,
-        pendingReferralCode: null,
-      },
-    },
-  });
-}
-
-function CurrentSearch({ onRender }: { onRender: (s: string) => void }) {
-  const [params] = useSearchParams();
-  onRender(params.toString());
-  return null;
-}
-
-function renderPageAt(initialPath: string, onSearchChange: (s: string) => void) {
-  render(
-    <Provider store={makeStore()}>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <Routes>
-          <Route
-            path="/discover"
-            element={<><DiscoverPage /><CurrentSearch onRender={onSearchChange} /></>}
-          />
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
-  );
-}
-
-function renderLoggedInPage() {
-  render(
-    <Provider store={makeAuthStore()}>
-      <MemoryRouter>
-        <DiscoverPage />
-      </MemoryRouter>
-    </Provider>,
-  );
-}
-
-// Stub navigator.geolocation — simulate denied permission by default
-Object.defineProperty(navigator, "geolocation", {
-  value: {
-    getCurrentPosition: vi.fn().mockImplementation((_success: unknown, error: ((e: unknown) => void) | undefined) => {
-      if (error) error({ code: 1, message: "User denied geolocation" });
-    }),
-  },
-  configurable: true,
+const API = "http://localhost/api/v1";
+const track = (id: string, title: string) => ({
+  id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
 });
+const PAGE = (tracks: ReturnType<typeof track>[], page = 1, totalCount = tracks.length) => ({ tracks, page, pageSize: 20, totalCount });
 
-// ── MSW ───────────────────────────────────────────────────────────────────
-
+let lastQuery = "";
 const server = setupServer(
-  // Portfolio feed returns empty by default in DiscoverPage tests
-  http.get("http://localhost/api/v1/public/portfolio/feed", () =>
-    HttpResponse.json([]),
-  ),
-  // PortfolioFeed calls saved-images/ids when the user is logged in.
-  // In these tests auth.token is null, so skip=true, but handler avoids unhandled warnings.
-  http.get("http://localhost/api/v1/saved-images/ids", () =>
-    HttpResponse.json([]),
-  ),
+  http.get(`${API}/genres`, () => HttpResponse.json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })),
+  http.get(`${API}/ai-generators`, () => HttpResponse.json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])),
+  http.get(`${API}/tracks`, ({ request }) => {
+    lastQuery = new URL(request.url).search;
+    return HttpResponse.json(PAGE([track("t1", "Night Drive"), track("t2", "Glass Rain")], 1, 45));
+  }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
-afterEach(() => { server.resetHandlers(); cleanup(); });
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => { server.resetHandlers(); cleanup(); lastQuery = ""; });
 afterAll(() => server.close());
 
-// ── Tests ──────────────────────────────────────────────────────────────────
+function LocationProbe() {
+  const { search } = useLocation();
+  return <div data-testid="search">{search}</div>;
+}
 
-describe("DiscoverPage", () => {
-  // The Studios tab, the map and studio registration went with the tattoo studio (extraction, 2026-11-25).
-  it("renders the portfolio tab and no Studios tab", () => {
-    renderPage();
-    expect(screen.getByRole("tab", { name: /portfolio/i })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /studios/i })).not.toBeInTheDocument();
+function renderAt(path = "/discover") {
+  const store = configureStore({
+    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer },
+    middleware: (gd) => gd().concat(tracksApi.middleware),
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes><Route path="/discover" element={<><DiscoverPage /><LocationProbe /></>} /></Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+describe("DiscoverPage (UX4: the music browse page)", () => {
+  it("shows loading first", () => {
+    server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
+    renderAt();
+    expect(screen.getByRole("status")).toHaveTextContent(/loading tracks/i);
   });
 
-  it("links to no removed surface: no Map, no studio registration", () => {
-    renderPage();
-    const texts = Array.from(document.querySelectorAll("a")).map((a) => a.textContent?.trim() ?? "");
-    expect(texts.some((t) => /^map$/i.test(t))).toBe(false);
-    expect(texts.some((t) => /register (your )?studio/i.test(t))).toBe(false);
-    expect(document.querySelector('a[href="/map"]')).toBeNull();
+  it("lists tracks with links to the track and the creator, and the placeholder lede", async () => {
+    renderAt();
+    expect(screen.getByRole("heading", { level: 1, name: "Discover" })).toBeInTheDocument();
+    expect(screen.getByText("Every track on SynthCrate, newest first. Filter by genre, by the AI that made it, or by its vocals.")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
+    expect(screen.getAllByRole("link", { name: "Ana Kola" })[0]).toHaveAttribute("href", "/artist/ana");
+    expect(screen.getAllByText(/Made with Suno/)[0]).toBeInTheDocument();
+    expect(lastQuery).toContain("pageSize=20");
   });
 
-  it("opens on the Portfolio tab even when an old link carries ?tab=studios", () => {
-    renderPageAt("/discover?tab=studios", () => {});
-    expect(screen.getByRole("tab", { name: /portfolio/i })).toHaveAttribute("aria-selected", "true");
+  it("shows an error with Try again", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
+    renderAt();
+    expect(await screen.findByText("The tracks could not be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("renders 'Sign in' nav link when unauthenticated", () => {
-    renderPage();
-    expect(screen.getByRole("link", { name: /^sign in$/i })).toBeInTheDocument();
+  it("shows the empty catalog state", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([]))));
+    renderAt();
+    expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
+    expect(screen.getByText("New tracks appear here as creators publish them.")).toBeInTheDocument();
   });
 
-  it("does NOT render a PenLine icon inside the image placeholder area", () => {
-    renderPage();
-    const penLineElements = document.querySelectorAll("[data-lucide='pen-line']");
-    expect(penLineElements).toHaveLength(0);
+  it("shows the empty filter result with Clear filters, which clears the URL", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([]))));
+    renderAt("/discover?vocals=HumanVocals");
+    expect(await screen.findByText("No tracks match these filters")).toBeInTheDocument();
+    const clear = screen.getAllByRole("button", { name: "Clear filters" });
+    await userEvent.click(clear[clear.length - 1]);
+    expect(screen.getByTestId("search")).toHaveTextContent(/^$/);
   });
 
-  // The template searched a city (OpenStreetMap Nominatim) and the browser's location to show nearby work; the feed
-  // has no location filter since the studios went (P2), so the page neither asks for nor looks up a location.
-  it("offers no location search and never asks for the visitor's location", () => {
-    const getCurrentPosition = vi.fn();
-    Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition } });
-    renderPage();
-    expect(screen.queryByPlaceholderText(/find artists in a city/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /use my location/i })).not.toBeInTheDocument();
-    expect(getCurrentPosition).not.toHaveBeenCalled();
+  it("says a filter doesn't exist when the API answers 404 for an unknown slug", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })));
+    renderAt("/discover?genre=nope");
+    expect(await screen.findByText("That filter doesn't exist")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Clear filters" }).length).toBeGreaterThan(0);
   });
 
-  it("portfolio tab is active by default (aria-selected=true)", () => {
-    renderPage();
-    const portfolioTab = screen.getByRole("tab", { name: /portfolio/i });
-    expect(portfolioTab).toHaveAttribute("aria-selected", "true");
-    expect(portfolioTab.className).toMatch(/border-violet/);
+  it("passes the URL filters to the API", async () => {
+    renderAt("/discover?genre=synthwave&generator=suno&vocals=Instrumental&page=2");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(lastQuery).toContain("genre=synthwave");
+    expect(lastQuery).toContain("generator=suno");
+    expect(lastQuery).toContain("vocals=Instrumental");
+    expect(lastQuery).toContain("page=2");
   });
 
-  it("switching back to Portfolio tab removes the tab param from the URL", async () => {
+  it("writes a chosen filter to the URL and resets the page", async () => {
+    renderAt("/discover?page=3");
+    await screen.findByRole("link", { name: "Night Drive" });
     const user = userEvent.setup();
-    let search = "";
-    renderPageAt("/discover?tab=studios", (s) => { search = s; });
-    await user.click(screen.getByRole("tab", { name: /portfolio/i }));
-    expect(search).toBe("");
+    await user.click(screen.getByRole("combobox", { name: "Vocals" }));
+    await user.click(await screen.findByRole("option", { name: "Instrumental (no vocals)" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?vocals=Instrumental");
+    expect(screen.getByTestId("search").textContent).not.toContain("page=");
   });
 
-  it("shows the value-prop strip to logged-out visitors", async () => {
-    renderPage();
-    // The value-prop strip (above tabs) should be present since token is null
-    const strip = screen.getByText(/discover creators and their work/i);
-    expect(strip).toBeInTheDocument();
+  it("renders numbered pagination links that carry the filters, with aria-current on the current page", async () => {
+    renderAt("/discover?genre=synthwave&page=2");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const nav = screen.getByRole("navigation", { name: "Pagination" });
+    expect(within(nav).getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/discover?genre=synthwave&page=3");
+    expect(within(nav).getByRole("link", { name: "Page 1" })).toHaveAttribute("href", "/discover?genre=synthwave");
+    expect(within(nav).getByRole("link", { name: "Previous" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Last" })).toHaveAttribute("href", "/discover?genre=synthwave&page=3");
   });
 
-  it("footer renders copyright notice", () => {
-    renderPage();
-    expect(screen.getByText(/© \d{4} SynthCrate/i)).toBeInTheDocument();
+  it("sets noindex on filtered views and a self-canonical on unfiltered pages", async () => {
+    renderAt("/discover?page=2");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toMatch(/\/discover\?page=2$/);
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    cleanup();
+    renderAt("/discover?genre=synthwave");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
   });
 
-  it("portfolio skeleton renders while portfolio feed is loading", () => {
-    renderPage();
-    // Default tab is Portfolio; feed starts loading immediately
-    expect(screen.getByLabelText("Loading portfolio")).toBeInTheDocument();
-  });
-
-  // ── Keyword search ("What" field) ─────────────────────────────────────────
-
-  it("keyword input renders on the Portfolio tab with its accessible label", () => {
-    renderPage();
-    expect(
-      screen.getByLabelText(/search styles or creator names/i),
-    ).toBeInTheDocument();
-  });
-
-  it("typing a keyword sends a debounced search param in the feed request", async () => {
-    let capturedUrl = "";
-    server.use(
-      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
-        capturedUrl = request.url;
-        return HttpResponse.json([]);
-      }),
-    );
-    const user = userEvent.setup();
-    renderPage();
-
-    const input = screen.getByLabelText(/search styles or creator names/i);
-    await user.type(input, "dragon");
-
-    await waitFor(() => expect(capturedUrl).toContain("search=dragon"), { timeout: 3000 });
-  }, 10000);
-
-  // ── Tab switching ───────────────────────────────────────────────────────
-
-  it("defaults to Portfolio tab", () => {
-    renderPage();
-    const portfolioTab = screen.getByRole("tab", { name: /portfolio/i });
-    expect(portfolioTab).toHaveAttribute("aria-selected", "true");
-  });
-
-});
-
-describe("DiscoverPage — authenticated nav", () => {
-  it("shows avatar button and hides 'Sign in' when authenticated", () => {
-    renderLoggedInPage();
-    expect(screen.getByRole("button", { name: /account menu/i })).toBeInTheDocument();
-    const header = document.querySelector("header")!;
-    const navSignIn = Array.from(header.querySelectorAll("a")).find((a) =>
-      /^sign in$/i.test(a.textContent?.trim() ?? "")
-    );
-    expect(navSignIn).toBeUndefined();
-  });
-
-  it("shows avatar initials derived from user name", () => {
-    renderLoggedInPage();
-    const avatarBtn = screen.getByRole("button", { name: /account menu/i });
-    expect(avatarBtn.textContent).toBe("P");
-  });
-
-  it("opens account dropdown when avatar button is clicked", async () => {
-    const user = userEvent.setup();
-    renderLoggedInPage();
-    await user.click(screen.getByRole("button", { name: /account menu/i }));
-    expect(screen.getByRole("menu", { name: /account options/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /dashboard/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /sign out/i })).toBeInTheDocument();
-  });
-
-  it("footer does not contain a circular 'Discover' link (unauthenticated)", () => {
-    renderPage();
-    const footer = document.querySelector("footer")!;
-    const links  = Array.from(footer.querySelectorAll("a")).map((a) => a.textContent?.trim());
-    expect(links).not.toContain("Discover");
-  });
-
-  it("avatar button has aria-expanded=false when dropdown is closed", () => {
-    renderLoggedInPage();
-    const btn = screen.getByRole("button", { name: /account menu/i });
-    expect(btn).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("avatar button has aria-expanded=true when dropdown is open", async () => {
-    const user = userEvent.setup();
-    renderLoggedInPage();
-    await user.click(screen.getByRole("button", { name: /account menu/i }));
-    expect(screen.getByRole("button", { name: /account menu/i }))
-      .toHaveAttribute("aria-expanded", "true");
+  it("has no tattoo, portfolio, studio or review copy, and renders inside the public catalog layout", async () => {
+    const { container } = renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(container.textContent ?? "").not.toMatch(/tattoo|portfolio|studio|review/i);
+    expect(container.querySelector("main#main-content")).not.toBeNull();
+    expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
   });
 });

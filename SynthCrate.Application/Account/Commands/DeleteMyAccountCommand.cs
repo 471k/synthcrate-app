@@ -15,13 +15,13 @@ namespace SynthCrate.Application.Account.Commands;
 /// - Re-confirms the password first. An account with no password (OAuth sign-in only) can't confirm one; the "fresh
 ///   OAuth sign-in" alternative needs an auth-time claim, which is Auth code and out of this run's scope (gap, in the
 ///   run report).
-/// - **Deleted:** the Identity user and the account's private rows: saved images (the "likes" that exist today),
-///   onboarding state, Help search history, in-app notifications addressed to the account. Traffic events are
-///   unlinked from the account and kept for aggregates. (Follows, playlists and notification preferences don't exist
-///   yet.)
-/// - **Kept, with the person's name dropped:** rows that record what someone else did or that others rely on: conduct
-///   reports they filed (reporter name cleared), reviews they wrote (author shown as "Deleted account"), support
-///   threads, and the audit log. They keep their ids (L1/F1 decide retention).
+/// - **Deleted:** the Identity user and the account's private rows: onboarding state, Help search history, in-app
+///   notifications addressed to the account. Traffic events are unlinked from the account and kept for aggregates.
+///   (Follows, playlists and notification preferences don't exist yet; saved images and reviews went with the
+///   template portfolio, UX5, 2026-11-28.)
+/// - **Kept, with the person's name dropped:** rows that record what someone else did or that others rely on: content
+///   reports they filed (reporter name cleared), support threads, and the audit log. They keep their ids (L1/F1 decide
+///   retention).
 /// - **The creator profile stays:** <c>Artist.DetachFromAccount</c> sets <c>UserId</c> to null and records
 ///   <c>AccountDeletedAt</c>; its tracks, releases, status, suspension and soft delete are untouched, so the published
 ///   work stays exactly as visible as it was, attributed to the same profile. Only an admin can edit a detached profile.
@@ -56,7 +56,6 @@ public class DeleteMyAccountHandler(IAppDbContext db, ICurrentUser currentUser, 
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
 
-        db.SavedPortfolioImages.RemoveRange(await db.SavedPortfolioImages.Where(s => s.UserId == userId).ToListAsync(ct));
         db.UserOnboardingStates.RemoveRange(await db.UserOnboardingStates.Where(o => o.UserId == userId).ToListAsync(ct));
         // IgnoreQueryFilters: soft-deleted rows hold the same personal data and go too (approved usage, architecture.md).
         db.HelpSearchLogs.RemoveRange(
@@ -68,8 +67,6 @@ public class DeleteMyAccountHandler(IAppDbContext db, ICurrentUser currentUser, 
             traffic.DetachUser();
         foreach (ContentReport report in await db.ContentReports.Where(r => r.ReporterUserId == userId).ToListAsync(ct))
             report.AnonymiseReporter();
-        foreach (Review review in await db.Reviews.Where(r => r.AuthorUserId == userId).ToListAsync(ct))
-            review.AnonymiseAuthor();
 
         // IgnoreQueryFilters: a soft-deleted profile is detached too, so no row keeps pointing at the deleted account.
         Artist? artist = await db.Artists.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.UserId == userId, ct);

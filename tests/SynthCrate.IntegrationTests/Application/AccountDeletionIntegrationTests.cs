@@ -81,13 +81,6 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
         }
         Artist artist = await CatalogSeed.ArtistAsync(fixture, userId);
         (Release release, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
-        await using (AppDbContext db = fixture.CreateDbContext())
-        {
-            PortfolioImage image = new() { ArtistId = artist.Id, ImageUrl = "https://img.test/own.jpg" };
-            db.PortfolioImages.Add(image);
-            db.SavedPortfolioImages.Add(new SavedPortfolioImage { UserId = userId, PortfolioImageId = image.Id });
-            await db.SaveChangesAsync();
-        }
 
         await using (AsyncServiceScope scope = sp.CreateAsyncScope())
             await DeleteAsync(scope, userId, "creator");
@@ -101,7 +94,6 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext check = fixture.CreateDbContext();
         (await check.Users.AnyAsync(u => u.Id == userId.ToString())).Should().BeFalse();
-        (await check.SavedPortfolioImages.AnyAsync(s => s.UserId == userId)).Should().BeFalse();
         Artist detached = await check.Artists.SingleAsync(a => a.Id == artist.Id);
         detached.UserId.Should().BeNull();
         detached.AccountDeletedAt.Should().NotBeNull();
@@ -120,10 +112,6 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
         Artist reviewed = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
         await using (AppDbContext db = fixture.CreateDbContext())
         {
-            PortfolioImage image = new() { ArtistId = reviewed.Id, ImageUrl = "https://img.test/saved.jpg" };
-            db.PortfolioImages.Add(image);
-            db.SavedPortfolioImages.Add(new SavedPortfolioImage { UserId = userId, PortfolioImageId = image.Id });
-            db.Reviews.Add(Review.ForArtist(reviewed.Id, userId, "Lis Tener", 4, "Nice"));
             db.ContentReports.Add(ContentReport.File(Domain.Moderation.ModerationTargetType.CreatorProfile, reviewed.Id,
                 Domain.Moderation.ReportReason.Impersonation, userId, "Lis Tener", "lis@test.local", true, "Reason text", null, null,
                 string.Empty, string.Empty, DateTime.UtcNow));
@@ -134,7 +122,6 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
             await DeleteAsync(scope, userId, "listener");
 
         await using AppDbContext check = fixture.CreateDbContext();
-        (await check.SavedPortfolioImages.AnyAsync(s => s.UserId == userId)).Should().BeFalse();
         (await check.UserOnboardingStates.AnyAsync(o => o.UserId == userId)).Should().BeFalse();
         (await check.HelpSearchLogs.IgnoreQueryFilters().AnyAsync(h => h.UserId == userId)).Should().BeFalse();
         (await check.NotificationLogs.IgnoreQueryFilters().AnyAsync(n => n.RecipientId == userId)).Should().BeFalse();
@@ -142,9 +129,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
         (await check.Artists.IgnoreQueryFilters().AnyAsync(a => a.UserId == userId)).Should().BeFalse();
         (await check.Users.AnyAsync(u => u.Id == userId.ToString())).Should().BeFalse();
 
-        // Kept records: ids stay, the person's name goes.
-        Review review = await check.Reviews.SingleAsync(r => r.AuthorUserId == userId);
-        review.AuthorName.Should().Be(Review.DeletedAuthorName);
+        // Kept records: ids stay, the person's name goes. (Saved images and reviews went with UX5, 2026-11-28.)
         ContentReport report = await check.ContentReports.SingleAsync(r => r.ReporterUserId == userId);
         report.ReporterName.Should().BeNull();
         report.ReporterEmail.Should().BeNull();

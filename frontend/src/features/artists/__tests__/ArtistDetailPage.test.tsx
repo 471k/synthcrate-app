@@ -24,7 +24,7 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 
 const ARTIST: ArtistResponse = {
   id: "a1", userId: "u-maria", firstName: "Maria", lastName: "Silva", email: "maria@example.com", isActive: true,
-  avatarUrl: null, portfolioImages: [], slug: "maria-silva", createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-02T10:00:00Z",
+  avatarUrl: null, slug: "maria-silva", createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-02T10:00:00Z",
 };
 
 let artistStatus = 200;
@@ -111,12 +111,14 @@ describe("ArtistDetailPage", () => {
     expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument();
   });
 
-  it("has Profile, Portfolio and Social tabs, and ?tab= picks one", async () => {
-    renderPage("creator", "u-maria", "/artists/a1?tab=portfolio");
-    expect(await screen.findByRole("tab", { name: "Portfolio" })).toHaveAttribute("aria-selected", "true");
+  it("has Profile and Social tabs, ?tab= picks one, and the removed ?tab=portfolio falls back to Profile (UX5)", async () => {
+    renderPage("creator", "u-maria", "/artists/a1?tab=social");
+    expect(await screen.findByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Profile" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Social" })).toBeInTheDocument();
-    expect(screen.getByText("No portfolio images yet")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Portfolio" })).not.toBeInTheDocument();
+    cleanup();
+    renderPage("creator", "u-maria", "/artists/a1?tab=portfolio");
+    expect(await screen.findByRole("tab", { name: "Profile" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("a social-connect redirect toasts once, opens the Social tab and strips its one-shot parameters", async () => {

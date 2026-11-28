@@ -42,7 +42,6 @@ public class AppDbContext(
     public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();
     public DbSet<SynthCrate.Domain.AiDetection.TrackAiScan> TrackAiScans => Set<SynthCrate.Domain.AiDetection.TrackAiScan>();
     public DbSet<TrackProvenanceHistory> TrackProvenanceHistory => Set<TrackProvenanceHistory>();
-    public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
 
     // --- Dormant, studio-keyed (extraction 2.1 item 7); PromoCode and StudioCredentialRef keep a soft-delete filter ---
@@ -57,12 +56,6 @@ public class AppDbContext(
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
 
-
-    // --- Public reviews (no filter) ---
-    public DbSet<Review> Reviews => Set<Review>();
-
-    // --- User-saved images (no filter; owned by SavedPortfolioImage.UserId) ---
-    public DbSet<SavedPortfolioImage> SavedPortfolioImages => Set<SavedPortfolioImage>();
 
     // --- Social verification (no filter; handlers filter by (SubjectType, SubjectId) and check ownership) ---
     public DbSet<SocialAccountLink> SocialAccountLinks => Set<SocialAccountLink>();
@@ -120,46 +113,8 @@ public class AppDbContext(
         // Catalog (risk-areas P1): the same soft-delete rule (Decisions Log 2026-11-27); visibility is CatalogVisibility.
         builder.Entity<Release>().HasQueryFilter(r => r.DeletedAt == null);
         builder.Entity<Track>().HasQueryFilter(t => t.DeletedAt == null);
-        builder.Entity<PortfolioImage>().HasQueryFilter(p => p.DeletedAt == null);
         builder.Entity<NotificationLog>().HasQueryFilter(n => n.DeletedAt == null);
         builder.Entity<HelpSearchLog>().HasQueryFilter(h => h.DeletedAt == null);
-
-        builder.Entity<SavedPortfolioImage>(b =>
-        {
-            b.ToTable("saved_portfolio_images");
-            b.HasKey(s => s.Id);
-            b.Property(s => s.SavedAt).IsRequired();
-            // One save per user per image — enforced by unique index
-            b.HasIndex(s => new { s.UserId, s.PortfolioImageId }).IsUnique();
-            b.HasOne(s => s.PortfolioImage)
-             .WithMany()
-             .HasForeignKey(s => s.PortfolioImageId)
-             .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        builder.Entity<Review>(entity =>
-        {
-            entity.HasKey(r => r.Id);
-
-            entity.Property(r => r.AuthorName).HasMaxLength(200).IsRequired();
-            entity.Property(r => r.Body).HasMaxLength(2000).IsRequired();
-            entity.Property(r => r.Rating).IsRequired();
-
-            // No HasQueryFilter — reviews are public data.
-            entity.HasIndex(r => r.ArtistId);
-            entity.HasIndex(r => r.PortfolioImageId);
-            // One review per author per target. The template keyed artist reviews on a completed appointment; that
-            // went with P1. MySQL treats NULL as distinct in composite unique indexes, so artist-review rows
-            // (PortfolioImageId null) and portfolio-image rows (ArtistId null) never collide.
-            entity.HasIndex(r => new { r.AuthorUserId, r.ArtistId }).IsUnique();
-            entity.HasIndex(r => new { r.AuthorUserId, r.PortfolioImageId }).IsUnique();
-
-            entity.HasOne<PortfolioImage>()
-                  .WithMany()
-                  .HasForeignKey(r => r.PortfolioImageId)
-                  .OnDelete(DeleteBehavior.Cascade)
-                  .IsRequired(false);
-        });
 
         builder.Entity<FeedbackReport>(entity =>
         {
