@@ -319,6 +319,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
+          <li><a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></li>
           <li><a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></li>
           <li><a href="#admin-audio-cost-model" data-nav-link>Estimate audio storage and delivery costs</a></li>
         </ul>
@@ -955,7 +956,7 @@ ol.steps li { margin: 6px 0; }
 <li>In the report, read the details and the reporter&#x27;s contact (never shown to the creator), choose &quot;Assign to me&quot;, and add internal notes as you go.</li>
 <li>Under &quot;Decide&quot;, choose the action and the ground, write the facts and circumstances (the creator reads these), and tick &quot;Counts as a strike&quot; if it should. Choose &quot;Record decision&quot;. Take-downs, suspensions and dismissals ask you to confirm.</li>
 <li>Under &quot;Appeals&quot;, read the creator&#x27;s appeal next to the original statement. &quot;Uphold and restore&quot; (after confirming) reverses the decision; &quot;Reject&quot; leaves it in place. Either way the creator is told.</li>
-<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
+<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed, a track that scores as human-made, vocals that don&#x27;t match the declaration, and a creator&#x27;s request to review an AI scan) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
 <li>Under &quot;Protected names&quot;, add the names of artists who could be impersonated. A creator whose name matches raises a flag; nothing is blocked.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Take down removes the content and its page answers that it was removed; Hide removes it quietly. Both disappear from charts at once.</div>
@@ -964,7 +965,27 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> Flags never act on their own, and nothing suspends anyone automatically.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every assignment, note, decision and appeal outcome is recorded in the audit log.</div>
-<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a>, <a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></p>
+</section>
+
+<section id="admin-ai-detection" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Monitor AI detection and handle disputed scores</h2>
+<p class="lede">AI Detection shows whether scanning is set up, how much of the vendor&#x27;s quota is used, every scan with its result, and the controls to rescan a track or hide a disputed public score.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/ai-detection</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;AI Detection&quot; in the menu. The status card shows whether detection is on and configured, today&#x27;s and this month&#x27;s usage against the plan limits, what the vendor reports as remaining, any pause after a rate limit, pending and failed scans, and the tracks in scope.</li>
+<li>&quot;Backlog fits the rescan interval&quot; says whether the whole catalog can be rescanned every interval, plus new uploads, within the daily and monthly limits. When it says no, it tells you how long a full rescan takes at the current limit.</li>
+<li>In the scans table, filter by status, and choose &quot;Details&quot; to open a scan with every stored field and the detector&#x27;s raw response (with a copy button).</li>
+<li>Choose &quot;Rescan now&quot; to queue a new scan for a track. It uses one request from today&#x27;s quota.</li>
+<li>Choose &quot;Hide public score&quot; and give a reason to hide a disputed score from the track&#x27;s public page; the creator still sees it. &quot;Show public score&quot; puts it back.</li>
+<li>The three AI flags (a track that scores as human-made, vocals that don&#x27;t match the declaration, a creator&#x27;s request for a review) appear under &quot;Flags&quot; in Moderation, each with a link to the track&#x27;s scans.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> Creators&#x27; audio is sent to SH Labs for every scan; Legal must review their data terms before launch.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Limits and thresholds are configuration (AiDetection in the settings), not page controls.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every rescan and every hide or show is in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a> · <a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a> · <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>
 
 <section id="admin-seo-and-sitemaps" data-role="admin">

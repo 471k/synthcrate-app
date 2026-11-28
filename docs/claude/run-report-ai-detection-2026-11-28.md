@@ -12,7 +12,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 - [x] P3 Read models and API
 - [x] P4 Creator review request
 - [x] P5 Public and creator UI
-- [ ] P6 Admin UI
+- [x] P6 Admin UI
 - [ ] P7 Accessibility and end-to-end pass
 - [ ] P8 Close
 
@@ -256,3 +256,40 @@ Local note: port 5173 belongs to another app on this machine, so e2e runs use Sy
 - Tours: `listenerTour.ts` step after "Report a problem" on `[data-tour="listener-ai-score"]` (track page only);
   `creatorTour.ts` step after the public-page step on `[data-tour="creator-ai-detection-panel"]`.
 - `git grep -n "does not run AI detection"` returns nothing.
+
+## P6: Admin UI — done
+
+- `features/tracks/components/AiDetectionAdminPage.tsx` (beside `AiGeneratorsAdminPage`) at `/platform/ai-detection`,
+  routed under the admin guard next to `ai-provenance`; nav item "AI Detection" after "AI Provenance" in
+  `layouts/AdminLayout.tsx` with `ScanSearch` (present in the installed lucide-react) and
+  `tourId: "admin-ai-detection-nav"`.
+- Status card: enabled/configured, vendor, today and month usage against limits, vendor-reported remaining,
+  paused-until, pending, failed in 7 days, tracks in scope, interval, "Backlog fits the rescan interval: Yes/No" with
+  the §6.1 sentence when no (using `fullRescanDays`; when uploads alone use the whole daily limit it says so).
+- Launch banner while `VendorTermsReviewed` is false, exact text, not dismissible (AD7).
+- Scans table: `DataTable` with `mobileCard`; track (link to its public page), trigger, status, involvement, verdict,
+  confidence, generator, requested, completed; status filter; a `?trackId=` filter (from the flags link) with "Show all
+  tracks"; paging. "Details" opens a `Sheet` drawer with every stored field and the raw JSON in a scrollable monospace
+  `<pre>` with a Copy button.
+- Row actions: "Rescan now" (`AlertDialog`: "Queue a new scan for this track? It uses one request from today's
+  quota.") and "Hide public score" / "Show public score" (hide needs a reason ≤ 300, `AlertDialog`: "Hide the AI score
+  on this track's public page? The creator still sees it."). `LiveAnnouncement` on each result. Loading, error (Try
+  again) and empty ("No scans yet. New uploads are scanned within minutes when detection is configured.") states.
+- **Reading taken:** "Row → drawer" is a "Details" button per row, not a clickable row: `DataTable` deliberately has no
+  `onRowClick` (a row only a mouse can open is the defect it was built to prevent).
+- Moderation `FlagsTab`: `FLAG_TYPE_LABELS: Record<ModerationFlagType, string>` in `moderation.types.ts` (all seven
+  types; an unknown type shows as sent) replaces the raw `{f.type}`; a Track flag gets "Open AI scan" →
+  `/platform/ai-detection?trackId={id}`.
+- `tracksApi.ts`: `getAiDetectionStatus`, `getAiScans`, `getAiScan`, `rescanTrack`, `setAiScoreVisibility` (tag `AiScans`).
+- Tests: vitest `AiDetectionAdminPage.test.tsx` (status card configured, not configured, paused, backlog does not fit;
+  banner shown and hidden by the flag; table loading, error and empty; drawer with the raw response; rescan confirm and
+  cancel; hide needs a reason, cancel sends nothing, confirm sends it; show; labels for all seven flag types).
+  Integration covered in P3.
+
+**Help sync (all three places):**
+- `helpContent.ts`: new `admin-ai-detection` (`[Admin]`, route `/platform/ai-detection`) with the steps, the warning and
+  the tips §6 lists; `admin-moderation-queue`'s Flags step extended to the seven signals in the prompt's wording, and
+  `admin-ai-detection` added to its related ids.
+- `user-manual/index.html`: `#admin-ai-detection` (`data-role="admin"`; the warning uses the manual's existing
+  "Note:" warn callout), the Flags step edited, Related links, table of contents.
+- `adminTour.ts`: a step after "AI provenance" on `[data-tour="admin-ai-detection-nav"]` with the given title and body.

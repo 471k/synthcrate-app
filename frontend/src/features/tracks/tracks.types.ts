@@ -162,6 +162,74 @@ export interface CreatorAiDetection {
   nextRescanDue: string | null;
 }
 
+/** AI detection (P3.1): one scan row on the admin page. */
+export interface AdminAiScan {
+  id: string;
+  trackId: string;
+  trackTitle: string;
+  trackSlug: string;
+  creatorName: string;
+  trigger: "Upload" | "Rescan" | "AdminRequest" | "CreatorReviewRequest";
+  status: AiScanStatus;
+  priority: number;
+  attempts: number;
+  requestedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  nextAttemptAt: string | null;
+  vendor: string;
+  vendorModelVersion: string | null;
+  audioSource: string | null;
+  durationSeconds: number | null;
+  analyzedDurationSeconds: number | null;
+  probabilityAi: number | null;
+  confidence: number | null;
+  prediction: "HumanMade" | "PureAi" | "ProcessedAi" | null;
+  mostLikelyGenerator: string | null;
+  vocalsAiProbability: number | null;
+  instrumentalAiProbability: number | null;
+  windowCount: number | null;
+  aiWindowCount: number | null;
+  aiInvolvementPercent: number | null;
+  meanWindowAiScore: number | null;
+  chunkThresholdUsed: number | null;
+  failureCode: string | null;
+  scoreHidden: boolean;
+  scoreHiddenReason: string | null;
+}
+
+export interface AdminAiScanPage {
+  items: AdminAiScan[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminAiScanDetail {
+  scan: AdminAiScan;
+  vendorResponseJson: string | null;
+}
+
+export interface AiDetectionStatus {
+  enabled: boolean;
+  configured: boolean;
+  vendorTermsReviewed: boolean;
+  vendor: string;
+  usedToday: number;
+  limitPerDay: number;
+  usedThisMonth: number;
+  limitPerMonth: number;
+  vendorRemainingDaily: number | null;
+  vendorRemainingMonthly: number | null;
+  pausedUntil: string | null;
+  pending: number;
+  failedLast7Days: number;
+  tracksInScope: number;
+  rescanIntervalDays: number;
+  backlogFitsInterval: boolean;
+  fullRescanDays: number | null;
+}
+
 export interface PublicTrack {
   id: string;
   title: string;

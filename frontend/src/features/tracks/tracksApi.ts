@@ -2,6 +2,10 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type {
   AdminAiGenerator,
+  AdminAiScan,
+  AdminAiScanDetail,
+  AdminAiScanPage,
+  AiDetectionStatus,
   AiGenerator,
   AttestationWording,
   CreatorAiDetection,
@@ -24,7 +28,7 @@ import type {
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -93,6 +97,30 @@ export const tracksApi = createApi({
       query: (id) => ({ url: `creator/tracks/${id}/ai-detection/review-request`, method: "POST" }),
       invalidatesTags: (_r, _e, id) => [{ type: "AiDetection", id }],
     }),
+    /** AI detection admin (P6): status card, scans table, one scan, rescan and public-score visibility. */
+    getAiDetectionStatus: builder.query<AiDetectionStatus, void>({
+      query: () => "platform/ai-detection/status",
+      providesTags: ["AiScans"],
+    }),
+    getAiScans: builder.query<AdminAiScanPage, { status?: string; trackId?: string; page?: number }>({
+      query: ({ status, trackId, page }) => ({
+        url: "platform/ai-detection/scans",
+        params: { page: page ?? 1, ...(status ? { status } : {}), ...(trackId ? { trackId } : {}) },
+      }),
+      providesTags: ["AiScans"],
+    }),
+    getAiScan: builder.query<AdminAiScanDetail, string>({
+      query: (id) => `platform/ai-detection/scans/${id}`,
+      providesTags: ["AiScans"],
+    }),
+    rescanTrack: builder.mutation<AdminAiScan, string>({
+      query: (trackId) => ({ url: `platform/tracks/${trackId}/ai-detection/rescan`, method: "POST" }),
+      invalidatesTags: ["AiScans"],
+    }),
+    setAiScoreVisibility: builder.mutation<void, { trackId: string; hidden: boolean; reason?: string }>({
+      query: ({ trackId, hidden, reason }) => ({ url: `platform/tracks/${trackId}/ai-detection/visibility`, method: "PUT", body: { hidden, reason: reason ?? null } }),
+      invalidatesTags: ["AiScans"],
+    }),
     getAiGenerators: builder.query<AiGenerator[], void>({
       query: () => "ai-generators",
       providesTags: ["Generators"],
@@ -153,6 +181,11 @@ export const {
   useGetAiGeneratorsQuery,
   useGetCreatorAiDetectionQuery,
   useRequestAiReviewMutation,
+  useGetAiDetectionStatusQuery,
+  useGetAiScansQuery,
+  useGetAiScanQuery,
+  useRescanTrackMutation,
+  useSetAiScoreVisibilityMutation,
   useGetPublicTrackQuery,
   useGetPublicReleaseQuery,
   useGetPublicGenreQuery,

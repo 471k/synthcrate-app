@@ -668,7 +668,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "In the report, read the details and the reporter's contact (never shown to the creator), choose \"Assign to me\", and add internal notes as you go.",
       "Under \"Decide\", choose the action and the ground, write the facts and circumstances (the creator reads these), and tick \"Counts as a strike\" if it should. Choose \"Record decision\". Take-downs, suspensions and dismissals ask you to confirm.",
       "Under \"Appeals\", read the creator's appeal next to the original statement. \"Uphold and restore\" (after confirming) reverses the decision; \"Reject\" leaves it in place. Either way the creator is told.",
-      "Under \"Flags\", review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed) and choose \"Resolve\" once you've looked.",
+      "Under \"Flags\", review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed, a track that scores as human-made, vocals that don't match the declaration, and a creator's request to review an AI scan) and choose \"Resolve\" once you've looked.",
       "Under \"Protected names\", add the names of artists who could be impersonated. A creator whose name matches raises a flag; nothing is blocked.",
     ],
     tips: [
@@ -679,7 +679,31 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).",
       "Every assignment, note, decision and appeal outcome is recorded in the audit log.",
     ],
-    relatedArticleIds: ["admin-creator-upload-limits", "admin-audit-log"],
+    relatedArticleIds: ["admin-creator-upload-limits", "admin-audit-log", "admin-ai-detection"],
+  },
+  {
+    id: "admin-ai-detection",
+    roles: [Admin],
+    title: "Monitor AI detection and handle disputed scores",
+    route: "/platform/ai-detection",
+    keywords: ["ai detection", "scan", "rescan", "quota", "backlog", "sh labs", "hide score", "disputed score", "detector", "ai involvement"],
+    summary: "AI Detection shows whether scanning is set up, how much of the vendor's quota is used, every scan with its result, and the controls to rescan a track or hide a disputed public score.",
+    steps: [
+      "Open \"AI Detection\" in the menu. The status card shows whether detection is on and configured, today's and this month's usage against the plan limits, what the vendor reports as remaining, any pause after a rate limit, pending and failed scans, and the tracks in scope.",
+      "\"Backlog fits the rescan interval\" says whether the whole catalog can be rescanned every interval, plus new uploads, within the daily and monthly limits. When it says no, it tells you how long a full rescan takes at the current limit.",
+      "In the scans table, filter by status, and choose \"Details\" to open a scan with every stored field and the detector's raw response (with a copy button).",
+      "Choose \"Rescan now\" to queue a new scan for a track. It uses one request from today's quota.",
+      "Choose \"Hide public score\" and give a reason to hide a disputed score from the track's public page; the creator still sees it. \"Show public score\" puts it back.",
+      "The three AI flags (a track that scores as human-made, vocals that don't match the declaration, a creator's request for a review) appear under \"Flags\" in Moderation, each with a link to the track's scans.",
+    ],
+    warnings: [
+      "Creators' audio is sent to SH Labs for every scan; Legal must review their data terms before launch.",
+    ],
+    tips: [
+      "Limits and thresholds are configuration (AiDetection in the settings), not page controls.",
+      "Every rescan and every hide or show is in the audit log.",
+    ],
+    relatedArticleIds: ["admin-moderation-queue", "admin-ai-provenance", "admin-audit-log"],
   },
   {
     id: "creator-your-public-pages",
