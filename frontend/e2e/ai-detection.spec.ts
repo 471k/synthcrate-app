@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { CREATOR_TOKEN, LANDING, loginAs, mockApiFallback } from "./helpers";
+import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback } from "./helpers";
 
 // AI detection (overnight-prompt-ai-detection-2026-11-28 P5/P7): the creator's scan view moving from "Scan queued" to
 // a scored result, the public panel a guest sees, and their accessibility in both colour-scheme projects. The API is
@@ -90,4 +90,89 @@ test.describe("AI detection", () => {
     await expect(panel.getByRole("link", { name: "What this means" })).toHaveAttribute("href", "/user-manual/index.html#listener-ai-detection-score");
     await assertNoViolations(page);
   });
+
+  test("an admin rescans and hides a score, the guest view switches to under review, and the admin page passes axe", async ({ page }) => {
+    await mockApiFallback(page);
+    let hidden = false;
+    let rescans = 0;
+    const scan = {
+      id: "s1", trackId: "t1", trackTitle: "Night Drive", trackSlug: "night-drive", creatorName: "Rafaela Costa", trigger: "Upload",
+      status: "Completed", priority: 0, attempts: 1, requestedAt: NOW, startedAt: NOW, completedAt: NOW, nextAttemptAt: null, vendor: "ShLabs",
+      vendorModelVersion: "v4.3", audioSource: "full", durationSeconds: 185, analyzedDurationSeconds: null, probabilityAi: 97.3, confidence: 91.2,
+      prediction: "PureAi", mostLikelyGenerator: "Suno", vocalsAiProbability: 93.5, instrumentalAiProbability: null, windowCount: 18,
+      aiWindowCount: 15, aiInvolvementPercent: 83, meanWindowAiScore: 78.4, chunkThresholdUsed: 50, failureCode: null,
+    };
+    await page.route("**/api/v1/platform/ai-detection/status", (r) => r.fulfill(json({
+      enabled: true, configured: true, vendorTermsReviewed: false, vendor: "ShLabs", usedToday: 12, limitPerDay: 500, usedThisMonth: 140,
+      limitPerMonth: 10000, vendorRemainingDaily: 488, vendorRemainingMonthly: 9860, pausedUntil: null, pending: 0, failedLast7Days: 0,
+      tracksInScope: 900, rescanIntervalDays: 30, backlogFitsInterval: true, fullRescanDays: 2 })));
+    await page.route("**/api/v1/platform/ai-detection/scans*", (r) => r.fulfill(json({
+      items: [{ ...scan, scoreHidden: hidden, scoreHiddenReason: hidden ? "Creator disputes the scan" : null }], totalCount: 1, page: 1, pageSize: 50 })));
+    await page.route("**/api/v1/platform/tracks/t1/ai-detection/rescan", (r) => { rescans++; return r.fulfill(json({ ...scan, id: "s2", status: "Pending", trigger: "AdminRequest", scoreHidden: false, scoreHiddenReason: null })); });
+    await page.route("**/api/v1/platform/tracks/t1/ai-detection/visibility", (r) => {
+      hidden = (r.request().postDataJSON() as { hidden: boolean }).hidden;
+      return r.fulfill({ status: 204, body: "" });
+    });
+    await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json({ ...PUBLIC_TRACK,
+      aiDetection: hidden ? { ...NOT_SCANNED, state: "Hidden" } : SCORED })));
+
+    await loginAs(page, ADMIN_TOKEN, "admin@synthcrate.test", LANDING.admin);
+    await page.goto("/platform/ai-detection");
+    await expect(page.getByText(/Legal must review SH Labs' data terms/)).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: "Night Drive" });
+    await expect(row).toBeVisible();
+    await assertNoViolations(page);
+
+    // Rescan: cancel returns focus to the button; confirm queues it.
+    const rescan = row.getByRole("button", { name: "Rescan now" });
+    await rescan.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(rescan).toBeFocused();
+    await rescan.click();
+    const confirm = page.getByRole("alertdialog");
+    await assertNoViolations(page, '[role="alertdialog"]');
+    await confirm.getByRole("button", { name: "Rescan now" }).click();
+    await expect(page.getByText('A new scan is queued for "Night Drive".')).toBeAttached();
+    expect(rescans).toBe(1);
+
+    // Hide: a reason is required, then the public page says the score is under review.
+    await row.getByRole("button", { name: "Hide public score" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: "Hide public score" }).click();
+    await expect(dialog.getByText("Give a reason for hiding the score.")).toBeVisible();
+    await dialog.getByLabel("Reason").fill("Creator disputes the scan");
+    await dialog.getByRole("button", { name: "Hide public score" }).click();
+    await expect(row.getByRole("button", { name: "Show public score" })).toBeVisible();
+
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto("/track/night-drive");
+    await expect(page.getByText("AI detection: the score for this track is under review.")).toBeVisible();
+    await expect(page.getByRole("meter")).toHaveCount(0);
+    await assertNoViolations(page);
+  });
+
+  for (const width of [320, 360]) {
+    test(`at ${width} px the public panel and the admin page fit without sideways scrolling`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockApiFallback(page);
+      await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(PUBLIC_TRACK)));
+      await page.goto("/track/night-drive");
+      await expect(page.getByText("75% AI involvement")).toBeVisible();
+      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      // The panel's link meets the project's 44 px target goal (WCAG 2.2's own minimum is 24 px).
+      const box = await page.getByRole("link", { name: "What this means" }).boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await page.route("**/api/v1/platform/ai-detection/status", (r) => r.fulfill(json({
+        enabled: true, configured: false, vendorTermsReviewed: false, vendor: "ShLabs", usedToday: 0, limitPerDay: 500, usedThisMonth: 0,
+        limitPerMonth: 10000, vendorRemainingDaily: null, vendorRemainingMonthly: null, pausedUntil: null, pending: 0, failedLast7Days: 0,
+        tracksInScope: 0, rescanIntervalDays: 30, backlogFitsInterval: true, fullRescanDays: null })));
+      await page.route("**/api/v1/platform/ai-detection/scans*", (r) => r.fulfill(json({ items: [], totalCount: 0, page: 1, pageSize: 50 })));
+      await loginAs(page, ADMIN_TOKEN, "admin@synthcrate.test", LANDING.admin);
+      await page.goto("/platform/ai-detection");
+      await expect(page.getByText("No scans yet. New uploads are scanned within minutes when detection is configured.")).toBeVisible();
+      expect(await overflow()).toBeLessThanOrEqual(0);
+    });
+  }
 });

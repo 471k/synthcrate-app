@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ScanSearch, TriangleAlert } from "lucide-react";
 import {
@@ -164,6 +164,13 @@ export function AiDetectionAdminPage() {
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  // These dialogs open from row buttons, not an AlertDialogTrigger, so Radix has no trigger to return focus to on close.
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  function openAction(action: PendingAction, opener: HTMLElement) {
+    openerRef.current = opener;
+    setPending(action);
+  }
 
   const statusQuery = useGetAiDetectionStatusQuery();
   const scans = useGetAiScansQuery({ status: status || undefined, trackId, page });
@@ -216,8 +223,8 @@ export function AiDetectionAdminPage() {
     return (
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="min-h-11" onClick={() => setSelected(scan.id)}>Details</Button>
-        <Button variant="outline" className="min-h-11" loading={busy} onClick={() => setPending({ kind: "rescan", scan })}>Rescan now</Button>
-        <Button variant="outline" className="min-h-11" loading={busy} onClick={() => setPending({ kind: scan.scoreHidden ? "show" : "hide", scan })}>
+        <Button variant="outline" className="min-h-11" loading={busy} onClick={(e) => openAction({ kind: "rescan", scan }, e.currentTarget)}>Rescan now</Button>
+        <Button variant="outline" className="min-h-11" loading={busy} onClick={(e) => openAction({ kind: scan.scoreHidden ? "show" : "hide", scan }, e.currentTarget)}>
           {scan.scoreHidden ? "Show public score" : "Hide public score"}
         </Button>
       </div>
@@ -321,7 +328,7 @@ export function AiDetectionAdminPage() {
       </Sheet>
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) closeDialog(); }}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={(e) => { e.preventDefault(); openerRef.current?.focus(); }}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pending?.kind === "rescan" ? "Queue a new scan for this track?" : pending?.kind === "hide" ? "Hide the AI score on this track's public page?" : "Show the AI score on this track's public page again?"}

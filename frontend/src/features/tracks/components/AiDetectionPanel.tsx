@@ -14,7 +14,7 @@ function formatLength(seconds: number): string {
 
 function HelpLink() {
   return (
-    <a href={AI_DETECTION_HELP_HREF} className="text-link underline underline-offset-2">
+    <a href={AI_DETECTION_HELP_HREF} className="inline-flex min-h-11 items-center text-link underline underline-offset-2">
       What this means
     </a>
   );
@@ -81,9 +81,9 @@ export function AiDetectionPanel({ detection }: { detection: PublicAiDetection }
         {stems && <li>{stems}</li>}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Automated estimate by SH Labs{detection.scannedAt ? `, scanned ${formatDate(detection.scannedAt)}` : ""}{partial}. It can be wrong.{" "}
-        <HelpLink />
+        Automated estimate by SH Labs{detection.scannedAt ? `, scanned ${formatDate(detection.scannedAt)}` : ""}{partial}. It can be wrong.
       </p>
+      <p className="text-xs"><HelpLink /></p>
     </section>
   );
 }

@@ -13,7 +13,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 - [x] P4 Creator review request
 - [x] P5 Public and creator UI
 - [x] P6 Admin UI
-- [ ] P7 Accessibility and end-to-end pass
+- [x] P7 Accessibility and end-to-end pass
 - [ ] P8 Close
 
 ## §0.1 Git
@@ -293,3 +293,36 @@ Local note: port 5173 belongs to another app on this machine, so e2e runs use Sy
 - `user-manual/index.html`: `#admin-ai-detection` (`data-role="admin"`; the warning uses the manual's existing
   "Note:" warn callout), the Flags step edited, Related links, table of contents.
 - `adminTour.ts`: a step after "AI provenance" on `[data-tour="admin-ai-detection-nav"]` with the given title and body.
+
+## P7: Accessibility and end-to-end pass — done
+
+Audited with the project's existing helpers (axe-core with the WCAG 2.1 A/AA tags, both colour-scheme projects, as
+`accessibility.spec.ts` and `risk-areas-a11y.spec.ts` do), plus focus, target-size and width checks.
+
+**Found and fixed:**
+1. **Focus was not returned after closing a confirmation.** The new `AlertDialog`s open from row buttons, not an
+   `AlertDialogTrigger`, so Radix had no trigger to focus on close and focus fell to `<body>`. Both pages now remember
+   the opener and restore focus in `onCloseAutoFocus` (`AiDetectionAdminPage`, `CreatorAiDetectionPanel`). The
+   existing `AiGeneratorsAdminPage` uses the same controlled pattern and probably has the same gap; it is outside this
+   run's scope and listed under known gaps.
+2. **The "What this means" link was a 16 px inline target.** It now sits on its own line with the project's 44 px
+   minimum height (`inline-flex min-h-11`).
+3. **The signed-out public header overflowed a 360 px screen by 16 px** (every public catalog page, so the track page
+   too; 1 px at 375). It was there before this run: WCAG reflow is judged at 320 px, where the wordmark already hides.
+   The wordmark now hides below 400 px instead of 360 (`PublicPageHeader.tsx`, one class and its comment; the pen
+   mark keeps the link named and visible). Overflow measured 0 at 320, 359, 360, 375, 390 and 420.
+
+**Checked and passing:** the meter's role, value range and accessible name; no colour-only meaning (the number is always
+in text beside the bar; the hidden/inconclusive states have no bar); 44 px targets on every new button and link; no
+sideways scroll at 320 and 360 px on the public panel and the admin page; axe clean on the public panel (scored and
+under review), the creator panel, the admin page with its banner and table, and the rescan confirmation, in light and
+dark.
+
+**Playwright (`e2e/ai-detection.spec.ts`, now 5 tests × 2 projects):** the P5 creator and guest tests; an admin rescans
+(cancel returns focus to the button; confirm queues it), hides a score (a reason is required), sees "Show public score",
+and the guest page then says "AI detection: the score for this track is under review." with no meter; the 320 px and
+360 px width passes. The header change was re-run against `public-page-breakpoints`, `accessibility` and
+`mobile-header` (88 runs, green).
+
+**Help:** no further change; every new tour target exists (`listener-ai-score` on the panel in every state,
+`creator-ai-detection-panel` on the creator panel, `admin-ai-detection-nav` via `SidebarNav`'s `data-tour={tourId}`).

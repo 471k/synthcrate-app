@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,6 +54,8 @@ export function CreatorAiDetectionPanel({ trackId }: { trackId: string }) {
   const [requestReview, reviewState] = useRequestAiReviewMutation();
   const [confirming, setConfirming] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  // The dialog opens from a plain button (no AlertDialogTrigger), so focus is returned to it by hand on close.
+  const openerRef = useRef<HTMLButtonElement | null>(null);
 
   async function onConfirm() {
     setConfirming(false);
@@ -132,14 +134,14 @@ export function CreatorAiDetectionPanel({ trackId }: { trackId: string }) {
             className="min-h-11"
             loading={reviewState.isLoading}
             disabledReason={reviewDisabledReason(data)}
-            onClick={() => setConfirming(true)}
+            onClick={(e) => { openerRef.current = e.currentTarget; setConfirming(true); }}
           >
             Ask for a review
           </Button>
           <LiveAnnouncement message={announcement} />
 
           <AlertDialog open={confirming} onOpenChange={setConfirming}>
-            <AlertDialogContent>
+            <AlertDialogContent onCloseAutoFocus={(e) => { e.preventDefault(); openerRef.current?.focus(); }}>
               <AlertDialogHeader>
                 <AlertDialogTitle>Ask an admin to review this AI scan?</AlertDialogTitle>
                 <AlertDialogDescription>
