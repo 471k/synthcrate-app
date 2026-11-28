@@ -10,9 +10,20 @@ export const creatorTourSteps: TourStep[] = [
     body: "Your public profile, your portfolio and your linked social accounts live here.",
   },
   {
-    targetSelector: '[data-tour="creator-conduct-reports-nav"]',
-    title: "Reports about you",
-    body: "If someone files a conduct report about you, you can read it here — their identity is never shown to you.",
+    targetSelector: '[data-tour="creator-tracks-nav"]',
+    title: "Your tracks",
+    body: "Create releases and tracks here, then open a track to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how it was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts.",
+  },
+  {
+    // On a published track's page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="creator-public-page-link"]',
+    title: "Your public page",
+    body: "Each published track has its own public page and link. Search engines and link previews show the same title, description and AI provenance.",
+  },
+  {
+    targetSelector: '[data-tour="creator-moderation-nav"]',
+    title: "Moderation notices",
+    body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal.",
   },
   {
     targetSelector: '[data-tour="creator-notifications-bell"]',

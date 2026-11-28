@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScrollText, Share2, ShieldAlert } from "lucide-react";
+import { Activity, BarChart3, Calculator, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScrollText, Share2, ShieldAlert, Sparkles } from "lucide-react";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
 import { HEADER_FOLD_BELOW_REM, useHeaderFold } from "@/shared/hooks/useHeaderFold";
@@ -12,7 +12,8 @@ import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch } from "@/app/hooks";
 import { logout } from "@/features/auth/authSlice";
 import { useGetFeedbackReportsQuery } from "@/features/feedback";
-import { useGetPlatformConductReportsQuery } from "@/features/conduct-reports";
+import { AudioCostBanner } from "@/features/platform/components/AudioCostBanner";
+import { useGetReportsQuery } from "@/features/moderation";
 import { useAdminNotificationHub } from "@/shared/hooks/useAdminNotificationHub";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 import { FEATURES } from "@/shared/config/features";
@@ -54,7 +55,10 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Support",
     entries: [
       { label: "Feedback",        href: "/platform/feedback",        icon: <MessageSquare className={ICON} /> },
-      { label: "Conduct Reports", href: "/platform/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "admin-conduct-reports-nav" },
+      { label: "Moderation",      href: "/platform/moderation",      icon: <ShieldAlert className={ICON} />, tourId: "admin-moderation-nav" },
+      { label: "AI Provenance",   href: "/platform/ai-provenance",   icon: <Sparkles className={ICON} />,   tourId: "admin-ai-provenance-nav" },
+      { label: "Charts",          href: "/platform/charts",          icon: <BarChart3 className={ICON} />,  tourId: "admin-charts-nav" },
+      { label: "Audio cost",      href: "/platform/audio-cost",      icon: <Calculator className={ICON} />, tourId: "admin-audio-cost-nav" },
       { label: "Help Insights",   href: "/platform/help-insights",   icon: <HelpCircle className={ICON} /> },
     ],
   },
@@ -67,11 +71,11 @@ export function AdminLayout() {
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
   const { data: openFeedback } = useGetFeedbackReportsQuery({ status: "Open" });
   const openCount = openFeedback?.length ?? 0;
-  const { data: openConductReports } = useGetPlatformConductReportsQuery({ status: "Open" });
-  const openConductReportCount = openConductReports?.length ?? 0;
+  const { data: openReports } = useGetReportsQuery({ status: "Open", page: 1, pageSize: 1 });
+  const openReportCount = openReports?.totalCount ?? 0;
   const navSections: NavSection[] = withNavBadges(NAV_SECTIONS, {
     "Feedback": openCount,
-    "Conduct Reports": openConductReportCount,
+    "Moderation": openReportCount,
   });
 
   function handleLogout() {
@@ -83,6 +87,7 @@ export function AdminLayout() {
   return (
     <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
+      <AudioCostBanner />
       <header ref={headerRef} className="flex items-center gap-2 px-4 sm:px-6 h-14 border-b bg-background sticky top-0 z-20">
         <SidebarToggle />
         <PenLine className="h-5 w-5" />

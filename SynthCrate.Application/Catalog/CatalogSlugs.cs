@@ -1,0 +1,41 @@
+using Microsoft.EntityFrameworkCore;
+using SynthCrate.Application.Persistence;
+using SynthCrate.Application.Seo;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Entities;
+
+namespace SynthCrate.Application.Catalog;
+
+/// <summary>
+/// Unique slugs for new tracks and releases (risk-areas P6.1 rule: collisions append <c>-{shortId}</c>). A slug is
+/// unique across every row, soft-deleted ones included, so a deleted page's address is never reused for another;
+/// the unique indexes enforce the same rule in the database. IgnoreQueryFilters: approved usage (architecture.md).
+/// Slugs are set once at creation and are not regenerated when a title changes (P6.1).
+/// </summary>
+public static class CatalogSlugs
+{
+    public static async Task<string> ForNewTrackAsync(IAppDbContext db, string title, Guid trackId, CancellationToken ct)
+    {
+        string slug = SlugGenerator.Generate(title);
+        bool taken = slug.Length == 0 || await db.Tracks.IgnoreQueryFilters().AnyAsync(t => t.Slug == slug, ct);
+        return taken ? SlugGenerator.WithShortId(slug, trackId) : slug;
+    }
+
+    public static async Task<string> ForNewReleaseAsync(IAppDbContext db, string title, Guid releaseId, CancellationToken ct)
+    {
+        string slug = SlugGenerator.Generate(title);
+        bool taken = slug.Length == 0 || await db.Releases.IgnoreQueryFilters().AnyAsync(r => r.Slug == slug, ct);
+        return taken ? SlugGenerator.WithShortId(slug, releaseId) : slug;
+    }
+}
+
+/// <summary>Owner-facing projections of catalog rows.</summary>
+public static class CreatorCatalogMapping
+{
+    public static CreatorReleaseResponse Map(Release r) =>
+        new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt);
+
+    public static CreatorTrackResponse Map(Track t) =>
+        new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt,
+            t.OriginalBytes, t.OriginalContentType, t.FailureReason, t.InspectionPending, t.PublishBlockedReason);
+}

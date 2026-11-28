@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
+import { apiErrorMessage, useGetCreatorTrackQuery, usePublishTrackMutation } from "../tracksApi";
+import { STATUS_LABELS } from "../tracks.types";
+import { ProvenanceForm } from "./ProvenanceForm";
+import { TrackAudioUpload } from "./TrackAudioUpload";
+import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
+
+/**
+ * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
+ * the audio upload (P3), stats (P4) and moderation notices (P5) here.
+ */
+export function CreatorTrackPage() {
+  const { id = "" } = useParams<{ id: string }>();
+  const { data: track, isLoading, isError, refetch } = useGetCreatorTrackQuery(id);
+  const [publish, publishState] = usePublishTrackMutation();
+  const [announcement, setAnnouncement] = useState("");
+
+  if (isLoading) return <p className="px-4 py-8 text-sm text-muted-foreground" role="status">Loading the track…</p>;
+  if (isError || !track) {
+    return (
+      <div role="alert" className="space-y-2 px-4 py-8 text-sm">
+        <p className="text-destructive-text">This track could not be loaded. It may not exist, or it isn't yours.</p>
+        <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>
+        <p><Link to="/creator/tracks" className="underline">Back to my tracks</Link></p>
+      </div>
+    );
+  }
+
+  async function onPublish() {
+    setAnnouncement("");
+    const result = await publish(id);
+    if (!("error" in result)) setAnnouncement("Track published.");
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
+      <p><Link to="/creator/tracks" className="text-sm underline">← My tracks</Link></p>
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold">{track.title}</h1>
+        <p className="text-sm text-muted-foreground">Status: {STATUS_LABELS[track.status]}</p>
+        {track.status === "Published" && (
+          <p className="text-sm">
+            <Link to={`/track/${track.slug}`} className="underline" data-tour="creator-public-page-link">View the public page</Link>
+          </p>
+        )}
+      </header>
+
+      {(track.status === "Published" || track.status === "Hidden" || track.status === "TakenDown") && (
+        <Card>
+          <CardContent className="pt-6">
+            <TrackStatsPanel trackId={id} />
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardContent className="pt-6">
+          <TrackAudioUpload track={track} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="pt-6">
+          <ProvenanceForm trackId={id} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Publish</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            A track can be published once its audio is processed and its AI provenance is saved with the attestation
+            accepted. Publishing a track also publishes its release if that is still a draft.
+          </p>
+          {publishState.error && (
+            <p className="text-sm text-destructive-text" role="alert">
+              {apiErrorMessage(publishState.error, "The track could not be published.")}
+            </p>
+          )}
+          <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}>
+            {publishState.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            Publish track
+          </Button>
+          {track.status !== "Processed" && track.status !== "Published" && (
+            <p className="text-xs text-muted-foreground">Publishing unlocks when the track is ready ({STATUS_LABELS[track.status]} now).</p>
+          )}
+          <LiveAnnouncement message={announcement} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

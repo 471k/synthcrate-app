@@ -19,7 +19,7 @@ frontend/src/
 │
 ├── features/                   one folder per domain
 │   ├── artists/                the creator's profile, portfolio and social tab (artistsApi.ts)
-│   ├── auth/  public/  reviews/  social/  notifications/  feedback/  conduct-reports/
+│   ├── auth/  public/  reviews/  social/  notifications/  feedback/  moderation/
 │   ├── help/                   Help content, search, tours (helpContent.ts, tours/)
 │   ├── platform/               the admin back office (platformApi.ts)
 │   └── billing/  promo-codes/  dormant: routed only when their switch is on
@@ -105,7 +105,7 @@ export const FEATURES = {
 reducer: {
   auth: authReducer, ui: uiReducer, notifications: notificationsReducer,
   // one RTK Query reducer per api slice: authApi, artistsApi, filesApi, publicApi, savedImagesApi, reviewsApi,
-  // socialApi, notificationsApi, feedbackApi, conductReportsApi, helpApi, onboardingApi, platformApi,
+  // socialApi, notificationsApi, feedbackApi, moderationApi, helpApi, onboardingApi, platformApi,
   // and the dormant billingApi, promoCodesApi
 }
 ```
@@ -178,7 +178,7 @@ A route guard decides who may open a page; what rows they see is the server's ow
 ## Admin Feature Slice
 
 All admin platform data lives in `features/platform/` (`platformApi`). The always-on pages are the platform
-overview, Live Traffic, the audit log, Help insights and plan management; Feedback and Conduct Reports have their
+overview, Live Traffic, the audit log, Help insights and plan management; Feedback and Moderation have their
 own feature folders. The subscription, revenue and referral pages there are dormant (Billing, Referrals).
 
 Do NOT add admin platform queries to `billingApi` — keep them in `platformApi`.

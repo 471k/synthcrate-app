@@ -50,6 +50,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
                                                 string.Join("; ", ve.Errors.Select(e => e.ErrorMessage)), null),
             NotFoundException => (StatusCodes.Status404NotFound, ex.Message, null),
             ConflictException => (StatusCodes.Status409Conflict, ex.Message, null),
+            GoneException => (StatusCodes.Status410Gone, ex.Message, null),
+            MovedPermanentlyException => (StatusCodes.Status301MovedPermanently, ex.Message, null),
             // Unique-index race (e.g. two reviews of one image by the same user) — 1062 = duplicate key
             DbUpdateException { InnerException: MySqlException { Number: 1062 } }
                                             => (StatusCodes.Status409Conflict,
@@ -57,6 +59,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             CancellationQuoteChangedException => (StatusCodes.Status409Conflict, ex.Message, "CANCELLATION_QUOTE_CHANGED"),
             ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message, null),
             SubscriptionRequiredException => (StatusCodes.Status402PaymentRequired, ex.Message, null),
+            // Upload quotas (risk-areas P3.3): time-based ones are 429 with Retry-After, the rest 403.
+            QuotaExceededException { RetryAfter: not null } => (StatusCodes.Status429TooManyRequests, ex.Message, "QUOTA_EXCEEDED"),
+            QuotaExceededException => (StatusCodes.Status403Forbidden, ex.Message, "QUOTA_EXCEEDED"),
             PlanLimitExceededException => (StatusCodes.Status403Forbidden, ex.Message, "PLAN_LIMIT_EXCEEDED"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
@@ -71,6 +76,12 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 
         if (statusCode == StatusCodes.Status500InternalServerError)
             logger.LogError(ex, "Unhandled exception");
+
+        // Risk-areas P6.1: an old public slug answers 301 with the resource's current path.
+        if (ex is MovedPermanentlyException moved) context.Response.Headers.Location = moved.Location;
+
+        if (ex is QuotaExceededException { RetryAfter: TimeSpan retryAfter })
+            context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";

@@ -1,0 +1,233 @@
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Provenance;
+
+namespace SynthCrate.Domain.Entities;
+
+/// <summary>
+/// A track on a release, owned by its creator (an <see cref="Artist"/>). Lifecycle (instructions §9.1):
+/// <c>Uploaded → Processing → Processed → Published</c>, plus <c>Failed</c>, <c>Hidden</c> and <c>TakenDown</c>.
+/// Status changes only through the methods below; an invalid transition throws a domain exception.
+/// <see cref="Hide"/> and <see cref="TakeDown"/> remember the status they replaced, and <see cref="Restore"/> returns
+/// exactly that status (risk-areas P1.2).
+/// </summary>
+public class Track : AuditedEntity
+{
+    private Track() { }
+
+    public Track(Guid releaseId, Guid artistId, string title, string slug, Guid? genreId)
+    {
+        ReleaseId = releaseId;
+        ArtistId = artistId;
+        Title = title;
+        Slug = slug;
+        GenreId = genreId;
+    }
+
+    public Guid ReleaseId { get; private set; }
+    public Release Release { get; private set; } = null!;
+    public Guid ArtistId { get; private set; }
+    public Artist Artist { get; private set; } = null!;
+    public string Title { get; private set; } = string.Empty;
+    public string Slug { get; private set; } = string.Empty;
+    public TrackStatus Status { get; private set; } = TrackStatus.Uploaded;
+    public TrackStatus? PreviousStatus { get; private set; }
+    public Guid? GenreId { get; private set; }
+    public int? DurationMs { get; private set; }
+    public string? OriginalObjectKey { get; private set; }
+    public string? OriginalContentType { get; private set; }
+    public long? OriginalBytes { get; private set; }
+    public string? OriginalSha256 { get; private set; }
+    public DateTime? PublishedAt { get; private set; }
+    public string? FailureReason { get; private set; }
+    public string? HiddenReason { get; private set; }
+    public Guid? TakenDownByDecisionId { get; private set; }
+
+    /// <summary>
+    /// Duration and bitrate checks need audio inspection, which is decision F12; until an inspector exists every
+    /// accepted original is marked pending inspection (risk-areas P3.1).
+    /// </summary>
+    public bool InspectionPending { get; private set; }
+
+    /// <summary>Set when publishing is blocked by an upload rule (a cross-creator duplicate under BlockPublish).</summary>
+    public string? PublishBlockedReason { get; private set; }
+
+    /// <summary>Stored rendition and preview sizes (risk-areas P7.3): null until the audio worker exists (F12).</summary>
+    public long? RenditionBytes { get; private set; }
+    public long? PreviewBytes { get; private set; }
+
+    /// <summary>
+    /// Records an accepted original (risk-areas P3.1): a key the server built, the sniffed content type and the size
+    /// read from storage. Allowed while the track waits for audio or after a failed upload, which it resets.
+    /// </summary>
+    public void AttachOriginal(string objectKey, string contentType, long bytes, bool inspectionPending, DateTime now)
+    {
+        if (Status is not (TrackStatus.Uploaded or TrackStatus.Failed))
+            throw new BusinessRuleViolationException($"Audio can be uploaded only before the track is processed; it is {Status}.");
+        Status = TrackStatus.Uploaded;
+        FailureReason = null;
+        OriginalObjectKey = objectKey;
+        OriginalContentType = contentType;
+        OriginalBytes = bytes;
+        OriginalSha256 = null;
+        PublishBlockedReason = null;
+        InspectionPending = inspectionPending;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Stores the SHA-256 of the stored original (HashOriginalJob, P3.2).</summary>
+    public void RecordOriginalHash(string sha256Hex, DateTime now)
+    {
+        OriginalSha256 = sha256Hex;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Rejects the stored original after acceptance (an identical re-upload by the same creator, P3.2): the track
+    /// fails with the reason and forgets the file, whose object the caller deletes.
+    /// </summary>
+    public void RejectOriginal(string reason, DateTime now)
+    {
+        MarkFailed(reason, now);
+        OriginalObjectKey = null;
+        OriginalContentType = null;
+        OriginalBytes = null;
+        OriginalSha256 = null;
+        InspectionPending = false;
+    }
+
+    public void BlockPublish(string reason, DateTime now)
+    {
+        PublishBlockedReason = reason;
+        UpdatedAt = now;
+    }
+
+    /// <summary>How the track was made (risk-areas P2). Required, complete and attested before publishing.</summary>
+    public TrackProvenance? Provenance { get; private set; }
+
+    /// <summary>Attaches the track's provenance row (once; later saves edit the same row).</summary>
+    public TrackProvenance EnsureProvenance(DateTime now)
+    {
+        Provenance ??= new TrackProvenance(Id, now);
+        return Provenance;
+    }
+
+    public void Edit(string title, Guid? genreId, DateTime now)
+    {
+        Title = title;
+        GenreId = genreId;
+        UpdatedAt = now;
+    }
+
+    public void BeginProcessing(DateTime now)
+    {
+        RequireStatus(TrackStatus.Uploaded, "start processing");
+        Status = TrackStatus.Processing;
+        UpdatedAt = now;
+    }
+
+    public void MarkProcessed(DateTime now)
+    {
+        RequireStatus(TrackStatus.Processing, "finish processing");
+        Status = TrackStatus.Processed;
+        FailureReason = null;
+        UpdatedAt = now;
+    }
+
+    public void MarkFailed(string reason, DateTime now)
+    {
+        if (Status is not (TrackStatus.Uploaded or TrackStatus.Processing))
+            throw new BusinessRuleViolationException($"Only a track being uploaded or processed can fail; it is {Status}.");
+        Status = TrackStatus.Failed;
+        FailureReason = reason;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Publishes a processed track. Requires complete provenance attested at a wording version that exists
+    /// (risk-areas P2.2); <paramref name="knownAttestationVersions"/> are the versions on record.
+    /// </summary>
+    public void Publish(DateTime now, IReadOnlySet<int> knownAttestationVersions)
+    {
+        RequireStatus(TrackStatus.Processed, "be published");
+        if (PublishBlockedReason is not null)
+            throw new BusinessRuleViolationException(PublishBlockedReason);
+        if (Provenance is null)
+            throw new BusinessRuleViolationException("Before publishing, declare how this track was made (AI provenance).");
+        if (!Provenance.IsComplete)
+            throw new BusinessRuleViolationException("Before publishing, finish the AI provenance and accept the attestation.");
+        if (!knownAttestationVersions.Contains(Provenance.AttestationVersion))
+            throw new BusinessRuleViolationException("The attestation you accepted is not on record. Accept the current attestation again.");
+        Status = TrackStatus.Published;
+        PublishedAt ??= now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Hides the track. Hiding a hidden track changes nothing, so the remembered status survives.</summary>
+    public void Hide(string reason, DateTime now)
+    {
+        if (Status == TrackStatus.Hidden) return;
+        if (Status == TrackStatus.TakenDown)
+            throw new BusinessRuleViolationException("A taken-down track cannot be hidden; restore it first.");
+        PreviousStatus = Status;
+        Status = TrackStatus.Hidden;
+        HiddenReason = reason;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Takes the track down for a moderation decision. Taking down a taken-down track changes nothing.</summary>
+    public void TakeDown(Guid decisionId, DateTime now)
+    {
+        if (Status == TrackStatus.TakenDown) return;
+        PreviousStatus = Status;
+        Status = TrackStatus.TakenDown;
+        TakenDownByDecisionId = decisionId;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Returns the track to exactly the status that <see cref="Hide"/> or <see cref="TakeDown"/> replaced.</summary>
+    public void Restore(DateTime now)
+    {
+        if (Status is not (TrackStatus.Hidden or TrackStatus.TakenDown) || PreviousStatus is null)
+            throw new BusinessRuleViolationException($"Only a hidden or taken-down track can be restored; it is {Status}.");
+        Status = PreviousStatus.Value;
+        PreviousStatus = null;
+        HiddenReason = null;
+        TakenDownByDecisionId = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Moderation restore across stacked decisions (risk-areas P5.2): back to <paramref name="status"/>, the status the
+    /// reversed decision replaced, remembering <paramref name="previous"/> when that status is itself Hidden or
+    /// TakenDown (hidden, then taken down: reversing the takedown leaves it hidden, and reversing the hide then
+    /// publishes it again).
+    /// </summary>
+    public void RestoreTo(TrackStatus status, TrackStatus? previous, DateTime now)
+    {
+        if (Status is not (TrackStatus.Hidden or TrackStatus.TakenDown))
+            throw new BusinessRuleViolationException($"Only a hidden or taken-down track can be restored; it is {Status}.");
+        Status = status;
+        PreviousStatus = status is TrackStatus.Hidden or TrackStatus.TakenDown ? previous : null;
+        if (status != TrackStatus.Hidden) HiddenReason = null;
+        if (status != TrackStatus.TakenDown) TakenDownByDecisionId = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// An earlier decision was reversed while a later one still applies: the later one, when reversed, must return the
+    /// track to <paramref name="previous"/> instead of the status the reversed decision had set.
+    /// </summary>
+    public void ReplaceRememberedStatus(TrackStatus previous, DateTime now)
+    {
+        if (Status is not (TrackStatus.Hidden or TrackStatus.TakenDown)) return;
+        PreviousStatus = previous;
+        UpdatedAt = now;
+    }
+
+    private void RequireStatus(TrackStatus expected, string action)
+    {
+        if (Status != expected)
+            throw new BusinessRuleViolationException($"A track can {action} only from {expected}; it is {Status}.");
+    }
+}

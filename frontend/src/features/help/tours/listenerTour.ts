@@ -10,6 +10,17 @@ export const listenerTourSteps: TourStep[] = [
     body: "Browse creators' work here, search it, and open a creator's page. Signed in, you can save pieces and leave reviews.",
   },
   {
+    targetSelector: '[data-tour="listener-charts-nav"]',
+    title: "Charts",
+    body: "This week's Top 100, Hype and Staff picks, ranked by how many different listeners played each track. Your plays count toward charts while you're signed in.",
+  },
+  {
+    // On a track page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="listener-report-button"]',
+    title: "Report a problem",
+    body: "If a track copies your work, impersonates someone or breaks the rules, report it here. Our team reviews every report.",
+  },
+  {
     targetSelector: '[data-tour="listener-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",

@@ -164,6 +164,22 @@ public class UpdateArtistHandlerTests
     }
 
     [Fact]
+    public async Task Handle_LeavingASlugThatOnceRedirectedElsewhere_PointsTheRedirectAtItsLatestHolder()
+    {
+        Artist a = await SeedArtist("Ana", "Nova", "a@test.local");
+        Artist b = await SeedArtist("Bea", "Nova", "b@test.local");
+        a.SetSlug("nova");
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(new UpdateArtistCommand(a.Id, new UpdateArtistRequest("Ana", "Nova", "a@test.local", "nova-a")), default);
+        await CreateSut().Handle(new UpdateArtistCommand(b.Id, new UpdateArtistRequest("Bea", "Nova", "b@test.local", "nova")), default);
+        await CreateSut().Handle(new UpdateArtistCommand(b.Id, new UpdateArtistRequest("Bea", "Nova", "b@test.local", "nova-b")), default);
+
+        SlugRedirect redirect = await _db.SlugRedirects.SingleAsync(r => r.TargetType == SeoTargetType.Creator && r.OldSlug == "nova");
+        redirect.TargetId.Should().Be(b.Id);
+    }
+
+    [Fact]
     public async Task Handle_KeepingItsOwnSlug_Succeeds()
     {
         Artist artist = await SeedArtist("Rui", "Tavares", "rui@test.local");

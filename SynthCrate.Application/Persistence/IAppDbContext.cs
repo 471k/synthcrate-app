@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Charts;
+using SynthCrate.Domain.Plays;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Application.Persistence;
 
@@ -11,6 +14,25 @@ public interface IAppDbContext
 {
     // Soft-delete filtered
     DbSet<Artist> Artists { get; }
+    DbSet<Release> Releases { get; }
+    DbSet<Track> Tracks { get; }
+
+    // Catalog reference data and moderation signals — no filter
+    DbSet<Genre> Genres { get; }
+    DbSet<ModerationFlag> ModerationFlags { get; }
+    DbSet<SlugRedirect> SlugRedirects { get; }
+    DbSet<ChartSnapshot> ChartSnapshots { get; }
+    DbSet<ChartSnapshotEntry> ChartSnapshotEntries { get; }
+    DbSet<StaffPick> StaffPicks { get; }
+    DbSet<PlayEvent> PlayEvents { get; }
+    DbSet<TrackPlayDailyAggregate> TrackPlayDailyAggregates { get; }
+    DbSet<PlayExclusionDailyAggregate> PlayExclusionDailyAggregates { get; }
+    DbSet<UploadStart> UploadStarts { get; }
+    DbSet<CreatorLimitOverride> CreatorLimitOverrides { get; }
+    DbSet<AiGenerator> AiGenerators { get; }
+    DbSet<AttestationWording> AttestationWordings { get; }
+    DbSet<TrackProvenance> TrackProvenances { get; }
+    DbSet<TrackProvenanceHistory> TrackProvenanceHistory { get; }
     DbSet<PortfolioImage> PortfolioImages { get; }
     DbSet<NotificationLog> NotificationLogs { get; }
 
@@ -51,8 +73,12 @@ public interface IAppDbContext
     // Dormant POK credential pointer, studio-keyed; soft-delete filtered
     DbSet<StudioCredentialRef> StudioCredentialRefs { get; }
 
-    // Trust & safety conduct reports — no filter; readability decided by ConductReport.IsReadableBy
-    DbSet<ConductReport> ConductReports { get; }
+    // Content reports and moderation (risk-areas P5) — no filter; only admins read reports and decisions.
+    DbSet<ContentReport> ContentReports { get; }
+    DbSet<SynthCrate.Domain.Moderation.ModerationDecision> ModerationDecisions { get; }
+    DbSet<SynthCrate.Domain.Moderation.ModerationAppeal> ModerationAppeals { get; }
+    DbSet<SynthCrate.Domain.Moderation.ModerationNote> ModerationNotes { get; }
+    DbSet<SynthCrate.Domain.Moderation.ProtectedName> ProtectedNames { get; }
 
     // Traffic analytics — no filter; admin-only reads
     DbSet<TrafficEvent> TrafficEvents { get; }

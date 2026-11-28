@@ -1,0 +1,312 @@
+using FluentAssertions;
+using SynthCrate.Application.Tracks;
+using SynthCrate.Application.Tracks.Commands;
+using SynthCrate.Contracts.Requests;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Provenance;
+using SynthCrate.UnitTests.Helpers;
+
+namespace SynthCrate.UnitTests.Tracks;
+
+/// <summary>Risk-areas P2: the publish gate, the provenance rules and the attestation history.</summary>
+public class ProvenanceDomainTests
+{
+    private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
+
+    private static Track Processed()
+    {
+        Track t = new(Guid.NewGuid(), Guid.NewGuid(), "T", "t", null);
+        t.BeginProcessing(Now);
+        t.MarkProcessed(Now);
+        return t;
+    }
+
+    [Fact]
+    public void Publish_WithoutProvenance_IsBlocked()
+    {
+        Track t = Processed();
+        t.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage("*declare how this track was made*");
+        t.Status.Should().Be(TrackStatus.Processed);
+    }
+
+    [Fact]
+    public void Publish_WithoutAttestation_IsBlocked()
+    {
+        Track t = Processed();
+        t.EnsureProvenance(Now).Declare(new ProvenanceDetails(Guid.NewGuid(), false, "v5", null,
+            VocalsMode.Instrumental, HumanEditing.None, null), Now);
+        t.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage("*accept the attestation*");
+    }
+
+    [Fact]
+    public void Publish_WithAnUnknownWordingVersion_IsBlocked()
+    {
+        Track t = Processed().WithAttestedProvenance(Now);
+        t.Invoking(x => x.Publish(Now, new HashSet<int> { 1, 2 }))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage("*not on record*");
+    }
+
+    [Fact]
+    public void Publish_WithCompleteAttestedProvenance_Succeeds()
+    {
+        Track t = Processed().WithAttestedProvenance(Now);
+        t.Publish(Now, ProvenanceFakes.KnownVersions);
+        t.Status.Should().Be(TrackStatus.Published);
+    }
+
+    [Fact]
+    public void Other_RequiresTheToolsName()
+    {
+        TrackProvenance p = new(Guid.NewGuid(), Now);
+        p.Invoking(x => x.Declare(new ProvenanceDetails(Guid.NewGuid(), true, "1", "  ", VocalsMode.Instrumental, HumanEditing.None, null), Now))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage("*Other*");
+
+        p.Declare(new ProvenanceDetails(Guid.NewGuid(), true, "1", " MyTool ", VocalsMode.Instrumental, HumanEditing.None, null), Now);
+        p.OtherGeneratorName.Should().Be("MyTool");
+    }
+
+    [Fact]
+    public void ANamedGenerator_DropsTheOtherName()
+    {
+        TrackProvenance p = new(Guid.NewGuid(), Now);
+        p.Declare(new ProvenanceDetails(Guid.NewGuid(), false, "1", "ignored", VocalsMode.Instrumental, HumanEditing.None, null), Now);
+        p.OtherGeneratorName.Should().BeNull();
+    }
+
+    [Fact]
+    public void Summary_StatesOnlyWhatWasDeclared()
+    {
+        TrackProvenance p = new(Guid.NewGuid(), Now);
+        p.Declare(new ProvenanceDetails(Guid.NewGuid(), false, "v5", null, VocalsMode.SyntheticVocals,
+            HumanEditing.Edited | HumanEditing.Arranged, null), Now);
+        ProvenanceText.Summary(p, "Suno")
+            .Should().Be("Made with AI: Suno (v5). AI-generated vocals. Edited and arranged by a person.");
+        ProvenanceText.EditingNames(p.HumanEditing).Should().Equal("Edited", "Arranged");
+    }
+}
+
+public class SaveTrackProvenanceHandlerTests
+{
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+    private readonly FakeCurrentUser _creator = FakeCurrentUser.Artist();
+    private readonly AiGenerator _suno = new("Suno", "suno", 10);
+    private readonly AiGenerator _other = new("Other", AiGenerator.OtherSlug, 1000);
+    private readonly AiGenerator _retired = new("Old", "old", 5, isActive: false);
+
+    private async Task<Track> SeedAsync(Guid ownerUserId, bool suspended = false)
+    {
+        Artist artist = new() { UserId = ownerUserId, FirstName = "A", LastName = "B", Email = "a@test.local" };
+        if (suspended) artist.Suspend("x", DateTime.UtcNow);
+        Release release = new(artist.Id, "R", "r");
+        Track track = new(release.Id, artist.Id, "T", "t", null);
+        _db.Artists.Add(artist);
+        _db.Releases.Add(release);
+        _db.Tracks.Add(track);
+        _db.AiGenerators.AddRange(_suno, _other, _retired);
+        _db.AttestationWordings.Add(new AttestationWording(0, AttestationWording.PlaceholderText, true, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+        return track;
+    }
+
+    private static SaveTrackProvenanceRequest Request(Guid generatorId, int version = 0, string? other = null) =>
+        new(generatorId, "v5", other, "SyntheticVocals", ["Edited"], "Mastered by hand.", version, true);
+
+    private SaveTrackProvenanceHandler Sut(FakeCurrentUser user) => new(_db, user, TimeProvider.System);
+
+    [Fact]
+    public async Task Owner_SavesAndAttests_AndHistoryIsAppended()
+    {
+        Track track = await SeedAsync(_creator.UserId);
+
+        CreatorTrackProvenanceResponse first = await Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_suno.Id)), default);
+        first.Provenance!.IsComplete.Should().BeTrue();
+        first.AttestationIsCurrent.Should().BeTrue();
+
+        _db.AttestationWordings.Add(new AttestationWording(1, "Real wording", false, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+        await Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_suno.Id, version: 1)), default);
+
+        _db.TrackProvenances.Single().AttestationVersion.Should().Be(1);
+        _db.TrackProvenanceHistory.Select(h => h.AttestationVersion).OrderBy(v => v).Should().Equal(0, 1);
+    }
+
+    [Fact]
+    public async Task StaleWordingVersion_IsRefused()
+    {
+        Track track = await SeedAsync(_creator.UserId);
+        _db.AttestationWordings.Add(new AttestationWording(1, "Real wording", false, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_suno.Id, version: 0)), default);
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(SaveTrackProvenanceHandler.StaleAttestationMessage);
+        _db.TrackProvenances.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task InactiveGenerator_IsRefused()
+    {
+        Track track = await SeedAsync(_creator.UserId);
+        Func<Task> act = () => Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_retired.Id)), default);
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+    }
+
+    [Fact]
+    public async Task Other_WithoutAName_IsRefused()
+    {
+        Track track = await SeedAsync(_creator.UserId);
+        Func<Task> act = () => Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_other.Id)), default);
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*Other*");
+    }
+
+    [Fact]
+    public async Task AnotherCreator_GetsNotFound()
+    {
+        Track track = await SeedAsync(Guid.NewGuid());
+        Func<Task> act = () => Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_suno.Id)), default);
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task SuspendedOwner_IsForbidden()
+    {
+        Track track = await SeedAsync(_creator.UserId, suspended: true);
+        Func<Task> act = () => Sut(_creator).Handle(new SaveTrackProvenanceCommand(track.Id, Request(_suno.Id)), default);
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task Admin_CorrectsDetails_ButNeverAttestsForTheCreator()
+    {
+        Track track = await SeedAsync(Guid.NewGuid());
+        CreatorTrackProvenanceResponse result = await Sut(FakeCurrentUser.Admin())
+            .Handle(new SaveTrackProvenanceCommand(track.Id, Request(_suno.Id)), default);
+
+        result.Provenance!.GeneratorName.Should().Be("Suno");
+        result.Provenance.IsComplete.Should().BeFalse();
+        _db.TrackProvenances.Single().AttestedByUserId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Command_IsAudited()
+    {
+        SaveTrackProvenanceCommand command = new(Guid.NewGuid(), Request(Guid.NewGuid()));
+        command.AuditAction.Should().Be("track.provenance_saved");
+        command.AuditTargetId.Should().Be(command.TrackId);
+    }
+
+    [Fact]
+    public void Validator_RequiresAttestationAndKnownEnums()
+    {
+        SaveTrackProvenanceValidator validator = new();
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { Attested = false }), "Request.Attested");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { VocalsMode = "Robot" }), "Request.VocalsMode");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { VocalsMode = "1" }), "Request.VocalsMode");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { HumanEditing = ["None"] }), "Request.HumanEditing[0]");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { GeneratorVersion = new string('x', 65) }), "Request.GeneratorVersion");
+        validator.ShouldBeValid(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid())));
+    }
+}
+
+public class PublishTrackHandlerTests
+{
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+    private readonly FakeCurrentUser _creator = FakeCurrentUser.Artist();
+
+    [Fact]
+    public async Task Publish_AlsoPublishesADraftRelease()
+    {
+        Artist artist = new() { UserId = _creator.UserId, FirstName = "A", LastName = "B", Email = "a@test.local" };
+        Release release = new(artist.Id, "R", "r");
+        Track track = new(release.Id, artist.Id, "T", "t", null);
+        track.BeginProcessing(DateTime.UtcNow);
+        track.MarkProcessed(DateTime.UtcNow);
+        track.WithAttestedProvenance(DateTime.UtcNow);
+        _db.Artists.Add(artist);
+        _db.Releases.Add(release);
+        _db.Tracks.Add(track);
+        _db.AttestationWordings.Add(new AttestationWording(0, AttestationWording.PlaceholderText, true, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+
+        CreatorTrackResponse result = await new PublishTrackHandler(_db, _creator, TimeProvider.System)
+            .Handle(new PublishTrackCommand(track.Id), default);
+
+        result.Status.Should().Be(nameof(TrackStatus.Published));
+        _db.Releases.Single().Status.Should().Be(ReleaseStatus.Published);
+    }
+
+    [Fact]
+    public async Task Publish_WithoutProvenance_LeavesEverythingUnpublished()
+    {
+        Artist artist = new() { UserId = _creator.UserId, FirstName = "A", LastName = "B", Email = "a@test.local" };
+        Release release = new(artist.Id, "R", "r");
+        Track track = new(release.Id, artist.Id, "T", "t", null);
+        track.BeginProcessing(DateTime.UtcNow);
+        track.MarkProcessed(DateTime.UtcNow);
+        _db.Artists.Add(artist);
+        _db.Releases.Add(release);
+        _db.Tracks.Add(track);
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => new PublishTrackHandler(_db, _creator, TimeProvider.System).Handle(new PublishTrackCommand(track.Id), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+        _db.Releases.Single().Status.Should().Be(ReleaseStatus.Draft);
+    }
+}
+
+public class AiGeneratorAdminTests
+{
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+
+    [Fact]
+    public async Task Create_SlugsTheName_AndRefusesADuplicate()
+    {
+        AdminAiGeneratorResponse created = await new CreateAiGeneratorHandler(_db)
+            .Handle(new CreateAiGeneratorCommand(new CreateAiGeneratorRequest("Stable Audio", 70)), default);
+        created.Slug.Should().Be("stable-audio");
+
+        Func<Task> again = () => new CreateAiGeneratorHandler(_db)
+            .Handle(new CreateAiGeneratorCommand(new CreateAiGeneratorRequest("Stable  Audio", 71)), default);
+        await again.Should().ThrowAsync<ConflictException>();
+    }
+
+    [Fact]
+    public async Task Other_CannotBeDeactivated()
+    {
+        AiGenerator other = new("Other", AiGenerator.OtherSlug, 1000);
+        _db.AiGenerators.Add(other);
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => new UpdateAiGeneratorHandler(_db)
+            .Handle(new UpdateAiGeneratorCommand(other.Id, new UpdateAiGeneratorRequest("Other", false, 1000)), default);
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+    }
+
+    [Fact]
+    public async Task PublicList_ExcludesInactive_InOrder()
+    {
+        _db.AiGenerators.AddRange(new AiGenerator("B", "b", 20), new AiGenerator("A", "a", 10), new AiGenerator("Gone", "gone", 5, false));
+        await _db.SaveChangesAsync();
+
+        List<AiGeneratorResponse> list = await new GetAiGeneratorsHandler(_db).Handle(new GetAiGeneratorsQuery(), default);
+        list.Select(g => g.Name).Should().Equal("A", "B");
+    }
+
+    [Fact]
+    public async Task NewWording_GetsTheNextVersion_AndIsNotAPlaceholder()
+    {
+        _db.AttestationWordings.Add(new AttestationWording(0, AttestationWording.PlaceholderText, true, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+
+        AttestationWordingResponse w = await new CreateAttestationWordingHandler(_db, TimeProvider.System)
+            .Handle(new CreateAttestationWordingCommand(new CreateAttestationWordingRequest("Final text")), default);
+
+        w.Version.Should().Be(1);
+        w.IsPlaceholder.Should().BeFalse();
+    }
+}

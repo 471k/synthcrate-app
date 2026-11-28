@@ -18,5 +18,14 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs) : IJobScheduler
         backgroundJobs.Schedule<GracePeriodEndJob>(
             j => j.ExecuteAsync(studioId, default), enqueueAt);
 
+    public void EnqueueHashOriginal(Guid trackId) =>
+        backgroundJobs.Enqueue<HashOriginalJob>(j => j.RunAsync(trackId, default));
+
+    public void EnqueueChartRebuildForTrack(Guid trackId) =>
+        backgroundJobs.Enqueue<ChartSnapshotRebuildJob>(j => j.RunAsync(trackId, default));
+
+    public void EnqueueSitemapRegeneration(string[] types) =>
+        backgroundJobs.Enqueue<SitemapRegenerationJob>(j => j.RunAsync(types, default));
+
     public void CancelJob(string jobId) => backgroundJobs.Delete(jobId);
 }

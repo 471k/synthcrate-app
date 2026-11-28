@@ -51,4 +51,13 @@ public interface IR2Service
 
     /// <summary>The object's size and ETag from a HEAD request, or null when no object has that key.</summary>
     Task<R2ObjectStat?> HeadAsync(string objectKey, CancellationToken ct);
+
+    /// <summary>
+    /// The first <paramref name="length"/> bytes of an object (a ranged GET), for content sniffing (risk-areas P3.1).
+    /// Fewer bytes come back when the object is shorter.
+    /// </summary>
+    Task<byte[]> ReadPrefixAsync(string objectKey, int length, CancellationToken ct);
+
+    /// <summary>A read stream over the whole object, for hashing without loading it into memory (P3.2).</summary>
+    Task<Stream> OpenReadAsync(string objectKey, CancellationToken ct);
 }

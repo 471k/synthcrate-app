@@ -1,0 +1,180 @@
+// Mirrors SynthCrate.Contracts (CreatorCatalogRequests/Responses, ProvenanceRequests/Responses). Enum values
+// travel as their names.
+
+export type TrackStatus = "Uploaded" | "Processing" | "Processed" | "Published" | "Failed" | "Hidden" | "TakenDown";
+export type ReleaseStatus = "Draft" | "Published" | "Hidden" | "TakenDown";
+export type VocalsMode = "Instrumental" | "SyntheticVocals" | "HumanVocals" | "MixedVocals";
+export type HumanEditingFlag = "Edited" | "Arranged";
+
+export interface CreatorRelease {
+  id: string;
+  title: string;
+  slug: string;
+  status: ReleaseStatus;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatorTrack {
+  id: string;
+  releaseId: string;
+  title: string;
+  slug: string;
+  status: TrackStatus;
+  genreId: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  originalBytes?: number | null;
+  originalContentType?: string | null;
+  failureReason?: string | null;
+  inspectionPending?: boolean;
+  publishBlockedReason?: string | null;
+}
+
+export interface StartOriginalUploadResponse {
+  uploadUrl: string;
+  signedContentType: string;
+  expiresAt: string;
+  maxBytes: number;
+  acceptedFormats: string[];
+}
+
+export interface CreatorQuotaItem {
+  key: "uploads_per_day" | "tracks_total" | "storage_bytes_total" | "pending_uploads";
+  label: string;
+  used: number;
+  limit: number;
+  overridden: boolean;
+}
+
+export interface CreatorQuota {
+  tier: "New" | "Standard" | "Trusted";
+  items: CreatorQuotaItem[];
+  uploadsPerDayResetsAt: string | null;
+  /** The largest file accepted, on the creator's own read; checked before an upload starts. */
+  maxFileBytes?: number | null;
+}
+
+export interface CreatorReleaseWithTracks {
+  release: CreatorRelease;
+  tracks: CreatorTrack[];
+}
+
+export interface CreatorReleasePage {
+  items: CreatorReleaseWithTracks[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AiGenerator {
+  id: string;
+  name: string;
+  slug: string;
+  isOther: boolean;
+}
+
+export interface AdminAiGenerator extends AiGenerator {
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface AttestationWording {
+  version: number;
+  text: string;
+  isPlaceholder: boolean;
+  effectiveFrom: string;
+}
+
+export interface TrackProvenance {
+  generatorId: string;
+  generatorName: string;
+  generatorVersion: string;
+  otherGeneratorName: string | null;
+  vocalsMode: VocalsMode;
+  humanEditing: HumanEditingFlag[];
+  disclosureText: string | null;
+  attestationVersion: number;
+  attestedAt: string | null;
+  isComplete: boolean;
+}
+
+export interface CreatorTrackProvenance {
+  trackId: string;
+  provenance: TrackProvenance | null;
+  currentAttestation: AttestationWording;
+  attestationIsCurrent: boolean;
+}
+
+export interface SaveTrackProvenanceRequest {
+  generatorId: string;
+  generatorVersion: string;
+  otherGeneratorName: string | null;
+  vocalsMode: VocalsMode;
+  humanEditing: HumanEditingFlag[];
+  disclosureText: string | null;
+  attestationVersion: number;
+  attested: boolean;
+}
+
+export interface PublicProvenance {
+  generatorName: string;
+  generatorVersion: string;
+  vocalsMode: VocalsMode;
+  humanEditing: HumanEditingFlag[];
+  disclosureText: string | null;
+  summary: string;
+}
+
+export interface PublicTrack {
+  id: string;
+  title: string;
+  slug: string;
+  creatorName: string;
+  creatorSlug: string | null;
+  releaseTitle: string;
+  releaseSlug: string;
+  genreName: string | null;
+  durationMs: number | null;
+  publishedAt: string | null;
+  provenance: PublicProvenance | null;
+}
+
+export const VOCALS_LABELS: Record<VocalsMode, string> = {
+  Instrumental: "Instrumental (no vocals)",
+  SyntheticVocals: "AI-generated vocals",
+  HumanVocals: "Human vocals",
+  MixedVocals: "A mix of human and AI vocals",
+};
+
+export const STATUS_LABELS: Record<TrackStatus | ReleaseStatus, string> = {
+  Uploaded: "Waiting for audio",
+  Processing: "Processing",
+  Processed: "Ready to publish",
+  Published: "Published",
+  Failed: "Failed",
+  Hidden: "Hidden",
+  TakenDown: "Taken down",
+  Draft: "Draft",
+};
+
+/** A public release page (risk-areas P6): the release and its publicly visible tracks. */
+export interface PublicRelease {
+  id: string;
+  title: string;
+  slug: string;
+  creatorName: string;
+  creatorSlug: string | null;
+  publishedAt: string | null;
+  tracks: { id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null }[];
+}
+
+/** A public genre page (risk-areas P6): the genre's most recent publicly visible tracks. */
+export interface PublicGenre {
+  id: string;
+  name: string;
+  slug: string;
+  tracks: { id: string; title: string; slug: string; creatorName: string; creatorSlug: string | null; generatorName: string | null }[];
+}

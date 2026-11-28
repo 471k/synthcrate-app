@@ -82,7 +82,6 @@ export const AUDIT_ACTIONS = {
   referralCodeReactivated:  "ReferralCode.Reactivated",
   referralCodeDeleted:      "ReferralCode.Deleted",
   feedbackStatusUpdated:    "Feedback.StatusUpdated",
-  conductReportStatusUpdated: "ConductReport.StatusUpdated",
 } as const;
 
 

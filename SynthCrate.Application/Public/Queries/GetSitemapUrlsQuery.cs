@@ -1,11 +1,9 @@
-using MediatR;
-using Microsoft.EntityFrameworkCore;
-using SynthCrate.Application.Persistence;
-using SynthCrate.Domain.Entities;
-
 namespace SynthCrate.Application.Public.Queries;
 
-/// <summary>A sitemap row. <c>LastModified</c> is null for static pages, which have no meaningful date.</summary>
+/// <summary>
+/// A sitemap row (risk-areas P6.5 builds the sharded sitemaps from these: Application/Seo/SeoQueries.cs, SitemapBuilder).
+/// The file keeps its old name because frontend/scripts/__tests__/siteRoutes.test.ts reads <see cref="SitemapPaths"/> here.
+/// A sitemap row. <c>LastModified</c> is null for static pages, which have no meaningful date.</summary>
 public record SitemapUrlEntry(string Path, DateTime? LastModified);
 
 public static class SitemapPaths
@@ -16,29 +14,4 @@ public static class SitemapPaths
     [
         "/", "/features", "/pricing", "/faq", "/discover", "/contact",
     ];
-}
-
-public record GetSitemapUrlsQuery : IRequest<List<SitemapUrlEntry>>;
-
-public class GetSitemapUrlsHandler(IAppDbContext db)
-    : IRequestHandler<GetSitemapUrlsQuery, List<SitemapUrlEntry>>
-{
-    public async Task<List<SitemapUrlEntry>> Handle(GetSitemapUrlsQuery query, CancellationToken ct)
-    {
-        List<SitemapUrlEntry> marketingUrls = SitemapPaths.Marketing
-            .Select(path => new SitemapUrlEntry(path, null))
-            .ToList();
-
-        // Approved: public SEO sitemap — same justification as GetPublicArtistQuery (#2 in architecture.md's
-        // IgnoreQueryFilters table). Only active, non-deleted artists with a slug are listed. The template also
-        // required the artist's studio to be active; studios went with tenancy (P2).
-
-        List<SitemapUrlEntry> artistUrls = await db.Artists
-            .IgnoreQueryFilters()
-            .Where(a => a.DeletedAt == null && a.IsActive && a.Slug != null)
-            .Select(a => new SitemapUrlEntry($"/artist/{a.Slug}", a.UpdatedAt))
-            .ToListAsync(ct);
-
-        return marketingUrls.Concat(artistUrls).ToList();
-    }
 }

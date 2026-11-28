@@ -1,0 +1,66 @@
+using MediatR;
+using SynthCrate.Application.Tracks;
+using SynthCrate.Application.Tracks.Commands;
+using SynthCrate.Application.Uploads;
+using SynthCrate.Contracts.Requests;
+using SynthCrate.Contracts.Responses;
+
+namespace SynthCrate.API.Endpoints;
+
+/// <summary>
+/// Public catalog reads (risk-areas P2+). Anonymous by design: each is a row in architecture.md "AllowAnonymous
+/// Exceptions" (visibility rule on every query, public-read rate limit). Admin maintenance of the provenance lists
+/// lives under /api/v1/platform (AdminOnly, audited).
+/// </summary>
+public static class CatalogEndpoints
+{
+    public static void MapCatalogEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder publicGroup = app.MapGroup("/api/v1");
+        publicGroup.MapGet("/ai-generators", GetAiGenerators).AllowAnonymous().RequireRateLimiting("public-read");
+        publicGroup.MapGet("/tracks/{slug}", GetPublicTrack).AllowAnonymous().RequireRateLimiting("public-read");
+
+        RouteGroupBuilder admin = app.MapGroup("/api/v1/platform").RequireAuthorization("AdminOnly");
+        admin.MapGet("/ai-generators", GetAdminAiGenerators);
+        admin.MapPost("/ai-generators", CreateAiGenerator);
+        admin.MapPut("/ai-generators/{id:guid}", UpdateAiGenerator);
+        admin.MapGet("/attestation-wordings", GetAttestationWordings);
+        admin.MapPost("/attestation-wordings", CreateAttestationWording);
+        admin.MapGet("/creators/{artistId:guid}/upload-quota", GetCreatorUploadQuota);
+        admin.MapPut("/creators/{artistId:guid}/upload-tier", SetUploadTier);
+        admin.MapPut("/creators/{artistId:guid}/upload-limit-override", SetLimitOverride);
+    }
+
+    private static async Task<IResult> GetAiGenerators(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetAiGeneratorsQuery(), ct));
+
+    private static async Task<IResult> GetPublicTrack(string slug, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetPublicTrackQuery(slug), ct));
+
+    private static async Task<IResult> GetAdminAiGenerators(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetAdminAiGeneratorsQuery(), ct));
+
+    private static async Task<IResult> CreateAiGenerator(CreateAiGeneratorRequest request, ISender mediator, CancellationToken ct)
+    {
+        AdminAiGeneratorResponse result = await mediator.Send(new CreateAiGeneratorCommand(request), ct);
+        return Results.Created($"/api/v1/platform/ai-generators/{result.Id}", result);
+    }
+
+    private static async Task<IResult> UpdateAiGenerator(Guid id, UpdateAiGeneratorRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new UpdateAiGeneratorCommand(id, request), ct));
+
+    private static async Task<IResult> GetAttestationWordings(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetAttestationWordingsQuery(), ct));
+
+    private static async Task<IResult> GetCreatorUploadQuota(Guid artistId, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetCreatorUploadQuotaQuery(artistId), ct));
+
+    private static async Task<IResult> SetUploadTier(Guid artistId, SetUploadTrustTierRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SetUploadTrustTierCommand(artistId, request), ct));
+
+    private static async Task<IResult> SetLimitOverride(Guid artistId, SetCreatorLimitOverrideRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SetCreatorLimitOverrideCommand(artistId, request), ct));
+
+    private static async Task<IResult> CreateAttestationWording(CreateAttestationWordingRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new CreateAttestationWordingCommand(request), ct));
+}

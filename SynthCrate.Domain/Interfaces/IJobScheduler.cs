@@ -13,5 +13,14 @@ public interface IJobScheduler
     void ScheduleGracePeriodEnd(Guid studioId, DateTimeOffset enqueueAt);
 
 
+    /// <summary>Hashes a track's stored original and applies the duplicate-file rules (risk-areas P3.2).</summary>
+    void EnqueueHashOriginal(Guid trackId);
+
+    /// <summary>Recomputes the charts that rank a track once it is no longer visible (risk-areas P4.6).</summary>
+    void EnqueueChartRebuildForTrack(Guid trackId);
+
+    /// <summary>Regenerates the sitemap shards of these types (risk-areas P6.5), e.g. after a takedown.</summary>
+    void EnqueueSitemapRegeneration(string[] types);
+
     void CancelJob(string jobId);
 }

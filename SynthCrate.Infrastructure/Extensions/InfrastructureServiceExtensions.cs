@@ -208,6 +208,36 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISubscriptionAccessService, SubscriptionAccessService>();
         services.AddScoped<IPlanLimitService, PlanLimitService>();
+        // Upload limits and rules (risk-areas P3); every value is a placeholder (F5), defaults in UploadOptions.
+        services.Configure<SynthCrate.Application.Uploads.UploadOptions>(configuration.GetSection(SynthCrate.Application.Uploads.UploadOptions.SectionName));
+
+        // Play counting and charts (risk-areas P4). Ingestion is off by default; the token key and hash pepper come from
+        // the environment or Vault only (Plays__TokenKey, Plays__HashPepper). Thresholds are placeholders (F7, F8).
+        services.Configure<SynthCrate.Application.Plays.PlayOptions>(configuration.GetSection(SynthCrate.Application.Plays.PlayOptions.SectionName));
+        services.Configure<SynthCrate.Application.Plays.ChartOptions>(configuration.GetSection(SynthCrate.Application.Plays.ChartOptions.SectionName));
+        services.Configure<SynthCrate.Application.Plays.RetentionOptions>(configuration.GetSection(SynthCrate.Application.Plays.RetentionOptions.SectionName));
+        services.AddScoped<IPlayClientContext, HttpPlayClientContext>();
+        services.AddSingleton<IPlayTokenReplayStore, RedisPlayTokenReplayStore>();
+        services.AddScoped<SynthCrate.Application.Plays.PlayFraudSweeper>();
+        services.AddScoped<SynthCrate.Application.Plays.PlayAggregator>();
+        services.AddScoped<SynthCrate.Application.Plays.PlayRetentionPurger>();
+        services.AddScoped<SynthCrate.Application.Charts.ChartComputer>();
+
+        // Moderation (risk-areas P5). Signals' thresholds are unset by default (F14); AutoSuspend has no code path.
+        services.Configure<SynthCrate.Application.Moderation.ModerationOptions>(configuration.GetSection(SynthCrate.Application.Moderation.ModerationOptions.SectionName));
+        services.AddScoped<SynthCrate.Application.Catalog.ICatalogCache, DistributedCatalogCache>();
+        services.AddScoped<SynthCrate.Application.Moderation.ModerationPropagation>();
+        services.AddScoped<SynthCrate.Application.Moderation.ModerationNotifier>();
+        services.AddScoped<SynthCrate.Application.Moderation.ModerationSignals>();
+
+        // SEO (risk-areas P6): payloads, crawler shell, sitemaps. Thresholds are placeholders.
+        services.Configure<SynthCrate.Application.Seo.SeoOptions>(configuration.GetSection(SynthCrate.Application.Seo.SeoOptions.SectionName));
+        services.AddScoped<SynthCrate.Application.Seo.SeoPayloadBuilder>();
+        services.AddScoped<SynthCrate.Application.Seo.SitemapBuilder>();
+
+        // Audio cost estimates (risk-areas P7): rates from configuration; no budget by default (F6).
+        services.Configure<SynthCrate.Application.AudioCost.AudioCostOptions>(configuration.GetSection(SynthCrate.Application.AudioCost.AudioCostOptions.SectionName));
+        services.AddSingleton<AudioCostMetrics>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();
 

@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Infrastructure.Persistence.Seed;
+using SynthCrate.Infrastructure.Services;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -31,6 +32,8 @@ try
             .Enrich.FromLogContext());
 
     builder.Services.AddInfrastructure(builder.Configuration);
+    // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
+    builder.Services.AddAudioProcessing(builder.Environment);
 
     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
@@ -42,12 +45,16 @@ try
     builder.Services.AddApiAuthentication(builder.Configuration);
     builder.Services.AddApiAuthorization();
     builder.Services.AddApiOpenTelemetry(builder.Configuration);
+    // Risk-areas P7.4: the audio cost gauge joins the existing Prometheus export (additive; the telemetry setup is unchanged).
+    // AddOpenTelemetry() may be called again: it configures the same MeterProvider the setup above built.
+    builder.Services.AddOpenTelemetry().WithMetrics(m => m.AddMeter(SynthCrate.Infrastructure.Jobs.AudioCostMetrics.MeterName));
     builder.Services.AddApiCors(builder.Configuration, builder.Environment);
     builder.Services.AddApiRateLimiting();
 
     Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder healthChecksBuilder = builder.Services.AddHealthChecks()
         .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
-        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
+        .AddCheck<PlayRetentionHealthCheck>("play-retention", tags: ["config"]);
 
     // Skip registering the Stripe check entirely when no key is configured, rather than
     // letting it report Unhealthy — Cash deposits are a fully independent code path, so an
@@ -144,6 +151,41 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5, minute: 30));
 
+        // Risk-areas P3.1: abandoned audio uploads (audio/incoming/ older than 24 hours) are deleted hourly.
+        recurringJobs.AddOrUpdate<IncomingAudioCleanupJob>(
+            "incoming-audio-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 15));
+
+        // Risk-areas P4: the play fraud sweep every two minutes, aggregates hourly, charts daily (after aggregation),
+        // and the play-event retention purge daily (a no-op that says so while Retention:PlayEventDays is unset, F1).
+        recurringJobs.AddOrUpdate<PlayFraudSweepJob>(
+            "play-fraud-sweep",
+            j => j.RunAsync(CancellationToken.None),
+            "*/2 * * * *");
+        recurringJobs.AddOrUpdate<PlayAggregationJob>(
+            "play-aggregation",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 5));
+        recurringJobs.AddOrUpdate<ChartComputeJob>(
+            "chart-compute",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 3, minute: 15));
+        // Risk-areas P6.5: every sitemap shard daily; takedowns enqueue their affected types at once.
+        recurringJobs.AddOrUpdate<SitemapRegenerationJob>(
+            "sitemap-regeneration",
+            j => j.RunAsync(null, CancellationToken.None),
+            Cron.Daily(hour: 4, minute: 45));
+        // Risk-areas P7.4: the audio cost guardrail, daily. It only reports; it never pauses anything.
+        recurringJobs.AddOrUpdate<AudioCostBudgetJob>(
+            "audio-cost-budget",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 5, minute: 0));
+        recurringJobs.AddOrUpdate<PlayEventRetentionPurgeJob>(
+            "play-event-retention-purge",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 4, minute: 15));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
@@ -228,7 +270,13 @@ try
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
-    app.MapConductReportEndpoints();
+    app.MapModerationEndpoints();
+    app.MapCreatorCatalogEndpoints();
+    app.MapCatalogEndpoints();
+    app.MapPlayEndpoints();
+    app.MapSeoEndpoints();
+    app.MapAudioCostEndpoints();
+    app.MapAccountEndpoints();
 
     app.Run();
 }

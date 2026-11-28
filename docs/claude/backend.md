@@ -19,7 +19,7 @@ SynthCrate.Application/
 ├── Artists/                the creator's profile and portfolio
 │   ├── Commands/           UpdateArtistCommand + Handler (+ validator in the same file or Validators/)
 │   └── Queries/
-├── Auth/  Social/  Reviews/  Saved/  Public/  ConductReports/  Feedback/  Notifications/
+├── Auth/  Social/  Reviews/  Saved/  Public/  Moderation/  Feedback/  Notifications/
 ├── Help/  Onboarding/  Platform/  Traffic/  Files/  Plans/
 ├── Common/Guards/          OwnershipGuard (see "Ownership" below)
 └── Billing/  Payments/  PromoCodes/  Referrals/  Studios/   dormant (architecture.md, "Feature switches")

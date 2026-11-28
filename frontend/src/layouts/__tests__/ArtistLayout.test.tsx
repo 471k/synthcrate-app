@@ -15,7 +15,7 @@ import { artistsApi } from "@/features/artists/artistsApi";
 import type { ArtistResponse } from "@/features/artists/artistsApi";
 import { authApi } from "@/features/auth/authApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
-import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
+import { moderationApi } from "@/features/moderation/moderationApi";
 import { ArtistLayout } from "@/layouts/ArtistLayout";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
@@ -48,7 +48,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),
   ),
-  http.get("http://localhost/api/v1/artists/me/conduct-reports", () =>
+  http.get("http://localhost/api/v1/creator/moderation", () =>
     HttpResponse.json([]),
   ),
   http.get("http://localhost/api/v1/conversations/unread-count", () =>
@@ -80,11 +80,11 @@ function makeStore(overrides: StoreOverrides = {}) {
       [artistsApi.reducerPath]:        artistsApi.reducer,
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
-      [conductReportsApi.reducerPath]: conductReportsApi.reducer,
+      [moderationApi.reducerPath]:     moderationApi.reducer,
     },
     middleware: (gd) => gd().concat(
       notificationsApi.middleware, artistsApi.middleware, onboardingApi.middleware,
-      authApi.middleware, conductReportsApi.middleware,
+      authApi.middleware, moderationApi.middleware,
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -94,14 +94,14 @@ function makeStore(overrides: StoreOverrides = {}) {
   });
 }
 
-function renderLayout(overrides: StoreOverrides = {}, initialPath = "/conduct-reports") {
+function renderLayout(overrides: StoreOverrides = {}, initialPath = "/creator/moderation") {
   const store = makeStore(overrides);
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route element={<ArtistLayout />}>
-            <Route path="/conduct-reports"         element={<div data-testid="outlet" />} />
+            <Route path="/creator/moderation"      element={<div data-testid="outlet" />} />
             <Route path="/notifications"           element={<div data-testid="outlet" />} />
             <Route path="/artists/:id"             element={<div data-testid="portfolio-page" />} />
           </Route>
@@ -158,7 +158,7 @@ describe("ArtistLayout", () => {
   // the risk-areas run.
   it("renders the static creator nav links", () => {
     renderLayout();
-    expect(screen.getByRole("link", { name: /conduct reports/i })).toHaveAttribute("href", "/conduct-reports");
+    expect(screen.getByRole("link", { name: /moderation notices/i })).toHaveAttribute("href", "/creator/moderation");
     expect(screen.getByRole("link", { name: /^notifications$/i })).toHaveAttribute("href", "/notifications");
     for (const name of [/^schedule$/i, /^clients$/i, /^messages$/i, /^designs$/i, /deposit rules/i]) {
       expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
@@ -216,7 +216,7 @@ describe("ArtistLayout", () => {
   });
 
   it("outlet renders its child route", () => {
-    renderLayout({}, "/conduct-reports");
+    renderLayout({}, "/creator/moderation");
     expect(screen.getByTestId("outlet")).toBeInTheDocument();
   });
 
@@ -246,8 +246,8 @@ describe("ArtistLayout", () => {
   });
 
   it("active nav link gets the primary background class", () => {
-    renderLayout({}, "/conduct-reports");
-    expect(screen.getByRole("link", { name: /conduct reports/i }).className).toMatch(/bg-primary/);
+    renderLayout({}, "/creator/moderation");
+    expect(screen.getByRole("link", { name: /moderation notices/i }).className).toMatch(/bg-primary/);
     expect(screen.getByRole("link", { name: /^notifications$/i }).className).not.toMatch(/bg-primary/);
   });
 
@@ -267,7 +267,7 @@ describe("ArtistLayout", () => {
 
   it("opening the drawer and clicking a nav item navigates and closes it", async () => {
     const user = userEvent.setup();
-    renderLayout({}, "/conduct-reports");
+    renderLayout({}, "/creator/moderation");
     await user.click(screen.getByRole("button", { name: /open navigation menu/i }));
 
     const drawer = await screen.findByRole("dialog");

@@ -1,6 +1,11 @@
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
 import type { UnknownAction } from "@reduxjs/toolkit";
 import { authApi } from "@/features/auth/authApi";
+import { accountApi } from "@/features/account/accountApi";
+import { tracksApi } from "@/features/tracks/tracksApi";
+import { playsApi } from "@/features/plays/playsApi";
+import { seoApi } from "@/features/seo/seoApi";
+import { audioCostApi } from "@/features/platform/audioCostApi";
 import authReducer, { logout, setCredentials } from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import notificationsReducer from "@/features/notifications/notificationsSlice";
@@ -17,13 +22,18 @@ import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { socialApi } from "@/features/social/socialApi";
-import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
+import { moderationApi } from "@/features/moderation/moderationApi";
 
 const appReducer = combineReducers({
   auth:          authReducer,
   ui:            uiReducer,
   notifications: notificationsReducer,
   [authApi.reducerPath]:           authApi.reducer,
+  [accountApi.reducerPath]:        accountApi.reducer,
+  [tracksApi.reducerPath]:         tracksApi.reducer,
+  [playsApi.reducerPath]:          playsApi.reducer,
+  [seoApi.reducerPath]:            seoApi.reducer,
+  [audioCostApi.reducerPath]:      audioCostApi.reducer,
   [artistsApi.reducerPath]:        artistsApi.reducer,
   [filesApi.reducerPath]:          filesApi.reducer,
   [billingApi.reducerPath]:        billingApi.reducer,
@@ -37,7 +47,7 @@ const appReducer = combineReducers({
   [helpApi.reducerPath]:           helpApi.reducer,
   [onboardingApi.reducerPath]:     onboardingApi.reducer,
   [socialApi.reducerPath]:         socialApi.reducer,
-  [conductReportsApi.reducerPath]: conductReportsApi.reducer,
+  [moderationApi.reducerPath]:     moderationApi.reducer,
 });
 
 type AppState = ReturnType<typeof appReducer>;
@@ -79,6 +89,11 @@ export const store = configureStore({
   middleware: (getDefault) =>
     getDefault().concat(
       authApi.middleware,
+      accountApi.middleware,
+      tracksApi.middleware,
+      playsApi.middleware,
+      seoApi.middleware,
+      audioCostApi.middleware,
       artistsApi.middleware,
       filesApi.middleware,
       billingApi.middleware,
@@ -92,7 +107,7 @@ export const store = configureStore({
       helpApi.middleware,
       onboardingApi.middleware,
       socialApi.middleware,
-      conductReportsApi.middleware,
+      moderationApi.middleware,
     ),
 });
 

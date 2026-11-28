@@ -32,9 +32,24 @@ export const adminTourSteps: TourStep[] = [
       }]
     : []),
   {
-    targetSelector: '[data-tour="admin-conduct-reports-nav"]',
-    title: "Conduct reports",
-    body: "Every report filed about a creator — you can resolve any of them, whatever its severity.",
+    targetSelector: '[data-tour="admin-moderation-nav"]',
+    title: "Moderation",
+    body: "Reports about tracks, releases and creators, your decisions and their statements of reasons, creators' appeals, system flags and protected names.",
+  },
+  {
+    targetSelector: '[data-tour="admin-ai-provenance-nav"]',
+    title: "AI provenance",
+    body: "The AI generator list creators choose from, and the attestation wording they accept before publishing.",
+  },
+  {
+    targetSelector: '[data-tour="admin-charts-nav"]',
+    title: "Charts",
+    body: "Curate the Staff picks chart, and look up exactly why a track's plays were excluded when a creator asks.",
+  },
+  {
+    targetSelector: '[data-tour="admin-audio-cost-nav"]',
+    title: "Audio cost",
+    body: "What audio is stored now, and monthly cost estimates for any scenario from the storage rate card. Estimates only; nothing is ever paused.",
   },
   {
     targetSelector: '[data-tour="admin-help-button"]',

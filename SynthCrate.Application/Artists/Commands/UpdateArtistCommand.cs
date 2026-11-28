@@ -46,8 +46,23 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
                 .AnyAsync(a => a.Slug == slug && a.Id != command.Id, ct);
             if (taken)
                 throw new BusinessRuleViolationException(ArtistSlugHelper.SlugTakenMessage(slug));
+            // Risk-areas P6.1: the old public URL keeps working as a 301 to the new one. A row left by an earlier
+            // holder of the same slug is pointed at this creator, its latest holder.
+            if (artist.Slug is not null && artist.Slug != slug)
+            {
+                string oldSlug = artist.Slug;
+                SlugRedirect? existing = await db.SlugRedirects
+                    .FirstOrDefaultAsync(r => r.TargetType == SeoTargetType.Creator && r.OldSlug == oldSlug, ct);
+                if (existing is null)
+                    db.SlugRedirects.Add(new SlugRedirect(SeoTargetType.Creator, oldSlug, artist.Id, artist.UpdatedAt));
+                else if (existing.TargetId != artist.Id)
+                    existing.Retarget(artist.Id, artist.UpdatedAt);
+            }
             artist.SetSlug(slug);
         }
+
+        // Risk-areas P5.1: a rename is screened against the protected names (a flag for admins, never a block).
+        await SynthCrate.Application.Moderation.ProtectedNameScreen.ScreenCreatorAsync(db, artist, artist.UpdatedAt, ct);
 
         try
         {

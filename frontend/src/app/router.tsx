@@ -2,6 +2,10 @@ import { useEffect } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
+import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
+import { AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, GenrePage, PublicReleasePage, PublicTrackPage } from "@/features/tracks";
+import { AudioCostPage } from "@/features/platform/components/AudioCostPage";
+import { ChartPage, ChartsAdminPage } from "@/features/plays";
 import { BillingPage, SubscribePage } from "@/features/billing";
 import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
 import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
@@ -18,7 +22,7 @@ import {
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
 import { ArtistPortfolioPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
-import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
+import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
 import { ArtistLayout } from "@/layouts/ArtistLayout";
@@ -128,6 +132,11 @@ export const routes = [
   { path: "/creator-register", element: <CreatorRegisterPage /> },
   { path: "/discover",        element: <DiscoverPage /> },
   { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  { path: "/track/:slug",             element: <PublicTrackPage /> },
+  { path: "/release/:slug",           element: <PublicReleasePage /> },
+  { path: "/genre/:slug",             element: <GenrePage /> },
+  { path: "/charts",                  element: <Navigate to="/charts/top-100" replace /> },
+  { path: "/charts/:type",            element: <ChartPage /> },
 
   // ── Public policy / legal surfaces ───────────────────────────────────────────
   { path: "/privacy",         element: <PrivacyPolicyPage /> },
@@ -174,7 +183,13 @@ export const routes = [
                   { path: "feedback",          element: <ErrorBoundary><FeedbackInboxPage /></ErrorBoundary> },
                   { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
                   { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
-                  { path: "conduct-reports",   element: <ErrorBoundary><ConductReportInboxPage /></ErrorBoundary> },
+                  { path: "moderation",        element: <ErrorBoundary><ModerationQueuePage /></ErrorBoundary> },
+                  // The template's conduct-report inbox became the moderation queue (risk-areas P5).
+                  { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
+                  { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
+                  { path: "charts",            element: <ErrorBoundary><ChartsAdminPage /></ErrorBoundary> },
+                  { path: "audio-cost",        element: <ErrorBoundary><AudioCostPage /></ErrorBoundary> },
+                  { path: "creators/:artistId/uploads", element: <ErrorBoundary><CreatorQuotaAdminPage /></ErrorBoundary> },
                 ],
               },
 
@@ -200,6 +215,16 @@ export const routes = [
                 ],
               }] : []),
 
+              // ── Creator: own tracks and releases (risk-areas P2) ─────────────
+              {
+                path: "creator/tracks",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.Admin]} />,
+                children: [
+                  { index: true, element: <ErrorBoundary><CreatorCatalogPage /></ErrorBoundary> },
+                  { path: ":id", element: <ErrorBoundary><CreatorTrackPage /></ErrorBoundary> },
+                ],
+              },
+
               // ── Notifications log ───────────────────────────────────────────
               {
                 path: "notifications",
@@ -217,14 +242,15 @@ export const routes = [
                 ],
               }] : []),
 
-              // ── Owner + Artist: conduct reports ─────────────────────────────
+              // ── Creator: moderation notices and appeals (risk-areas P5; was "conduct reports") ──
               {
-                path: "conduct-reports",
-                element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager]} />,
+                path: "creator/moderation",
+                element: <RoleGuard allowedRoles={[Role.Creator, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ConductReportsPage /></ErrorBoundary> },
+                  { index: true, element: <ErrorBoundary><ModerationNoticesPage /></ErrorBoundary> },
                 ],
               },
+              { path: "conduct-reports", element: <Navigate to="/creator/moderation" replace /> },
 
               // ── Auth: account settings ───────────────────────────────────────
               {
@@ -236,6 +262,11 @@ export const routes = [
                 path: "account/change-email",
                 element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
                 children: [{ index: true, element: <ErrorBoundary><RequestChangeEmailPage /></ErrorBoundary> }],
+              },
+              {
+                path: "account/delete",
+                element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><DeleteAccountPage /></ErrorBoundary> }],
               },
             ],
           },

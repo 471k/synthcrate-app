@@ -1,0 +1,125 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Disc3, Loader2, Plus } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { Label } from "@/shared/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
+import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
+import { apiErrorMessage, useCreateReleaseMutation, useCreateTrackMutation, useGetMyReleasesQuery } from "../tracksApi";
+import { STATUS_LABELS, type CreatorReleaseWithTracks } from "../tracks.types";
+
+/** The creator's releases and tracks (risk-areas P2): create a release, add tracks, open a track to finish it. */
+export function CreatorCatalogPage() {
+  const { data, isLoading, isError, refetch } = useGetMyReleasesQuery();
+  const [createRelease, createState] = useCreateReleaseMutation();
+  const [title, setTitle] = useState("");
+  const [announcement, setAnnouncement] = useState("");
+
+  async function onCreateRelease(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setAnnouncement("");
+    const result = await createRelease({ title: title.trim() });
+    if (!("error" in result)) {
+      setTitle("");
+      setAnnouncement("Release created.");
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <h1 className="text-xl font-semibold">My tracks</h1>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">New release</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={onCreateRelease} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="new-release-title">Release title</Label>
+              <Input id="new-release-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+            </div>
+            <Button type="submit" className="min-h-11" disabled={createState.isLoading || !title.trim()}>
+              {createState.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus className="mr-2 h-4 w-4" aria-hidden="true" />}
+              Create release
+            </Button>
+          </form>
+          {createState.error && (
+            <p className="mt-2 text-sm text-destructive-text" role="alert">
+              {apiErrorMessage(createState.error, "The release could not be created.")}
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">A single is a release with one track.</p>
+        </CardContent>
+      </Card>
+      <LiveAnnouncement message={announcement} />
+
+      {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading your releases…</p>}
+      {isError && (
+        <div role="alert" className="space-y-2 text-sm">
+          <p className="text-destructive-text">Your releases could not be loaded.</p>
+          <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>
+        </div>
+      )}
+      {data && data.items.length === 0 && (
+        <ResourceEmptyState
+          icon={<Disc3 className="h-10 w-10" />}
+          heading="No releases yet"
+          body="Create a release above, then add your first track to it."
+        />
+      )}
+      {data?.items.map((item) => <ReleaseCard key={item.release.id} item={item} />)}
+    </div>
+  );
+}
+
+function ReleaseCard({ item }: { item: CreatorReleaseWithTracks }) {
+  const [createTrack, state] = useCreateTrackMutation();
+  const [title, setTitle] = useState("");
+  const inputId = `new-track-${item.release.id}`;
+
+  async function onAddTrack(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const result = await createTrack({ releaseId: item.release.id, title: title.trim() });
+    if (!("error" in result)) setTitle("");
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardTitle className="text-base">{item.release.title}</CardTitle>
+        <span className="text-xs text-muted-foreground">{STATUS_LABELS[item.release.status]}</span>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {item.tracks.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No tracks on this release yet.</p>
+        ) : (
+          <ul className="divide-y">
+            {item.tracks.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2 py-2">
+                <Link to={`/creator/tracks/${t.id}`} className="min-h-11 flex items-center text-sm font-medium underline-offset-4 hover:underline">
+                  {t.title}
+                </Link>
+                <span className="text-xs text-muted-foreground">{STATUS_LABELS[t.status]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form onSubmit={onAddTrack} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
+          <div className="flex-1 space-y-1.5">
+            <Label htmlFor={inputId}>New track title</Label>
+            <Input id={inputId} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <Button type="submit" variant="outline" className="min-h-11" disabled={state.isLoading || !title.trim()}>
+            Add track
+          </Button>
+        </form>
+        {state.error && (
+          <p className="text-sm text-destructive-text" role="alert">{apiErrorMessage(state.error, "The track could not be added.")}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

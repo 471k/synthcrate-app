@@ -33,7 +33,7 @@ public static class AuditActions
     /// note changed, never its text: that note is the field behind the AdminNote leak (#371), and its words
     /// must not be copied into a second, longer-lived place.</summary>
     public const string FeedbackStatusUpdated = "Feedback.StatusUpdated";
-    public const string ConductReportStatusUpdated = "ConductReport.StatusUpdated";
+    public const string ContentReportFiled = "ContentReport.Filed";
 
     public const string PokAccountConnected = "Studio.PokAccountConnected";
 
@@ -59,7 +59,7 @@ public static class AuditTargetTypes
     public const string Subscription = "Subscription";
     public const string Plan = "Plan";
     public const string ReferralCode = "ReferralCode";
-    public const string ConductReport = "ConductReport";
+    public const string ContentReport = "ContentReport";
     public const string User = "User";
     public const string Artist = "Artist";
     public const string FeedbackReport = "FeedbackReport";

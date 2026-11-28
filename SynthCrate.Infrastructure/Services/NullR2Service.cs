@@ -43,4 +43,10 @@ internal sealed class NullR2Service : IR2Service
 
     public Task<R2ObjectStat?> HeadAsync(string objectKey, CancellationToken ct)
         => throw new InvalidOperationException("Cloudflare R2 is not configured.");
+
+    public Task<byte[]> ReadPrefixAsync(string objectKey, int length, CancellationToken ct)
+        => throw new InvalidOperationException("Cloudflare R2 is not configured.");
+
+    public Task<Stream> OpenReadAsync(string objectKey, CancellationToken ct)
+        => throw new InvalidOperationException("Cloudflare R2 is not configured.");
 }

@@ -18,7 +18,7 @@ query means the same thing whoever runs it.
 | Group | Entities |
 |---|---|
 | Catalog and people | `Artist` (the creator's profile, `UserId` is its owner), `PortfolioImage`, `SocialAccountLink` (artist subject only), `Review` (artist or portfolio image), `SavedPortfolioImage` |
-| Trust and support | `ConductReport` (about an artist), `FeedbackReport` + `FeedbackMessage` (bug reports, ideas, support threads), `AuditLogEntry` |
+| Trust and support | `ContentReport` and the moderation tables (risk-areas P5; `ContentReport` was the template's `ConductReport`), `FeedbackReport` + `FeedbackMessage` (bug reports, ideas, support threads), `AuditLogEntry` |
 | Product plumbing | `NotificationLog`, `HelpSearchLog`, `UserOnboardingState`, `TrafficEvent`, `TrafficDailyAggregate`, `Plan`, `PlanPrice` |
 | Dormant, studio-keyed (architecture.md, "Feature switches") | `Studio`, `Subscription`, `SubscriptionInvoicePayment`, `SubscriptionRefund`, `SubscriptionRevenueEvent`, `PromoCode`, `ReferralCode`, `ReferralRedemption`, `StudioCredentialRef` |
 | Infrastructure | `ExchangeRate` (dormant Payments' lek display), `DataProtectionKey` |
@@ -27,8 +27,10 @@ query means the same thing whoever runs it.
 
 ## Query filters: soft delete only
 
-Six entities carry a global filter, and each filter is **only** `DeletedAt == null`: `Artist`, `PortfolioImage`,
-`NotificationLog`, `HelpSearchLog`, `PromoCode`, `StudioCredentialRef`. The template's tenant half of every filter
+Eight entities carry a global filter, and each filter is **only** `DeletedAt == null`: `Artist`, `PortfolioImage`,
+`NotificationLog`, `HelpSearchLog`, `PromoCode`, `StudioCredentialRef`, and since the risk-areas run's P1 the catalog's
+`Release` and `Track`. Public catalog visibility is one rule, `Application/Catalog/CatalogVisibility` (status,
+suspension, soft delete); no public query writes its own. The template's tenant half of every filter
 went with tenancy. **Decided 2026-11-27 (E5): soft delete stays a non-tenant `DeletedAt` global filter**, not an
 explicit part of each visibility rule (Decisions Log).
 

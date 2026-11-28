@@ -33,7 +33,6 @@
 1	SynthCrate.Application/Social/Commands/UpdateSocialHandleCommand.cs
 3	SynthCrate.Application/Social/Commands/VerifySocialBioCodeCommand.cs
 1	SynthCrate.Domain/Entities/AuditLogEntry.cs
-2	SynthCrate.Domain/Entities/ConductReport.cs
 1	SynthCrate.Domain/Entities/FeedbackMessage.cs
 2	SynthCrate.Domain/Entities/FeedbackReport.cs
 1	SynthCrate.Domain/Entities/Plan.cs

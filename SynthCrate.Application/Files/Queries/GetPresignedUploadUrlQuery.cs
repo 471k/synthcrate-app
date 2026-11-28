@@ -1,6 +1,10 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
+using SynthCrate.Application.Common.Guards;
+using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
 
@@ -23,7 +27,7 @@ public record GetPresignedUploadUrlQuery(PresignUploadRequest Request)
 /// prefix" true. The orphan sweep and StoredObjectReferenceReader match keys globally and never rely on the prefix
 /// (the sweep reads the first segment for its report only).
 /// </summary>
-public class GetPresignedUploadUrlHandler(IR2Service r2, ICurrentUser currentUser)
+public class GetPresignedUploadUrlHandler(IR2Service r2, ICurrentUser currentUser, IAppDbContext db)
     : IRequestHandler<GetPresignedUploadUrlQuery, PresignUploadResponse>
 {
     // Content types allowed by GetPresignedUploadUrlValidator — the file name extension is
@@ -39,6 +43,12 @@ public class GetPresignedUploadUrlHandler(IR2Service r2, ICurrentUser currentUse
     public async Task<PresignUploadResponse> Handle(
         GetPresignedUploadUrlQuery query, CancellationToken ct)
     {
+        // A suspended creator cannot upload (Decisions Log 2026-11-27; CatalogOwnershipGuard). Callers without a
+        // creator profile are unaffected.
+        Artist? callersArtist = await db.Artists.AsNoTracking().FirstOrDefaultAsync(a => a.UserId == currentUser.UserId, ct);
+        if (callersArtist is not null)
+            CatalogOwnershipGuard.EnsureNotSuspended(callersArtist, currentUser);
+
         string folderPrefix = GetFolderPrefix(query.Request.ObjectKey);
         string extension = ExtensionsByContentType[query.Request.ContentType];
         string fileName = $"{Guid.NewGuid():N}.{extension}";

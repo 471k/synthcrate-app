@@ -40,6 +40,9 @@ public class TrafficEvent
     public string? Os { get; private set; }
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
 
+    /// <summary>The visitor's account was deleted: the event stays for aggregates, unlinked from it (P1.7).</summary>
+    public void DetachUser() => UserId = null;
+
     public static TrafficEvent Create(
         Guid visitorId, Guid? userId, string? role, string path,
         string? countryCode, string? country, string? regionCode, string? region, string? city,

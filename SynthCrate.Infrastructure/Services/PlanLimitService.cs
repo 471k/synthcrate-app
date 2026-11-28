@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using SynthCrate.Application.Uploads;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Domain.Uploads;
 
 namespace SynthCrate.Infrastructure.Services;
 
@@ -20,7 +23,9 @@ public class PlanLimitService(
     IAppDbContext db,
     IDormantStudioContext dormantStudio,
     IDistributedCache cache,
-    ILogger<PlanLimitService> logger) : IPlanLimitService
+    ILogger<PlanLimitService> logger,
+    IOptions<UploadOptions> uploadOptions,
+    TimeProvider clock) : IPlanLimitService
 {
     private const string CacheKeyPrefix = "plan:usage:";
 
@@ -189,4 +194,72 @@ public class PlanLimitService(
         QuotaType.Locations => "locations",
         _ => "items"
     };
+
+    // ── Creator-keyed upload limits (risk-areas P3.3) ────────────────────────
+
+    public async Task<CreatorQuotaSnapshot> GetCreatorQuotaAsync(Guid artistId, CancellationToken ct = default)
+    {
+        UploadOptions opts = uploadOptions.Value;
+        UploadTrustTier tier = await db.Artists.IgnoreQueryFilters() // IgnoreQueryFilters: approved usage (architecture.md); a soft-deleted creator still has limits
+            .Where(a => a.Id == artistId).Select(a => a.UploadTrustTier).FirstOrDefaultAsync(ct);
+        Dictionary<string, long> overrides = await db.CreatorLimitOverrides.AsNoTracking()
+            .Where(o => o.ArtistId == artistId)
+            .ToDictionaryAsync(o => o.LimitKey, o => o.Value, ct);
+        decimal multiplier = opts.MultiplierFor(tier);
+
+        DateTime windowStart = clock.GetUtcNow().UtcDateTime.AddHours(-24);
+        List<DateTime> recentStarts = await db.UploadStarts.AsNoTracking()
+            .Where(u => u.ArtistId == artistId && u.StartedAt > windowStart)
+            .Select(u => u.StartedAt).ToListAsync(ct);
+        long tracks = await db.Tracks.CountAsync(t => t.ArtistId == artistId, ct);
+        long bytes = await db.Tracks.Where(t => t.ArtistId == artistId && t.OriginalBytes != null)
+            .SumAsync(t => t.OriginalBytes ?? 0, ct);
+        long pending = await db.Tracks.CountAsync(t => t.ArtistId == artistId && t.OriginalObjectKey != null
+            && (t.Status == TrackStatus.Uploaded || t.Status == TrackStatus.Processing), ct);
+
+        CreatorQuotaUsage Usage(string key, long used, long planValue) =>
+            new(key, used, CreatorLimitMath.Effective(planValue, multiplier, overrides.TryGetValue(key, out long v) ? v : null),
+                overrides.ContainsKey(key));
+
+        List<CreatorQuotaUsage> items =
+        [
+            Usage(CreatorQuotaKeys.UploadsPerDay, recentStarts.Count, opts.Limits.UploadsPerDay),
+            Usage(CreatorQuotaKeys.TracksTotal, tracks, opts.Limits.TracksTotal),
+            Usage(CreatorQuotaKeys.StorageBytesTotal, bytes, opts.Limits.StorageBytesTotal),
+            Usage(CreatorQuotaKeys.PendingUploads, pending, opts.Limits.PendingUploads),
+        ];
+        DateTime? resetsAt = recentStarts.Count == 0 ? null : recentStarts.Min().AddHours(24);
+        return new CreatorQuotaSnapshot(tier, items, resetsAt);
+    }
+
+    public async Task EnsureCreatorWithinLimitAsync(Guid artistId, CreatorQuota quota, long additional = 1, CancellationToken ct = default)
+    {
+        CreatorQuotaSnapshot snapshot = await GetCreatorQuotaAsync(artistId, ct);
+        string key = CreatorQuotaKeys.For(quota);
+        CreatorQuotaUsage usage = snapshot.Items.Single(i => i.Key == key);
+        if (!CreatorLimitMath.WouldExceed(usage.Used, additional, usage.Limit)) return;
+
+        throw quota switch
+        {
+            CreatorQuota.UploadsPerDay => new QuotaExceededException(
+                $"You've started {usage.Used} of your {usage.Limit} uploads for today. You can upload again once the oldest is 24 hours old.",
+                RetryAfterFrom(snapshot.UploadsPerDayResetsAt)),
+            CreatorQuota.TracksTotal => new QuotaExceededException(
+                $"You have {usage.Used} of your {usage.Limit} tracks. Delete a track you no longer need to add another."),
+            CreatorQuota.StorageBytesTotal => new QuotaExceededException(
+                $"This file would take you past your {FormatBytes(usage.Limit)} of storage ({FormatBytes(usage.Used)} used)."),
+            _ => new QuotaExceededException(
+                $"You have {usage.Used} uploads waiting to be processed, the most allowed at once. Try again when one finishes."),
+        };
+    }
+
+    private TimeSpan RetryAfterFrom(DateTime? resetsAt)
+    {
+        TimeSpan wait = (resetsAt ?? clock.GetUtcNow().UtcDateTime) - clock.GetUtcNow().UtcDateTime;
+        return wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1);
+    }
+
+    internal static string FormatBytes(long bytes) => bytes >= 1024L * 1024 * 1024
+        ? $"{bytes / (1024.0 * 1024 * 1024):0.#} GB"
+        : $"{bytes / (1024.0 * 1024):0.#} MB";
 }

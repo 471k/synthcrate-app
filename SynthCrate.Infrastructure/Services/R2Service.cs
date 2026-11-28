@@ -220,6 +220,35 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         }
     }
 
+    public async Task<byte[]> ReadPrefixAsync(string objectKey, int length, CancellationToken ct)
+    {
+        using GetObjectResponse response = await s3.GetObjectAsync(new GetObjectRequest
+        {
+            BucketName = _opts.BucketName,
+            Key = objectKey,
+            ByteRange = new ByteRange(0, length - 1),
+        }, ct);
+        byte[] buffer = new byte[length];
+        int read = 0;
+        while (read < length)
+        {
+            int n = await response.ResponseStream.ReadAsync(buffer.AsMemory(read, length - read), ct);
+            if (n == 0) break;
+            read += n;
+        }
+        return read == length ? buffer : buffer[..read];
+    }
+
+    public async Task<Stream> OpenReadAsync(string objectKey, CancellationToken ct)
+    {
+        GetObjectResponse response = await s3.GetObjectAsync(new GetObjectRequest
+        {
+            BucketName = _opts.BucketName,
+            Key = objectKey,
+        }, ct);
+        return response.ResponseStream; // the caller disposes it, which releases the response
+    }
+
     /// <summary>
     /// Every LastModified leaves here as DateTimeKind.Utc. Callers compare it with a UTC cutoff, and DateTime
     /// comparison ignores Kind, so a Local or Unspecified value would be correct only while the pod's clock

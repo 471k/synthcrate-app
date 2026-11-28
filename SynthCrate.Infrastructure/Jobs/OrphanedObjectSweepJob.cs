@@ -68,7 +68,7 @@ public class OrphanedObjectSweepJob(
     /// </summary>
     internal static readonly TimeSpan MinimumAge = TimeSpan.FromDays(7);
 
-    internal static readonly string[] ExcludedPrefixes = ["consent/", "reports/industry/"];
+    internal static readonly string[] ExcludedPrefixes = ["consent/", "reports/industry/", "seo/"];
 
     /// <summary>Top-level, never under a studio id: see the class comment.</summary>
     internal const string QuarantineFolder = "_quarantine/";

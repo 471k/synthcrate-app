@@ -1,8 +1,8 @@
-import { Bell, ImagePlus, ShieldAlert } from "lucide-react";
+import { Bell, Disc3, ImagePlus, ShieldAlert } from "lucide-react";
 import type { NavItem, NavSection } from "@/shared/types/navItem";
 
 interface ArtistNavOptions {
-  reportsHref:   string;
+  noticesHref:   string;
   portfolioHref: string | null;
   /** Standalone artists get a Notifications link; owners already have the header bell. */
   notifications?: boolean;
@@ -20,10 +20,11 @@ export function buildArtistSections(opts: ArtistNavOptions): NavSection[] {
   const icon = "h-4 w-4";
 
   const me: NavItem[] = [
+    { label: "My Tracks", href: "/creator/tracks", icon: <Disc3 className={icon} />, tourId: tour("creator-tracks-nav") },
     ...(opts.portfolioHref
       ? [{ label: "My Portfolio", href: opts.portfolioHref, icon: <ImagePlus className={icon} />, tourId: tour("creator-portfolio-nav") }]
       : []),
-    { label: "Conduct Reports", href: opts.reportsHref, icon: <ShieldAlert className={icon} />, tourId: tour("creator-conduct-reports-nav") },
+    { label: "Moderation notices", href: opts.noticesHref, icon: <ShieldAlert className={icon} />, tourId: tour("creator-moderation-nav") },
     ...(opts.notifications
       ? [{ label: "Notifications", href: "/notifications", icon: <Bell className={icon} /> }]
       : []),

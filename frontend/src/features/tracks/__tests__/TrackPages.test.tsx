@@ -1,0 +1,117 @@
+import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Provider } from "react-redux";
+import { configureStore } from "@reduxjs/toolkit";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+
+import authReducer from "@/features/auth/authSlice";
+import { tracksApi } from "@/features/tracks/tracksApi";
+import { seoApi } from "@/features/seo/seoApi";
+import { PublicTrackPage } from "@/features/tracks/components/PublicTrackPage";
+import { CreatorCatalogPage } from "@/features/tracks/components/CreatorCatalogPage";
+import { AiGeneratorsAdminPage } from "@/features/tracks/components/AiGeneratorsAdminPage";
+
+const API = "http://localhost/api/v1";
+const TRACK = {
+  id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana",
+  releaseTitle: "Night Drive", releaseSlug: "night-drive", genreName: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z",
+  provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"], disclosureText: null,
+    summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+};
+
+let updates: unknown[] = [];
+const server = setupServer(
+  // Risk-areas P6: public pages read their head from the SEO payload; 404 here leaves the head untouched.
+  http.get(`${API}/public/seo/:type/:slug`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })),
+  http.get(`${API}/tracks/night-drive`, () => HttpResponse.json(TRACK)),
+  http.get(`${API}/tracks/hidden`, () => HttpResponse.json({ status: 404, message: "Not found" }, { status: 404 })),
+  http.get(`${API}/tracks/removed`, () => HttpResponse.json({ status: 410, message: "Gone" }, { status: 410 })),
+  http.get(`${API}/creator/releases`, () => HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 })),
+  http.get(`${API}/platform/ai-generators`, () => HttpResponse.json([
+    { id: "g1", name: "Suno", slug: "suno", isOther: false, isActive: true, sortOrder: 10 },
+    { id: "g2", name: "Other", slug: "other", isOther: true, isActive: true, sortOrder: 1000 },
+  ])),
+  http.get(`${API}/platform/attestation-wordings`, () => HttpResponse.json([
+    { version: 0, text: "[PLACEHOLDER] text", isPlaceholder: true, effectiveFrom: "2026-11-27T00:00:00Z" },
+  ])),
+  http.put(`${API}/platform/ai-generators/g1`, async ({ request }) => {
+    updates.push(await request.json());
+    return HttpResponse.json({ id: "g1", name: "Suno", slug: "suno", isOther: false, isActive: false, sortOrder: 10 });
+  }),
+);
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => { server.resetHandlers(); cleanup(); updates = []; });
+afterAll(() => server.close());
+
+function renderAt(path: string, routePath: string, element: React.ReactElement) {
+  const store = configureStore({
+    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer },
+    middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes><Route path={routePath} element={element} /></Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+describe("PublicTrackPage", () => {
+  it("shows the track with its provenance badge and panel", async () => {
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
+    expect(screen.getByText("Made with AI: Suno")).toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: /how this track was made/i });
+    expect(within(panel).getByText(TRACK.provenance.summary)).toBeInTheDocument();
+    expect(screen.getByText(/3:05/)).toBeInTheDocument();
+  });
+
+  it("says not found for a track that isn't public", async () => {
+    renderAt("/track/hidden", "/track/:slug", <PublicTrackPage />);
+    expect(await screen.findByRole("heading", { name: /track not found/i })).toBeInTheDocument();
+  });
+
+  it("says removed for a taken-down track (410)", async () => {
+    renderAt("/track/removed", "/track/:slug", <PublicTrackPage />);
+    expect(await screen.findByRole("heading", { name: /was removed/i })).toBeInTheDocument();
+  });
+});
+
+describe("CreatorCatalogPage", () => {
+  it("shows the empty state", async () => {
+    renderAt("/creator/tracks", "/creator/tracks", <CreatorCatalogPage />);
+    expect(await screen.findByText("No releases yet")).toBeInTheDocument();
+  });
+
+  it("shows an error with a retry", async () => {
+    server.use(http.get(`${API}/creator/releases`, () => new HttpResponse(null, { status: 500 })));
+    renderAt("/creator/tracks", "/creator/tracks", <CreatorCatalogPage />);
+    expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
+  });
+});
+
+describe("AiGeneratorsAdminPage", () => {
+  it("asks before removing a generator; cancel sends nothing, confirm sends it", async () => {
+    const user = userEvent.setup();
+    renderAt("/platform/ai-provenance", "/platform/ai-provenance", <AiGeneratorsAdminPage />);
+    await user.click(await screen.findByRole("button", { name: /remove from list/i }));
+    await user.click(await screen.findByRole("button", { name: /keep it/i }));
+    expect(updates).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: /remove from list/i }));
+    await user.click(await screen.findByRole("button", { name: /^remove$/i }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ isActive: false });
+  });
+
+  it("marks placeholder wording and keeps Other on the list", async () => {
+    renderAt("/platform/ai-provenance", "/platform/ai-provenance", <AiGeneratorsAdminPage />);
+    expect(await screen.findByText(/placeholder, legal wording pending/i)).toBeInTheDocument();
+    expect(screen.getByText(/always on the list/i)).toBeInTheDocument();
+  });
+});

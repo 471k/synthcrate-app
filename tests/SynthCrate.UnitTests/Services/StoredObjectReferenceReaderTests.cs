@@ -48,16 +48,6 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
-    public async Task Source5_ConductReport_EveryAttachment()
-    {
-        string key = Key("conduct-reports/pending/s");
-        _db.ConductReports.Add(ConductReport.ForArtist(Guid.NewGuid(), Guid.NewGuid(), "R", ReportCategory.Other, "why", [Url(key)]));
-        await _db.SaveChangesAsync();
-
-        (await Read()).IsReferenced(key).Should().BeTrue();
-    }
-
-    [Fact]
     public async Task Source6_FeedbackReport_EveryAttachment()
     {
         string key = Key("feedback/pending/s");
@@ -115,12 +105,11 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
-    public async Task OneObjectInThreeRows_IsReferencedWhileAnyRowRemains()
+    public async Task OneObjectInTwoRows_IsReferencedWhileAnyRowRemains()
     {
         string key = Key("portfolio");
         PortfolioImage image = new() { ArtistId = Guid.NewGuid(), ImageUrl = Url(key) };
         _db.PortfolioImages.Add(image);
-        _db.ConductReports.Add(ConductReport.ForArtist(Guid.NewGuid(), Guid.NewGuid(), "R", ReportCategory.Other, "why", [Url(key)]));
         _db.FeedbackReports.Add(FeedbackReport.Create(Guid.NewGuid(), "label_manager", FeedbackType.BugReport, "t", "b", [Url(key)]));
         await _db.SaveChangesAsync();
 
@@ -135,7 +124,7 @@ public class StoredObjectReferenceReaderTests
     {
         IAppDbContext broken = Substitute.For<IAppDbContext>();
         broken.PortfolioImages.Returns(_db.PortfolioImages);
-        broken.ConductReports.Returns(_ => throw new InvalidOperationException("database unreachable"));
+        broken.FeedbackReports.Returns(_ => throw new InvalidOperationException("database unreachable"));
 
         Func<Task> act = () => new StoredObjectReferenceReader(broken, _r2).ReadAsync(default);
 

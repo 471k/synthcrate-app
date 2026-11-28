@@ -1,0 +1,33 @@
+namespace SynthCrate.Contracts.Responses;
+
+/// <summary>A release as its owner sees it (statuses as their enum names).</summary>
+public record CreatorReleaseResponse(
+    Guid Id,
+    string Title,
+    string Slug,
+    string Status,
+    DateTime? PublishedAt,
+    DateTime CreatedAt,
+    DateTime UpdatedAt);
+
+/// <summary>A track as its owner sees it (statuses as their enum names).</summary>
+public record CreatorTrackResponse(
+    Guid Id,
+    Guid ReleaseId,
+    string Title,
+    string Slug,
+    string Status,
+    Guid? GenreId,
+    DateTime? PublishedAt,
+    DateTime CreatedAt,
+    DateTime UpdatedAt,
+    long? OriginalBytes = null,
+    string? OriginalContentType = null,
+    string? FailureReason = null,
+    bool InspectionPending = false,
+    string? PublishBlockedReason = null);
+
+/// <summary>A release with its tracks, for the creator's catalog editor.</summary>
+public record CreatorReleaseWithTracksResponse(CreatorReleaseResponse Release, List<CreatorTrackResponse> Tracks);
+
+public record CreatorReleasePageResponse(List<CreatorReleaseWithTracksResponse> Items, int TotalCount, int Page, int PageSize);

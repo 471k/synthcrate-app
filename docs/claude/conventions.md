@@ -77,7 +77,7 @@ const { data, isLoading } = useGetMyArtistQuery();
 | RTK Query slice | camelCaseApi.ts | `artistsApi.ts` |
 | Redux slice | camelCaseSlice.ts | `authSlice.ts` |
 | Utility | camelCase.ts | `formatCurrency.ts` |
-| Type file | camelCase.types.ts | `conductReports.types.ts` |
+| Type file | camelCase.types.ts | `moderation.types.ts` |
 
 ---
 
@@ -130,24 +130,24 @@ public async Task CreatePortfolioImageReview_SecondReview_ThrowsConflictExceptio
 
 // Arrange / Act / Assert — always separated with blank lines
 [Fact]
-public async Task UpdateConductReportStatus_ByAdmin_SetsTheStatus()
+public async Task Decide_TakeDown_ClosesTheReportAsActioned()
 {
     // Arrange
-    var command = new UpdateConductReportStatusCommand(...);
+    DecideCommand command = new(report.Id, new ModerationDecisionRequest("TakeDown", "Spam", "Facts."));
 
     // Act
     await _handler.Handle(command, CancellationToken.None);
 
     // Assert
-    report.Status.Should().Be(ReportStatus.Resolved);
+    report.Status.Should().Be(ContentReportStatus.Actioned);
 }
 ```
 
 ```typescript
 // Frontend: describe + it blocks
-describe("ConductReportsPage", () => {
-  it("marks a high-severity report", () => {});
-  it("never shows who filed a report", () => {});
+describe("ModerationNoticesPage", () => {
+  it("shows the frozen statement of reasons", () => {});
+  it("never shows who filed the report", () => {});
 });
 ```
 
