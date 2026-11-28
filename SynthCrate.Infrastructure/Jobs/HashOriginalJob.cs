@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Uploads;
+using SynthCrate.Domain.AiDetection;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
@@ -19,7 +21,9 @@ namespace SynthCrate.Infrastructure.Jobs;
 /// - a different creator has identical bytes: <c>Upload:DuplicateAcrossCreatorsAction</c> decides: <c>Allow</c>,
 ///   <c>FlagForReview</c> (default: a <c>DuplicateAudio</c> moderation flag) or <c>BlockPublish</c> (the flag, and
 ///   publishing held until an admin reviews it).
-/// A file that passes goes on to audio processing (<see cref="IAudioProcessingGateway"/>).
+/// A file that passes goes on to audio processing (<see cref="IAudioProcessingGateway"/>) and, while
+/// <c>AiDetection:Enabled</c> is on, gets an <c>Upload</c> AI-detection scan request in the same save (AI detection
+/// P2.1). A rejected or skipped file requests no scan.
 /// Near-duplicates (re-encodes, trimmed copies) are not detected: that is decision F9.
 ///
 /// Idempotent: a track that has no original is skipped, and one whose hash is already stored is not hashed again. If
@@ -32,6 +36,8 @@ public class HashOriginalJob(
     IR2Service r2,
     IAudioProcessingGateway processing,
     IOptions<UploadOptions> options,
+    IAiScanRequester aiScans,
+    IOptions<AiDetectionOptions> aiOptions,
     TimeProvider clock,
     ILogger<HashOriginalJob> logger)
 {
@@ -86,6 +92,12 @@ public class HashOriginalJob(
             if (action == DuplicateAcrossCreatorsAction.BlockPublish)
                 track.BlockPublish("This audio is identical to another creator's track, so publishing is on hold until an admin reviews it.", now);
             result = $"hashed, identical to another creator's track ({action})";
+        }
+
+        if (aiOptions.Value.Enabled)
+        {
+            await aiScans.RequestAsync(track.Id, AiScanTrigger.Upload, now, ct);
+            result += ", AI scan requested";
         }
 
         await db.SaveChangesAsync(ct);

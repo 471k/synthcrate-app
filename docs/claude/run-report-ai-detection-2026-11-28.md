@@ -8,7 +8,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 
 - [x] P0 Gates
 - [x] P1 Domain, persistence, configuration, vendor port
-- [ ] P2 Scan requests, dispatcher, rescan sweep
+- [x] P2 Scan requests, dispatcher, rescan sweep
 - [ ] P3 Read models and API
 - [ ] P4 Creator review request
 - [ ] P5 Public and creator UI
@@ -117,5 +117,41 @@ Local note: port 5173 belongs to another app on this machine, so e2e runs use Sy
   runs against a dictionary-backed `IDatabase` that implements the commands it uses.
 - The fixture in `ShLabsAiMusicDetectorTests` is marked "hand-built from docs 2026-11-28; replace with a real captured
   response, with any personal data removed".
+
+**Help:** no Help change (no user surface yet).
+
+## P2: Scan requests, dispatcher, rescan sweep — done
+
+- `AiScanRequester` (`Application/AiDetection/AiScanRequests.cs`): returns the open scan (pending or running, including
+  one added earlier in the same unit of work), else adds a `Pending` row for the caller to save.
+- `HashOriginalJob`: takes `IAiScanRequester` and `IOptions<AiDetectionOptions>`; on the success path only, while
+  `Enabled`, it requests an `Upload` scan **before** `processing.SubmitAsync`, inside the same `SaveChangesAsync`;
+  outcome string gains ", AI scan requested"; XML summary updated. The rejection and skip paths request nothing.
+- `AiDetectionDispatchJob` (`Infrastructure/Jobs/AiDetectionJobs.cs`, every minute, `[DisableConcurrentExecution(120)]`):
+  disabled → one line "disabled"; detector not configured or `NullR2Service` → one line "not configured, {Pending}
+  pending"; recovers `Running` rows older than 10 minutes; takes up to `Limits.PerMinute` due scans by priority then
+  request time; skips a track that is gone or has no original (`original_missing`); reserves quota (stops when refused);
+  `Start` + save; presigns for `PresignedUrlTtlMinutes`; calls the detector; applies the outcome (`Complete` + vendor
+  usage + flag rules; `FailPermanent`; `FailRetryable` with the vendor's wait or 2^attempts minutes); saves after each
+  scan. A 429 sets the Redis pause (the vendor's wait, else one minute) and ends the run. A presign or detector
+  exception is a retryable `vendor_error`. One line in the prompt's exact template.
+- `AiDetectionRescanSweepJob` (daily 03:45 UTC): queues `Rescan` for in-scope tracks (O6: `Published`/`Processed`, with
+  an original, not soft-deleted) whose latest completed scan is older than `RescanIntervalDays` or which have none,
+  and that have no open scan; batches of 500 (each saved batch drops out of the next query, so no cursor is needed);
+  one line in the prompt's template. Both jobs registered in `Program.cs` with a comment citing this prompt.
+- `AiScanFlagRules` (pure): `AiScanScoresHuman` (human-made at ≥ `HumanScoreFlagConfidence`) and
+  `AiVocalsDeclarationMismatch` (declared human vocals with vocals AI ≥ threshold, or declared synthetic with ≤ 100 −
+  threshold); at most one per type while an open one exists; ids and system wording only; no generator flag (O7).
+  `AiDetectionBackoff.NextAttempt` holds the retry timing.
+- Tests: unit `AiScanRulesTests` (requester idempotency incl. unsaved requests, flag boundaries both sides, suppression,
+  non-completed scans, detail wording, backoff), `HashOriginalJobTests` (+2: one `Upload` scan on success, none while
+  disabled; the duplicate-rejection test now also asserts no scan). Integration `AiDetectionJobTests` (9: upload → one
+  scan and a rejected duplicate → none; completion with AD5 fields and priority order; quota exhaustion leaves the rest
+  pending and logs "throttled"; a 429 pauses and the next run calls nothing; a permanent 400 fails without retry; not
+  configured keeps scans pending; disabled; a stuck scan recovered and run; a vocals-mismatch flag; the sweep queues due
+  tracks and skips fresh, hidden and original-less ones; each job one Information line).
+- **Deviation:** the integration tests use an in-memory `IAiDetectionQuota` with the Redis store's rules (no Redis in
+  the suite or CI; the Redis store has its own unit tests). Tests close leftover open scans in the shared database
+  before running the dispatcher, so each sees only its own rows.
 
 **Help:** no Help change (no user surface yet).

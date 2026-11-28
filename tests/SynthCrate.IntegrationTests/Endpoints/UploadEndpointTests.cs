@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using SynthCrate.API.Endpoints;
+using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Uploads;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
@@ -233,6 +234,7 @@ public class UploadEndpointTests(DatabaseFixture fixture)
         {
             await using AppDbContext db = fixture.CreateDbContext();
             await new HashOriginalJob(db, r2, Substitute.For<IAudioProcessingGateway>(), Options.Create(new UploadOptions()),
+                new AiScanRequester(db), Options.Create(new AiDetectionOptions()),
                 TimeProvider.System, NullLogger<HashOriginalJob>.Instance).RunAsync(trackId);
         }
 

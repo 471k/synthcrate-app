@@ -190,6 +190,17 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 4, minute: 15));
 
+        // AI detection (overnight-prompt-ai-detection-2026-11-28 P2): the dispatcher drains pending scans every minute
+        // under the vendor quota; the sweep queues the periodic catalog rescan daily. Both gated by AiDetection:Enabled.
+        recurringJobs.AddOrUpdate<AiDetectionDispatchJob>(
+            "ai-detection-dispatch",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Minutely());
+        recurringJobs.AddOrUpdate<AiDetectionRescanSweepJob>(
+            "ai-detection-rescan-sweep",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 3, minute: 45));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
