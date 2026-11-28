@@ -28,6 +28,7 @@ public class AppDbContext(
     // --- Catalog reference data and moderation signals (no filter) ---
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
     public DbSet<ChartSnapshot> ChartSnapshots => Set<ChartSnapshot>();
     public DbSet<ChartSnapshotEntry> ChartSnapshotEntries => Set<ChartSnapshotEntry>();
     public DbSet<StaffPick> StaffPicks => Set<StaffPick>();

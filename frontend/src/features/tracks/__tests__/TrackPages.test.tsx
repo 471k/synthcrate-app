@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
+import { seoApi } from "@/features/seo/seoApi";
 import { PublicTrackPage } from "@/features/tracks/components/PublicTrackPage";
 import { CreatorCatalogPage } from "@/features/tracks/components/CreatorCatalogPage";
 import { AiGeneratorsAdminPage } from "@/features/tracks/components/AiGeneratorsAdminPage";
@@ -23,6 +24,8 @@ const TRACK = {
 
 let updates: unknown[] = [];
 const server = setupServer(
+  // Risk-areas P6: public pages read their head from the SEO payload; 404 here leaves the head untouched.
+  http.get(`${API}/public/seo/:type/:slug`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })),
   http.get(`${API}/tracks/night-drive`, () => HttpResponse.json(TRACK)),
   http.get(`${API}/tracks/hidden`, () => HttpResponse.json({ status: 404, message: "Not found" }, { status: 404 })),
   http.get(`${API}/tracks/removed`, () => HttpResponse.json({ status: 410, message: "Gone" }, { status: 410 })),
@@ -46,8 +49,8 @@ afterAll(() => server.close());
 
 function renderAt(path: string, routePath: string, element: React.ReactElement) {
   const store = configureStore({
-    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer },
-    middleware: (gd) => gd().concat(tracksApi.middleware),
+    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer },
+    middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware),
   });
   render(
     <Provider store={store}>

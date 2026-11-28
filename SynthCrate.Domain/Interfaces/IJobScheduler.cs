@@ -19,5 +19,8 @@ public interface IJobScheduler
     /// <summary>Recomputes the charts that rank a track once it is no longer visible (risk-areas P4.6).</summary>
     void EnqueueChartRebuildForTrack(Guid trackId);
 
+    /// <summary>Regenerates the sitemap shards of these types (risk-areas P6.5), e.g. after a takedown.</summary>
+    void EnqueueSitemapRegeneration(string[] types);
+
     void CancelJob(string jobId);
 }

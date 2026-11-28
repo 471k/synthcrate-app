@@ -36,6 +36,23 @@ vi.mock("@/features/public/publicApi", async (importOriginal) => {
   };
 });
 
+// Risk-areas P6: the page's head comes from the SEO payload, the same one the crawler shell renders.
+const SEO_PAYLOAD = {
+  title: "Maria Silva: AI music on SynthCrate",
+  description: "Specialises in neo-trad and blackwork.",
+  canonical: `${SITE_URL}/artist/maria-silva`,
+  robots: "noindex,follow",
+  og: { type: "profile", title: "Maria Silva: AI music on SynthCrate", description: "Specialises in neo-trad and blackwork.",
+    url: `${SITE_URL}/artist/maria-silva`, image: `${SITE_URL}/og-image.png`, audio: null },
+  jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": [{ "@type": "MusicGroup", name: "Maria Silva", url: `${SITE_URL}/artist/maria-silva` }] }),
+  heading: "Maria Silva",
+  links: [],
+};
+vi.mock("@/features/seo/seoApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/seo/seoApi")>();
+  return { ...actual, useGetSeoPayloadQuery: () => ({ data: SEO_PAYLOAD }) };
+});
+
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
 const ARTIST: PublicArtistResponse = {
@@ -101,14 +118,14 @@ describe("ArtistPortfolioPage", () => {
     expect(canonical?.getAttribute("href")).toBe(`${SITE_URL}/artist/maria-silva`);
   });
 
-  it("injects JSON-LD structured data with Person schema for the artist", () => {
+  it("injects the payload's JSON-LD (a MusicGroup for the creator)", () => {
     renderPage();
     const script = document.head.querySelector('script[type="application/ld+json"]');
     expect(script).not.toBeNull();
     const json = JSON.parse(script!.textContent ?? "{}");
-    expect(json["@type"]).toBe("Person");
-    expect(json.name).toBe("Maria Silva");
-    expect(json.url).toBe(`${SITE_URL}/artist/maria-silva`);
+    expect(json["@graph"][0]["@type"]).toBe("MusicGroup");
+    expect(json["@graph"][0].name).toBe("Maria Silva");
+    expect(json["@graph"][0].url).toBe(`${SITE_URL}/artist/maria-silva`);
   });
 
   it("renders monogram avatar when profileImageUrl is null", () => {

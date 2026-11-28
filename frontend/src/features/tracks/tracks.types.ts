@@ -157,3 +157,22 @@ export const STATUS_LABELS: Record<TrackStatus | ReleaseStatus, string> = {
   TakenDown: "Taken down",
   Draft: "Draft",
 };
+
+/** A public release page (risk-areas P6): the release and its publicly visible tracks. */
+export interface PublicRelease {
+  id: string;
+  title: string;
+  slug: string;
+  creatorName: string;
+  creatorSlug: string | null;
+  publishedAt: string | null;
+  tracks: { id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null }[];
+}
+
+/** A public genre page (risk-areas P6): the genre's most recent publicly visible tracks. */
+export interface PublicGenre {
+  id: string;
+  name: string;
+  slug: string;
+  tracks: { id: string; title: string; slug: string; creatorName: string; creatorSlug: string | null; generatorName: string | null }[];
+}

@@ -229,6 +229,11 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<SynthCrate.Application.Moderation.ModerationPropagation>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationNotifier>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationSignals>();
+
+        // SEO (risk-areas P6): payloads, crawler shell, sitemaps. Thresholds are placeholders.
+        services.Configure<SynthCrate.Application.Seo.SeoOptions>(configuration.GetSection(SynthCrate.Application.Seo.SeoOptions.SectionName));
+        services.AddScoped<SynthCrate.Application.Seo.SeoPayloadBuilder>();
+        services.AddScoped<SynthCrate.Application.Seo.SitemapBuilder>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();
 

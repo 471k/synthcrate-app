@@ -168,6 +168,11 @@ try
             "chart-compute",
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 3, minute: 15));
+        // Risk-areas P6.5: every sitemap shard daily; takedowns enqueue their affected types at once.
+        recurringJobs.AddOrUpdate<SitemapRegenerationJob>(
+            "sitemap-regeneration",
+            j => j.RunAsync(null, CancellationToken.None),
+            Cron.Daily(hour: 4, minute: 45));
         recurringJobs.AddOrUpdate<PlayEventRetentionPurgeJob>(
             "play-event-retention-purge",
             j => j.RunAsync(CancellationToken.None),
@@ -261,6 +266,7 @@ try
     app.MapCreatorCatalogEndpoints();
     app.MapCatalogEndpoints();
     app.MapPlayEndpoints();
+    app.MapSeoEndpoints();
     app.MapAccountEndpoints();
 
     app.Run();

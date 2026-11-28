@@ -20,8 +20,7 @@ import {
   useRecordArtistViewMutation,
   type ArtistPortfolioImage,
 } from "../publicApi";
-import { useDocumentMeta }         from "@/shared/utils/useDocumentMeta";
-import { useStructuredData }       from "@/shared/utils/useStructuredData";
+import { SeoHead }                from "@/features/seo/SeoHead";
 import { ReviewSection }           from "./ReviewSection";
 import { PublicPageHeader }        from "./PublicPageHeader";
 import { useEffect } from "react";
@@ -31,31 +30,6 @@ import { CategoryTabs } from "./CategoryTabs";
 import { CATEGORIES } from "./categoryConstants";
 import { TATTOO_STYLE_OPTIONS } from "@/shared/constants/tattooStyles";
 import { SITE_URL } from "@/shared/constants/legalEntity";
-
-// ── Document meta ──────────────────────────────────────────────────────────────
-
-function ArtistMeta({
-  name, slug, bio, coverImage,
-}: {
-  name: string; slug: string; bio: string | null; coverImage?: string;
-}) {
-  useDocumentMeta({
-    title:       `${name} — Tattoo Artist on SynthCrate`,
-    description: bio ?? `View the tattoo portfolio of ${name}.`,
-    ogImage:     coverImage,
-    canonical:   `${SITE_URL}/artist/${slug}`,
-  });
-  useStructuredData({
-    "@context":  "https://schema.org",
-    "@type":     "Person",
-    jobTitle:    "Tattoo Artist",
-    name,
-    description: bio ?? undefined,
-    image:       coverImage,
-    url:         `${SITE_URL}/artist/${slug}`,
-  });
-  return null;
-}
 
 // ── Avatar ─────────────────────────────────────────────────────────────────────
 
@@ -445,12 +419,7 @@ export function ArtistPortfolioPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <ArtistMeta
-        name={artist.name}
-        slug={artist.slug}
-        bio={artist.bio}
-        coverImage={artist.portfolioImages[0]?.imageUrl ?? artist.profileImageUrl ?? undefined}
-      />
+      <SeoHead type="creator" slug={artist.slug} />
 
       <Lightbox
         item={lightboxItem}

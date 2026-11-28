@@ -297,6 +297,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></li>
           <li><a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a></li>
           <li><a href="#creator-moderation-notices-and-appeals" data-nav-link>Moderation notices and appeals</a></li>
+          <li><a href="#creator-your-public-pages" data-nav-link>How your track and profile appear on the web and in search</a></li>
         </ul>
       </div>
     </div>
@@ -315,6 +316,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
+          <li><a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></li>
         </ul>
       </div>
     </div>
@@ -741,6 +743,25 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
 </section>
 
+<section id="creator-your-public-pages" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> How your track and profile appear on the web and in search</h2>
+<p class="lede">Every published track gets a public page with its own link, and so do your releases and your creator profile. Search engines and link previews show the same title, description and AI provenance you see on the page.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/creator/tracks</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the track under &quot;My Tracks&quot;. Once it is published, choose &quot;View the public page&quot; to open it.</li>
+<li>Share that link anywhere. Link previews (messaging apps, social sites) show the track&#x27;s title, your name and the site image.</li>
+<li>Your release has its own page listing its public tracks, and your profile lists your tracks.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A track&#x27;s link is made from its title when you create it and does not change if you rename the track, so shared links keep working.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Search engines list your profile once it has at least three public tracks; until then it is visible to anyone with the link but not listed.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Pages show the AI provenance you declared, and the search result description includes it.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A hidden or removed track disappears from search results and previews as they refresh; a removed one tells visitors it was removed.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Other sites can embed a small card for a track or release that links back to its page.</div>
+<p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a>, <a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a></p>
+</section>
+
 <section id="admin-overview" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> The platform overview</h2>
 <p class="lede">The admin's home page lists the back-office tools.</p>
@@ -890,6 +911,25 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every assignment, note, decision and appeal outcome is recorded in the audit log.</div>
 <p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+</section>
+
+<section id="admin-seo-and-sitemaps" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> What search engines see: indexing, sitemaps and the thin-page rule</h2>
+<p class="lede">Public tracks, releases, creator profiles, genres and charts each have one SEO description that both the app and search-engine crawlers use. Sitemaps list only visible, indexable pages and are rebuilt daily and after every takedown.</p>
+<p><strong>For:</strong> Admin</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Nothing to operate day to day: sitemaps rebuild every night, and again straight after a takedown, hide or suspension.</li>
+<li>To check what search engines receive, open the site&#x27;s /sitemap.xml (the index of sitemap files) or /robots.txt.</li>
+<li>Point Google Search Console at /sitemap.xml once the production domain is live.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Thin-page rule: a creator, genre or chart page with fewer than 3 public tracks is marked noindex and left out of the sitemap. The number is a placeholder setting (Seo:MinVisibleItemsToIndex).</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Hidden and draft pages answer &quot;not found&quot;; taken-down ones answer &quot;gone&quot; (410), which tells search engines to drop them.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A changed creator link redirects permanently (301) from the old one.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Crawlers get a plain HTML version of each public page built from the same description the app uses. This is an interim approach; server-side rendering is the planned fix.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> App pages (dashboards, settings, admin) are not disallowed in robots.txt on purpose: they send a noindex header, which crawlers only see if they may fetch the page.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Only the /embed/ pages may be shown inside other websites.</div>
+<p><strong>Related:</strong> <a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></p>
 </section>
 
   </main>

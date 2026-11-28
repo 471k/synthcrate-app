@@ -627,6 +627,48 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     relatedArticleIds: ["admin-creator-upload-limits", "admin-audit-log"],
   },
+  {
+    id: "creator-your-public-pages",
+    roles: CREATORS,
+    title: "How your track and profile appear on the web and in search",
+    route: "/creator/tracks",
+    keywords: ["public page", "link", "share", "search", "google", "seo", "preview", "embed", "url", "slug", "indexed", "sitemap"],
+    summary: "Every published track gets a public page with its own link, and so do your releases and your creator profile. Search engines and link previews show the same title, description and AI provenance you see on the page.",
+    steps: [
+      "Open the track under \"My Tracks\". Once it is published, choose \"View the public page\" to open it.",
+      "Share that link anywhere. Link previews (messaging apps, social sites) show the track's title, your name and the site image.",
+      "Your release has its own page listing its public tracks, and your profile lists your tracks.",
+    ],
+    tips: [
+      "A track's link is made from its title when you create it and does not change if you rename the track, so shared links keep working.",
+      "Search engines list your profile once it has at least three public tracks; until then it is visible to anyone with the link but not listed.",
+      "Pages show the AI provenance you declared, and the search result description includes it.",
+      "A hidden or removed track disappears from search results and previews as they refresh; a removed one tells visitors it was removed.",
+      "Other sites can embed a small card for a track or release that links back to its page.",
+    ],
+    relatedArticleIds: ["creator-ai-provenance", "creator-play-counts-and-filtering"],
+  },
+  {
+    id: "admin-seo-and-sitemaps",
+    roles: [Admin],
+    title: "What search engines see: indexing, sitemaps and the thin-page rule",
+    keywords: ["seo", "sitemap", "robots", "indexing", "noindex", "thin page", "crawler", "google", "search console", "structured data", "json-ld", "embed"],
+    summary: "Public tracks, releases, creator profiles, genres and charts each have one SEO description that both the app and search-engine crawlers use. Sitemaps list only visible, indexable pages and are rebuilt daily and after every takedown.",
+    steps: [
+      "Nothing to operate day to day: sitemaps rebuild every night, and again straight after a takedown, hide or suspension.",
+      "To check what search engines receive, open the site's /sitemap.xml (the index of sitemap files) or /robots.txt.",
+      "Point Google Search Console at /sitemap.xml once the production domain is live.",
+    ],
+    tips: [
+      "Thin-page rule: a creator, genre or chart page with fewer than 3 public tracks is marked noindex and left out of the sitemap. The number is a placeholder setting (Seo:MinVisibleItemsToIndex).",
+      "Hidden and draft pages answer \"not found\"; taken-down ones answer \"gone\" (410), which tells search engines to drop them.",
+      "A changed creator link redirects permanently (301) from the old one.",
+      "Crawlers get a plain HTML version of each public page built from the same description the app uses. This is an interim approach; server-side rendering is the planned fix.",
+      "App pages (dashboards, settings, admin) are not disallowed in robots.txt on purpose: they send a noindex header, which crawlers only see if they may fetch the page.",
+      "Only the /embed/ pages may be shown inside other websites.",
+    ],
+    relatedArticleIds: ["admin-moderation-queue"],
+  },
 ];
 
 export const FAQ_ITEMS: FaqItem[] = [

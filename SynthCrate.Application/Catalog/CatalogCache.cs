@@ -21,6 +21,11 @@ public static class CatalogCacheKeys
     public static string SeoRelease(string slug) => $"seo:release:{slug}";
     public static string SeoCreator(string slug) => $"seo:creator:{slug}";
     public static string Embed(string slug) => $"embed:track:{slug}";
+    public static string SeoGenre(string slug) => $"seo:genre:{slug}";
+    public static string SeoChart(string slug) => $"seo:chart:{slug}";
+
+    /// <summary>The chart pages' SEO payloads: any visibility change can alter a chart.</summary>
+    public static IEnumerable<string> ForCharts() => [SeoChart("top-100"), SeoChart("hype"), SeoChart("staff-picks")];
 
     /// <summary>Every key a track page contributes (catalog, SEO payload, embed data).</summary>
     public static IEnumerable<string> ForTrack(string slug) => [Track(slug), SeoTrack(slug), Embed(slug)];

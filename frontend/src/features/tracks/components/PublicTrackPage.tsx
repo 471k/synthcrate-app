@@ -1,8 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
 import { SiteFooter } from "@/shared/components/SiteFooter";
-import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { SITE_URL } from "@/shared/constants/legalEntity";
+import { SeoHead } from "@/features/seo/SeoHead";
 import { useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
@@ -17,14 +16,10 @@ export function PublicTrackPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data: track, isLoading, isError, error } = useGetPublicTrackQuery(slug);
   const gone = typeof error === "object" && error !== null && "status" in error && error.status === 410;
-  useDocumentMeta({
-    title: track ? `${track.title} by ${track.creatorName}` : "Track",
-    description: track?.provenance?.summary,
-    canonical: `${SITE_URL}/track/${slug}`,
-  });
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <SeoHead type="track" slug={slug} />
       <PublicPageHeader />
       <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-4 py-10">
         {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the track…</p>}

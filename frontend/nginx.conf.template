@@ -118,44 +118,64 @@ server {
         add_header X-Robots-Tag "${IS_STAGING}" always;
     }
 
-    # /embed/:studioSlug is an intentionally embeddable widget (see
-    # EmbedCodeCard.tsx, which generates <iframe> snippets for studios to paste
-    # into their own sites) — studios embed on arbitrary external origins we
-    # don't control, so no fixed frame-ancestors allowlist is possible and this
-    # route must NOT send X-Frame-Options/frame-ancestors.
-    #
-    # The SPA-fallback target is a *named* location (not a bare /index.html
-    # path) because try_files' plain-path fallback performs an internal
-    # redirect that gets re-matched against location blocks by URI — since
-    # "/index.html" doesn't start with "/embed/", it would otherwise fall
-    # through to the "/" location below and pick up ITS headers (including
-    # X-Frame-Options: DENY), silently defeating this carve-out.
+    # Risk-areas P6.6: /embed/track/:slug and /embed/release/:slug are small standalone HTML pages rendered by the API
+    # (no SPA, no sign-in, no state), meant to be framed on any site. They are the ONLY framable routes: they send
+    # Content-Security-Policy frame-ancestors * and no X-Frame-Options; every other location denies framing. The
+    # template's studio embed widget went with the studios, so anything else under /embed/ is a 404.
+    location ~ ^/embed/(track|release)/([^/]+)/?$ {
+        rewrite ^/embed/(track|release)/([^/]+)/?$ /api/v1/public/embed/$1/$2 break;
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Content-Security-Policy "frame-ancestors *" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Robots-Tag "noindex" always;
+    }
+
     location /embed/ {
-        add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-        add_header X-Robots-Tag $robots_tag always;
-        try_files $uri $uri/ @embed_index;
+        add_header X-Frame-Options DENY always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
+        add_header X-Robots-Tag "noindex" always;
+        return 404;
     }
 
-    location @embed_index {
-        add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-        add_header X-Robots-Tag $robots_tag always;
-        rewrite ^ /index.html break;
+    # Risk-areas P6.5: the generated robots.txt and the sitemap shards come from the API, like /sitemap.xml above.
+    location = /robots.txt {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header X-Robots-Tag "${IS_STAGING}" always;
     }
 
-    # Studio/artist public pages: a crawler/link-preview bot (matched above) gets the minimal HTML
-    # shell from the API (GetPublicStudioQuery/GetPublicArtistQuery, unchanged) via @seo_shell below;
-    # everyone else gets the ordinary SPA route. `[^/]+/?$` deliberately does not match a longer path
-    # like /s/:slug/gift-cards/buy, which stays on the plain SPA route below.
-    location ~ ^/(s|artist)/[^/]+/?$ {
+    location ^~ /sitemaps/ {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header X-Robots-Tag "${IS_STAGING}" always;
+    }
+
+    # Public catalog pages (risk-areas P6.4): a crawler/link-preview bot (matched above) gets the HTML shell the API
+    # renders per request from the SEO payload (the same payload the SPA's head uses, so both say the same thing),
+    # cached in Redis; everyone else gets the ordinary SPA route. This is dynamic rendering, which Google calls a
+    # workaround: it is the interim (instructions 9.6) and the main scaling and compliance risk; the long-term fix is
+    # server-side rendering (decision F11). The template's build-time prerender cannot cover a catalog.
+    location ~ ^/(artist|track|release|genre|charts)/[^/]+/?$ {
         if ($seo_bot) { return 418; }
         error_page 418 = @seo_shell;   # the `return 418` above (bots only) is handed to @seo_shell
         add_header Cache-Control "no-cache" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options DENY always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         # A location with its own add_header does not inherit server-level ones, so every header
         # this template sets elsewhere (X-Frame-Options above included) is repeated here too.
@@ -164,8 +184,11 @@ server {
     }
 
     location @seo_shell {
-        rewrite ^/s/([^/]+)/?$      /api/v1/public/seo/studios/$1 break;
-        rewrite ^/artist/([^/]+)/?$ /api/v1/public/seo/artists/$1 break;
+        rewrite ^/artist/([^/]+)/?$  /api/v1/public/seo-shell/creator/$1 break;
+        rewrite ^/track/([^/]+)/?$   /api/v1/public/seo-shell/track/$1 break;
+        rewrite ^/release/([^/]+)/?$ /api/v1/public/seo-shell/release/$1 break;
+        rewrite ^/genre/([^/]+)/?$   /api/v1/public/seo-shell/genre/$1 break;
+        rewrite ^/charts/([^/]+)/?$  /api/v1/public/seo-shell/chart/$1 break;
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -177,11 +200,12 @@ server {
     }
 
     # SPA fallback — client-side routes resolve to index.html. Clickjacking
-    # protection applies everywhere except /embed/ above.
+    # protection applies everywhere except /embed/track|release above.
     location / {
         add_header Cache-Control "no-cache" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options DENY always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
         # $robots_tag is an nginx variable (see the map above): "" (header omitted) for public routes

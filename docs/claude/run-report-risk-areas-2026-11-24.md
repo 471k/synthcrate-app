@@ -13,7 +13,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P3 Upload abuse
 - [x] P4 Play-count and chart fraud
 - [x] P5 Impersonation, rights claims, takedowns
-- [ ] P6 Catalog-scale SEO
+- [x] P6 Catalog-scale SEO
 - [ ] P7 Audio cost
 - [ ] P8 Accessibility, states, confirmations, end-to-end
 - [ ] P9 Close
@@ -736,3 +736,132 @@ No value is in source, config, tests or docs.
 **Placeholders and open decisions:** `Moderation:AppealWindowDays` 30 (F2); `Moderation:RepeatOffender:*` and
 `Moderation:ReporterAbuse:*` unset (F14); `report-create` 10 per hour (F13); all statement wording (F2); D11b (410 vs
 404) flagged for the Decisions Log in P9.
+
+## P6. Catalog-scale SEO: done
+
+**Built (backend).** Details are in the new `docs/claude/seo.md`.
+- **6.1 Slugs:** P1's `Application/Seo/SlugGenerator` already met the rule (FormD, diacritics stripped, ASCII,
+  hyphens, max 80, `-{shortId}` on collision); new tests pin it.
+  - New `SlugRedirect` (`slug_redirects`, unique `(TargetType, OldSlug)`, migration `AddSlugRedirects`).
+  - A creator's slug change writes one (`UpdateArtistCommand`). Old slugs answer **301** to the current path through
+    the new `MovedPermanentlyException` (middleware: 301 + `Location`).
+  - Track and release slugs never change (no rename-slug action exists; titles edit freely), so nothing writes
+    their redirects yet; the resolver supports them.
+- **6.2 SEO payload:** `GET /api/v1/public/seo/{type}/{slug}` (track, release, creator, genre, chart):
+  - visibility rule throughout: 404 hidden, 410 taken down (D11b), 301 old slug;
+  - templated, unique titles and descriptions (≤ 160 characters, recorded in seo.md); absolute canonicals without
+    query strings;
+  - **thin-page guard** for creator, genre and chart pages (`Seo:MinVisibleItemsToIndex` 3, placeholder): below it,
+    `noindex,follow` and left out of the sitemap;
+  - `og:type` music.song, music.album, profile or website; `og:image` = the site image (no cover art exists);
+    **`og:audio` never set**, because no public preview exists and none is invented;
+  - cached in Redis through the new `ICatalogCache` (10 minutes). P5's propagation removes the track, release,
+    creator, genre and all chart payload keys on a takedown.
+- **6.3 JSON-LD** (`Application/Seo/JsonLd.cs`): `MusicRecording` (with the provenance sentence in `description`),
+  `MusicAlbum` (`numTracks`, `track` as an `ItemList`), `MusicGroup` for creators, `ItemList` for genres and charts,
+  `BreadcrumbList`.
+  - The default `System.Text.Json` encoder escapes `<`, `>` and `&`, so `</script>` cannot break out (tested).
+  - Nulls are pruned at every depth; URLs are absolute; no rating or review markup.
+  - The property table with the defining types is in seo.md.
+  - **Not verified online:** the sandbox did not open schema.org pages, Google's Rich Results Test or an Open Graph
+    preview tool. Properties were checked against the vocabulary as known. Re-check both before launch (also in
+    seo.md). No current Google page documents a music rich result, so the markup is for understanding only.
+  - No playlists exist, so there is no `MusicPlaylist`.
+- **6.4 Crawler shell** (`GET /api/v1/public/seo-shell/{type}/{slug}`): HTML rendered from **the same payload** the
+  SPA head uses, so title, canonical, robots, Open Graph and JSON-LD are identical by construction (unit and
+  integration equivalence tests).
+  - It answers HTML at every status: a minimal noindex page for 404 and 410 with nothing of the content, and a 301 to
+    the current page path.
+  - It sends `X-Frame-Options: DENY` and `frame-ancestors 'none'`.
+  - nginx sends named crawlers and link-preview bots on `/artist|track|release|genre|charts/:slug` to it.
+  - It replaces the inherited `/api/v1/public/seo/artists/{slug}` route and its writer, which still said "Tattoo
+    Artist"; their 5 unit tests went with them.
+  - **Flagged as the main scaling and compliance risk:** this is dynamic rendering (Google: a workaround; differing
+    content is cloaking). Equivalence is enforced, per-request rendering plus Redis is the stopgap, and the
+    long-term fix is server-side rendering (F11). The template's build-time prerender cannot cover a catalog; it
+    stays for marketing pages.
+  - Private prefixes: the existing nginx `X-Robots-Tag` map (kept in step with the router by
+    `seoRouteCoverage.test.ts`) already covers every private prefix, including `creator` and `platform`. `release`
+    and `genre` are added to the public list.
+  - **Deviation:** public creator pages stay at `/artist/:slug`, as planned in P4, because `/creator/*` is the
+    private app.
+- **6.5 Sitemaps:** `SitemapRegenerationJob` (daily at 04:45, `[DisableConcurrentExecution]`, one log line) writes
+  `seo/sitemaps/{type}-{n}.xml` for `pages`, `tracks`, `releases`, `creators`, `genres` and `charts`.
+  - **Split at 45,000 URLs or 45 MiB, whichever comes first.** A test fills a shard with 45,000 of the longest
+    realistic URLs and asserts it stays under 50 MB and the byte cap.
+  - Stale shards are deleted; `lastmod` = `UpdatedAt`; only visible, indexable pages are listed.
+  - P5's propagation enqueues regeneration of the affected types after any hide, takedown or suspension (integration
+    test: a takedown drops the URL on regeneration).
+  - The orphan sweep now excludes `seo/` (nothing in the database references sitemaps).
+  - Routes: `GET /sitemap.xml` (index of stored shards); `GET /sitemaps/{type}-{n}.xml` (name validated before any
+    storage read, 1-hour cache); `GET /robots.txt` (generated).
+  - nginx proxies `/robots.txt` and `/sitemaps/`; the static `frontend/public/robots.txt` is deleted.
+  - The inherited `GetSitemapUrlsQuery` handler (which still filtered on the template's `IsActive` and needed an
+    approved `IgnoreQueryFilters`) and `SitemapXmlWriter` are replaced, along with their 13 unit tests.
+    `SitemapPaths.Marketing` stays (the frontend test reads it). The approved-usage row is removed.
+  - **Deviation (robots.txt):** the prompt asks to disallow private app prefixes. That would hide their
+    `X-Robots-Tag: noindex` from crawlers (Google: robots.txt does not keep a page out of the index; noindex does,
+    and only on fetchable pages), which is the reason the template's nginx comment already gives. robots.txt
+    disallows `/api/`, `/hubs/` and `/hangfire`, and the private pages stay noindex. Flagged for Phi.
+- **6.6 Embed:** `GET /api/v1/public/embed/{track|release}/{slug}`, proxied by nginx at `/embed/track|release/:slug`:
+  - a standalone HTML card (no SPA, no Redux, no sign-in) with a canonical link back, the details and "Listen on
+    SynthCrate"; `<audio>` appears only if a public preview exists (none does);
+  - **the only framable route** (`frame-ancestors *`, no `X-Frame-Options`); every other nginx location now also
+    sends `frame-ancestors 'none'`;
+  - the template's studio embed SPA fallback is gone, so other `/embed/` paths are 404.
+  - Embed plays would carry `Source=Embed` (P4); with no player, none are sent.
+- New public reads: `GET /api/v1/releases/{slug}` (release page: its visible tracks; 410, 404 and 301 through the
+  payload rules) and `GET /api/v1/genres/{slug}`.
+- `architecture.md`: new SEO module row, AllowAnonymous rows (payload, shell, embed, releases, genres, sitemap index,
+  shards, robots), the old shell route and the planned-reads row removed.
+
+**Built (frontend).**
+- `features/seo`: `seoApi`, `useSeoHead` (applies the payload to the head and cleans up on leave) and `SeoHead`.
+- `SeoHead` is used on the public track, release, genre, chart and creator pages.
+  - **Deviation (intended):** the creator page (`ArtistPortfolioPage`) drops the template's page-built "Tattoo
+    Artist" meta and Person JSON-LD for the server payload, so it matches its crawler shell.
+  - A genre's chart (`?genre=`) builds a noindex head canonical to the genre page.
+- New `PublicReleasePage` (`/release/:slug`) and `GenrePage` (`/genre/:slug`), each with loading, error (404 and
+  410 messages, retry otherwise) and empty states. There is no public genre index yet; a genre page is reached by
+  link.
+- Updated tests (intended, the pages now read the payload):
+  - `ArtistPortfolioPage.test.tsx` mocks the payload, and its JSON-LD test expects the creator's `MusicGroup`
+    instead of the template's `Person`;
+  - `PlayPages` and `TrackPages` add the `seoApi` slice and a payload handler.
+
+**Tests.**
+- Unit (net +7 → 1,773; 25 new, 18 removed with the replaced writers and handler):
+  - slugs: diacritics, emoji, non-Latin, path characters, the 80 cap, collision suffix;
+  - JSON-LD: valid JSON, absolute URLs, no nulls, only allowed properties per type, the `</script>` breakout
+    neutralised, ISO durations, album item list;
+  - shards: URL limit, byte limit, a full default shard under 50 MB, the index;
+  - payloads: track template and `og:audio` absent, 404, 410 and 301, the thin creator rule, unknown chart and
+    genre 404, empty chart noindex, cache hit;
+  - shell equivalence; robots content.
+- Integration (+6 → 308):
+  - payload, shell and embed answer 404 for hidden and suspended, and 410 for a taken-down track and for a track in
+    a taken-down release (release read 410 too); the 410 shell carries no content;
+  - shell equals payload; shell not framable while the embed is; embed has no `<audio>`;
+  - old creator slug 301s on payload and shell; thin creator page noindex in the shell; robots.txt; release page;
+  - the sitemap job on MySQL lists only visible pages, the index and shard routes work, the shard name is
+    validated, and a takedown drops the URL and the thin creator from the regenerated shards.
+- Frontend (+11 tests, +2 files → 1,437 in 134):
+  - the head set from the payload and removed on leave;
+  - release page list, empty, 410 and loading; genre page empty and 404;
+  - the nginx template's framing headers, crawler routes and proxies.
+- The crawler-vs-user equivalence is covered three ways: shell vs payload (unit and integration), and SPA head vs
+  payload (frontend).
+- **Not done here:** Rich Results Test and OG preview (no access from the sandbox). nginx itself was not run
+  (`nginx -t` needs an image that isn't available offline); the template is checked structurally.
+
+**Help.**
+- `helpContent.ts` and `user-manual/index.html`: new `creator-your-public-pages` ("How your track and profile appear
+  on the web and in search") and `admin-seo-and-sitemaps` (what is indexed, the thin-page rule, 410/301, the interim
+  crawler HTML, why app pages aren't disallowed).
+- `creatorTour.ts`: a "Your public page" step on the public page link (on a published track's page; skipped
+  elsewhere).
+- No listener or admin tour change: listeners have no SEO control, and the admin article is reference-only, with
+  nothing in the admin menu to point at.
+
+**Placeholders:** `Seo:MinVisibleItemsToIndex` 3, `Seo:SitemapShardMaxUrls` 45,000, `Seo:SitemapShardMaxBytes`
+45 MiB, `Seo:PayloadCacheSeconds` 600; the production domain (`AppSettings:BaseUrl`, extraction E1) is still open.

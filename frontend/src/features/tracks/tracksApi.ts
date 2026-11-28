@@ -9,6 +9,8 @@ import type {
   CreatorReleasePage,
   CreatorTrack,
   CreatorTrackProvenance,
+  PublicGenre,
+  PublicRelease,
   PublicTrack,
   SaveTrackProvenanceRequest,
   StartOriginalUploadResponse,
@@ -85,6 +87,12 @@ export const tracksApi = createApi({
     getPublicTrack: builder.query<PublicTrack, string>({
       query: (slug) => `tracks/${encodeURIComponent(slug)}`,
     }),
+    getPublicRelease: builder.query<PublicRelease, string>({
+      query: (slug) => `releases/${encodeURIComponent(slug)}`,
+    }),
+    getPublicGenre: builder.query<PublicGenre, string>({
+      query: (slug) => `genres/${encodeURIComponent(slug)}`,
+    }),
     getAdminAiGenerators: builder.query<AdminAiGenerator[], void>({
       query: () => "platform/ai-generators",
       providesTags: ["Generators"],
@@ -119,6 +127,8 @@ export const {
   usePublishTrackMutation,
   useGetAiGeneratorsQuery,
   useGetPublicTrackQuery,
+  useGetPublicReleaseQuery,
+  useGetPublicGenreQuery,
   useGetAdminAiGeneratorsQuery,
   useCreateAiGeneratorMutation,
   useUpdateAiGeneratorMutation,

@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { playsApi } from "@/features/plays/playsApi";
+import { seoApi } from "@/features/seo/seoApi";
 import { ChartPage } from "@/features/plays/components/ChartPage";
 import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
 import { ChartsAdminPage } from "@/features/plays/components/ChartsAdminPage";
@@ -34,6 +35,8 @@ const STATS = {
 let removed: string[] = [];
 let added: unknown[] = [];
 const server = setupServer(
+  // Risk-areas P6: public pages read their head from the SEO payload; 404 here leaves the head untouched.
+  http.get(`${API}/public/seo/:type/:slug`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })),
   http.get(`${API}/charts/top-100`, () => HttpResponse.json(CHART)),
   http.get(`${API}/charts/hype`, () => HttpResponse.json({ ...CHART, chartType: "Hype", entries: [], version: null, periodStart: null, periodEnd: null })),
   http.get(`${API}/creator/tracks/t1/stats`, () => HttpResponse.json(STATS)),
@@ -60,8 +63,8 @@ afterAll(() => server.close());
 
 function renderAt(path: string, routePath: string, element: React.ReactElement) {
   const store = configureStore({
-    reducer: { auth: authReducer, [playsApi.reducerPath]: playsApi.reducer },
-    middleware: (gd) => gd().concat(playsApi.middleware),
+    reducer: { auth: authReducer, [playsApi.reducerPath]: playsApi.reducer, [seoApi.reducerPath]: seoApi.reducer },
+    middleware: (gd) => gd().concat(playsApi.middleware, seoApi.middleware),
   });
   render(
     <Provider store={store}>

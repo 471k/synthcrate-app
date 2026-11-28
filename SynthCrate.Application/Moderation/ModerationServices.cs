@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Persistence;
+using SynthCrate.Application.Seo;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
@@ -38,7 +39,7 @@ public static class StatementOfReasons
 /// Takedown propagation (risk-areas P5.4): after a decision or restore that changes what the public can see, remove
 /// the cached catalog, SEO and embed payloads for every affected page and enqueue the chart rebuild for every
 /// affected track. The read paths also apply the visibility rule, so nothing depends on these running first.
-/// Sitemap shard regeneration is added by P6.
+/// It also enqueues the sitemap shard regeneration for the affected types (P6.5).
 /// </summary>
 public class ModerationPropagation(IAppDbContext db, IJobScheduler jobs, ICatalogCache cache)
 {
@@ -60,8 +61,20 @@ public class ModerationPropagation(IAppDbContext db, IJobScheduler jobs, ICatalo
             keys.AddRange(releaseSlugs.SelectMany(CatalogCacheKeys.ForRelease));
         }
 
-        if (keys.Count > 0) await cache.RemoveAsync(keys, ct);
+        List<Guid> trackIds = tracks.Select(t => t.Id).ToList();
+        List<string> genreSlugs = await db.Tracks.AsNoTracking().Where(t => trackIds.Contains(t.Id) && t.GenreId != null)
+            .Join(db.Genres, t => t.GenreId, g => g.Id, (t, g) => g.Slug).Distinct().ToListAsync(ct);
+        keys.AddRange(genreSlugs.Select(CatalogCacheKeys.SeoGenre));
+        keys.AddRange(CatalogCacheKeys.ForCharts());
+
+        await cache.RemoveAsync(keys, ct);
         foreach ((Guid id, _) in tracks) jobs.EnqueueChartRebuildForTrack(id);
+        jobs.EnqueueSitemapRegeneration(type switch
+        {
+            ModerationTargetType.Track => [SitemapTypes.Tracks, SitemapTypes.Releases, SitemapTypes.Creators, SitemapTypes.Genres, SitemapTypes.Charts],
+            ModerationTargetType.Release => [SitemapTypes.Tracks, SitemapTypes.Releases, SitemapTypes.Creators, SitemapTypes.Genres, SitemapTypes.Charts],
+            _ => SitemapTypes.All,
+        });
     }
 }
 

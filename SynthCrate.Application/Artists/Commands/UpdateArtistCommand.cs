@@ -46,6 +46,10 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
                 .AnyAsync(a => a.Slug == slug && a.Id != command.Id, ct);
             if (taken)
                 throw new BusinessRuleViolationException(ArtistSlugHelper.SlugTakenMessage(slug));
+            // Risk-areas P6.1: the old public URL keeps working as a 301 to the new one.
+            if (artist.Slug is not null && artist.Slug != slug
+                && !await db.SlugRedirects.AnyAsync(r => r.TargetType == SeoTargetType.Creator && r.OldSlug == artist.Slug, ct))
+                db.SlugRedirects.Add(new SlugRedirect(SeoTargetType.Creator, artist.Slug, artist.Id, artist.UpdatedAt));
             artist.SetSlug(slug);
         }
 

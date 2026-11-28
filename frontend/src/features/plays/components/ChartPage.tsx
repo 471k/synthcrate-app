@@ -2,9 +2,13 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
 import { SiteFooter } from "@/shared/components/SiteFooter";
-import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { useMemo } from "react";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { Button } from "@/shared/components/ui/button";
+import { SeoHead } from "@/features/seo/SeoHead";
+import { useSeoHead } from "@/features/seo/useSeoHead";
+import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
+import type { SeoPayload } from "@/features/seo/seoApi";
 import { useGetChartQuery } from "../playsApi";
 import { CHART_DESCRIPTIONS, CHART_TITLES, isChartSlug, type ChartEntry, type ChartSlug } from "../plays.types";
 
@@ -56,16 +60,23 @@ export function ChartPage() {
     { skip: !valid || needsGenre },
   );
   const title = valid ? (type === "genre-top-100" && genre ? `${CHART_TITLES[type]}: ${genre}` : CHART_TITLES[type]) : "Charts";
-  useDocumentMeta({
-    title: `${title} chart`,
-    description: valid ? CHART_DESCRIPTIONS[type] : undefined,
-    canonical: `${SITE_URL}/charts/${type}${genre ? `?genre=${encodeURIComponent(genre)}` : ""}`,
-  });
+  // A genre's chart is a filtered URL: noindex, canonical to the genre page. The weekly charts use the server payload.
+  const genreHead = useMemo<SeoPayload | undefined>(() => {
+    if (type !== "genre-top-100" || !genre) return undefined;
+    const canonical = `${SITE_URL}/genre/${encodeURIComponent(genre)}`;
+    const t = `${title} chart | SynthCrate`;
+    return {
+      title: t, description: CHART_DESCRIPTIONS["genre-top-100"], canonical, robots: "noindex,follow", jsonLd: "{}", heading: title, links: [],
+      og: { type: "website", title: t, description: CHART_DESCRIPTIONS["genre-top-100"], url: canonical, image: DEFAULT_OG_IMAGE, audio: null },
+    };
+  }, [type, genre, title]);
+  useSeoHead(genreHead);
 
   if (!valid) return <Navigate to="/charts/top-100" replace />;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      {type !== "genre-top-100" && <SeoHead type="chart" slug={type} />}
       <PublicPageHeader />
       <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10">
         <header className="space-y-3">

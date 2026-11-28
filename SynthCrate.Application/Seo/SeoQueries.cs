@@ -1,0 +1,258 @@
+using System.Text;
+using FluentValidation;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Charts;
+using SynthCrate.Application.Persistence;
+using SynthCrate.Application.Public.Queries;
+using SynthCrate.Application.Tracks;
+using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.Charts;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Interfaces;
+
+namespace SynthCrate.Application.Seo;
+
+// ── Payloads, crawler shell, embed ───────────────────────────────────────────
+
+/// <summary>The SEO payload for a public page (risk-areas P6.2). Anonymous; 404, 410 or 301 per the visibility rule.</summary>
+public record GetSeoPayloadQuery(string Type, string Slug) : IRequest<SeoPayloadResponse>;
+
+public class GetSeoPayloadHandler(SeoPayloadBuilder builder) : IRequestHandler<GetSeoPayloadQuery, SeoPayloadResponse>
+{
+    public Task<SeoPayloadResponse> Handle(GetSeoPayloadQuery q, CancellationToken ct)
+    {
+        SeoPaths.TryParse(q.Type, out SeoPageType type);
+        return builder.BuildAsync(type, q.Slug, ct);
+    }
+}
+
+public class GetSeoPayloadValidator : AbstractValidator<GetSeoPayloadQuery>
+{
+    public GetSeoPayloadValidator()
+    {
+        RuleFor(x => x.Type).Must(t => SeoPaths.TryParse(t, out _)).WithMessage("Unknown page type.");
+        RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+    }
+}
+
+/// <summary>The crawler shell HTML for a public page (risk-areas P6.4), rendered from the same payload.</summary>
+public record GetSeoShellQuery(string Type, string Slug) : IRequest<string>;
+
+public class GetSeoShellHandler(SeoPayloadBuilder builder) : IRequestHandler<GetSeoShellQuery, string>
+{
+    public async Task<string> Handle(GetSeoShellQuery q, CancellationToken ct)
+    {
+        SeoPaths.TryParse(q.Type, out SeoPageType type);
+        return SeoShellRenderer.Render(await builder.BuildAsync(type, q.Slug, ct));
+    }
+}
+
+public class GetSeoShellValidator : AbstractValidator<GetSeoShellQuery>
+{
+    public GetSeoShellValidator()
+    {
+        RuleFor(x => x.Type).Must(t => SeoPaths.TryParse(t, out _)).WithMessage("Unknown page type.");
+        RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+    }
+}
+
+/// <summary>The embed shell for a track or release (risk-areas P6.6).</summary>
+public record GetEmbedQuery(string Type, string Slug) : IRequest<string>;
+
+public class GetEmbedHandler(SeoPayloadBuilder builder) : IRequestHandler<GetEmbedQuery, string>
+{
+    public async Task<string> Handle(GetEmbedQuery q, CancellationToken ct)
+    {
+        SeoPaths.TryParse(q.Type, out SeoPageType type);
+        return EmbedRenderer.Render(await builder.BuildAsync(type, q.Slug, ct));
+    }
+}
+
+public class GetEmbedValidator : AbstractValidator<GetEmbedQuery>
+{
+    public GetEmbedValidator()
+    {
+        RuleFor(x => x.Type).Must(t => t is "track" or "release").WithMessage("Only tracks and releases can be embedded.");
+        RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+    }
+}
+
+// ── Public release and genre pages ───────────────────────────────────────────
+
+/// <summary>A public release page (risk-areas P6). Visibility rule; taken down is 410, other hidden 404, old slug 301.</summary>
+public record GetPublicReleaseQuery(string Slug) : IRequest<PublicReleaseResponse>;
+
+public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo) : IRequestHandler<GetPublicReleaseQuery, PublicReleaseResponse>
+{
+    public async Task<PublicReleaseResponse> Handle(GetPublicReleaseQuery q, CancellationToken ct)
+    {
+        Release? r = await db.Releases.AsNoTracking().WherePubliclyVisible().Include(x => x.Artist).FirstOrDefaultAsync(x => x.Slug == q.Slug, ct);
+        if (r is null)
+        {
+            await seo.BuildAsync(SeoPageType.Release, q.Slug, ct); // throws the right 301/410/404
+            throw new NotFoundException(nameof(Release), q.Slug);
+        }
+        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.ReleaseId == r.Id)
+            .Include(t => t.Provenance!).ThenInclude(p => p.Generator).OrderBy(t => t.CreatedAt).ToListAsync(ct);
+        return new PublicReleaseResponse(r.Id, r.Title, r.Slug, PublicTrackMapping.CreatorName(r.Artist), r.Artist.Slug, r.PublishedAt,
+            tracks.Select(t => new PublicReleaseTrackResponse(t.Id, t.Title, t.Slug, t.DurationMs,
+                t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty))).ToList());
+    }
+}
+
+public class GetPublicReleaseValidator : AbstractValidator<GetPublicReleaseQuery>
+{
+    public GetPublicReleaseValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+}
+
+/// <summary>A public genre page (risk-areas P6): the genre's 50 most recent publicly visible tracks.</summary>
+public record GetPublicGenreQuery(string Slug) : IRequest<PublicGenreResponse>;
+
+public class GetPublicGenreHandler(IAppDbContext db) : IRequestHandler<GetPublicGenreQuery, PublicGenreResponse>
+{
+    public async Task<PublicGenreResponse> Handle(GetPublicGenreQuery q, CancellationToken ct)
+    {
+        Genre genre = await db.Genres.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == q.Slug, ct) ?? throw new NotFoundException(nameof(Genre), q.Slug);
+        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.GenreId == genre.Id)
+            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .OrderByDescending(t => t.PublishedAt).Take(50).ToListAsync(ct);
+        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(ChartTracks.Map).ToList());
+    }
+}
+
+public class GetPublicGenreValidator : AbstractValidator<GetPublicGenreQuery>
+{
+    public GetPublicGenreValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+}
+
+// ── Sitemaps and robots.txt ──────────────────────────────────────────────────
+
+/// <summary>
+/// The sitemap shard kinds (risk-areas P6.5). Each lists only visible, indexable pages: creator, genre and chart pages
+/// below the thin-page threshold are left out, as they are noindex.
+/// </summary>
+public static class SitemapTypes
+{
+    public const string Pages = "pages";
+    public const string Tracks = "tracks";
+    public const string Releases = "releases";
+    public const string Creators = "creators";
+    public const string Genres = "genres";
+    public const string Charts = "charts";
+
+    public static readonly string[] All = [Pages, Tracks, Releases, Creators, Genres, Charts];
+
+    public const string StoragePrefix = "seo/sitemaps/";
+
+    public static string Key(string type, int n) => $"{StoragePrefix}{type}-{n}.xml";
+}
+
+public class SitemapBuilder(IAppDbContext db, IOptions<SeoOptions> options)
+{
+    public async Task<List<SitemapUrlEntry>> EntriesAsync(string type, CancellationToken ct)
+    {
+        int min = options.Value.MinVisibleItemsToIndex;
+        switch (type)
+        {
+            case SitemapTypes.Pages:
+                return SitemapPaths.Marketing.Select(p => new SitemapUrlEntry(p, null)).ToList();
+            case SitemapTypes.Tracks:
+                return (await db.Tracks.AsNoTracking().WherePubliclyVisible().OrderBy(t => t.Slug)
+                    .Select(t => new { t.Slug, t.UpdatedAt }).ToListAsync(ct))
+                    .Select(t => new SitemapUrlEntry(SeoPaths.Track(t.Slug), t.UpdatedAt)).ToList();
+            case SitemapTypes.Releases:
+                return (await db.Releases.AsNoTracking().WherePubliclyVisible()
+                    .Where(r => db.Tracks.WherePubliclyVisible().Any(t => t.ReleaseId == r.Id)).OrderBy(r => r.Slug)
+                    .Select(r => new { r.Slug, r.UpdatedAt }).ToListAsync(ct))
+                    .Select(r => new SitemapUrlEntry(SeoPaths.Release(r.Slug), r.UpdatedAt)).ToList();
+            case SitemapTypes.Creators:
+                return (await db.Artists.AsNoTracking().WherePubliclyVisible().Where(a => a.Slug != null)
+                    .Where(a => db.Tracks.WherePubliclyVisible().Count(t => t.ArtistId == a.Id) >= min).OrderBy(a => a.Slug)
+                    .Select(a => new { a.Slug, a.UpdatedAt }).ToListAsync(ct))
+                    .Select(a => new SitemapUrlEntry(SeoPaths.Creator(a.Slug!), a.UpdatedAt)).ToList();
+            case SitemapTypes.Genres:
+                return (await db.Genres.AsNoTracking()
+                    .Where(g => db.Tracks.WherePubliclyVisible().Count(t => t.GenreId == g.Id) >= min).OrderBy(g => g.Slug)
+                    .Select(g => g.Slug).ToListAsync(ct))
+                    .Select(s => new SitemapUrlEntry(SeoPaths.Genre(s), null)).ToList();
+            case SitemapTypes.Charts:
+                List<SitemapUrlEntry> charts = [];
+                GetChartHandler reader = new(db);
+                foreach ((ChartType chartType, string slug) in new[] { (ChartType.OverallTop100, "top-100"), (ChartType.Hype, "hype"), (ChartType.StaffPicks, "staff-picks") })
+                {
+                    ChartResponse chart = await reader.Handle(new GetChartQuery(chartType, null, null, Math.Max(1, min)), ct);
+                    if (chart.Entries.Count >= min) charts.Add(new SitemapUrlEntry(SeoPaths.Chart(slug), chart.ComputedAt));
+                }
+                return charts;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown sitemap type.");
+        }
+    }
+}
+
+/// <summary>The sitemap index (risk-areas P6.5): every stored shard, with its last write as lastmod.</summary>
+public record GetSitemapIndexQuery : IRequest<string>;
+
+public class GetSitemapIndexHandler(IR2Service storage, IAppSettings settings) : IRequestHandler<GetSitemapIndexQuery, string>
+{
+    public async Task<string> Handle(GetSitemapIndexQuery q, CancellationToken ct)
+    {
+        string site = settings.BaseUrl.TrimEnd('/');
+        IReadOnlyList<R2ObjectInfo> shards = await storage.ListByPrefixAsync(SitemapTypes.StoragePrefix, ct);
+        return SitemapShards.Index(shards.OrderBy(s => s.Key, StringComparer.Ordinal)
+            .Select(s => ($"{site}/sitemaps/{s.Key[SitemapTypes.StoragePrefix.Length..]}", (DateTime?)s.LastModified)));
+    }
+}
+
+public class GetSitemapIndexValidator : AbstractValidator<GetSitemapIndexQuery>;
+
+/// <summary>One stored sitemap shard by name (<c>{type}-{n}</c>), or null when there is none.</summary>
+public record GetSitemapShardQuery(string Name) : IRequest<byte[]?>;
+
+public class GetSitemapShardHandler(IR2Service storage) : IRequestHandler<GetSitemapShardQuery, byte[]?>
+{
+    public async Task<byte[]?> Handle(GetSitemapShardQuery q, CancellationToken ct)
+    {
+        string key = $"{SitemapTypes.StoragePrefix}{q.Name}.xml";
+        if (await storage.HeadAsync(key, ct) is null) return null;
+        await using Stream stream = await storage.OpenReadAsync(key, ct);
+        using MemoryStream copy = new();
+        await stream.CopyToAsync(copy, ct);
+        return copy.ToArray();
+    }
+}
+
+public class GetSitemapShardValidator : AbstractValidator<GetSitemapShardQuery>
+{
+    public GetSitemapShardValidator() =>
+        RuleFor(x => x.Name).Matches("^(pages|tracks|releases|creators|genres|charts)-[0-9]{1,5}$").WithMessage("Unknown sitemap.");
+}
+
+/// <summary>
+/// The generated robots.txt (risk-areas P6.5): the sitemap index, and the API, realtime and job-dashboard paths
+/// disallowed. Private app pages are not disallowed on purpose (deviation, run report): they carry
+/// <c>X-Robots-Tag: noindex</c>, and Google only sees that header on pages it may fetch; robots.txt is not a way to
+/// keep a page out of the index.
+/// </summary>
+public record GetRobotsTxtQuery : IRequest<string>;
+
+public class GetRobotsTxtHandler(IAppSettings settings) : IRequestHandler<GetRobotsTxtQuery, string>
+{
+    public static readonly string[] Disallowed = ["/api/", "/hubs/", "/hangfire"];
+
+    public Task<string> Handle(GetRobotsTxtQuery q, CancellationToken ct)
+    {
+        StringBuilder sb = new();
+        sb.Append("User-agent: *\n").Append("Allow: /\n");
+        foreach (string path in Disallowed) sb.Append("Disallow: ").Append(path).Append('\n');
+        sb.Append('\n').Append("Sitemap: ").Append(settings.BaseUrl.TrimEnd('/')).Append("/sitemap.xml\n");
+        return Task.FromResult(sb.ToString());
+    }
+}
+
+public class GetRobotsTxtValidator : AbstractValidator<GetRobotsTxtQuery>;

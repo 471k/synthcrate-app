@@ -20,6 +20,7 @@ public interface IAppDbContext
     // Catalog reference data and moderation signals — no filter
     DbSet<Genre> Genres { get; }
     DbSet<ModerationFlag> ModerationFlags { get; }
+    DbSet<SlugRedirect> SlugRedirects { get; }
     DbSet<ChartSnapshot> ChartSnapshots { get; }
     DbSet<ChartSnapshotEntry> ChartSnapshotEntries { get; }
     DbSet<StaffPick> StaffPicks { get; }

@@ -24,5 +24,8 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs) : IJobScheduler
     public void EnqueueChartRebuildForTrack(Guid trackId) =>
         backgroundJobs.Enqueue<ChartSnapshotRebuildJob>(j => j.RunAsync(trackId, default));
 
+    public void EnqueueSitemapRegeneration(string[] types) =>
+        backgroundJobs.Enqueue<SitemapRegenerationJob>(j => j.RunAsync(types, default));
+
     public void CancelJob(string jobId) => backgroundJobs.Delete(jobId);
 }

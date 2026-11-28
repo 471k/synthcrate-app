@@ -15,6 +15,12 @@ export const creatorTourSteps: TourStep[] = [
     body: "Create releases and tracks here, then open a track to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how it was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts.",
   },
   {
+    // On a published track's page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="creator-public-page-link"]',
+    title: "Your public page",
+    body: "Each published track has its own public page and link. Search engines and link previews show the same title, description and AI provenance.",
+  },
+  {
     targetSelector: '[data-tour="creator-moderation-nav"]',
     title: "Moderation notices",
     body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal.",

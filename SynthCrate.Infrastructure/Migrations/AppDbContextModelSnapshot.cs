@@ -1317,6 +1317,40 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.ToTable("saved_portfolio_images", (string)null);
                 });
 
+            modelBuilder.Entity("SynthCrate.Domain.Entities.SlugRedirect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("OldSlug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetId")
+                        .HasDatabaseName("ix_slug_redirects_target_id");
+
+                    b.HasIndex("TargetType", "OldSlug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_slug_redirects_target_type_old_slug");
+
+                    b.ToTable("slug_redirects", (string)null);
+                });
+
             modelBuilder.Entity("SynthCrate.Domain.Entities.SocialAccountLink", b =>
                 {
                     b.Property<Guid>("Id")

@@ -51,6 +51,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             NotFoundException => (StatusCodes.Status404NotFound, ex.Message, null),
             ConflictException => (StatusCodes.Status409Conflict, ex.Message, null),
             GoneException => (StatusCodes.Status410Gone, ex.Message, null),
+            MovedPermanentlyException => (StatusCodes.Status301MovedPermanently, ex.Message, null),
             // Unique-index race (e.g. two reviews of one image by the same user) — 1062 = duplicate key
             DbUpdateException { InnerException: MySqlException { Number: 1062 } }
                                             => (StatusCodes.Status409Conflict,
@@ -75,6 +76,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 
         if (statusCode == StatusCodes.Status500InternalServerError)
             logger.LogError(ex, "Unhandled exception");
+
+        // Risk-areas P6.1: an old public slug answers 301 with the resource's current path.
+        if (ex is MovedPermanentlyException moved) context.Response.Headers.Location = moved.Location;
 
         if (ex is QuotaExceededException { RetryAfter: TimeSpan retryAfter })
             context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);

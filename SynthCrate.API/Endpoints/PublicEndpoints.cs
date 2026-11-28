@@ -22,9 +22,6 @@ public static class PublicEndpoints
 {
     public static void MapPublicEndpoints(this IEndpointRouteBuilder app)
     {
-        // Root-level, not under /api/v1 — search engines expect /sitemap.xml at the site root.
-        app.MapGet("/sitemap.xml", GetSitemap).AllowAnonymous().RequireRateLimiting("public-read");
-
         RouteGroupBuilder group = app.MapGroup("/api/v1/public");
 
         group.MapGet("/countries/{countryCode}/default-currency", GetCountryDefaultCurrency)
@@ -32,7 +29,6 @@ public static class PublicEndpoints
         group.MapGet("/geo/visitor", GetVisitorGeo).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/exchange-rates/eur-all", GetLatestEurAllRate).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/artists/{slug}", GetPublicArtist).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapGet("/seo/artists/{slug}", GetArtistSeoShell).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/artists/{slug}/reviews", GetArtistReviews).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapPost("/artists/{slug}/view", RecordArtistView)
              .AllowAnonymous().RequireRateLimiting("public-write");
@@ -44,18 +40,6 @@ public static class PublicEndpoints
         group.MapPost("/traffic/beacon", RecordTrafficBeacon)
              .AllowAnonymous().RequireRateLimiting("public-write");
 
-    }
-
-    private static async Task<IResult> GetSitemap(
-        HttpContext http,
-        ISender mediator,
-        [FromServices] IAppSettings appSettings,
-        CancellationToken ct)
-    {
-        List<SitemapUrlEntry> urls = await mediator.Send(new GetSitemapUrlsQuery(), ct);
-
-        http.Response.Headers.CacheControl = "public, max-age=3600";
-        return Results.Text(SitemapXmlWriter.Build(urls, appSettings.BaseUrl.TrimEnd('/')), "application/xml");
     }
 
     private static async Task<IResult> GetCountryDefaultCurrency(
@@ -106,20 +90,6 @@ public static class PublicEndpoints
         PublicArtistResponse? result =
             await mediator.Send(new GetPublicArtistQuery(slug, currentUserId), ct);
         return result is null ? Results.NotFound() : Results.Ok(result);
-    }
-
-    private static async Task<IResult> GetArtistSeoShell(
-        string slug,
-        HttpContext http,
-        ISender mediator,
-        [FromServices] IAppSettings appSettings,
-        CancellationToken ct)
-    {
-        PublicArtistResponse? result = await mediator.Send(new GetPublicArtistQuery(slug, null), ct);
-        if (result is null) return Results.NotFound();
-
-        http.Response.Headers.CacheControl = "public, max-age=300";
-        return Results.Text(SeoShellHtmlWriter.BuildArtistShell(result, appSettings.BaseUrl.TrimEnd('/')), "text/html; charset=utf-8");
     }
 
     private static async Task<IResult> GetArtistReviews(
