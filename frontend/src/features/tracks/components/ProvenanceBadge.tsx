@@ -33,7 +33,7 @@ export function ProvenancePanel({ provenance }: { provenance: PublicProvenance }
         <dd>{editing}</dd>
       </dl>
       {provenance.disclosureText && <p className="text-sm text-muted-foreground">{provenance.disclosureText}</p>}
-      <p className="text-xs text-muted-foreground">Declared by the creator. SynthCrate does not run AI detection.</p>
+      <p className="text-xs text-muted-foreground">Declared by the creator.</p>
     </section>
   );
 }

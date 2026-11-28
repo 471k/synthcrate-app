@@ -4,6 +4,7 @@ import type {
   AdminAiGenerator,
   AiGenerator,
   AttestationWording,
+  CreatorAiDetection,
   CreatorQuota,
   CreatorRelease,
   CreatorReleasePage,
@@ -23,7 +24,7 @@ import type {
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -83,6 +84,15 @@ export const tracksApi = createApi({
       }),
       invalidatesTags: (_r, _e, { artistId }) => [{ type: "Quota", id: artistId }],
     }),
+    /** AI detection (P5.3): the creator's scan view of an owned track. */
+    getCreatorAiDetection: builder.query<CreatorAiDetection, string>({
+      query: (id) => `creator/tracks/${id}/ai-detection`,
+      providesTags: (_r, _e, id) => [{ type: "AiDetection", id }],
+    }),
+    requestAiReview: builder.mutation<void, string>({
+      query: (id) => ({ url: `creator/tracks/${id}/ai-detection/review-request`, method: "POST" }),
+      invalidatesTags: (_r, _e, id) => [{ type: "AiDetection", id }],
+    }),
     getAiGenerators: builder.query<AiGenerator[], void>({
       query: () => "ai-generators",
       providesTags: ["Generators"],
@@ -141,6 +151,8 @@ export const {
   useSaveTrackProvenanceMutation,
   usePublishTrackMutation,
   useGetAiGeneratorsQuery,
+  useGetCreatorAiDetectionQuery,
+  useRequestAiReviewMutation,
   useGetPublicTrackQuery,
   useGetPublicReleaseQuery,
   useGetPublicGenreQuery,

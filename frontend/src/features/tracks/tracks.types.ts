@@ -128,6 +128,40 @@ export interface PublicProvenance {
   summary: string;
 }
 
+/** AI detection (P3.1): the public state of a track's latest completed scan. Numbers only when "Scored". */
+export type AiDetectionState = "Scored" | "Inconclusive" | "NotScanned" | "Hidden";
+export type AiDetectionVerdict = "Human-made" | "Fully AI-generated" | "AI-generated, processed";
+
+export interface PublicAiDetection {
+  state: AiDetectionState;
+  aiInvolvementPercent: number | null;
+  verdict: AiDetectionVerdict | null;
+  likelyGenerator: string | null;
+  vocalsAiPercent: number | null;
+  instrumentalAiPercent: number | null;
+  partialAnalysis: boolean;
+  analyzedSeconds: number | null;
+  scannedAt: string | null;
+  detectorVersion: string | null;
+}
+
+export type AiScanStatus = "Pending" | "Running" | "Completed" | "Failed" | "Skipped";
+
+/** AI detection (P3.1): the creator's view of an owned track's detection. */
+export interface CreatorAiDetection {
+  public: PublicAiDetection;
+  hiddenByAdmin: boolean;
+  latestStatus: AiScanStatus | null;
+  latestFailureCode: string | null;
+  probabilityAi: number | null;
+  confidence: number | null;
+  declaredGenerator: string | null;
+  declaredVocals: VocalsMode | null;
+  reviewRequestOpen: boolean;
+  hasCompletedScan: boolean;
+  nextRescanDue: string | null;
+}
+
 export interface PublicTrack {
   id: string;
   title: string;
@@ -140,6 +174,7 @@ export interface PublicTrack {
   durationMs: number | null;
   publishedAt: string | null;
   provenance: PublicProvenance | null;
+  aiDetection: PublicAiDetection;
 }
 
 export const VOCALS_LABELS: Record<VocalsMode, string> = {

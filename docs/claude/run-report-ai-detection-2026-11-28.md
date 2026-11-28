@@ -11,7 +11,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 - [x] P2 Scan requests, dispatcher, rescan sweep
 - [x] P3 Read models and API
 - [x] P4 Creator review request
-- [ ] P5 Public and creator UI
+- [x] P5 Public and creator UI
 - [ ] P6 Admin UI
 - [ ] P7 Accessibility and end-to-end pass
 - [ ] P8 Close
@@ -213,3 +213,46 @@ Local note: port 5173 belongs to another app on this machine, so e2e runs use Sy
   creator gets 403.
 
 **Help:** carried by P5's creator article.
+
+## P5: Public and creator UI — done
+
+- `features/tracks/components/AiDetectionPanel.tsx`: the four states with the §5.1 strings exactly; the scored state
+  has the figure, a `role="meter"` bar (`aria-valuenow/min/max`, `aria-label="AI involvement {n} percent"`; the number
+  is always in text too), verdict, likely generator, the stem line with only the parts present, and the footer
+  "Automated estimate by SH Labs, scanned {date}{, based on the first m:ss}. It can be wrong." `data-tour="listener-ai-score"`
+  on every state. The bar width is the one inline style (a runtime percentage; the same exception as `BillingPage`).
+- **Reading taken:** "What this means → Help article `listener-ai-detection-score`" links to
+  `/user-manual/index.html#listener-ai-detection-score`. Public pages have no Help menu and no in-app article URL
+  exists; the manual's anchors are the article ids and need no account.
+- `PublicTrackPage.tsx`: the single insertion `<AiDetectionPanel detection={track.aiDetection} />` after the provenance
+  panel (plus its import line).
+- `ProvenanceBadge.tsx`: the panel's footer is now "Declared by the creator."
+- `CreatorAiDetectionPanel.tsx` on `CreatorTrackPage.tsx` (its own card): loading, error with Try again, empty ("Not
+  scanned yet: scans run within minutes of upload when detection is configured."), the public block (shown even when
+  hidden), the hidden note, the status chip (Scan queued / Scanning / a plain reason per failure code), declared beside
+  detected, the two raw figures with their labels, next automatic rescan, "This score is public on your track page.",
+  and **Ask for a review** behind an `AlertDialog` with the exact text; disabled with a reason while a review is open
+  or before the first completed scan; `LiveAnnouncement` on success; `data-tour="creator-ai-detection-panel"`.
+- `tracksApi.ts`: `getCreatorAiDetection` (tag `AiDetection`, id = track id) and `requestAiReview` (invalidates it).
+  `tracks.types.ts`: `PublicAiDetection`, `CreatorAiDetection` (string unions for state, verdict and scan status, no
+  `any`); `PublicTrack.aiDetection`.
+- Fixtures that build a `PublicTrack` updated: `TrackPages.test.tsx`, `e2e/accessibility.spec.ts` (scored, so axe scans
+  the panel in both colour schemes), `e2e/risk-areas-a11y.spec.ts`, `e2e/risk-areas-flows.spec.ts` (not scanned).
+- Tests: vitest `AiDetectionPanels.test.tsx` (scored with meter name and values, partial analysis, missing parts, the
+  three other states with no number, the tour target, the badge no longer says "does not run AI detection", creator
+  loading/error/empty/hidden/pending/failed, declared vs detected and raw figures, the review dialog cancel and
+  confirm, disabled reasons, the announcement); `listenerTour.test.ts` expects the new step. Playwright
+  `e2e/ai-detection.spec.ts`: a creator sees "Scan queued", then the scored result after a refetch (reload), axe clean;
+  a guest sees the public panel with its meter and Help link, axe clean (both colour-scheme projects).
+
+**Help sync (all three places):**
+- `helpContent.ts`: new `listener-ai-detection-score` (EVERYONE) and `creator-ai-detection` (CREATORS, route
+  `/creator/tracks`) with the steps and tips §P5 lists; `listener-ai-labels` tip now reads "…Separately, an automated
+  detector estimates how much of the track is AI; see \"What the AI involvement percentage means\"." with the new
+  related id; `creator-ai-provenance` gains the detection tip and the related id.
+- `user-manual/index.html`: sections `#listener-ai-detection-score` (`data-role="everyone"`) and `#creator-ai-detection`
+  (`data-role="creator"`) with the same text, placed after the articles they follow in `helpContent.ts`; the callout
+  edited; Related links; both added to the table of contents in the same order.
+- Tours: `listenerTour.ts` step after "Report a problem" on `[data-tour="listener-ai-score"]` (track page only);
+  `creatorTour.ts` step after the public-page step on `[data-tour="creator-ai-detection-panel"]`.
+- `git grep -n "does not run AI detection"` returns nothing.

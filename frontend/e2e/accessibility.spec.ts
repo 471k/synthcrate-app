@@ -280,6 +280,8 @@ const CATALOG_TRACK = {
   publishedAt: "2026-11-27T00:00:00Z",
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"],
     disclosureText: null, summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+  // AI detection P5: the scored panel, so the meter and its text are scanned by axe in both colour schemes.
+  aiDetection: { state: "Scored", aiInvolvementPercent: 75, verdict: "Fully AI-generated", likelyGenerator: "Suno", vocalsAiPercent: 92, instrumentalAiPercent: null, partialAnalysis: true, analyzedSeconds: 300, scannedAt: "2026-11-27T00:00:00Z", detectorVersion: "v4.3" },
 };
 const CATALOG_RELEASE = {
   id: "r1", title: "Night Drive EP", slug: "night-drive-ep", creatorName: "Ana Kola", creatorSlug: "ana",
