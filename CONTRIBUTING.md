@@ -21,6 +21,11 @@ docker compose up -d mysql redis            # minimum for tests
 
 Integration tests connect to MySQL on `127.0.0.1:3306` (root/root); start it before running them.
 
+If another service already holds 3306 or 6379 on your machine, set `MYSQL_HOST_PORT` and `REDIS_HOST_PORT` in
+`.env` (for example 3307 and 6380). Running the API on the host (`dotnet run --project SynthCrate.API`) then needs
+`ConnectionStrings__Default` and `Redis__ConnectionString` pointed at those ports, plus `Jwt__SecretKey` and the
+Hangfire dashboard credentials from your `.env`.
+
 ## Pre-commit hook (secret scanning) — enable once per clone
 
 The repo ships a pre-commit hook that scans your **staged** changes for secrets with gitleaks —
