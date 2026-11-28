@@ -7,7 +7,7 @@ Prompt: `docs/claude/overnight-prompt-tattoo-remnant-removal-2026-11-28.md`. Bra
 
 - [x] P1 Unpublish the tattoo-era marketing pages
 - [x] P2 Neutral copy on live screens
-- [ ] P3 Brand assets (placeholders)
+- [x] P3 Brand assets (placeholders)
 - [ ] P4 Legal pages: remove tattoo-specific statements
 - [ ] P5 Dead tattoo-era email code
 - [ ] P6 Close
@@ -210,3 +210,23 @@ their limits") neither quote a replaced string nor name a hidden limit, in `help
 `admin-plans-nav` unchanged, as the prompt says.
 **Verified:** `tsc -b` clean, lint 0 errors (7 warnings, unchanged), vitest 1,411 in 138 files, Playwright
 `accessibility`, `critical-path` and `mobile-header` specs 96/96 (both schemes). No backend change in P2.
+
+## P3: Brand assets (placeholders) — done
+
+- `generate-og-image.mjs`: `TAGLINE` = "Charts and new music made with AI" (the `SITE_TAGLINE` text after "SynthCrate — ",
+  sentence-cased), `SUBLINE` = "Weekly charts · New tracks · How every track was made"; the "PLACEHOLDER brand asset"
+  comment kept. Run; `og-image.png` regenerated: 1200×630, 104 KB (was the TattooOS image).
+- New `scripts/generate-app-icons.mjs` (Playwright Chromium, no new dependency, run manually): a Bodoni Moda 700 "S" in
+  `#863BFF` on `#19161D`, written to `public/icons/icon-192.png` (4 KB) and `icon-512.png` (11 KB). **Deviation:** the
+  prompt says to load the font through a `file://` URL; Chromium refuses a `file://` font from the `about:blank` page
+  `setContent` renders, so the script embeds `public/fonts/bodoni-moda-700.woff2` as a `data:` URL instead (still
+  local, nothing fetched), and it refuses to write an icon if the font did not load, rather than silently using a
+  fallback serif. Both icons were looked at after generation.
+- `favicon.svg`: hand-written rounded square in `#863BFF` with a white serif "S" (`'Bodoni Moda', Didot, Georgia,
+  serif`, 700), replacing Vite's logo.
+- `manifest.json` `theme_color` (`#7c3aed`) left as is: not tattoo-related; **design follow-up** (it is not the After
+  Hours primary).
+- **Tests:** new `scripts/__tests__/brandAssets.test.ts`: og-image 1200×630 and under 300 KB; icons 192 and 512 (read
+  from the PNG header); favicon contains `>S<` and no `<path`; no text file in `frontend/public` names TattooOS.
+- `git grep`/`grep -r -i tattooos frontend/public`: nothing left.
+- **Help:** No Help change: no article shows or describes these images. No tour change.
