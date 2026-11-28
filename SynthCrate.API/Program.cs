@@ -271,7 +271,6 @@ try
     app.MapPrometheusScrapingEndpoint();
 
     app.MapPublicEndpoints();
-    app.MapSavedImagesEndpoints();
     app.MapAuthEndpoints();
     app.MapArtistEndpoints();
     app.MapSocialEndpoints();
@@ -283,7 +282,6 @@ try
     // Dormant modules behind Features:<Module>:Enabled, all off by default (extraction P4, architecture.md).
     app.MapDormantModules(featureSwitches);
     app.MapFeedbackEndpoints();
-    app.MapReviewEndpoints();
     app.MapHelpEndpoints();
     app.MapModerationEndpoints();
     app.MapCreatorCatalogEndpoints();

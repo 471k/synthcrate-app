@@ -8,11 +8,9 @@ import {
   ArrowLeft,
   Calendar,
   ExternalLink,
-  ImagePlus,
   Loader2,
   Mail,
   Pencil,
-  X,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
@@ -20,17 +18,6 @@ import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/components/ui/select";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/shared/components/ui/dropdown-menu";
-import { Badge } from "@/shared/components/ui/badge";
 import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import {
   Tabs,
@@ -46,30 +33,9 @@ import { useAppSelector } from "@/app/hooks";
 import {
   useGetArtistByIdQuery,
   useUpdateArtistMutation,
-  useUpdateArtistPortfolioMutation,
 } from "../artistsApi";
-import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
 import { ArtistSocialTab } from "./ArtistSocialTab";
 import { SITE_URL } from "@/shared/constants/legalEntity";
-
-// Keep in sync with TattooStyle.cs constants on the backend.
-const STYLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "blackwork",       label: "Blackwork"       },
-  { value: "realism",         label: "Realism"         },
-  { value: "traditional",     label: "Traditional"     },
-  { value: "geometric",       label: "Geometric"       },
-  { value: "watercolor",      label: "Watercolor"      },
-  { value: "fineline",        label: "Fineline"        },
-  { value: "neo-traditional", label: "Neo-Traditional" },
-  { value: "japanese",        label: "Japanese"        },
-];
-
-// Keep in sync with PortfolioImageCategory.cs constants on the backend.
-const CATEGORY_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "fresh",  label: "Fresh Tattoo"  },
-  { value: "healed", label: "Healed Tattoo" },
-  { value: "design", label: "Design"        },
-];
 
 const editSchema = z.object({
   firstName:  z.string().min(1, "First name is required"),
@@ -93,8 +59,9 @@ function formatDate(iso: string): string {
 }
 
 // The template also had Availability, Bookings and Designs tabs; they went with the tattoo domain in the
-// extraction (2026-11-25).
-const VALID_TABS = ["profile", "portfolio", "social"] as const;
+// extraction (2026-11-25), and the Portfolio tab with the template portfolio (UX5, 2026-11-28): ?tab=portfolio now
+// falls back to Profile.
+const VALID_TABS = ["profile", "social"] as const;
 type ArtistDetailTab = (typeof VALID_TABS)[number];
 
 function isValidTab(value: string | null): value is ArtistDetailTab {
@@ -124,10 +91,7 @@ export function ArtistDetailPage() {
     canonical: `/artists/${id ?? ""}`,
   });
 
-  const [updateArtist,    { isLoading: isSaving }]   = useUpdateArtistMutation();
-  const [updatePortfolio, { isLoading: isSavingPf }] = useUpdateArtistPortfolioMutation();
-
-  const { upload, isUploading } = usePresignedUpload();
+  const [updateArtist, { isLoading: isSaving }] = useUpdateArtistMutation();
 
   const [isEditing,  setIsEditing]  = useState(false);
 
@@ -170,8 +134,6 @@ export function ArtistDetailPage() {
     active?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" });
   }, [activeTab]);
 
-  const canManagePortfolio = isAdmin || isOwnProfile;
-
   const {
     register,
     handleSubmit,
@@ -211,74 +173,6 @@ export function ArtistDetailPage() {
     }
   }
 
-
-  function openImagePicker(category: string) {
-    if (!id || !artist) return;
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      input.remove();
-      if (!file) return;
-      const objectKey = `portfolio/${id}/${Date.now()}-${file.name.replace(/\s+/g, "_")}`;
-      const publicUrl = await upload(file, objectKey);
-      if (!publicUrl) {
-        toast.error("Image upload failed.");
-        return;
-      }
-      const images = [
-        ...artist.portfolioImages.map((p) => ({ imageUrl: p.imageUrl, style: p.style, category: p.category })),
-        { imageUrl: publicUrl, style: null, category },
-      ];
-      const result = await updatePortfolio({ id, images });
-      if ("error" in result) {
-        toast.error("Failed to save portfolio image.");
-      } else {
-        const label = CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category;
-        toast.success(`${label} added to portfolio. Pick a style so it shows up under Discover filters.`);
-      }
-    };
-    document.body.appendChild(input);
-    input.click();
-  }
-
-  async function removePortfolioImage(imageId: string) {
-    if (!id || !artist) return;
-    const images = artist.portfolioImages
-      .filter((p) => p.imageId !== imageId)
-      .map((p) => ({ imageUrl: p.imageUrl, style: p.style, category: p.category }));
-    const result = await updatePortfolio({ id, images });
-    if ("error" in result) {
-      toast.error("Failed to remove image.");
-    }
-  }
-
-  async function updateImageStyle(imageId: string, style: string | null) {
-    if (!id || !artist) return;
-    const images = artist.portfolioImages.map((p) => ({
-      imageUrl: p.imageUrl,
-      style:    p.imageId === imageId ? style : p.style,
-      category: p.category,
-    }));
-    const result = await updatePortfolio({ id, images });
-    if ("error" in result) {
-      toast.error("Failed to update style.");
-    }
-  }
-
-  async function updateImageCategory(imageId: string, category: string | null) {
-    if (!id || !artist) return;
-    const images = artist.portfolioImages.map((p) => ({
-      imageUrl: p.imageUrl,
-      style:    p.style,
-      category: p.imageId === imageId ? category : p.category,
-    }));
-    const result = await updatePortfolio({ id, images });
-    if ("error" in result) {
-      toast.error("Failed to update category.");
-    }
-  }
 
   if (isLoading) {
     return (
@@ -412,10 +306,9 @@ export function ArtistDetailPage() {
           <Tabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList
               ref={tabListRef}
-              className="h-auto w-full justify-start sm:justify-center overflow-x-auto sm:overflow-x-visible flex sm:grid sm:grid-cols-3 gap-1 sm:gap-0 scroll-smooth"
+              className="h-auto w-full justify-start sm:justify-center overflow-x-auto sm:overflow-x-visible flex sm:grid sm:grid-cols-2 gap-1 sm:gap-0 scroll-smooth"
             >
               <TabsTrigger value="profile"   className="flex-none sm:flex-1 whitespace-nowrap min-h-10">Profile</TabsTrigger>
-              <TabsTrigger value="portfolio" className="flex-none sm:flex-1 whitespace-nowrap min-h-10">Portfolio</TabsTrigger>
               <TabsTrigger value="social"    className="flex-none sm:flex-1 whitespace-nowrap min-h-10">Social</TabsTrigger>
             </TabsList>
 
@@ -456,149 +349,6 @@ export function ArtistDetailPage() {
                 <p className="text-xs text-muted-foreground text-center">
                   Last updated {formatDate(artist.updatedAt)}
                 </p>
-              )}
-            </TabsContent>
-
-            {/* Portfolio tab */}
-            <TabsContent value="portfolio" className="mt-4">
-              {canManagePortfolio && (
-                <div className="flex justify-end mb-3">
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5"
-                        disabled={isUploading || isSavingPf}
-                      >
-                        {isUploading || isSavingPf ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <ImagePlus className="h-3.5 w-3.5" />
-                        )}
-                        Add image
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {CATEGORY_OPTIONS.map(({ value, label }) => (
-                        <DropdownMenuItem
-                          key={value}
-                          onSelect={() => {
-                            // Deferred (not prevented — a prevented onSelect keeps the dropdown
-                            // open indefinitely): opening the native file picker synchronously
-                            // from a DropdownMenuItem select races the menu's own close/focus-
-                            // return behavior, the same class of overlay-interaction issue
-                            // documented elsewhere in this codebase for Dialog-based overlays.
-                            setTimeout(() => openImagePicker(value), 0);
-                          }}
-                        >
-                          {label}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              )}
-
-              {artist.portfolioImages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 gap-2 text-center">
-                  <p className="text-sm font-medium">No portfolio images yet</p>
-                  {canManagePortfolio && (
-                    <p className="text-xs text-muted-foreground">
-                      Upload fresh tattoos, healed results, or designs, and tag each with a style so
-                      they appear on the public discover feed and its filters.
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="columns-2 page-md:columns-3 gap-3 space-y-3">
-                  {artist.portfolioImages.map(({ imageId, imageUrl, style, category }) => (
-                    <div key={imageId} className="relative break-inside-avoid group space-y-1.5">
-                      <div className="relative">
-                        <img
-                          src={imageUrl}
-                          alt="Portfolio image"
-                          className="w-full rounded-lg object-cover"
-                          onError={(e) => {
-                            const img = e.currentTarget;
-                            img.style.display = "none";
-                            const placeholder = img.nextElementSibling as HTMLElement | null;
-                            if (placeholder) placeholder.style.display = "flex";
-                          }}
-                        />
-                        <div
-                          style={{ display: "none" }}
-                          className="w-full h-32 rounded-lg bg-muted/60 border border-border/40
-                                     flex-col items-center justify-center gap-1 text-center px-2"
-                        >
-                          <p className="text-xs text-muted-foreground">Image unavailable</p>
-                          <p className="text-[10px] text-muted-foreground break-all line-clamp-2">{imageUrl}</p>
-                        </div>
-                        {canManagePortfolio && (
-                          <button
-                            type="button"
-                            aria-label="Remove image"
-                            onClick={() => void removePortfolioImage(imageId)}
-                            className="absolute top-1.5 right-1.5 rounded-full bg-black/60 p-0.5 opacity-0 group-hover:opacity-100 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <X className="h-3.5 w-3.5 text-white" />
-                          </button>
-                        )}
-                      </div>
-                      {canManagePortfolio ? (
-                        <>
-                          <Select
-                            value={category ?? "none"}
-                            onValueChange={(v) => void updateImageCategory(imageId, v === "none" ? null : v)}
-                          >
-                            <SelectTrigger
-                              aria-label="Portfolio category"
-                              className={cn("h-7 text-xs", !category && "text-muted-foreground")}
-                            >
-                              <SelectValue placeholder="Uncategorized" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">Uncategorized</SelectItem>
-                              {CATEGORY_OPTIONS.map(({ value, label }) => (
-                                <SelectItem key={value} value={value}>{label}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <Select
-                            value={style ?? "none"}
-                            onValueChange={(v) => void updateImageStyle(imageId, v === "none" ? null : v)}
-                          >
-                            <SelectTrigger
-                              aria-label="Tattoo style"
-                              className={cn("h-7 text-xs", !style && "text-muted-foreground")}
-                            >
-                              <SelectValue placeholder="No style" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">No style</SelectItem>
-                              {STYLE_OPTIONS.map(({ value, label }) => (
-                                <SelectItem key={value} value={value}>{label}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </>
-                      ) : (
-                        <div className="space-y-0.5 px-1">
-                          {category && (
-                            <Badge variant="secondary" className="text-[10px]">
-                              {CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category}
-                            </Badge>
-                          )}
-                          {style && (
-                            <p className="text-xs text-muted-foreground">
-                              {STYLE_OPTIONS.find((s) => s.value === style)?.label ?? style}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
               )}
             </TabsContent>
 

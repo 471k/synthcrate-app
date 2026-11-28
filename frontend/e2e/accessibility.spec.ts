@@ -49,14 +49,10 @@ async function mockDiscover(page: Page) {
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
-const IMAGE = { imageId: "img-1", imageUrl: "https://cdn.example.com/p1.jpg", style: null, category: null };
-
-/** The signed-in creator on their own profile, with one portfolio image (so the category picker renders). */
+/** The signed-in creator on their own profile. */
 async function openOwnProfile(page: Page, tab = "") {
   await mockApiFallback(page);
-  await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
-  const artist = artistFixture({ portfolioImages: [IMAGE] });
+  const artist = artistFixture();
   await page.route(`**/api/v1/artists/${ARTIST_ID}`, (route) => route.fulfill(json(artist)));
   await page.route("**/api/v1/artists/me", (route) => route.fulfill(json(artist)));
   await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
@@ -91,7 +87,7 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
   test("a creator's own profile, on each tab, has no violations", async ({ page }) => {
     await openOwnProfile(page);
     await assertNoViolations(new AxeBuilder({ page }), page);
-    for (const name of ["Portfolio", "Social"]) {
+    for (const name of ["Social"]) {
       await page.getByRole("tab", { name }).click();
       await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
       await assertNoViolations(new AxeBuilder({ page }), page);
@@ -159,8 +155,11 @@ async function paintedBackground(page: Page, selector: string): Promise<string> 
 
 test.describe("After Hours palette — every SPA page (UX7; the role layouts first, DEC01)", () => {
 
-  test("themed screen and its portalled overlays (select, help sheet) render the scoped palette and pass axe", async ({ page }) => {
-    await openOwnProfile(page, "?tab=portfolio");
+  // The Portfolio tab's category select was the portalled list here until UX5 removed the tab (2026-11-28); the
+  // header's "More" dropdown (a Radix DropdownMenu, shown when the header folds at narrow widths) stands in for it.
+  test("themed screen and its portalled overlays (dropdown menu, help sheet) render the scoped palette and pass axe", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openOwnProfile(page);
     const mode = await colourScheme(page);
     const palette = AFTER_HOURS[mode];
 
@@ -171,18 +170,19 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
     expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme"))).toBe(false);
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(UNSCOPED_BACKGROUND[mode]);
 
-    // Select: Radix portals the listbox to <body>, outside the layout div.
-    await page.getByRole("combobox", { name: "Portfolio category" }).click();
-    await page.getByRole("listbox").waitFor({ state: "visible", timeout: 5_000 });
-    // (Proves the premise: the listbox is NOT inside the themed subtree.)
-    expect(await page.evaluate(() => Boolean(document.querySelector('[role="listbox"]')?.closest("[data-theme]")))).toBe(false);
-    expect(await paintedBackground(page, '[role="listbox"]')).toBe(palette.surface);
+    // Dropdown menu: Radix portals the menu to <body>, outside the app's wrapper.
+    await page.getByRole("button", { name: "More: help and more" }).click();
+    await page.getByRole("menu").waitFor({ state: "visible", timeout: 5_000 });
+    // (Proves the premise: the menu is NOT inside the themed subtree.)
+    expect(await page.evaluate(() => Boolean(document.querySelector('[role="menu"]')?.closest("[data-theme]")))).toBe(false);
+    expect(await paintedBackground(page, '[role="menu"]')).toBe(palette.surface);
     // Scanned on the overlay itself: with a Radix modal open, the rest of the page is aria-hidden on purpose.
-    await assertNoViolations(new AxeBuilder({ page }).include('[role="listbox"]'), page);
+    await assertNoViolations(new AxeBuilder({ page }).include('[role="menu"]'), page);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(page.getByRole("menu")).toHaveCount(0);
 
-    // Help sheet: a Radix Dialog, also portalled to <body>.
+    // Help sheet: a Radix Dialog, also portalled to <body> (desktop width, where the header shows its own Help button).
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByRole("button", { name: "Open help menu" }).click();
     const sheet = page.getByRole("dialog", { name: "Help" });
     await expect(sheet).toBeVisible();

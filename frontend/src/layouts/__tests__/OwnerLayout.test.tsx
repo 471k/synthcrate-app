@@ -32,7 +32,6 @@ const MY_ARTIST_PROFILE = {
   email:           "owner@ink.test",
   isActive:        true,
   avatarUrl:       null,
-  portfolioImages: [],
   slug:            "owner-artist",
   createdAt:       "2026-01-01T00:00:00Z",
   updatedAt:       "2026-01-01T00:00:00Z",

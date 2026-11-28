@@ -7,7 +7,6 @@ using SynthCrate.Application.Common;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Public;
 using SynthCrate.Application.Public.Queries;
-using SynthCrate.Application.Reviews.Commands;
 using SynthCrate.Application.Traffic.Commands;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
@@ -28,15 +27,7 @@ public static class PublicEndpoints
              .AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/geo/visitor", GetVisitorGeo).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/exchange-rates/eur-all", GetLatestEurAllRate).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapGet("/artists/{slug}", GetPublicArtist).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapGet("/artists/{slug}/reviews", GetArtistReviews).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapPost("/artists/{slug}/view", RecordArtistView)
-             .AllowAnonymous().RequireRateLimiting("public-write");
-        group.MapGet("/portfolio/feed", GetPortfolioFeed).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/plans", GetPublicPlans).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapGet("/portfolio/{imageId:guid}/reviews", GetPortfolioImageReviews).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapPost("/portfolio/{imageId:guid}/reviews", CreatePortfolioImageReview)
-             .RequireAuthorization("ListenerAndAbove").RequireRateLimiting("public-write");
         group.MapPost("/traffic/beacon", RecordTrafficBeacon)
              .AllowAnonymous().RequireRateLimiting("public-write");
 
@@ -77,110 +68,12 @@ public static class PublicEndpoints
         return Results.Ok(result);
     }
 
-    private static async Task<IResult> GetPublicArtist(
-        string slug,
-        ISender mediator,
-        ClaimsPrincipal user,
-        CancellationToken ct)
-    {
-        Guid? currentUserId = user.Identity?.IsAuthenticated == true
-            ? Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out Guid id) ? id : null
-            : null;
-
-        PublicArtistResponse? result =
-            await mediator.Send(new GetPublicArtistQuery(slug, currentUserId), ct);
-        return result is null ? Results.NotFound() : Results.Ok(result);
-    }
-
-    private static async Task<IResult> GetArtistReviews(
-        string slug,
-        ISender mediator,
-        CancellationToken ct)
-    {
-        ReviewListResponse result =
-            await mediator.Send(new GetArtistReviewsQuery(slug), ct);
-        return Results.Ok(result);
-    }
-
-    private static async Task<IResult> RecordArtistView(
-        string slug,
-        IAppDbContext db,
-        IConnectionMultiplexer redis,
-        CancellationToken ct)
-    {
-        // Fire-and-forget view counter. No MediatR needed — no domain invariants.
-        // Approved: public, anonymous, write-only to Redis — not business data.
-        Guid? artistId = await db.Artists
-            .IgnoreQueryFilters()
-            .Where(a => a.Slug == slug && a.DeletedAt == null)
-            .Select(a => (Guid?)a.Id)
-            .FirstOrDefaultAsync(ct);
-
-        if (artistId is null) return Results.NotFound();
-
-        try
-        {
-            IDatabase redisDb = redis.GetDatabase();
-            await redisDb.StringIncrementAsync($"portfolio:views:{artistId}");
-        }
-        catch
-        {
-            // Redis unavailable — view count not recorded; non-critical.
-        }
-        return Results.NoContent();
-    }
-
-    private static async Task<IResult> GetPortfolioFeed(
-        ISender mediator,
-        CancellationToken ct,
-        int page = 1,
-        int pageSize = 24,
-        string? style = null,
-        string? category = null,
-        string? search = null)
-    {
-        if (pageSize is < 1 or > 100) pageSize = 24;
-        if (!string.IsNullOrWhiteSpace(search) && search.Length > 100) search = search[..100];
-
-        List<PortfolioImageResponse> result = await mediator.Send(
-            new GetPortfolioFeedQuery(page, pageSize, style, category, search), ct);
-        return Results.Ok(result);
-    }
-
     private static async Task<IResult> GetPublicPlans(
         ISender mediator,
         CancellationToken ct)
     {
         List<PublicPlanResponse> result = await mediator.Send(new GetPublicPlansQuery(), ct);
         return Results.Ok(result);
-    }
-
-    private static async Task<IResult> GetPortfolioImageReviews(
-        Guid imageId,
-        ISender mediator,
-        CancellationToken ct)
-    {
-        ReviewListResponse result =
-            await mediator.Send(new GetPortfolioImageReviewsQuery(imageId), ct);
-        return Results.Ok(result);
-    }
-
-    private static async Task<IResult> CreatePortfolioImageReview(
-        Guid imageId,
-        CreateReviewRequest body,
-        ClaimsPrincipal user,
-        ISender mediator,
-        CancellationToken ct)
-    {
-        Guid authorId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        string authorName = user.FindFirstValue(ClaimTypes.Name)
-                         ?? user.FindFirstValue(ClaimTypes.GivenName)
-                         ?? "Anonymous";
-
-        await mediator.Send(
-            new CreatePortfolioImageReviewCommand(imageId, authorId, authorName, body.Rating, body.Body),
-            ct);
-        return Results.NoContent();
     }
 
     private static async Task<IResult> RecordTrafficBeacon(

@@ -7,7 +7,7 @@ export const creatorTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="creator-portfolio-nav"]',
     title: "Your profile",
-    body: "Your public profile, your portfolio and your linked social accounts live here.",
+    body: "Your public profile and your linked social accounts live here.",
   },
   {
     targetSelector: '[data-tour="creator-tracks-nav"]',

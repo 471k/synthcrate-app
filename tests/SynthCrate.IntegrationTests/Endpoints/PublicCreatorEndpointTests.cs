@@ -10,9 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
-using MediatR;
 using SynthCrate.API.Endpoints;
-using SynthCrate.Application.Public.Queries;
 using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Seo;
 using SynthCrate.Contracts.Responses;
@@ -26,7 +24,7 @@ namespace SynthCrate.IntegrationTests.Endpoints;
 /// <summary>
 /// UX3 against a real database: <c>GET /api/v1/creators/{slug}</c>, the public music creator page (visible tracks
 /// and releases only, 404 for a suspended or soft-deleted creator, 301 for an old slug, no portfolio or review
-/// fields), and the suspension check added to the old <c>GET /api/v1/public/artists/{slug}</c>.
+/// fields). (The old <c>GET /api/v1/public/artists/{slug}</c> and its suspension test went with UX5, 2026-11-28.)
 /// </summary>
 [Collection("Database")]
 public class PublicCreatorEndpointTests(DatabaseFixture fixture)
@@ -151,25 +149,6 @@ public class PublicCreatorEndpointTests(DatabaseFixture fixture)
         HttpResponseMessage moved = await client.GetAsync($"/api/v1/creators/old-{current}");
         moved.StatusCode.Should().Be(HttpStatusCode.MovedPermanently);
         moved.Headers.Location!.OriginalString.Should().Be($"/artist/{current}");
-    }
-
-    /// <summary>
-    /// The old public artist read (<c>GET /api/v1/public/artists/{slug}</c>) answers 404 exactly when this query
-    /// returns null (PublicEndpoints.GetPublicArtist). Mapping all of PublicEndpoints in the test host needs the
-    /// geo, currency and billing services it also serves, so the query runs through the host's real MediatR pipeline
-    /// against the real database instead.
-    /// </summary>
-    [Fact]
-    public async Task OldPublicArtistRead_IsNullFor404ForASuspendedCreator_AndFoundForAnActiveOne()
-    {
-        Artist active = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
-        Artist suspended = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid(), suspended: true);
-        using IHost host = await StartAsync();
-        using IServiceScope scope = host.Services.CreateScope();
-        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
-
-        (await sender.Send(new GetPublicArtistQuery(await SlugAsync(active.Id), null))).Should().NotBeNull();
-        (await sender.Send(new GetPublicArtistQuery(await SlugAsync(suspended.Id), null))).Should().BeNull();
     }
 
     [Fact]

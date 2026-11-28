@@ -136,10 +136,11 @@ describe("HelpMenu", () => {
     renderMenu("listener" as Role);
 
     await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.type(screen.getByLabelText(/search help/i), "bookmark");
+    // (Searched "bookmark" for the saved-work article until UX5 removed it, 2026-11-28.)
+    await user.type(screen.getByLabelText(/search help/i), "detector");
 
-    expect(screen.getByText(/save work you like/i)).toBeInTheDocument();
-    expect(screen.queryByText(/leave a review/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/what the ai involvement percentage means/i)).toBeInTheDocument();
+    expect(screen.queryByText(/browse all music on discover/i)).not.toBeInTheDocument();
   });
 
   it("logs the search exactly once after the debounce delay for a distinct query", async () => {

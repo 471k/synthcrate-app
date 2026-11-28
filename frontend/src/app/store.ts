@@ -15,10 +15,8 @@ import { billingApi } from "@/features/billing/billingApi";
 import { promoCodesApi } from "@/features/promo-codes/promoCodesApi";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { publicApi }          from "@/features/public";
-import { savedImagesApi }     from "@/features/public/savedImagesApi";
 import { platformApi } from "@/features/platform/platformApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
-import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { socialApi } from "@/features/social/socialApi";
@@ -40,10 +38,8 @@ const appReducer = combineReducers({
   [promoCodesApi.reducerPath]:     promoCodesApi.reducer,
   [notificationsApi.reducerPath]:  notificationsApi.reducer,
   [publicApi.reducerPath]:         publicApi.reducer,
-  [savedImagesApi.reducerPath]:    savedImagesApi.reducer,
   [platformApi.reducerPath]:       platformApi.reducer,
   [feedbackApi.reducerPath]:       feedbackApi.reducer,
-  [reviewsApi.reducerPath]:        reviewsApi.reducer,
   [helpApi.reducerPath]:           helpApi.reducer,
   [onboardingApi.reducerPath]:     onboardingApi.reducer,
   [socialApi.reducerPath]:         socialApi.reducer,
@@ -100,10 +96,8 @@ export const store = configureStore({
       promoCodesApi.middleware,
       notificationsApi.middleware,
       publicApi.middleware,
-      savedImagesApi.middleware,
       platformApi.middleware,
       feedbackApi.middleware,
-      reviewsApi.middleware,
       helpApi.middleware,
       onboardingApi.middleware,
       socialApi.middleware,

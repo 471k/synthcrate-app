@@ -17,7 +17,7 @@ unattended, as stage 4 of `overnight-runbook-2026-11-28.md`.
 
 - [x] P1 After Hours on every SPA page (UX7); monogram placeholder (UX6)
 - [x] P2 `/discover` as the music browse page (UX4)
-- [ ] P3 Remove portfolio images, reviews and saved images (UX5)
+- [x] P3 Remove portfolio images, reviews and saved images (UX5)
 - [ ] P4 Close
 
 ## §0.1 Git and gate
@@ -120,3 +120,96 @@ tour target changed.
 **Help sync:** `discover-browse` rewritten in `helpContent.ts` and the manual (title "Browse all music on Discover",
 summary, steps, keywords, related exactly as given; the location tip dropped; the manual's table of contents and the
 Related links that named the old title follow it). Tour: listener step 1 body.
+
+## P3: Remove portfolio images, reviews and saved images (UX5) — done
+
+**Why.** User content with no moderation path (`ModerationTargetType` has Track, Release, CreatorProfile, Comment,
+Playlist, Report: no portfolio image or review), portfolio entries accepted any URL (the reference reader's own
+comment said so), shown publicly until UX3, and not music.
+
+**Backend deleted:** entities `PortfolioImage`, `Review`, `SavedPortfolioImage`, `PortfolioImageCategory` (no
+`TattooStyle` constants existed on the backend any more); `Artist.Portfolio`; `Application/Reviews/**`,
+`Application/Saved/**`, the four public queries (`GetArtistReviewsQuery`, `GetPortfolioFeedQuery`,
+`GetPortfolioImageReviewsQuery`, `GetPublicArtistQuery`), `RatingDisplay`, `UpdateArtistPortfolioCommand` and its
+validator; endpoints `/api/v1/public/artists/{slug}`, `/artists/{slug}/reviews`, `/artists/{slug}/view` (with the Redis
+`portfolio:views:{artistId}` counter), `/portfolio/feed`, `/portfolio/{imageId}/reviews` (GET and POST),
+`PUT /api/v1/artists/{id}/portfolio-images`, and `SavedImagesEndpoints.cs`, `ReviewEndpoints.cs` whole (their
+`Program.cs` mappings removed); contracts `ArtistPortfolioImageResponse`, `PortfolioImageResponse`,
+`PublicArtistResponse`, `ReviewResponse`, `ReviewListResponse`, `CreateReviewRequest`, `RespondToReviewRequest`,
+`UpdateArtistPortfolioRequest` and `ArtistResponse.PortfolioImages`; the three `DbSet`s, the portfolio soft-delete
+filter, the saved-image and review model blocks and `PortfolioImageConfiguration`; the `.Include(a => a.Portfolio)` in
+`GetArtistQuery`, `GetMyArtistQuery` (not in the prompt's list; found by the build) and `UpdateArtistCommand`.
+**Edited:** `DeleteMyAccountCommand` (saved-image delete and review anonymisation gone; doc comment no longer lists
+them), `StoredObjectReferenceReader` (source 1 removed, comments updated; every other source kept),
+`RateLimitingExtensions` comment. The stage 2 helper `PublicSocialLinks` stays (the creator page uses it).
+
+**Migration `RemoveTemplatePortfolioAndReviews`:** `Up` drops exactly `reviews`, `saved_portfolio_images`,
+`portfolio_images` (their indexes and FKs go with them); `Down` recreates exactly those three tables with
+`ix_portfolio_images_artist_id`, `IX_reviews_ArtistId`, `IX_reviews_AuthorUserId_ArtistId`,
+`IX_reviews_AuthorUserId_PortfolioImageId`, `IX_reviews_PortfolioImageId`, `IX_saved_portfolio_images_PortfolioImageId`,
+`IX_saved_portfolio_images_UserId_PortfolioImageId` and the three FKs. Nothing else. `MigrationDiscoveryTests` pass.
+
+**Backend tests deleted with their code:** `PublicPortfolioIntegrationTests`, `PublicRatingAverageIntegrationTests`,
+`UpdateArtistPortfolioHandlerTests`, `UpdateArtistPortfolioValidatorTests`, `GetPortfolioFeedHandlerTests`,
+`GetPublicArtistHandlerTests`, `RatingDisplayTests`, `CreatePortfolioImageReviewHandlerTests`,
+`GetArtistReviewsHandlerTests`, `RespondToReviewHandlerTests`, and UX3's old-endpoint test inside
+`PublicCreatorEndpointTests` (the method only). **Edited, not deleted:** `AccountDeletionIntegrationTests`,
+`DeleteMyAccountHandlerTests`, `OwnershipEndpointTests` (portfolio, review-response and saved-image cases and helpers
+removed; the rest kept), `StoredObjectReferenceReaderTests`, `StoredObjectReferenceReaderIntegrationTests` and
+`OrphanedObjectSweepJobTests` (they used portfolio rows as the generic "referencing row"; they now use a creator's
+profile photo, source 9, so every sweep rule keeps its test), `FakeDbContext`, `TableNamingTests` (example input
+changed), `TableNamingIntegrationTests` (expects the three tables gone), and `clock-reads-baseline.txt` (three lines
+for deleted files removed, as `ClockReadRatchetTests` asks). **Added:** `RemovedTemplateRoutesTests`: with the public
+and artist groups still mapped, every removed route answers 404 while `/api/v1/public/plans` still answers.
+
+**Frontend deleted:** `PortfolioFeed.tsx`, `ReviewSection.tsx`, `CategoryTabs.tsx`, `categoryConstants.ts` (no other
+importer), `shared/constants/tattooStyles.ts`, `savedImagesApi.ts` and `features/reviews/reviewsApi.ts` (both
+unregistered from `app/store.ts`), the `publicApi` endpoints `getPublicArtist`, `getPortfolioFeed`,
+`recordArtistView`, `getArtistReviews`, `getPortfolioImageReviews`, `createPortfolioImageReview` and their types, and
+the tests `PortfolioFeed.test.tsx`, `ReviewSection.test.tsx`.
+**Frontend edited:** `ArtistDetailPage.tsx` (Portfolio tab, its handlers, style/category constants and the upload hook
+gone; `VALID_TABS = ["profile", "social"]`, `?tab=portfolio` falls back to Profile); `artistsApi.ts` (portfolio type,
+field and mutation gone); `artistNavSections.tsx` / `ArtistLayout.tsx` ("My Portfolio" → "My profile",
+`portfolioHref` → `profileHref`, icon `UserRound`); `creatorTour.ts` step 1 body (exact text); tests
+`ArtistDetailPage.test.tsx`, `artistNavSections.test.tsx`, `ArtistLayout.test.tsx`, `OwnerLayout.test.tsx`,
+`store.test.ts`, `creatorTour.test.ts`, `useOnboardingTour.test.tsx`, `HelpMenu.test.tsx` (its search example used the
+deleted saved-work article; it now searches "detector").
+- **Recorded:** the nav item keeps `tourId: "creator-portfolio-nav"` so tours and tests keep their hook; the id is now
+  a misnomer.
+- e2e: `helpers.ts` `artistFixture` drops `portfolioImages`; `artist-profile-page.spec.ts` iterates Profile and
+  Social; `accessibility.spec.ts` `openOwnProfile` no longer uses `?tab=portfolio` or the "Portfolio category" select.
+  **Overlay used instead:** the header's "More: help and more" dropdown (a Radix `DropdownMenu`, which renders when
+  the header folds at 375 px), checked for the After Hours surface and axe; the help-sheet half is kept (at 1280 px).
+  The breakpoints spec's portfolio test had already gone with UX3.
+- **Links removed from marketing/policy pages:** none. No link in `FeaturesPage`, `FaqPage`, `MarketingCtaRow`,
+  `NotFoundPage` or the policy pages pointed at a deleted feature (the Features page *mentions* portfolios and
+  reviews in copy: UX8, left as is; stage 5 unpublishes it).
+- **Policy sentences for Legal (not edited, UX8):** `PrivacyPolicyPage.tsx`: "Account and contact details (name,
+  email, phone), booking and appointment records, uploaded designs and portfolio images, and signed consent records."
+  and "…we receive the account's username and recent photo posts through Instagram's official API… We use them only
+  to show those photos on the artist's public portfolio and to display a Verified badge…".
+- **Self-check grep note:** `git grep -E "PortfolioImage|SavedPortfolio|\bReview\b|…"` still matches outside
+  migrations: the English word "Review" in unrelated strings (`Review the audit log`, `Review Help search insights`,
+  the dormant billing message "Review what the cancellation will do", Meta "App Review", fixture text in
+  `hardcodedTextColourContrast.test.ts` and `overlayAfterHoursScope.test.tsx`, which the prompt says stay unchanged),
+  the removed-route URLs in `RemovedTemplateRoutesTests` (which must name them), the prompts and earlier run reports
+  (history), and the docs P4 updates. No code references the removed entities, endpoints or keys.
+
+**Help sync (all changes):**
+- `helpContent.ts`: deleted articles `discover-save`, `portfolio-review`, `creator-portfolio` and FAQs
+  `faq-where-saved`, `faq-edit-review`, `faq-review-twice`; their ids removed from every `relatedArticleIds`
+  (FAQ count 21 → 18, still ≥ the help test's 18). Sentence changes: `sign-up-listener` summary ("lets you save work
+  you like and leave reviews" → "makes your plays count toward the charts"); `sign-up-creator` keywords ("portfolio" →
+  "tracks"), summary ("a portfolio you can add work to" → "lets you upload and publish tracks"), step ("open My
+  Portfolio … add work" → "open My profile … and My Tracks to add music"), related (`creator-portfolio` →
+  `creator-ai-provenance`); `account-delete` tips ("your saved images" and "reviews and" removed); `creator-profile`
+  keywords ("my portfolio" → "my profile"), step ("Open My Portfolio (owners: My profile)" → "Open My profile"),
+  related (`creator-portfolio` → `creator-page`); `creator-social-verification` step ("My Portfolio" → "My profile");
+  FAQ answers `faq-what-is-synthcrate`, `faq-need-account`, `faq-listener-or-creator` (saving, reviews and the
+  portfolio replaced by browsing, charts and publishing tracks) and the public-address FAQ ("My Portfolio" → "My
+  profile"). These replacement sentences are factual placeholders (UX8); they are added to the copy list in P4.
+- `user-manual/index.html`: sections `#discover-save`, `#portfolio-review`, `#creator-portfolio` and their
+  table-of-contents entries deleted, Related links to them removed; the same sentence changes; the intro ("browsing
+  creators' work, publishing a portfolio" → "browsing and charting music, publishing tracks") and the role list
+  (listener and creator lines) updated.
+- Tours: creator step 1 body (above). Listener tour unchanged after P2.

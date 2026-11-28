@@ -61,7 +61,7 @@ export function CreatorAiDetectionPanel({ trackId }: { trackId: string }) {
     setConfirming(false);
     setAnnouncement("");
     const result = await requestReview(trackId);
-    if (!("error" in result)) setAnnouncement("Review requested. An admin will look at the new scan.");
+    if (!("error" in result)) setAnnouncement("Request sent. An admin will look at the new scan.");
   }
 
   return (

@@ -160,7 +160,7 @@ describe("CreatorAiDetectionPanel (AI detection P5.3)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Ask for a review" }));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Ask for a review" }));
-    expect(await screen.findByText("Review requested. An admin will look at the new scan.")).toBeInTheDocument();
+    expect(await screen.findByText("Request sent. An admin will look at the new scan.")).toBeInTheDocument();
     expect(reviewRequests).toBe(1);
     expect(await screen.findByText("A review is already open for this track.")).toBeInTheDocument();
   });

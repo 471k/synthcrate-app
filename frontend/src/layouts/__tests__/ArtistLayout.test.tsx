@@ -29,7 +29,6 @@ const MY_ARTIST: ArtistResponse = {
   email:           "artist@ink.test",
   isActive:        true,
   avatarUrl:       null,
-  portfolioImages: [],
   slug: null,
   createdAt:       "2024-01-01T00:00:00Z",
   updatedAt:       "2024-01-01T00:00:00Z",
@@ -164,14 +163,14 @@ describe("ArtistLayout", () => {
     }
   });
 
-  it("shows 'My Portfolio' nav link once the artist record loads", async () => {
+  it("shows 'My profile' nav link once the artist record loads", async () => {
     renderLayout();
-    expect(await screen.findByRole("link", { name: /my portfolio/i })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /my profile/i })).toBeInTheDocument();
   });
 
-  it("'My Portfolio' link points to the artist's own profile page", async () => {
+  it("'My profile' link points to the artist's own profile page", async () => {
     renderLayout();
-    const link = await screen.findByRole("link", { name: /my portfolio/i });
+    const link = await screen.findByRole("link", { name: /my profile/i });
     expect(link).toHaveAttribute("href", `/artists/${MY_ARTIST.id}`);
   });
 
@@ -255,12 +254,12 @@ describe("ArtistLayout", () => {
     expect(screen.getByRole("button", { name: /open navigation menu/i })).toBeInTheDocument();
   });
 
-  it("opening the drawer includes the conditional 'My Portfolio' item once the artist record loads", async () => {
+  it("opening the drawer includes the conditional 'My profile' item once the artist record loads", async () => {
     const user = userEvent.setup();
     renderLayout();
     await user.click(screen.getByRole("button", { name: /open navigation menu/i }));
 
-    const portfolioLinks = await screen.findAllByRole("link", { name: /my portfolio/i });
+    const portfolioLinks = await screen.findAllByRole("link", { name: /my profile/i });
     expect(portfolioLinks.length).toBeGreaterThanOrEqual(1);
   });
 

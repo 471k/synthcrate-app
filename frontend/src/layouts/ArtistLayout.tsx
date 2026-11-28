@@ -35,7 +35,7 @@ export function ArtistLayout() {
   const navSections: NavSection[] = withNavBadges(
     buildArtistSections({
       noticesHref:   "/creator/moderation",
-      portfolioHref: myArtist ? `/artists/${myArtist.id}` : null,
+      profileHref: myArtist ? `/artists/${myArtist.id}` : null,
       notifications: true,
       tourIds:       true,
     }),

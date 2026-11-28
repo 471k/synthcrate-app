@@ -37,15 +37,10 @@ public class StoredObjectReferenceReaderTests
 
     private static string Url(string key) => $"{Address}/{key}";
 
-    [Fact]
-    public async Task Source1_PortfolioImage()
-    {
-        string key = Key("portfolio");
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = Url(key) });
-        await _db.SaveChangesAsync();
-
-        (await Read()).IsReferenced(key).Should().BeTrue();
-    }
+    // Source 1 (the portfolio image URL) went with the template portfolio (UX5, 2026-11-28). The general rules below
+    // are exercised through a creator's profile photo (source 9) instead.
+    private static Artist ProfilePhoto(string url, DateTime? deletedAt = null) =>
+        new() { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid():N}@test.local", ProfileImageUrl = url, DeletedAt = deletedAt };
 
     [Fact]
     public async Task Source6_FeedbackReport_EveryAttachment()
@@ -92,13 +87,8 @@ public class StoredObjectReferenceReaderTests
     [Fact]
     public async Task SoftDeletedRow_StillProtectsItsObject()
     {
-        string key = Key("portfolio");
-        _db.PortfolioImages.Add(new PortfolioImage
-        {
-            ArtistId = Guid.NewGuid(),
-            ImageUrl = Url(key),
-            DeletedAt = DateTime.UtcNow,
-        });
+        string key = Key("profile");
+        _db.Artists.Add(ProfilePhoto(Url(key), DateTime.UtcNow));
         await _db.SaveChangesAsync();
 
         (await Read()).IsReferenced(key).Should().BeTrue();
@@ -107,13 +97,13 @@ public class StoredObjectReferenceReaderTests
     [Fact]
     public async Task OneObjectInTwoRows_IsReferencedWhileAnyRowRemains()
     {
-        string key = Key("portfolio");
-        PortfolioImage image = new() { ArtistId = Guid.NewGuid(), ImageUrl = Url(key) };
-        _db.PortfolioImages.Add(image);
+        string key = Key("profile");
+        Artist artist = ProfilePhoto(Url(key));
+        _db.Artists.Add(artist);
         _db.FeedbackReports.Add(FeedbackReport.Create(Guid.NewGuid(), "label_manager", FeedbackType.BugReport, "t", "b", [Url(key)]));
         await _db.SaveChangesAsync();
 
-        _db.PortfolioImages.Remove(image);
+        _db.Artists.Remove(artist);
         await _db.SaveChangesAsync();
 
         (await Read()).IsReferenced(key).Should().BeTrue();
@@ -123,7 +113,7 @@ public class StoredObjectReferenceReaderTests
     public async Task ASourceThatCannotBeRead_Throws_NeverReportsUnreferenced()
     {
         IAppDbContext broken = Substitute.For<IAppDbContext>();
-        broken.PortfolioImages.Returns(_db.PortfolioImages);
+        broken.Artists.Returns(_db.Artists);
         broken.FeedbackReports.Returns(_ => throw new InvalidOperationException("database unreachable"));
 
         Func<Task> act = () => new StoredObjectReferenceReader(broken, _r2).ReadAsync(default);
@@ -134,18 +124,18 @@ public class StoredObjectReferenceReaderTests
     [Fact]
     public async Task UnreferencedKey_IsNotReferenced()
     {
-        string stored = Key("portfolio");
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = Url(stored) });
+        string stored = Key("profile");
+        _db.Artists.Add(ProfilePhoto(Url(stored)));
         await _db.SaveChangesAsync();
 
-        (await Read()).IsReferenced(Key("portfolio")).Should().BeFalse();
+        (await Read()).IsReferenced(Key("profile")).Should().BeFalse();
     }
 
     [Fact]
     public async Task OldAddress_ProtectsTheSameKey()
     {
-        string key = Key("portfolio");
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = $"{OldAddress}/{key}" });
+        string key = Key("profile");
+        _db.Artists.Add(ProfilePhoto($"{OldAddress}/{key}"));
         await _db.SaveChangesAsync();
 
         (await Read()).IsReferenced(key).Should().BeTrue();
@@ -156,8 +146,8 @@ public class StoredObjectReferenceReaderTests
     [Fact]
     public async Task UnknownAddress_StillProtectsThePathAsAKey_AndIsCounted()
     {
-        string key = Key("portfolio");
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = $"https://unrecorded.example.net/{key}?v=2" });
+        string key = Key("profile");
+        _db.Artists.Add(ProfilePhoto($"https://unrecorded.example.net/{key}?v=2"));
         await _db.SaveChangesAsync();
 
         StoredObjectReferences refs = await Read();
@@ -167,10 +157,10 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
-    public async Task ExternalPortfolioLink_IsToleratedNotFailed()
+    public async Task ExternalLink_IsToleratedNotFailed()
     {
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = "https://instagram.example/p/abc" });
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = "" });
+        _db.Artists.Add(ProfilePhoto("https://instagram.example/p/abc"));
+        _db.Artists.Add(ProfilePhoto(""));
         await _db.SaveChangesAsync();
 
         StoredObjectReferences refs = await Read();

@@ -70,5 +70,4 @@ public class Artist : AuditedEntity
         UpdatedAt = now;
     }
 
-    public ICollection<PortfolioImage> Portfolio { get; set; } = [];
 }

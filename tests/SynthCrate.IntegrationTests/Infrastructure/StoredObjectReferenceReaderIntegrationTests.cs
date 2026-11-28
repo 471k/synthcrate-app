@@ -31,15 +31,14 @@ public class StoredObjectReferenceReaderIntegrationTests(DatabaseFixture fixture
     public async Task Sweep_UnderJobConditions_NeverCountsAReferencedObjectAsAnOrphan()
     {
         Guid studio = Guid.NewGuid();
-        string referenced = $"{studio}/portfolio/{Guid.NewGuid()}.jpg";
-        string orphan = $"{studio}/portfolio/{Guid.NewGuid()}.jpg";
-        string young = $"{studio}/portfolio/{Guid.NewGuid()}.jpg";
+        // A profile photo (source 9) is the referencing row since the portfolio column went with UX5 (2026-11-28).
+        string referenced = $"{studio}/profile/{Guid.NewGuid()}.jpg";
+        string orphan = $"{studio}/profile/{Guid.NewGuid()}.jpg";
+        string young = $"{studio}/profile/{Guid.NewGuid()}.jpg";
         await using (AppDbContext seed = fixture.CreateDbContext())
         {
-            Artist artist = new() { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid()}@test.com" };
+            Artist artist = new() { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid()}@test.com", ProfileImageUrl = $"{Address}/{referenced}" };
             seed.Artists.Add(artist);
-            await seed.SaveChangesAsync();
-            seed.PortfolioImages.Add(new PortfolioImage { ArtistId = artist.Id, ImageUrl = $"{Address}/{referenced}" });
             await seed.SaveChangesAsync();
         }
 
@@ -62,7 +61,7 @@ public class StoredObjectReferenceReaderIntegrationTests(DatabaseFixture fixture
             Options.Create(new OrphanedObjectSweepOptions()), logger).RunAsync();
 
         logger.Messages(Microsoft.Extensions.Logging.LogLevel.Information).Should().Contain(m =>
-            m.Contains($"would delete 1 object(s), 200 bytes, owner {studio}, area portfolio"));
+            m.Contains($"would delete 1 object(s), 200 bytes, owner {studio}, area profile"));
         await r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }

@@ -16,7 +16,6 @@ public static class ArtistEndpoints
         group.MapGet("me", GetMyArtist).RequireAuthorization("CreatorAndAbove");
         group.MapGet("{id:guid}", GetArtist).RequireAuthorization("ListenerAndAbove");
         group.MapPut("{id:guid}", UpdateArtist).RequireAuthorization("CreatorAndAbove");
-        group.MapPut("{id:guid}/portfolio-images", UpdatePortfolio).RequireAuthorization("CreatorAndAbove");
     }
 
     private static async Task<IResult> GetMyArtist(
@@ -43,16 +42,6 @@ public static class ArtistEndpoints
         CancellationToken ct)
     {
         ArtistResponse result = await mediator.Send(new UpdateArtistCommand(id, request), ct);
-        return Results.Ok(result);
-    }
-
-    private static async Task<IResult> UpdatePortfolio(
-        Guid id,
-        UpdateArtistPortfolioRequest request,
-        ISender mediator,
-        CancellationToken ct)
-    {
-        ArtistResponse result = await mediator.Send(new UpdateArtistPortfolioCommand(id, request), ct);
         return Results.Ok(result);
     }
 

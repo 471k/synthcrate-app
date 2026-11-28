@@ -12,7 +12,7 @@ public class TableNamingTests
 {
     [Theory]
     [InlineData("AuditLogEntries", "audit_log_entries")]
-    [InlineData("PortfolioImages", "portfolio_images")]
+    [InlineData("TrackAiScans", "track_ai_scans")]
     [InlineData("Artist", "artist")]
     [InlineData("artists", "artists")]
     [InlineData("help_search_logs", "help_search_logs")]
