@@ -472,26 +472,16 @@ export function PlanEditPage() {
               <CardTitle className="text-sm">Usage limits</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 page-md:grid-cols-2 gap-4">
-              <LimitField id="maxArtists" label="Artists" name="maxArtists"
-                control={control} register={register} setValue={setValue}
-                error={errors.maxArtists?.message} />
-              <LimitField id="maxAppointmentsPerMonth" label="Appointments/mo" name="maxAppointmentsPerMonth"
-                control={control} register={register} setValue={setValue}
-                error={errors.maxAppointmentsPerMonth?.message} />
+              {/* Artists, appointments per month and locations belong to the tattoo-era plan model and nothing in the
+                  music product reads them, so they are not editable here (UX9, 2026-11-28). Their current values stay
+                  in the form's values and are sent back unchanged on save, so the model is untouched until it is
+                  redesigned with monetization. */}
               <LimitField id="maxNotificationsPerMonth" label="Notifications/mo" name="maxNotificationsPerMonth"
                 control={control} register={register} setValue={setValue}
                 error={errors.maxNotificationsPerMonth?.message} />
               <LimitField id="maxStorageGb" label="Storage (GB)" name="maxStorageGb"
                 control={control} register={register} setValue={setValue}
                 error={errors.maxStorageGb?.message} />
-              <div className="space-y-1.5">
-                <LimitField id="maxLocations" label="Locations" name="maxLocations"
-                  control={control} register={register} setValue={setValue}
-                  error={errors.maxLocations?.message} />
-                <p className="text-[11px] text-muted-foreground">
-                  Not enforced yet — multi-location isn't built.
-                </p>
-              </div>
             </CardContent>
           </Card>
         </form>

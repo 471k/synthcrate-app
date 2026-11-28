@@ -13,6 +13,8 @@ function Section({ heading, children }: { heading: string; children: React.React
 }
 
 // Structural outline only — binding text pending lawyer review (open question §3.4).
+// UX9 (2026-11-28): the tattoo product's description and its "Bookings, deposits and payments" section were removed,
+// never rewritten, and the rest renumbered (the removed text is in run-report-tattoo-remnant-removal-2026-11-28.md).
 export function TermsOfServicePage() {
   return (
     <PublicContentLayout
@@ -30,22 +32,17 @@ export function TermsOfServicePage() {
       </div>
 
       <Section heading="1. The service">
-        SynthCrate provides booking, deposit, consent-form, and studio-management tooling
-        for tattoo studios and their clients.
+        [Pending legal review: a description of the SynthCrate music catalog service.]
       </Section>
       <Section heading="2. Accounts and eligibility">
         You are responsible for the accuracy of your account information and for
         safeguarding your credentials.
       </Section>
-      <Section heading="3. Bookings, deposits and payments">
-        Deposits, cancellations, no-shows and refunds are governed by each studio&apos;s
-        configured policy, summarised on our Refund Policy page.
-      </Section>
-      <Section heading="4. Acceptable use">
+      <Section heading="3. Acceptable use">
         You may not misuse the service, attempt to access other tenants&apos; data, or use
         it for unlawful purposes.
       </Section>
-      <Section heading="5. Liability and changes">
+      <Section heading="4. Liability and changes">
         Liability limitations and the process for changes to these terms will be set out
         in the final reviewed text.
       </Section>

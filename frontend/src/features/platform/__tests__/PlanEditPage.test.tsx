@@ -25,10 +25,10 @@ const PLANS: PlanResponse[] = [
     allowBrandingRemoval:  false,
     subscriberCount:       4,
     maxArtists:               5,
-    maxAppointmentsPerMonth:  null,
+    maxAppointmentsPerMonth:  15,
     maxNotificationsPerMonth: null,
     maxStorageGb:             null,
-    maxLocations:             null,
+    maxLocations:             2,
     allowApiAccess:           false,
     prioritySupport:          false,
     allowMarketingCampaigns: false,
@@ -96,7 +96,36 @@ describe("PlanEditPage", () => {
     expect(screen.getByLabelText(/months free on yearly/i)).toHaveValue(2);
     expect(screen.getByLabelText("Monthly price (€)")).toHaveValue(29);
     expect(screen.getByLabelText(/stripe monthly price id/i)).toHaveValue("price_monthly_starter");
-    expect(screen.getByLabelText("Artists")).toHaveValue(5);
+  });
+
+  // UX9 (2026-11-28): the tattoo-era limits are hidden, and a save sends their existing values back unchanged.
+  it("hides the artists, appointments and locations limits and keeps their values on save", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    await screen.findByLabelText(/^name$/i);
+
+    expect(screen.queryByLabelText("Artists")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/appointments/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Locations")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Notifications/mo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Storage (GB)")).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    const body = updateSpy.mock.calls[0][0] as { maxArtists: number | null; maxAppointmentsPerMonth: number | null; maxLocations: number | null };
+    expect(body.maxArtists).toBe(5);
+    expect(body.maxAppointmentsPerMonth).toBe(15);
+    expect(body.maxLocations).toBe(2);
   });
 
   it("submits create mutation when no planId param is present", async () => {
@@ -222,12 +251,12 @@ describe("PlanEditPage", () => {
     const user = userEvent.setup();
     renderEditPage("/platform/plans/new");
 
-    const artistsInput = await screen.findByLabelText("Artists");
+    const artistsInput = await screen.findByLabelText("Notifications/mo");
     // A new plan defaults every limit to null (unlimited), so the input starts disabled.
     expect(artistsInput).toBeDisabled();
 
     // Multiple "Unlimited" checkboxes exist (one per limit field) — the first one in
-    // document order corresponds to Artists, the first field rendered.
+    // document order corresponds to Notifications/mo, the first field rendered since UX9 hid Artists.
     const unlimitedCheckboxes = screen.getAllByRole("checkbox", { name: /unlimited/i });
     await user.click(unlimitedCheckboxes[0]);
     expect(artistsInput).not.toBeDisabled();

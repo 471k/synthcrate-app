@@ -77,7 +77,7 @@ export function DeleteAccountPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <ul className="list-disc pl-5 text-sm space-y-1 text-muted-foreground">
-              <li>You can no longer sign in, and your saved images, tour progress and notifications are deleted.</li>
+              <li>You can no longer sign in, and your tour progress and notifications are deleted.</li>
               <li>If you are a creator, your published tracks, releases and profile stay public, under the same name.</li>
               <li>Reviews and reports you wrote stay, without your name.</li>
             </ul>

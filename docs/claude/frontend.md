@@ -97,7 +97,26 @@ export const FEATURES = {
   unmapped endpoint is skipped (`useGetSubscriptionQuery(undefined, { skip: !FEATURES.billing })`).
 - There is no config endpoint, so the server and the build are kept in step by deployment configuration: turn a
   module on in both. A test that needs a module on mocks the module (`vi.mock("@/shared/config/features", ...)`).
-- `app/__tests__/router.test.tsx` pins that no dormant route is registered while the switches are off.
+- `app/__tests__/router.test.tsx` pins that no dormant route is registered while the switches are off;
+  `router.billing.test.tsx` mocks Billing on.
+- **Public pages of a dormant module (UX9, 2026-11-28):** `/pricing` and `/refund-policy` describe the Billing module,
+  so `router.tsx` renders them only while `FEATURES.billing` is on and sends them home (`<Navigate to="/" replace />`)
+  otherwise; the footer's Refund Policy link follows the same flag, and `shared/seo/siteRoutes.ts` keeps both out of
+  `STATIC_ROUTES` (so `prerender-meta.ts` writes no HTML for them) unless `VITE_FEATURES_BILLING=true`
+  (`BILLING_ONLY_ROUTES`). No nginx rule: the switch is build-time. The tattoo-era `/features` and `/faq` pages were
+  deleted: the SPA redirects them home and nginx answers `301 /` first (`absolute_redirect off`, relative Location).
+
+## Placeholder brand assets
+
+Generated, not drawn, until design supplies a logo (UX6, UX9). Both scripts use the Playwright Chromium the repo
+already has and are run by hand, never by `pnpm build`:
+- `scripts/generate-og-image.mjs` → `public/og-image.png` (1200×630, the default share image). Its tagline mirrors
+  `SITE_TAGLINE`.
+- `scripts/generate-app-icons.mjs` → `public/icons/icon-192.png` and `icon-512.png`: the Bodoni Moda "S" in `#863BFF`
+  on `#19161D`. The font is embedded as a `data:` URL (Chromium refuses a `file://` font from a `setContent` page), and
+  the script refuses to write an icon if the font did not load.
+- `public/favicon.svg` is hand-written (the same "S" on a violet rounded square).
+`scripts/__tests__/brandAssets.test.ts` pins the sizes and that the old marks are gone.
 
 ---
 
@@ -273,8 +292,8 @@ layout (`DataTable`'s card/table switch, `ConnectionRow`).
 **The public product pages follow the same rule** (the creator's public page, Discover, the portfolio feed), so a
 visitor sees the same column count on a creator's work signed in or out. Left on the shell scale there: the image
 lightboxes' split (`md:`, sized to the dialog's own `max-w-3xl` = 768px, not to the page) and the horizontal
-scrollers' gutter bleed (`-mx-4 px-4 sm:mx-0 sm:px-0`). **The marketing pages stay out** (pricing, features,
-legal).
+scrollers' gutter bleed (`-mx-4 px-4 sm:mx-0 sm:px-0`). **The marketing pages stay out** (pricing and
+legal; the features page was deleted in UX9).
 
 **Target sizes: 44px and 46px are project targets, not WCAG.** docs/03 sets frequent controls at a
 46px minimum height, with 44px as a comfortable-target project goal. WCAG 2.2 AA (2.5.8) is **24x24 CSS px

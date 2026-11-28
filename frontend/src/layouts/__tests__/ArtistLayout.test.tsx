@@ -225,8 +225,8 @@ describe("ArtistLayout", () => {
 
   it("ReadOnlyBanner is visible when readOnlyError is set in ui state", () => {
     renderLayout({ readOnlyError: "Grace period: studio is in read-only mode." });
-    // An artist gets their own sentence, not the server's owner-facing one, and no link to owner-only Billing.
-    expect(screen.getByText(/studio owner can sort this out/i)).toBeInTheDocument();
+    // A creator gets the neutral sentence, not the server's owner-facing one, and no link to owner-only Billing.
+    expect(screen.getByText(/changes can't be saved right now/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe("ArtistLayout", () => {
     renderLayout({ planLimitError: "This studio's plan allows up to 6 artists. Upgrade the plan to continue." });
     expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask the studio owner to upgrade the plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/this account has reached a plan limit/i)).toBeInTheDocument();
   });
 
   it("active nav link gets the primary background class", () => {

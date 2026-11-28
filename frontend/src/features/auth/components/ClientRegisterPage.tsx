@@ -143,14 +143,14 @@ export function ClientRegisterPage() {
               <Wordmark className="text-2xl" />
             </div>
             <p className="text-sm text-foreground/65">
-              Create a client account to book appointments.
+              Create a free listener account.
             </p>
           </div>
 
           <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
             <CardHeader>
               <CardTitle>Create your account</CardTitle>
-              <CardDescription>Free client account — book, track, and manage your appointments.</CardDescription>
+              <CardDescription>Your plays count toward the charts while you&apos;re signed in.</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">

@@ -49,12 +49,37 @@ describe("public content pages", () => {
   // Home (the catalog front page since UX2) reads the catalog API, so its header/footer, Explore-nav and
   // footer-duplication tests moved to HomePage.test.tsx, which mocks those reads.
 
-  it("Privacy Policy names special-category health data and the planned payment sub-processors", () => {
+  // UX9 (2026-11-28): the tattoo product's statements were removed from both legal pages; the structure stays and
+  // emptied sections say they are pending legal review.
+  const TATTOO = /tattoo|studio|booking|deposit|consent form|body.?map|appointment/i;
+
+  it("Privacy Policy keeps its six sections and the banner, with no tattoo-product statements", () => {
     renderPublic(<PrivacyPolicyPage />);
-    expect(screen.getAllByText(/special-category/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/medical notes and allergies/i)).toBeInTheDocument();
-    expect(screen.getByText(/Payment provider \(POK\)/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "1. Personal data we collect",
+      "2. Purposes and legal basis",
+      "3. Data retention",
+      "4. Sub-processors",
+      "5. Your rights",
+      "6. Controller and contact",
+    ]);
+    expect(screen.getAllByText("[Pending legal review.]")).toHaveLength(2);
     expect(screen.getByText(/\[LAWYER REVIEW REQUIRED\]/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Twilio|POK|Instagram/)).not.toBeInTheDocument();
+    expect(document.querySelector("main")?.textContent ?? document.body.textContent ?? "").not.toMatch(TATTOO);
+  });
+
+  it("Terms of Service drops the bookings section and renumbers, with no tattoo-product statements", () => {
+    renderPublic(<TermsOfServicePage />);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "1. The service",
+      "2. Accounts and eligibility",
+      "3. Acceptable use",
+      "4. Liability and changes",
+    ]);
+    expect(screen.getByText("[Pending legal review: a description of the SynthCrate music catalog service.]")).toBeInTheDocument();
+    expect(screen.getByText(/\[LAWYER REVIEW REQUIRED\]/i)).toBeInTheDocument();
+    expect(document.querySelector("main")?.textContent ?? document.body.textContent ?? "").not.toMatch(TATTOO);
   });
 
   it("Refund Policy states the 48-hour default window and deposit facts from the live code", () => {

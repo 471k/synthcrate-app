@@ -21,7 +21,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { PublicCreatorPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
+import { PublicCreatorPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, PricingPage } from "@/features/public";
 import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
@@ -140,11 +140,15 @@ export const routes = [
   // ── Public policy / legal surfaces ───────────────────────────────────────────
   { path: "/privacy",         element: <PrivacyPolicyPage /> },
   { path: "/terms",           element: <TermsOfServicePage /> },
-  { path: "/refund-policy",   element: <RefundPolicyPage /> },
   { path: "/contact",         element: <ContactPage /> },
-  { path: "/features",        element: <FeaturesPage /> },
-  { path: "/pricing",         element: <PricingPage /> },
-  { path: "/faq",             element: <FaqPage /> },
+  // UX9 (2026-11-28): the tattoo-era Features and FAQ pages were deleted; old links go home. nginx answers them
+  // with a 301 first (nginx.conf.template), so this redirect only covers in-app navigation and `pnpm dev`.
+  { path: "/features",        element: <Navigate to="/" replace /> },
+  { path: "/faq",             element: <Navigate to="/" replace /> },
+  // Pricing and the refund policy describe the dormant Billing module, so they are routed only while its switch is
+  // on, like /platform/subscriptions (no nginx rule: the switch is build-time and a 301 would outlive it).
+  { path: "/pricing",         element: FEATURES.billing ? <PricingPage /> : <Navigate to="/" replace /> },
+  { path: "/refund-policy",   element: FEATURES.billing ? <RefundPolicyPage /> : <Navigate to="/" replace /> },
 
   {
     path: "/",

@@ -39,6 +39,10 @@ describe("scripts/prerender-meta.ts", () => {
     // The template's /use/* pages went with the tattoo domain (P1) and their metadata was removed in P6; the build must
     // not write HTML for a route that has no page.
     expect(existsSync(join(dist, "use"))).toBe(false);
+    // UX9 (2026-11-28): Features and FAQ were deleted; Pricing and the Refund Policy exist only with Billing on.
+    for (const gone of ["features", "faq", "pricing", "refund-policy"]) {
+      expect(existsSync(join(dist, `${gone}.html`)), gone).toBe(false);
+    }
   });
 
   it("does not modify index.html itself", () => {

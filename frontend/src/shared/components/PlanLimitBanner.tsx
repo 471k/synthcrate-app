@@ -21,7 +21,7 @@ export function PlanLimitBanner() {
             Manage subscription
           </Link>
         ) : (
-          "Ask the studio owner to upgrade the plan."
+          "This account has reached a plan limit."
         )}
       </span>
       <button

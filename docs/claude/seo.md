@@ -16,7 +16,8 @@ Read with `architecture.md` (SEO module row) and the run report's P6 section.
 - **Interim, flagged:** serving crawlers a separate HTML shell is dynamic rendering, which Google calls a workaround.
   It is allowed as the interim (instructions §9.6) and is the main scaling and compliance risk. Per-request rendering
   plus a Redis cache is the stopgap; the long-term fix is server-side rendering (decision F11). The template's
-  build-time prerender (`scripts/prerender-meta.ts`) covers the marketing pages only; it cannot cover a catalog.
+  build-time prerender (`scripts/prerender-meta.ts`) covers the static pages only (`STATIC_ROUTES`: `/discover`,
+  `/contact`, `/privacy`, `/terms`, plus `/pricing` and `/refund-policy` with Billing on); it cannot cover a catalog.
 - **Public paths:** `/track/:slug`, `/release/:slug`, `/artist/:slug` (creators; `/creator/*` is the private app),
   `/genre/:slug`, `/charts/:type`. There are no playlists yet.
 
@@ -71,6 +72,9 @@ understanding, not a promised rich result.
 
 ## Sitemaps and robots.txt
 
+- The `pages` shard lists `SitemapPaths.Marketing` (`GetSitemapUrlsQuery.cs`): `/`, `/discover`, `/contact` since UX9
+  (2026-11-28; the tattoo-era `/features` and `/faq` were deleted, and `/pricing` is routed only while Billing is on:
+  turning Billing on must re-add `/pricing`). A frontend test keeps the list in step with `siteRoutes.ts`.
 - `SitemapRegenerationJob` runs daily, and after a takedown, hide or suspension for the affected types. It writes
   `seo/sitemaps/{type}-{n}.xml` to object storage for `pages`, `tracks`, `releases`, `creators`, `genres` and
   `charts`.

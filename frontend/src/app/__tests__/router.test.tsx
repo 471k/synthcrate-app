@@ -341,18 +341,18 @@ describe("public policy routes", () => {
     expect(testRouter.state.location.pathname).toBe("/terms");
   });
 
-  it("renders Refund Policy at /refund-policy and Contact at /contact", async () => {
-    const refundRouter = renderAt("/refund-policy");
-    expect(
-      await screen.findByRole("heading", { name: /refund policy/i }),
-    ).toBeInTheDocument();
-    expect(refundRouter.state.location.pathname).toBe("/refund-policy");
-
-    cleanup();
-
+  it("renders Contact at /contact", async () => {
     const contactRouter = renderAt("/contact");
     expect(await screen.findByRole("heading", { name: /^contact$/i })).toBeInTheDocument();
     expect(contactRouter.state.location.pathname).toBe("/contact");
+  });
+
+  // UX9 (2026-11-28): Features and FAQ were deleted; Pricing and the Refund Policy are routed only with Billing on
+  // (router.billing.test.tsx covers that side). nginx answers /features and /faq with a 301 before the SPA loads.
+  it.each(["/features", "/faq", "/pricing", "/refund-policy"])("sends %s home while Billing is off", async (path) => {
+    const testRouter = renderAt(path);
+    await waitFor(() => expect(testRouter.state.location.pathname).toBe("/"));
+    expect(screen.queryByRole("heading", { name: /pricing|refund policy|features|frequently asked/i })).not.toBeInTheDocument();
   });
 });
 
@@ -420,7 +420,8 @@ describe("unknown URLs", () => {
     const testRouter = renderAt("/no-such-page", null);
     expect(await screen.findByRole("heading", { name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /go to the home page/i })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: /discover studios/i })).toHaveAttribute("href", "/discover");
+    expect(screen.getByRole("link", { name: /^browse music$/i })).toHaveAttribute("href", "/discover");
+    expect(document.body.textContent ?? "").not.toMatch(/tattoo|studio|appointment|booking/i);
     expect(testRouter.state.location.pathname).toBe("/no-such-page");
   });
 
@@ -428,7 +429,7 @@ describe("unknown URLs", () => {
     renderAt("/no-such-page", Role.LabelManager);
     expect(await screen.findByRole("heading", { name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /back to synthcrate/i })).toHaveAttribute("href", "/artists/me");
-    expect(screen.queryByRole("link", { name: /discover studios/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /browse music/i })).not.toBeInTheDocument();
   });
 });
 

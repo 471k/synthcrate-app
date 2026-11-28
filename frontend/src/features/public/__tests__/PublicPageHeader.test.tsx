@@ -117,10 +117,12 @@ describe("PublicPageHeader", () => {
       expect(screen.getByRole("menuitem", { name: /dashboard/i })).toBeInTheDocument();
     });
 
-    it("dropdown contains a 'Book appointment' link", () => {
+    // UX9 (2026-11-28): "Book appointment" (/book) and "Saved" (/saved) pointed at pages that no longer exist.
+    it("dropdown has no 'Book appointment' or 'Saved' item", () => {
       renderHeader("fake-token");
       fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
-      expect(screen.getByRole("menuitem", { name: /book appointment/i })).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: /book appointment/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: /^saved$/i })).not.toBeInTheDocument();
     });
 
     it("dropdown contains a 'Sign out' button", () => {

@@ -88,7 +88,9 @@ function PlanCard({ plan }: { plan: PlanResponse }) {
                   routing). Matches PlanEditPage's toggle being hidden for the same reason. */}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              {formatLimit(plan.maxArtists, "artists")} · {formatLimit(plan.maxAppointmentsPerMonth, "appts/mo")} ·{" "}
+              {/* The artists, appointments and locations limits belong to the tattoo-era plan model and nothing in the
+                  music product reads them, so they are not shown (UX9, 2026-11-28; the plan model is redesigned
+                  with monetization). */}
               {formatLimit(plan.maxStorageGb, "GB")}
             </p>
             <div className="space-y-0.5 mt-1">
@@ -122,8 +124,8 @@ function PlanCard({ plan }: { plan: PlanResponse }) {
           <div className="flex items-center gap-3 shrink-0">
             <span
               className="flex items-center gap-1 text-xs text-muted-foreground"
-              title={`${plan.subscriberCount} studio${plan.subscriberCount !== 1 ? "s" : ""} subscribed`}
-              aria-label={`${plan.subscriberCount} studio${plan.subscriberCount !== 1 ? "s" : ""} subscribed to ${plan.name}`}
+              title={`${plan.subscriberCount} subscriber${plan.subscriberCount !== 1 ? "s" : ""}`}
+              aria-label={`${plan.subscriberCount} subscriber${plan.subscriberCount !== 1 ? "s" : ""} on ${plan.name}`}
             >
               <Users className="h-3.5 w-3.5" />
               {plan.subscriberCount}
@@ -162,7 +164,7 @@ function PlanCard({ plan }: { plan: PlanResponse }) {
           <div className="border-t pt-3 space-y-2">
             {plan.subscriberCount > 0 ? (
               <p className="text-xs text-warning-text dark:text-amber-400">
-                <strong>{plan.subscriberCount} studio{plan.subscriberCount !== 1 ? "s" : ""}</strong>{" "}
+                <strong>{plan.subscriberCount} subscriber{plan.subscriberCount !== 1 ? "s" : ""}</strong>{" "}
                 {plan.subscriberCount === 1 ? "is" : "are"} on this plan.
                 Deleting it will prevent new signups — existing subscribers are not affected.
               </p>
@@ -239,7 +241,7 @@ export function PlanManagementPage() {
             <CreditCard className="h-10 w-10 text-muted-foreground/30" />
             <p className="text-sm text-muted-foreground">No plans yet.</p>
             <p className="text-xs text-muted-foreground max-w-xs text-center">
-              Create your first plan to allow studios to subscribe.
+              Create your first plan.
             </p>
             <Button asChild size="sm" variant="outline" className="gap-1.5 mt-2">
               <Link to="/platform/plans/new">

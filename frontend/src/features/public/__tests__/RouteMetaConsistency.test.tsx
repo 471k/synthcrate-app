@@ -7,9 +7,7 @@ import type { ReactElement } from "react";
 
 import authReducer from "@/features/auth/authSlice";
 import {
-  FeaturesPage,
   PricingPage,
-  FaqPage,
   ContactPage,
   PrivacyPolicyPage,
   TermsOfServicePage,
@@ -47,9 +45,8 @@ function headContent(selector: string, attr: string): string | null {
 }
 
 const PAGES: ReadonlyArray<readonly [StaticRoutePath, ReactElement]> = [
-  ["/features", <FeaturesPage key="f" />],
+  // /pricing and /refund-policy are dormant (routed only with Billing on) but keep their metadata for that case.
   ["/pricing", <PricingPage key="p" />],
-  ["/faq", <FaqPage key="q" />],
   ["/contact", <ContactPage key="ct" />],
   ["/privacy", <PrivacyPolicyPage key="pv" />],
   ["/terms", <TermsOfServicePage key="t" />],
@@ -71,9 +68,9 @@ describe("static page metadata matches the route manifest", () => {
 
   it("names the apex as canonical regardless of the host the page is served from", () => {
     // jsdom serves from http://localhost; the canonical must still be the production apex.
-    renderPage(<FeaturesPage />);
+    renderPage(<ContactPage />);
 
     expect(window.location.origin).not.toBe(SITE_URL);
-    expect(headContent('link[rel="canonical"]', "href")).toBe(`${SITE_URL}/features`);
+    expect(headContent('link[rel="canonical"]', "href")).toBe(`${SITE_URL}/contact`);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { DEFAULT_OG_IMAGE, ROUTE_META, SITE_URL, STATIC_ROUTES } from "@/shared/seo/siteRoutes";
+import { BILLING_ONLY_ROUTES, DEFAULT_OG_IMAGE, ROUTE_META, SITE_URL, STATIC_ROUTES } from "@/shared/seo/siteRoutes";
 import { SITE_URL as LEGAL_SITE_URL, SITE_TAGLINE, SITE_META_DESCRIPTION } from "@/shared/constants/legalEntity";
 
 // Paths are relative to this test file (frontend/scripts/__tests__). This folder is outside tsc's
@@ -54,14 +54,23 @@ describe("siteRoutes manifest", () => {
     const sitemapPaths = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]).sort();
 
     // The sitemap lists "/" plus every static route except the legal pages, which stay indexable
-    // but are deliberately not listed.
+    // but are deliberately not listed. Compared against the billing-off route set (the tests' default): turning
+    // Billing on makes /pricing a static route again, and the backend's list must then re-add "/pricing" (UX9).
     const legal = new Set(["/privacy", "/terms", "/refund-policy"]);
     const expected = ["/", ...STATIC_ROUTES.map((r) => r.path).filter((p) => !legal.has(p))].sort();
 
     expect(sitemapPaths).toEqual(expected);
   });
 
-  it("indexes ROUTE_META by the same paths STATIC_ROUTES lists", () => {
-    expect(Object.keys(ROUTE_META).sort()).toEqual(STATIC_ROUTES.map((r) => r.path).sort());
+  it("indexes ROUTE_META by the same paths STATIC_ROUTES lists, less the billing-only pages while Billing is off", () => {
+    const billingOff = Object.keys(ROUTE_META).filter((p) => !BILLING_ONLY_ROUTES.has(p as keyof typeof ROUTE_META));
+    expect(billingOff.sort()).toEqual(STATIC_ROUTES.map((r) => r.path).sort());
+  });
+
+  it("lists no deleted or billing-only page while Billing is off (UX9)", () => {
+    const paths = STATIC_ROUTES.map((r) => r.path);
+    for (const gone of ["/features", "/faq", "/pricing", "/refund-policy"]) expect(paths).not.toContain(gone);
+    expect(Object.keys(ROUTE_META)).not.toContain("/features");
+    expect(Object.keys(ROUTE_META)).not.toContain("/faq");
   });
 });

@@ -14,8 +14,9 @@ import { chromium } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-const TAGLINE = "Booking & studio management for tattoo shops";
-const SUBLINE = "Online booking · Deposits · Digital consent forms";
+// The SITE_TAGLINE text after "SynthCrate — " (legalEntity.ts), sentence-cased (UX9, 2026-11-28; placeholder, UX8).
+const TAGLINE = "Charts and new music made with AI";
+const SUBLINE = "Weekly charts · New tracks · How every track was made";
 
 const html = `<!doctype html>
 <html><head><meta charset="utf-8" /><style>

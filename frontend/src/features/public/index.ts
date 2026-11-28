@@ -10,8 +10,6 @@ export { PrivacyPolicyPage } from "./components/PrivacyPolicyPage";
 export { TermsOfServicePage } from "./components/TermsOfServicePage";
 export { RefundPolicyPage } from "./components/RefundPolicyPage";
 export { ContactPage } from "./components/ContactPage";
-export { FeaturesPage } from "./components/FeaturesPage";
 export { PricingPage } from "./components/PricingPage";
-export { FaqPage } from "./components/FaqPage";
 export { LawyerReviewBanner, HAS_FINAL_LEGAL_COPY } from "./components/LawyerReviewBanner";
 export { NotFoundPage } from "./components/NotFoundPage";

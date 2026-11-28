@@ -60,18 +60,18 @@ describe("ReadOnlyBanner", () => {
 
   // /billing is owner/admin only, and the server's message tells the reader to subscribe, which only the
   // owner can do. An artist or a client gets their own sentence and no link to a page that would refuse them.
-  it("an artist is told why changes aren't saving and who can fix it, with no billing link", () => {
+  it("a creator gets the neutral sentence, with no billing link", () => {
     renderBanner("Your studio is in the read-only grace period. Subscribe to re-enable write access.", "creator");
-    expect(screen.getByText(/subscription needs attention/i)).toBeInTheDocument();
-    expect(screen.getByText(/studio owner can sort this out/i)).toBeInTheDocument();
+    expect(screen.getByText("Changes can't be saved right now. Please try again later.")).toBeInTheDocument();
     expect(screen.queryByText(/subscribe to re-enable/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/tattoo|studio|appointment|booking/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("a client is told to contact the studio, with no billing link", () => {
+  it("a listener gets the same neutral sentence, with no billing link", () => {
     renderBanner("Your studio is in the read-only grace period. Subscribe to re-enable write access.", "listener");
-    expect(screen.getByText(/contact the studio directly/i)).toBeInTheDocument();
-    expect(screen.queryByText(/subscribe to re-enable/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Changes can't be saved right now. Please try again later.")).toBeInTheDocument();
+    expect(screen.queryByText(/tattoo|studio|appointment|booking/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 

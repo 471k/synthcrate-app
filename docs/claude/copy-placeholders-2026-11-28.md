@@ -34,6 +34,8 @@ that holds the string. A row is "shipped" once the run that introduces it is mer
 | 21 | App icons and favicon | Bodoni "S" monogram on violet/charcoal | `frontend/public/icons/*`, `favicon.svg`, `scripts/generate-app-icons.mjs` | tattoo-remnant run, P3 |
 | 22 | Creator menu item and Help steps that name it | My profile (was "My Portfolio") | `frontend/src/layouts/artistNavSections.tsx`, `helpContent.ts`, `user-manual/index.html` | browse run, P3 |
 | 23 | Help and FAQ sentences rewritten when saving, reviews and the portfolio went | Listener sign-up: "A listener account makes your plays count toward the charts."; creator sign-up: "A creator account comes with a public profile and lets you upload and publish tracks."; FAQ "What is SynthCrate?", "Do I need an account?", "Listener or creator?" answers; manual intro and role list | `helpContent.ts`, `user-manual/index.html` | browse run, P3 |
+| 24 | Admin Plans and Help insights labels | "N subscriber(s)" (title, aria-label "N subscriber(s) on {plan}", delete warning); "Create your first plan."; "What users searched for in the in-app Help menu…" | `PlanManagementPage.tsx`, `HelpInsightsPage.tsx` | tattoo-remnant run, P2 |
+| 25 | Legal pages, emptied sections (Legal's, not Marketing's) | Privacy §1 and §2: "[Pending legal review.]"; Terms §1: "[Pending legal review: a description of the SynthCrate music catalog service.]" | `PrivacyPolicyPage.tsx`, `TermsOfServicePage.tsx` | tattoo-remnant run, P4 |
 
 Help text (row 14) is product documentation, not marketing copy. It can stay functional; Marketing may still edit tone.
 
@@ -46,15 +48,16 @@ policy and terms, marking emptied sections "[Pending legal review]". **Marketing
 write when wanted. **Legal:** the privacy policy and terms need real text for the music catalog; the run report lists
 every removed sentence. Spec: `overnight-prompt-tattoo-remnant-removal-2026-11-28.md`.
 
-| Page | What is wrong (examples) | File | Owner |
-|---|---|---|---|
-| `/features` | "Online booking & deposits", "Digital consent forms", design approvals, client tattoo history, "Studio & artist pages … portfolio, reviews and a booking link" | `frontend/src/features/public/components/FeaturesPage.tsx` | Marketing |
-| `/faq` | "SynthCrate is booking and studio-management software for tattoo studios…", commission on bookings, deposits, consent forms, "Register your studio" | `FaqPage.tsx` | Marketing |
-| Marketing CTA row (on marketing pages) | "Register your studio" | `MarketingCtaRow.tsx` | Marketing |
-| 404 page | "Discover studios" link label | `NotFoundPage.tsx` | Marketing |
-| `/pricing` | Not checked line by line; it renders plan data from the dormant billing module. Review before promoting the page | `PricingPage.tsx` | Marketing (Finance for prices) |
-| `/privacy` | Mentions "uploaded designs and portfolio images, and signed consent records", photos on "the artist's public portfolio" | `PrivacyPolicyPage.tsx` | **Legal** |
-| `/terms`, `/refund-policy` | Not checked line by line; written for the tattoo SaaS | `TermsOfServicePage.tsx`, `RefundPolicyPage.tsx` | **Legal** |
+| Page | What was wrong (examples) | File | Owner | What happened (tattoo-remnant run, 2026-11-28) |
+|---|---|---|---|---|
+| `/features` | "Online booking & deposits", "Digital consent forms", design approvals, client tattoo history, "Studio & artist pages … portfolio, reviews and a booking link" | `FeaturesPage.tsx` | Marketing | **Deleted**; `/features` → 301 `/` (nginx) and SPA redirect; out of the sitemap |
+| `/faq` | "SynthCrate is booking and studio-management software for tattoo studios…", commission on bookings, deposits, consent forms, "Register your studio" | `FaqPage.tsx` | Marketing | **Deleted**; `/faq` → 301 `/`; out of the sitemap |
+| Marketing CTA row (on marketing pages) | "Register your studio" | `MarketingCtaRow.tsx` | Marketing | Kept unchanged: only `/pricing` renders it, and `/pricing` is routed only with Billing on |
+| 404 page | "Discover studios" link label | `NotFoundPage.tsx` | Marketing | Now "Browse music" (row 17) |
+| `/pricing` | Not checked line by line; it renders plan data from the dormant billing module. Review before promoting the page | `PricingPage.tsx` | Marketing (Finance for prices) | Routed, prerendered and in the sitemap only with Billing on; copy unchanged (still studio wording) until monetization is designed |
+| `/privacy` | Mentions "uploaded designs and portfolio images, and signed consent records", photos on "the artist's public portfolio" | `PrivacyPolicyPage.tsx` | **Legal** | Tattoo statements removed, §1–2 "[Pending legal review.]"; removed text verbatim in `run-report-tattoo-remnant-removal-2026-11-28.md`, "For Legal" |
+| `/terms` | Written for the tattoo SaaS | `TermsOfServicePage.tsx` | **Legal** | §1 pending marker, "Bookings, deposits and payments" removed, renumbered; "For Legal" lists it |
+| `/refund-policy` | Written for the tattoo SaaS (deposits, bookings) | `RefundPolicyPage.tsx` | **Legal** | Routed and linked only with Billing on; text unchanged |
 
 ## 3. Brand
 
