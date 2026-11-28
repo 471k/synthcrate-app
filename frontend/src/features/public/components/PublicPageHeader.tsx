@@ -187,9 +187,11 @@ export function PublicPageHeader() {
           >
             Discover
           </Link>
+          {/* Risk-areas P8: hidden below the sm breakpoint, where it pushed the header past the screen edge; listeners still
+              reach Charts from their menu, and the chart pages link to each other. */}
           <Link
             to="/charts/top-100"
-            className="text-xs text-muted-foreground hover:text-foreground
+            className="hidden sm:inline-flex text-xs text-muted-foreground hover:text-foreground
                        transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
           >
             Charts

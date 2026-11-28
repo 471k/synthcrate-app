@@ -505,7 +505,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["charts", "top 100", "hype", "staff picks", "genre chart", "ranking", "most played", "trending", "weekly", "new entry", "arrow"],
     summary: "SynthCrate's charts are weekly: Top 100, Hype (emerging creators), each genre's Top 100, and Staff picks chosen by the team. Tracks are ranked by how many different listeners played them.",
     steps: [
-      "Open \"Charts\" in the menu, or in the site header, to see this week's Top 100.",
+      "Open \"Charts\" in the menu, or in the site header on wider screens, to see this week's Top 100.",
       "Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre's chart opens from that genre's page.",
       "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the track and its creator. Select a track to open its page.",
     ],
@@ -612,7 +612,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open \"Moderation\" in the menu. A red number counts open reports. Rights claims and impersonation reports are marked High priority.",
       "Filter by status, reason, what was reported, or who it is assigned to. Choose a report's title to open it.",
       "In the report, read the details and the reporter's contact (never shown to the creator), choose \"Assign to me\", and add internal notes as you go.",
-      "Under \"Decide\", choose the action and the ground, write the facts and circumstances (the creator reads these), and tick \"Counts as a strike\" if it should. Choose \"Record decision\". Take-downs and suspensions ask you to confirm.",
+      "Under \"Decide\", choose the action and the ground, write the facts and circumstances (the creator reads these), and tick \"Counts as a strike\" if it should. Choose \"Record decision\". Take-downs, suspensions and dismissals ask you to confirm.",
       "Under \"Appeals\", read the creator's appeal next to the original statement. \"Uphold and restore\" (after confirming) reverses the decision; \"Reject\" leaves it in place. Either way the creator is told.",
       "Under \"Flags\", review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed) and choose \"Resolve\" once you've looked.",
       "Under \"Protected names\", add the names of artists who could be impersonated. A creator whose name matches raises a flag; nothing is blocked.",
