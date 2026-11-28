@@ -32,6 +32,7 @@ public class AiDetectionWiringTests(DatabaseFixture fixture)
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         ServiceCollection services = new();
         services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton(Substitute.For<IConnectionMultiplexer>());
         services.AddOptions<AiDetectionOptions>().Bind(configuration.GetSection(AiDetectionOptions.SectionName));
         services.AddScoped<SynthCrate.Application.Persistence.IAppDbContext>(_ => Substitute.For<SynthCrate.Application.Persistence.IAppDbContext>());

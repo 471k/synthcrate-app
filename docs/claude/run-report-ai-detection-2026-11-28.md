@@ -14,7 +14,7 @@ detection · **Run by:** Claude Code, unattended, as stage 3 of `overnight-runbo
 - [x] P5 Public and creator UI
 - [x] P6 Admin UI
 - [x] P7 Accessibility and end-to-end pass
-- [ ] P8 Close
+- [x] P8 Close
 
 ## §0.1 Git
 
@@ -326,3 +326,99 @@ and the guest page then says "AI detection: the score for this track is under re
 
 **Help:** no further change; every new tour target exists (`listener-ai-score` on the panel in every state,
 `creator-ai-detection-panel` on the creator panel, `admin-ai-detection-nav` via `SidebarNav`'s `data-tour={tourId}`).
+
+## P8: Close — done
+
+- `docs/claude/architecture.md`: Decisions Log rows **AD1–AD8** (2026-11-28; AD5 and AD8 "Consultation recommendation,
+  accepted by Phi"; AD2 carries the benchmark divergence and its mitigations); **D11d marked superseded for detection**
+  (classification still not computed); Feature Module Map row "AI detection"; Hangfire table rows for
+  `AiDetectionDispatchJob` (every minute) and `AiDetectionRescanSweepJob` (daily 03:45), always on, gated by
+  `AiDetection:Enabled`.
+- `docs/specs/ai-detection-vendor.md`: status "built (SH Labs), 2026-11-28"; "not shown publicly as a verdict" replaced
+  by the AD2 decision and its mitigations; the rest kept as history.
+- New `docs/specs/ai-detection-soundpatrol.md` (second vendor; includes the O7 generator-name mapping) and
+  `docs/specs/ai-detection-public-score-surfaces.md` (O3: cards and structured data). The §6 table names no file for
+  the third spec; that name is this run's choice.
+- `docs/claude/backend.md`: "AI detection pipeline" paragraph with the never-log-the-presigned-URL rule.
+- **Found by the final run, fixed:** `ClockReadRatchetTests` caught a direct clock read in the adapter's `Retry-After`
+  date handling; the adapter now takes `TimeProvider`.
+
+## Open decisions: what this run used (O1–O8)
+
+| # | Used | Owner |
+|---|---|---|
+| O1 SH Labs plan | Limits are configuration, defaulting to Verified (free): 10/min, 500/day, 10,000/month. The admin page shows whether the backlog fits | Finance |
+| O2 SH Labs data terms; uploader disclosure | AD7 launch blocker, banner on the admin page; nothing blocked. P0 notes the 23 Nov 2026 privacy policy (audio discarded, no training) and the terms' "sole basis" clause | **Legal** |
+| O3 Score on cards / structured data | Track page only; spec `ai-detection-public-score-surfaces.md` | Phi |
+| O4 Thresholds | `ChunkAiThreshold` 50, `MinConfidenceToShowPublicly` 60, `HumanScoreFlagConfidence` 80, `VocalsMismatchThreshold` 85 — engineering placeholders in configuration | Phi / Product |
+| O5 Tracks over 300 s | Scored on the first 5:00; the page says "based on the first m:ss" when analysed < duration; no stitching | Product |
+| O6 Rescan scope | `Published` and `Processed` tracks with an original; not `Failed`, `TakenDown`, `Hidden`, soft-deleted or original-less | Phi |
+| O7 Generator mapping | Not built; declared and detected shown side by side; spec in `ai-detection-soundpatrol.md` | Phi |
+| O8 Public wording | The §P5 strings exactly; Marketing owns the final copy (also listed in `copy-placeholders-2026-11-28.md`'s scope) | Marketing |
+
+## Counts against the baseline
+
+| Suite | Baseline | Final | Change |
+|---|---|---|---|
+| Release build | 0 errors, 0 warnings | 0 errors, 0 warnings | no new warning codes |
+| `dotnet format --verify-no-changes` | — | clean | |
+| Unit | 1,805 | 1,876 | +71 |
+| Integration | 323 | 345 | +22 |
+| Frontend `tsc -b` | clean | clean | |
+| Frontend lint | 0 errors / 7 warnings | 0 errors / 7 warnings | unchanged |
+| Vitest | 1,441 in 137 files | 1,465 in 139 files | +24 |
+| Playwright (both projects) | 162 | 172 | +10 (`ai-detection.spec.ts`: 5 tests × 2 projects) |
+
+## Help surfaces changed
+
+`frontend/src/features/help/helpContent.ts` (new `listener-ai-detection-score`, `creator-ai-detection`,
+`admin-ai-detection`; edited `listener-ai-labels`, `creator-ai-provenance`, `admin-moderation-queue`),
+`frontend/public/user-manual/index.html` (the same three sections, the same three edits, table of contents),
+`frontend/src/features/help/tours/listenerTour.ts`, `creatorTour.ts`, `adminTour.ts` (one step each). Every article id
+added or edited exists in both files (the manual-sync test compares them) and every tour target renders (P7).
+
+## Known gaps
+
+- No real SH Labs response has been captured: the adapter fixture is hand-built from the docs (marked as such).
+- No integration Redis exists in this suite or CI: the Redis quota store is unit-tested against a fake `IDatabase`.
+- `docker-compose.yml` does not pass `AiDetection__ShLabs__ApiKey` to the containerised API (infra out of scope).
+- `AiGeneratorsAdminPage` uses the same controlled-`AlertDialog` pattern that lost focus on close here; not changed.
+- The review request allows one open review per track; there is no separate 24-hour window once an admin resolves it.
+- The prompt's `git grep -n "does not run AI detection"` cannot be empty repo-wide because the prompt and this report
+  quote the phrase; outside `docs/` it returns nothing.
+
+## Final self-check (§7)
+
+| Check | Result |
+|---|---|
+| Release build clean, no new warning codes; `dotnet format --verify-no-changes` clean | Pass |
+| Unit, integration, frontend (`tsc -b`, lint 0 errors, tests) and Playwright green; counts ≥ baseline plus new | Pass (table above) |
+| No package added or removed (`git diff main -- '*.csproj' frontend/package.json frontend/pnpm-lock.yaml` empty) | Pass |
+| No do-not-touch drift: nothing under §3's paths except the single `PublicTrackPage.tsx` insertion and the `ProvenanceBadge.tsx` line | Pass (also `PublicPageHeader.tsx`'s one class from P7, which §3 does not list) |
+| The secret grep finds no secret value; `appsettings.json` `ApiKey` is `""` | Pass: every hit is a variable or option name, an empty value, or a test placeholder (`placeholder-for-the-test`, `sk-test-not-a-real-key-…`); gitleaks passed on every commit |
+| No log line contains a presigned URL, the key or a request body | Pass: the new log lines carry counts or the fixed 401 warning; the HTTP client has every logger removed; adapter tests assert it |
+| Every new endpoint has `.RequireAuthorization(...)` and a validator; the ownership 404 tests exist | Pass (`AiDetectionEndpointTests`) |
+| Each new job writes exactly one Information line per run | Pass (`AiDetectionJobTests`) |
+| Every new view has loading, error and empty states and works at 360 px | Pass (vitest + the P7 width passes) |
+| Help updated in all three places for P5 and P6; no remaining "does not run AI detection" | Pass (outside `docs/`, see known gaps) |
+| Decisions Log, Module Map, Hangfire table, specs and run report written | Pass |
+
+## Local verify (for Phi)
+
+1. Put a dev R2 bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`)
+   and `SHLABS_API_KEY` in `.env` (never commit them).
+2. `bash .claude/skills/run-synthcrate-app/start.sh`
+3. Sign up as a creator, upload a track of 30 s or more, declare its provenance.
+4. Within about a minute the creator's track page shows a result in "AI detection".
+5. Publish it: the public page `/track/<slug>` shows the panel.
+6. As an admin, `/platform/ai-detection` shows usage 1 of 500 and the launch banner.
+
+```bash
+git checkout feat/ai-detection
+dotnet build SynthCrate.slnx -c Release
+dotnet test tests/SynthCrate.UnitTests -c Release --no-build
+dotnet test tests/SynthCrate.IntegrationTests -c Release --no-build      # Docker running
+cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm test
+corepack pnpm exec vite --port 5199 --strictPort &                      # 5173 is another app on this machine
+PLAYWRIGHT_BASE_URL=http://localhost:5199 corepack pnpm exec playwright test
+```

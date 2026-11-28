@@ -94,10 +94,10 @@ describe("AiDetectionPanel (public, AI detection P5.1)", () => {
 });
 
 describe("ProvenancePanel (AI detection P5.2)", () => {
-  it("no longer says SynthCrate does not run AI detection", () => {
+  it("no longer disclaims AI detection (the old sentence is gone)", () => {
     render(<ProvenancePanel provenance={{ generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null, summary: "s" }} />);
     expect(screen.getByText("Declared by the creator.")).toBeInTheDocument();
-    expect(screen.queryByText(/does not run AI detection/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/does not run AI\s+detection/)).not.toBeInTheDocument();
   });
 });
 

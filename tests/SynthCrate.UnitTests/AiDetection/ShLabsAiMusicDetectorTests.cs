@@ -54,7 +54,7 @@ public class ShLabsAiMusicDetectorTests
         HttpClient http = new(handler) { BaseAddress = new Uri("https://shlabs.music/") };
         IOptions<AiDetectionOptions> options = Options.Create(new AiDetectionOptions { ShLabs = new ShLabsOptions { ApiKey = key } });
         CapturingLogger<ShLabsAiMusicDetector> logs = new();
-        return (new ShLabsAiMusicDetector(http, options, logs), logs, requests, bodies);
+        return (new ShLabsAiMusicDetector(http, options, TimeProvider.System, logs), logs, requests, bodies);
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>

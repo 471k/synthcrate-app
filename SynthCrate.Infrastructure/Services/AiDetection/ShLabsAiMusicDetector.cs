@@ -21,7 +21,8 @@ namespace SynthCrate.Infrastructure.Services.AiDetection;
 /// Never logs the audio URL (a bearer credential to unreleased audio), the key or the request body, and adds no
 /// HTTP request logging of its own.
 /// </summary>
-public sealed class ShLabsAiMusicDetector(HttpClient http, IOptions<AiDetectionOptions> options, ILogger<ShLabsAiMusicDetector> logger)
+public sealed class ShLabsAiMusicDetector(
+    HttpClient http, IOptions<AiDetectionOptions> options, TimeProvider clock, ILogger<ShLabsAiMusicDetector> logger)
     : IAiMusicDetector
 {
     public const string HttpClientName = "ShLabs";
@@ -81,12 +82,12 @@ public sealed class ShLabsAiMusicDetector(HttpClient http, IOptions<AiDetectionO
         return new AiDetectionOutcome.PermanentFailure(AiScanFailureCodes.Unauthorized);
     }
 
-    private static TimeSpan? RetryAfter(HttpResponseMessage response)
+    private TimeSpan? RetryAfter(HttpResponseMessage response)
     {
         if (response.Headers.RetryAfter?.Delta is TimeSpan delta) return delta;
         if (response.Headers.RetryAfter?.Date is DateTimeOffset date)
         {
-            TimeSpan wait = date - DateTimeOffset.UtcNow;
+            TimeSpan wait = date - clock.GetUtcNow();
             return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
         }
         return null;
