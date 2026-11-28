@@ -10,7 +10,7 @@ Prompt: `docs/claude/overnight-prompt-tattoo-remnant-removal-2026-11-28.md`. Bra
 - [x] P3 Brand assets (placeholders)
 - [x] P4 Legal pages: remove tattoo-specific statements
 - [x] P5 Dead tattoo-era email code
-- [ ] P6 Close
+- [x] P6 Close
 
 ## §0.1 Git and gate
 
@@ -300,3 +300,129 @@ describes tattoo deposits; it was out of P4's scope and stays as written until B
   templated email is planned.
 - **Verified:** build 0/0, format clean, unit 1,805.
 - **Help:** No Help change: these emails were never sent. No tour change.
+
+## P6: Close — done
+
+### Counts against the baseline (§0.2)
+
+| Suite | Baseline (`38da029`) | Now | Why it moved |
+|---|---|---|---|
+| Release build | 0 errors, 0 warnings | 0 errors, 0 warnings | |
+| `dotnet format --verify-no-changes` | clean | clean | |
+| Unit | 1,805 | 1,805 | the plain-text email test was repointed, not removed |
+| Integration (Docker MySQL) | 333 | 334 | +1: `ThePagesShard_ListsExactlyTheHomePageDiscoverAndContact` |
+| Frontend `tsc -b` | clean | clean | |
+| Frontend lint | 0 errors, 7 warnings | 0 errors, 7 warnings | unchanged |
+| Vitest | 1,408 in 138 files | 1,417 in 139 files | −9 with the deleted `FeaturesPage.test.tsx` (4) and `FaqPage.test.tsx` (5); +3 files (`router.billing.test.tsx`, `scripts/__tests__/manifest.test.ts`, `scripts/__tests__/brandAssets.test.ts`) and new cases in the router, footer, siteRoutes, prerender, login, register, help-insights, plan-edit, header and legal-page tests; the old Privacy test was replaced by two |
+| Playwright (both colour-scheme projects) | 172 | 172 passed (10.6 min) | unchanged count: the "every SPA page" test visits `/contact` and `/terms` instead of `/features` and `/faq` |
+
+### §0.3 audit after (re-run on the final branch)
+
+The audit command now returns **1003 hits** (was 1,076). **Visible with every feature switch off: none.**
+Every remaining hit is one of:
+
+- **Internal (613):** identifiers, code comments (including this run's own `UX9` notes) and
+  Serilog templates. Top files: `SynthCrate.Infrastructure/Services/PlanLimitService.cs` (35), `frontend/src/features/platform/platform.types.ts` (29), `frontend/src/features/platform/platformApi.ts` (28), `SynthCrate.Application/Platform/Revenue/MrrInputLoader.cs` (25), `SynthCrate.API/Endpoints/PlatformEndpoints.cs` (24), `SynthCrate.Application/Platform/Queries/GetPlatformStatsQuery.cs` (24), `SynthCrate.Infrastructure/Services/ReferralRewardService.cs` (21), `SynthCrate.Infrastructure/Persistence/Seed/StripeDemoSeeder.cs` (19).
+- **Dormant-only (388):** rendered or sent only with a feature switch on: the Billing/Referral
+  admin pages and endpoints (as before), and now also `PricingPage.tsx`, `RefundPolicyPage.tsx`, `MarketingCtaRow.tsx`,
+  `planHighlights.ts` and the `/pricing`/`/refund-policy` descriptions in `siteRoutes.ts` (routed only with Billing on),
+  and `UpdatePlanCommand`'s subscriber message (only with Billing's subscription rows). By file:
+  `SynthCrate.Infrastructure/Services/PokPaymentProvider.cs` (53);
+  `frontend/src/features/platform/components/SubscriptionOversightPage.tsx` (34);
+  `SynthCrate.Infrastructure/Services/Pok/PokAuthClient.cs` (33);
+  `frontend/src/features/public/components/RefundPolicyPage.tsx` (33);
+  `frontend/src/features/platform/components/AdminDashboardPage.tsx` (32);
+  `frontend/src/features/platform/components/PlatformReferralPage.tsx` (25);
+  `SynthCrate.Application/Platform/Commands/AdminGenerateReferralCodeCommand.cs` (21);
+  `SynthCrate.Application/Platform/Commands/ExtendTrialCommand.cs` (21);
+  `frontend/src/features/platform/components/CashActivationForm.tsx` (21);
+  `SynthCrate.Infrastructure/Jobs/TrialExpiryWarningJob.cs` (17);
+  `SynthCrate.Infrastructure/Jobs/PastDueReminderJob.cs` (16);
+  `SynthCrate.Application/Platform/Commands/CancelSubscriptionCommand.cs` (13);
+  `frontend/src/features/platform/components/ExtendTrialReview.tsx` (12);
+  `frontend/src/features/platform/components/CancelSubscriptionReview.tsx` (11);
+  `frontend/src/features/platform/components/receipts.ts` (7);
+  `SynthCrate.Application/Plans/Commands/UpdatePlanCommand.cs` (5);
+  `SynthCrate.Application/Platform/Queries/GetAdminCancellationQuoteQuery.cs` (5);
+  `frontend/src/features/platform/components/DataMaintenanceCard.tsx` (5);
+  `frontend/src/features/platform/components/RefundInvestigation.tsx` (5);
+  `frontend/src/features/platform/components/ConsequenceReview.tsx` (4);
+  `frontend/src/features/platform/components/subscriptionKnowledge.ts` (4);
+  `frontend/src/features/public/planHighlights.ts` (3);
+  `frontend/src/features/platform/components/subscriptionConsequences.ts` (2);
+  `frontend/src/features/public/components/PricingPage.tsx` (2);
+  `frontend/src/shared/seo/siteRoutes.ts` (2);
+  `frontend/src/features/platform/components/ActionReceipt.tsx` (1);
+  `frontend/src/features/public/components/MarketingCtaRow.tsx` (1);
+- **Flagged, left by rule:** `SynthCrate.Infrastructure/Services/PlanLimitService.cs:68`, `SynthCrate.Infrastructure/Services/PlanLimitService.cs:191`: `PlanLimitService`'s message (P2), reachable only through the dormant
+  plan model; §2 forbids touching the service.
+
+### Built output (`corepack pnpm build`, then `grep -r -i -l -E "tattoo|booking|consent form|appointment" dist`)
+
+- The build prerendered exactly `discover.html`, `contact.html`, `privacy.html` and `terms.html` (no `pricing`,
+  `refund-policy`, `features` or `faq`). None of the HTML files matches.
+- `dist/assets/index-*.js` (the single app chunk) matches, from dormant code that ships in the bundle: the `/pricing`
+  `ROUTE_META` description, `PricingPage` copy and `planHighlights` ("Up to N appointments per month"), the Billing
+  page's usage card ("Appointments this month", upgrade line), the promo-code forms ("discount on their deposit at
+  booking"), the Refund Policy text, and the plan form's field names (`maxAppointmentsPerMonth`). None renders with the
+  switches off. Expected while dormant code ships in the bundle.
+- `dist/sw.js` matches in a code comment only.
+
+### Docs
+
+- `architecture.md`: Module Map "Public catalog" row (deleted pages, billing-gated `/pricing`/`/refund-policy`, the
+  sitemap's pages shard) and "Billing (dormant)" row (its public pages). AllowAnonymous rows unaffected (no endpoint
+  added or removed). No Decisions Log row: UX9 is already recorded and every choice here was dictated or is recorded
+  in this report.
+- `frontend.md`: "Public pages of a dormant module" bullet under Feature switches; new "Placeholder brand assets"
+  section (both scripts, the favicon, the test); the breakpoint note no longer names the deleted features page.
+- `seo.md`: the `pages` shard list and the prerender's route set.
+- `copy-placeholders-2026-11-28.md`: rows 15–21 (listed by the consultation) shipped with this run; added rows 24
+  (admin Plans and Help insights labels) and 25 (the legal pending markers, Legal's); §2 now has a "What happened"
+  column for every tattoo-era page.
+- `ui-reference-2026-11-28.md` §1: untouched (its rows are dated snapshots; none is made wrong by this run).
+
+### Open decisions (as written in the prompt)
+
+1. **Legal pages:** removal only; "For Legal" (P4) lists every removed sentence verbatim with before/after, the
+   sections now pending, and what the music product's processing is that no page describes yet (including the SH Labs
+   AI-detection vendor missing from the sub-processor list).
+2. **Placeholder strings:** the prompt's exact strings were used and are all in `copy-placeholders-2026-11-28.md`.
+3. **Redirect status:** nginx 301 for `/features` and `/faq` plus the SPA `<Navigate replace>`. The template passes
+   `nginx -t` in the runtime image and the 301s were checked with curl; `absolute_redirect off` added so the Location
+   is relative. CI's smoke test updated (see P1); not run in CI from here.
+
+### Other flagged items
+
+- `PlanLimitService` message (P2); `TemplateRenderer` now unused (P5); the plan model's artists/appointments/locations
+  limits need redesign with monetization (P2); `manifest.json` `theme_color` and the sign-in/sign-up pen icon are design
+  follow-ups (P2, P3); the CI smoke test's home-title check had been stale since UX2 (P1); the browse run's missed
+  "Saved" menu item and the delete-account sentence were fixed here (P2).
+
+### Final self-check
+
+- [x] Clean Release build, no new warning codes; all suites green; counts explained (table above).
+- [x] `git diff --stat main -- '*.csproj' package.json frontend/package.json pnpm-lock.yaml frontend/pnpm-lock.yaml` empty.
+- [x] §0.3 audit: zero visible hits outside the excluded paths (classified above).
+- [x] `/features`, `/faq` → 301 (nginx, checked in the runtime image) and SPA redirect; `/pricing`, `/refund-policy`
+  unreachable with Billing off (router test; footer link hidden); sitemap pages shard = `/`, `/discover`, `/contact`
+  (integration test).
+- [x] `og-image.png`, icons and favicon regenerated; no "TattooOS" or "T" icon left in `frontend/public` (test + look).
+- [x] Legal pages: banner present (tests); "For Legal" complete (P4).
+- [x] No change inside dormant module folders, the `Plan` entity, `PlanLimitService` or migrations (`git diff --name-only
+  main` over those paths is empty).
+- [x] No PII in logs (no log line added or changed). Axe clean on every page touched, light and dark (the Playwright run:
+  `/login`, `/register`, `/contact`, `/terms`, `/privacy`, `/no-such-page` and the rest).
+
+### Local verify commands
+
+```bash
+dotnet build SynthCrate.slnx -c Release
+dotnet test tests/SynthCrate.UnitTests -c Release --no-build
+dotnet test tests/SynthCrate.IntegrationTests -c Release --no-build   # Docker running
+cd frontend && pnpm exec tsc -b && pnpm lint && pnpm test
+pnpm exec vite --port 5199 --strictPort &   # 5173 is taken on this machine
+PLAYWRIGHT_BASE_URL=http://localhost:5199 pnpm exec playwright test
+pnpm build && ls dist/*.html                 # discover, contact, privacy, terms only
+node scripts/generate-og-image.mjs && node scripts/generate-app-icons.mjs   # only to regenerate the placeholders
+```
