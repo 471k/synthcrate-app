@@ -154,7 +154,9 @@ public class ModerationNotifier(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Moderation email failed for {RecipientType} {RecipientId} (decision {DecisionId})", type, recipientId, decisionId);
+            // The exception is not logged: a mail error's message can contain the address (no PII in logs).
+            logger.LogWarning("Moderation email failed for {RecipientType} {RecipientId} (decision {DecisionId}): {ErrorType}",
+                type, recipientId, decisionId, ex.GetType().Name);
         }
         db.NotificationLogs.Add(new NotificationLog
         {

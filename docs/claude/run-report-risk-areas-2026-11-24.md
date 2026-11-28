@@ -3,7 +3,7 @@
 **Prompt:** `docs/claude/overnight-prompt-risk-areas-2026-11-24.md` · **Branch:** `feat/risk-areas-hardening`, created
 from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27.md` stage 5.1: the cleanup is not on
 `main`, so the branch was made first and section 0.1 took its resume path) · **Run by:** Claude Code, autonomous.
-**Status:** IN PROGRESS. Resume from the first unchecked phase below.
+**Status:** DONE (2026-11-28). All phases complete; see P9 for the self-check, open decisions, known gaps and verify commands.
 
 ## Progress
 
@@ -16,7 +16,7 @@ from `chore/pre-run-cleanup` at `f03d284` (runbook `overnight-runbook-2026-11-27
 - [x] P6 Catalog-scale SEO
 - [x] P7 Audio cost
 - [x] P8 Accessibility, states, confirmations, end-to-end
-- [ ] P9 Close
+- [x] P9 Close
 
 ## 0.1 Git
 
@@ -1020,3 +1020,208 @@ Otherwise no Help change: the articles already describe the intended behaviour.
 
 **Counts:** frontend 1,445 tests in 135 files (+2 tests); backend unchanged (unit 1,782, integration 314); e2e 134
 existing plus 26 new runs, all passing.
+
+## P9. Close: done
+
+**Specs (section 6)** under `docs/specs/`, each one page with the question, options, recommendation, what this run
+stubbed, and the owner. No library, vendor or code was added:
+- `ai-fingerprint-duplicate-detection.md` (F9)
+- `ai-detection-vendor.md` (F10)
+- `public-site-rendering.md` (F11)
+- `audio-inspection-and-worker.md` (F12, F17)
+- `captcha-for-anonymous-writes.md` (F13)
+- `repeat-offender-and-auto-suspension.md` (F14)
+- `ai-classification-rule.md` (F15)
+- `report-evidence-attachments.md` (F16)
+
+`audio-cost-model.md` came with P7. `docs/claude/seo.md` is new (P6).
+
+**`architecture.md`:**
+- Feature Module Map: rows for Catalog, Uploads, Plays and charts, Moderation (replacing Conduct reports), SEO, and
+  Audio cost.
+- AllowAnonymous table in final form: public reads, plays, reports, SEO payload and shell, embed, releases, genres,
+  sitemaps, robots. The planned rows are gone.
+- SignalR events: `ModerationDecisionIssued`, `ModerationAppealDecided`, `ReportResolved`.
+- Approved `IgnoreQueryFilters`: none added after P1 (P1's slug checks are approved there); the sitemap row was removed
+  with the old query.
+- Decisions Log entries for **D11a–d**, the placeholder set, the ContentReport adaptation, decision-history restore,
+  SEO paths and robots, the meter registration, and **no package flag**.
+
+**Help sync check** (verified in the files on 2026-11-28; each article id is in `helpContent.ts`, as a manual
+`<section id>` and in its nav):
+
+| Phase | Articles added or edited | Tour steps |
+|---|---|---|
+| P2 | `listener-ai-labels`, `creator-ai-provenance`, `admin-ai-provenance` | creator "Your tracks", admin "AI provenance" |
+| P3 | `creator-upload-limits`, `admin-creator-upload-limits`; `creator-ai-provenance` edited | creator "Your tracks" edited |
+| P4 | `listener-charts`, `creator-play-counts-and-filtering`, `admin-charts` | listener "Charts", admin "Charts", creator "Your tracks" edited |
+| P5 | `listener-report-content`, `creator-moderation-notices-and-appeals`, `admin-moderation-queue`; `admin-creator-upload-limits` edited (suspension); FAQ `faq-reported` rewritten; `creator-conduct-reports` and `admin-conduct-reports` removed | listener "Report a problem", creator "Moderation notices", admin "Moderation" |
+| P6 | `creator-your-public-pages`, `admin-seo-and-sitemaps` | creator "Your public page" |
+| P7 | `admin-audio-cost-model` | admin "Audio cost" |
+| P8 | `admin-moderation-queue` and `listener-charts` edited (dismissal confirmation; header link on wider screens) | none |
+| P9 | no Help change (documentation only) | none |
+
+- Every tour target exists in the code. The three `*-help-button` ids are inherited and built dynamically.
+- "No Help change" reasons recorded per phase: P6 has no listener or admin tour step (no control); P7 has no creator or
+  listener change (admin-only surface); P9 is documentation only.
+
+**Final self-check (2026-11-28):**
+
+- [x] Backend and frontend build clean, zero warnings, all green:
+  - `dotnet build -c Release --no-incremental`: 0 warnings;
+  - unit 1,782, integration 314;
+  - `tsc -b` clean; lint 0 errors / 7 warnings (baseline); vitest 1,445 in 135 files;
+  - e2e 134 existing plus 26 new runs.
+- [x] **Package drift:** `git diff --stat f03d284 -- '*.csproj' package.json pnpm-lock.yaml` is empty. Measured against
+  `f03d284` rather than `main`, because the pre-run cleanup's two security pins are not on `main` (P0 deviation).
+- [x] **Section 3 files:** `git diff --name-only f03d284` was reviewed against the list.
+  - Not touched: Pena e Artë, `k8s/`, `docker/`, CI, manifests, `.env`/Vault, Auth/Identity/JWT/OAuth code,
+    `OpenTelemetryExtensions`, merged migrations (only new migrations plus the model snapshot), and the dormant
+    billing, payments, promo and referral modules.
+  - Touched by design: `PlanLimitService` and its tests (the active Plans path, §3 exception); `OwnerLayout.test.tsx`
+    import only (P5); `Program.cs` additive meter registration (P7).
+- [x] **Every new endpoint** has `.RequireAuthorization` with the right policy and a validator, or an AllowAnonymous
+  row. The P5 integration matrix covers all 16 admin moderation routes; other phases test 401 and 403 per route group.
+- [x] **Ownership:** another creator gets 404, with an integration test for each case: creator stats, upload start and
+  complete, provenance, publish, notices and appeals, and the catalogue writes from P1.
+- [x] **Visibility:** every public surface composes `CatalogVisibility`.
+  - Each hiding level (hidden, release taken down, creator suspended, draft) is tested on the track read, chart read,
+    SEO payload, shell and embed.
+  - The sitemap after a takedown is tested.
+- [x] **No PII in logs:**
+  - every new log template carries ids, counts and outcomes only (reviewed);
+  - the moderation flow's integration test captures all logs and asserts no email or name;
+  - the moderation email warning no longer logs the exception, whose message could carry an address (fixed in P9).
+  - **Gap:** the whole integration suite was not run with a global log-capture assertion; the capture covers the
+    moderation flow, which is where contact data lives.
+  - Rows store IPs only as HMACs of the /24 or /48 prefix (`IpPrefixHash`, `SourceIpHash`, 64 hex characters) and
+    device ids only as HMACs. Migration SQL reviewed.
+- [x] **No secrets** in the diff (`grep -iE "pepper|secret|apikey|token.?key"` reviewed).
+  - The key and pepper exist only as option names.
+  - **Fixed in P9:** a literal JWT test key that P1 added to `AccountDeletionIntegrationTests` is now generated per run.
+  - The inherited `ApiTestHost` signing key literal is recorded, not changed.
+- [x] **Migrations** backward-compatible, SQL reviewed:
+  - additive tables and indexes, except `AddModeration`, which renames and reshapes `conduct_reports` in place
+    (rows kept, statuses mapped);
+  - each has a `Down`. **Gap:** the `Down` methods were not executed.
+- [x] **Every new view** has loading, error and empty states and works at 360 px (P8 audit table and flows).
+  Release and genre pages were not run at 360 px.
+- [x] **Help updated** per phase (table above).
+- [x] **Nothing built beyond its stub** (sections 2.2 and 6): no fingerprinting, detection, CAPTCHA, auto-suspension,
+  classification, evidence uploads or style metadata.
+- [x] Run report written.
+
+## Summary
+
+**Built, per phase:**
+- **P1** foundations: visibility rule, state machines, ownership guards, account deletion that keeps the work.
+- **P2** provenance and a versioned attestation before publishing.
+- **P3** upload abuse: server-built keys, sniffing, quotas, trust tiers, identical-file detection.
+- **P4** plays: signed ingestion (off by default), a fraud sweep with 13 reason codes, aggregates, versioned weekly
+  charts, staff picks, creator and admin views.
+- **P5** moderation, adapted from conduct reports in place: reports, decisions with frozen statements of reasons,
+  appeals with exact restore, flags, protected names, 410 propagation.
+- **P6** SEO: one payload for the SPA and crawlers, JSON-LD, thin-page guard, slug redirects, sharded sitemaps,
+  generated robots.txt, embed shell.
+- **P7** audio cost: config-driven estimates, metering and a budget gauge.
+- **P8** audit and fixes, end-to-end flows, axe scans.
+
+**Deviations** (each detailed in its phase section):
+- Routes follow `/api/v1` and `/api/v1/platform`.
+- The creator profile is `Artist`, and public creator pages stay at `/artist/:slug`.
+- The per-device daily cap maps to `DuplicateWithinWindow`.
+- Decisions carry `CreatorArtistId`, and appeals restore through the decision history.
+- Creation-time protected-name screening is not hooked (Auth area); publish is screened instead.
+- robots.txt does not disallow private pages (noindex is kept visible).
+- The chart cache is a 5-minute HTTP cache; Monday closes the previous week.
+- e2e flows run on mocked routes, as the existing suite does; the server halves are integration-tested.
+- Package drift is measured against `f03d284`.
+
+**Open decisions (stub used):**
+- F1 retention: `Retention:PlayEventDays` unset; the purge deletes nothing and the health check warns.
+- F2 policy text: `[PLACEHOLDER: Legal wording pending]` on grounds, redress, good faith and reporter outcomes.
+- F3 attestation wording: v0 placeholder.
+- F4 "in the style of": nothing built; disclosure text is not scanned.
+- F5 upload limits: configuration placeholders (P3 table).
+- F6 budget: unset; the gauge reports only.
+- F7 anonymous and embed plays: not counted toward charts.
+- F8 chart formula: distinct listeners, then plays; Hype = New tier or under 1,000 creator plays.
+- F9 near-duplicates: SHA-256 only.
+- F10 AI detection: not built.
+- F11 rendering: interim crawler shell.
+- F12 worker and inspection: ports and no-op implementations.
+- F13 bot challenge: honeypot and rate limits.
+- F14 repeat offenders: signals unset; no auto-suspension.
+- F15 AI classification: column null.
+- F16 evidence: text and URLs only.
+- F17 bitrate floor: not enforced.
+- F18 trust tier: gates quotas only.
+- F19 device cookie: off.
+- F20 detached profiles: display name kept; no erasure path for the work.
+
+**Tests against the G3 baseline:**
+
+| Suite | G3 baseline | Now |
+|---|---|---|
+| Unit | 1,601 | **1,782** (+181) |
+| Integration | 244 | **314** (+70) |
+| Frontend | 1,391 in 128 files | **1,445 in 135** (+54) |
+| e2e | 134 existing (passing) | 134 existing, plus 26 new runs (flows and axe, light and dark) |
+
+**Known gaps:**
+- Audio:
+  - near-duplicate audio not detected (F9);
+  - no AI detection (F10);
+  - no real audio inspection (duration, bitrate, F12, F17);
+  - no player, so no browser-side play flow;
+  - originals share the public bucket (P3 risk; needs a bucket or CDN rule).
+- SEO:
+  - the interim crawler shell is the main scaling and compliance risk (F11);
+  - Rich Results Test and OG preview not reached from the sandbox;
+  - schema.org pages not opened;
+  - `nginx -t` not run;
+  - no public genre index page.
+- Operations:
+  - play ingestion load test (`load-tests/play-ingestion.js`) not run;
+  - R2 presign behaviour not verified against R2;
+  - migration `Down` methods not executed;
+  - no global log-capture assertion across the whole integration suite;
+  - the strike count includes decisions later reversed (F14 spec recommends excluding them before setting thresholds).
+- Inherited (recorded, not fixed):
+  - IP-keyed rate-limit partitions still hold the raw address in Redis;
+  - tattoo-era wording in `index.html`, the public header ("Register studio") and portfolio alt texts;
+  - the cookie notice covers controls at 360 px until acknowledged;
+  - the `ApiTestHost` signing key literal;
+  - port 5173 on this machine serves another app.
+- Placeholders: the full list is in the Decisions Log entry dated 2026-11-28 and in each phase's section.
+
+**Benchmark checks:**
+- Each phase cites its sources in the prompt's benchmark notes; this run re-checked or relied on:
+  - R2 pricing, verified 2026-11-24 ([Cloudflare](https://developers.cloudflare.com/r2/pricing));
+  - Google sitemap limits ([build a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap),
+    [large sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps));
+  - dynamic rendering ([Google](https://developers.google.com/search/docs/guides/dynamic-rendering));
+  - Open Graph music types ([ogp.me](https://ogp.me/)).
+- Category gaps shipped below the peer standard, flagged:
+  - no third-party fraud or AI-detection vendor (Beatport uses Beatdapp);
+  - no server-side rendering (Beatport and Bandcamp are server-rendered);
+  - no audio fingerprinting.
+
+**Verify locally:**
+
+```bash
+git checkout feat/risk-areas-hardening
+dotnet build SynthCrate.slnx -c Release
+dotnet test tests/SynthCrate.UnitTests -c Release --no-build
+dotnet test tests/SynthCrate.IntegrationTests -c Release --no-build      # local MySQL running
+dotnet format SynthCrate.slnx --verify-no-changes
+git diff --stat f03d284 -- '*.csproj' 'package.json' 'pnpm-lock.yaml'    # expect empty
+cd frontend && corepack pnpm install --frozen-lockfile && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm exec vitest run
+corepack pnpm exec playwright install chromium                          # once
+# If port 5173 is taken by another app, serve this one elsewhere and point Playwright at it:
+corepack pnpm exec vite --port 5199 --strictPort &
+PLAYWRIGHT_BASE_URL=http://localhost:5199 corepack pnpm exec playwright test
+```
+
+Nothing was pushed. `feat/risk-areas-hardening` stays local, per the runbook. Merging the pre-run cleanup and this
+branch into `main` is Phi's call.

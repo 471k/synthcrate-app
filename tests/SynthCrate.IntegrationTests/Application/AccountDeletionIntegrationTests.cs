@@ -27,7 +27,8 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
     private static readonly IConfiguration JwtConfig = new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Jwt:SecretKey"] = "account-deletion-test-key-at-least-32-bytes!",
+            // Generated per run (risk-areas section 4: no keys in tests or fixtures).
+            ["Jwt:SecretKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)),
             ["Jwt:Issuer"] = "iss",
             ["Jwt:Audience"] = "aud",
             ["Jwt:AccessTokenExpiryMinutes"] = "15",
