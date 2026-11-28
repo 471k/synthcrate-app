@@ -63,6 +63,11 @@
 | Search | none | The user manual's search overlay is Help search; there is no catalog search endpoint | §12 |
 | Player | none | No player component; no public preview rendition (`Track.PreviewBytes` null until the worker, F12; `og:audio` never set) | §13 |
 
+**Done since (run-report-public-catalog-ux-2026-11-28):**
+- `/`: done by that run (UX2). The catalog front page: Top 10, Hype 10, Staff picks, New tracks, Genres; neutral tagline and meta description.
+- `/artist/:slug`: done by that run (UX3). `PublicCreatorPage` on `GET /api/v1/creators/{slug}`: tracks, releases, bio, social links; the old public artist read now hides suspended creators.
+- Theme: done by that run (UX1). `PublicCatalogLayout` carries the After Hours palette on `/` (signed out), `/charts/*`, `/genre/*`, `/track/*`, `/release/*`, `/artist/*`.
+
 Public payloads today (`frontend/src/features/tracks/tracks.types.ts`, `plays/plays.types.ts`):
 - `PublicTrack`: id, title, slug, creatorName, creatorSlug, releaseTitle, releaseSlug, genreName, durationMs, provenance.
 - `PublicRelease`: id, title, slug, creatorName, creatorSlug, publishedAt, tracks[{id, title, slug, durationMs, generatorName}].
