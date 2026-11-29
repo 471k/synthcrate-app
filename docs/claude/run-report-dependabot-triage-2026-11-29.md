@@ -119,7 +119,13 @@ All on `tmp/*` branches, never committed, deleted afterwards:
 
 - [x] Nothing pushed; no PR merged, approved, commented on or closed. `git rev-list --count origin/main..main` = 30.
 - [x] No `tmp/*` branch left (`git branch --list 'tmp/*'` empty). The read-only PR refs `refs/remotes/pr/*` were
-      deleted, and both worktrees removed (the report branch stays).
+      deleted, and both worktrees deregistered (the report branch stays). Leftover outside the repo:
+      `../wt-dependabot-fe` still holds 3 native `.node` files (rolldown, tailwind oxide, lightningcss): hard links
+      into the pnpm store whose ACL doesn't let this user delete them. Changing that ACL would change the store's
+      copies, so they were left; safe to delete as an administrator.
+- [x] Secret scan: the pre-commit hook can't see a worktree's git dir (it scanned 0 bytes for both commits), so the
+      same gitleaks image was run from the main checkout over `main..docs/dependabot-triage-2026-11-29`: 2 commits,
+      no leaks.
 - [x] `main` still `8b5d0de`; `docs/dependabot-triage-2026-11-29` clean after its two commits.
 - [x] A verdict for every open PR (#2–#17), with sources.
 - [x] No secret or licence key anywhere (no MediatR key added; `.env` values never read).
