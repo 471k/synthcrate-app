@@ -4,7 +4,7 @@ description: Start, run, stop, smoke-test and screenshot SynthCrate locally (ASP
 ---
 
 SynthCrate runs as an ASP.NET Core API on the host (`http://localhost:5078`) and the Vite dev server
-(`http://localhost:$WEB_PORT`, default 5199), which proxies `/api` and `/hubs` to the API. MySQL and Redis run in Docker. Start
+(`http://localhost:$WEB_PORT`, default 5099), which proxies `/api` and `/hubs` to the API. MySQL and Redis run in Docker. Start
 everything with `start.sh`, drive the UI with the Playwright driver `driver.mjs`, and stop it with `stop.sh`. All
 paths are relative to the repo root. Verified on Windows 10 with Git Bash, Docker Desktop, the .NET 10 SDK and Node 24.
 
@@ -23,7 +23,7 @@ cd frontend && corepack pnpm install --frozen-lockfile && corepack pnpm exec pla
 
 ```bash
 bash .claude/skills/run-synthcrate-app/start.sh              # ~30 s warm; prints "API ready" and "Web ready"
-WEB_PORT=5099 bash .claude/skills/run-synthcrate-app/start.sh   # when 5199 is in a Windows-reserved range (see Gotchas)
+WEB_PORT=5100 bash .claude/skills/run-synthcrate-app/start.sh   # another Vite port (default 5099; also read from .env)
 node .claude/skills/run-synthcrate-app/driver.mjs smoke      # home + /charts/top-100; exit 1 on console errors
 node .claude/skills/run-synthcrate-app/driver.mjs shot /charts/hype --width 360
 bash .claude/skills/run-synthcrate-app/stop.sh               # stops the API and Vite; containers keep running
@@ -33,7 +33,7 @@ bash .claude/skills/run-synthcrate-app/stop.sh               # stops the API and
 1. Creates `.env` from `.env.example` if it's missing, with random local secrets (never printed), `MYSQL_HOST_PORT=3307` and `REDIS_HOST_PORT=6380`.
 2. Runs `docker compose up -d mysql redis`.
 3. Runs the API with `dotnet run --no-launch-profile`, with the environment variables set from `.env`. The API applies EF migrations on startup, which creates `synthcrate_dev` on a fresh volume.
-4. Starts Vite on `$WEB_PORT` (default 5199) and checks that `/api` is proxied through it.
+4. Starts Vite on `$WEB_PORT` (default 5099) and checks that `/api` is proxied through it.
 5. Turns on **dev auto sign-in** unless `DEV_AUTO_SIGNIN=false`: the API gets `Seeding__Enabled=true` (demo
    accounts), `DevAuth__Enabled=true` (`POST /api/v1/dev/sign-in`, mapped only in Development) and
    `Cors__AllowedOrigins__0=$WEB_URL` (so SignalR can connect from the page); Vite gets `VITE_DEV_AUTO_SIGNIN=true`.
@@ -42,7 +42,8 @@ bash .claude/skills/run-synthcrate-app/stop.sh               # stops the API and
    by hand is kept until you sign out or switch. The demo password is `Password123`, for the real sign-in form.
    None of this exists in a production build.
 
-Stop with the same `WEB_PORT` (`WEB_PORT=5099 bash .../stop.sh`): `stop.sh` doesn't read `.env`.
+`stop.sh` finds Vite's port the same way: `WEB_PORT` from the environment, else the `WEB_PORT=` line of `.env` (it
+reads only that line), else 5099.
 
 Logs go to `.claude/skills/run-synthcrate-app/.run/api.log` and `vite.log`.
 
@@ -61,8 +62,8 @@ API-only checks with curl:
 ```bash
 curl -s http://localhost:5078/health/ready                       # Healthy (MySQL + Redis reachable)
 curl -s http://localhost:5078/health                             # Degraded is expected: retention F1 unset
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5199/api/v1/charts/top-100   # 200 through the Vite proxy
-curl -s -X POST http://localhost:5199/api/v1/dev/sign-in -H 'Content-Type: application/json' -d '{"role":"admin"}'   # dev tokens
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5099/api/v1/charts/top-100   # 200 through the Vite proxy
+curl -s -X POST http://localhost:5099/api/v1/dev/sign-in -H 'Content-Type: application/json' -d '{"role":"admin"}'   # dev tokens
 ```
 
 ## Test
@@ -83,9 +84,9 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
   - 8081 is reserved by Windows (`bind: forbidden`).
 
   - 5174–5273 have been in a Windows/WinNAT excluded range since 2026-11-29 (`netsh interface ipv4 show
-    excludedportrange protocol=tcp`), so Vite on 5199 fails with `EACCES`: use `WEB_PORT=5099`.
+    excludedportrange protocol=tcp`), so Vite on any of them fails with `EACCES`. That is why the default is 5099 (it was 5199).
 
-  Hence MySQL on 3307, Redis on 6380 and Vite on 5199 (or `WEB_PORT`). For Playwright e2e, use `PLAYWRIGHT_BASE_URL`.
+  Hence MySQL on 3307, Redis on 6380 and Vite on 5099 (or `WEB_PORT`). For Playwright e2e, use `PLAYWRIGHT_BASE_URL`.
 - **Playwright e2e must not run against the auto-signed-in dev server:** the specs expect to start signed out. Start
   a second Vite without the flag and point the suite at it:
   `cd frontend && corepack pnpm exec vite --port 5098 --strictPort` then `PLAYWRIGHT_BASE_URL=http://localhost:5098`.
@@ -103,5 +104,5 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
 ## Troubleshooting
 
 - **`ports are not available ... 0.0.0.0:8081 ... access permissions`**: 8081 is in a Windows reserved range. Publish on another port, e.g. `-p 18081:8080`.
-- **`page.goto: Cannot navigate to invalid URL "http://localhost:5199C:/Program Files/Git/..."`**: Git Bash rewrote the path argument (see Gotchas). Pass it without the leading slash.
+- **`page.goto: Cannot navigate to invalid URL "http://localhost:5099C:/Program Files/Git/..."`**: Git Bash rewrote the path argument (see Gotchas). Pass it without the leading slash.
 - **The API never becomes ready**: read `.claude/skills/run-synthcrate-app/.run/api.log`. If it failed on the database, check that `synthcrate_mysql` is up and that `.env` has `MYSQL_HOST_PORT=3307`.
