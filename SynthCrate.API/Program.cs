@@ -292,6 +292,17 @@ try
     app.MapAudioCostEndpoints();
     app.MapAccountEndpoints();
 
+    // Local dev sign-in (2026-11-29): Development environment AND DevAuth:Enabled only; never mapped anywhere else.
+    if (DevAuthEndpoints.IsAllowed(app.Environment, app.Configuration))
+    {
+        app.MapDevAuthEndpoints();
+        app.Logger.LogWarning("Dev sign-in is mapped (Development, {ConfigKey}=true): local use only", DevAuthEndpoints.ConfigKey);
+    }
+    else if (app.Configuration.GetValue<bool>(DevAuthEndpoints.ConfigKey))
+    {
+        app.Logger.LogWarning("{ConfigKey} is ignored outside the Development environment", DevAuthEndpoints.ConfigKey);
+    }
+
     app.Run();
 }
 catch (Exception ex) when (ex is not HostAbortedException)
