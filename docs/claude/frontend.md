@@ -176,6 +176,15 @@ interface AuthState {
 
 There is no tenant id: the token carries no tenant claim, and no request sends an `X-Tenant-Id` header.
 
+**Local dev auto sign-in (2026-11-29).** `src/dev/` holds `devAutoSignIn.ts` and `DevRoleSwitcher.tsx`. `main.tsx`
+loads them only when `import.meta.env.DEV && VITE_DEV_AUTO_SIGNIN === "true"` (the run skill's `start.sh` sets it):
+before the first render, with no stored session, it calls `POST /api/v1/dev/sign-in` for the remembered role
+(`localStorage["dev-sign-in-mode"]`: `listener`, `creator` (default), `admin` or `signed-out`) and dispatches
+`setCredentials` with the ordinary tokens. The switcher sets the mode, dispatches `logout` and reloads. An existing
+session is never replaced. Production builds contain none of it: `import.meta.env.DEV` is `false` there, so Vite drops
+both dynamic imports (verified with the flag set at build time: no match in `dist`). Playwright e2e expects a signed-out
+start, so point it at a Vite without the flag.
+
 ---
 
 ## Role-Based Route Guards

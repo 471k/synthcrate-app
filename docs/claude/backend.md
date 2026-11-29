@@ -156,6 +156,11 @@ Defined once in `Extensions/AuthorizationExtensions.cs`. Never redefine inline.
 A policy says which roles may call an endpoint; it never says which rows. Rows are `OwnershipGuard`'s job.
 `label_manager` is dormant until labels are designed.
 
+**Local dev sign-in (2026-11-29).** `DevAuthEndpoints` (`POST /api/v1/dev/sign-in`) is mapped only when
+`DevAuthEndpoints.IsAllowed`: the Development environment and `DevAuth:Enabled=true`. `DevSignInCommand` issues the
+ordinary tokens of a seeded demo account (`Application/Auth/DevAccounts.cs`; `DataSeeder` behind `Seeding:Enabled`),
+so every policy and ownership guard applies as for a password sign-in. Never set either switch outside a local machine.
+
 ---
 
 ## SignalR Hubs
