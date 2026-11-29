@@ -86,10 +86,13 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
   - 5174–5273 have been in a Windows/WinNAT excluded range since 2026-11-29 (`netsh interface ipv4 show
     excludedportrange protocol=tcp`), so Vite on any of them fails with `EACCES`. That is why the default is 5099 (it was 5199).
 
-  Hence MySQL on 3307, Redis on 6380 and Vite on 5099 (or `WEB_PORT`). For Playwright e2e, use `PLAYWRIGHT_BASE_URL`.
-- **Playwright e2e must not run against the auto-signed-in dev server:** the specs expect to start signed out. Start
-  a second Vite without the flag and point the suite at it:
-  `cd frontend && corepack pnpm exec vite --port 5098 --strictPort` then `PLAYWRIGHT_BASE_URL=http://localhost:5098`.
+  Hence MySQL on 3307, Redis on 6380 and Vite on 5099 (or `WEB_PORT`). For Playwright e2e, see the next item.
+- **Playwright e2e must not run against the auto-signed-in dev server:** the specs expect to start signed out, and
+  a bare run would reuse whatever serves 5173 (another app here). Two ways, both without `VITE_DEV_AUTO_SIGNIN`:
+  - a second Vite: `cd frontend && corepack pnpm exec vite --port 5098 --strictPort`, then
+    `PLAYWRIGHT_BASE_URL=http://localhost:5098 corepack pnpm exec playwright test` (no server is started);
+  - or let the config start it: `PLAYWRIGHT_PORT=5098 corepack pnpm exec playwright test` (`--strictPort`, so a
+    taken port fails instead of drifting). CI sets neither and gets 5173.
   The driver (`driver.mjs`) is fine against either; with auto sign-in its pages are seen signed in.
 - **There is no `appsettings.Development.json` or `launchSettings.json`.** `appsettings.json` has empty connection strings and an empty JWT key, so a bare `dotnet run` fails. `start.sh` sets `ConnectionStrings__Default`, `Redis__ConnectionString`, `Jwt__*` and `Hangfire__Dashboard*` from `.env`.
 - **Uploads and AI detection need a dev R2 bucket and an SH Labs key in `.env`;** without them uploads fail at presign and scans stay pending (not configured). `start.sh` maps `R2_*` to `CloudflareR2__*` and `SHLABS_API_KEY` to `AiDetection__ShLabs__ApiKey`. Details
