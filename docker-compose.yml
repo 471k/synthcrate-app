@@ -179,6 +179,8 @@ services:
       Resend__ApiKey: ${RESEND_API_KEY:-}
       Resend__FromAddress: ${RESEND_FROM_ADDRESS:-}
       Resend__FromName: ${RESEND_FROM_NAME:-SynthCrate}
+      # SH Labs AI detection (AI-detection run, 2026-11-28). Value from .env or the environment, never this file.
+      AiDetection__ShLabs__ApiKey: ${SHLABS_API_KEY:-}
       # Twilio (SMS via NotificationService) — previously NOT wired here, so any
       # docker-composed deployment ran with permanently empty Twilio credentials.
       Twilio__AccountSid: ${TWILIO_ACCOUNT_SID:-}
