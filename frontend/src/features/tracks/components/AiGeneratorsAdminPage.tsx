@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -28,6 +28,16 @@ import {
 import type { AdminAiGenerator } from "../tracks.types";
 
 /**
+ * These dialogs open from a row button or a form submit, not an AlertDialogTrigger, so Radix has no trigger to return
+ * focus to on close (WCAG 2.4.3). Focus goes back to the opener, or to the fallback when the opener is gone or disabled
+ * (e.g. while the save runs).
+ */
+function returnFocus(opener: HTMLElement | null, fallback: HTMLElement | null) {
+  if (opener?.isConnected && !(opener as HTMLButtonElement).disabled) opener.focus();
+  else fallback?.focus();
+}
+
+/**
  * Admin: the AI generator list creators choose from, and the attestation wording versions (risk-areas P2.4).
  * Removing a generator from the list and publishing new wording both ask for confirmation.
  */
@@ -48,6 +58,19 @@ function GeneratorList() {
   const [name, setName] = useState("");
   const [pending, setPending] = useState<AdminAiGenerator | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  function askToRemove(g: AdminAiGenerator, opener: HTMLElement) {
+    openerRef.current = opener;
+    setPending(g);
+  }
+
+  async function confirmRemove(g: AdminAiGenerator) {
+    setPending(null);
+    await setActive(g, false);
+    // The row button is disabled while the save runs, so the close handler may not have been able to focus it.
+    if (document.activeElement === document.body) returnFocus(openerRef.current, null);
+  }
 
   async function onAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -91,7 +114,7 @@ function GeneratorList() {
                 {g.isOther ? (
                   <span className="text-xs text-muted-foreground">Always on the list</span>
                 ) : g.isActive ? (
-                  <Button variant="outline" className="min-h-11" onClick={() => setPending(g)} disabled={updateState.isLoading}>
+                  <Button variant="outline" className="min-h-11" onClick={(e) => askToRemove(g, e.currentTarget)} disabled={updateState.isLoading}>
                     Remove from list
                   </Button>
                 ) : (
@@ -120,7 +143,7 @@ function GeneratorList() {
       </CardContent>
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={(e) => { e.preventDefault(); returnFocus(openerRef.current, null); }}>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {pending?.name} from the list?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -129,7 +152,7 @@ function GeneratorList() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (pending) void setActive(pending, false); setPending(null); }}>
+            <AlertDialogAction onClick={() => { if (pending) void confirmRemove(pending); else setPending(null); }}>
               Remove
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -146,6 +169,8 @@ function WordingEditor() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const current = data?.[0];
+  const submitRef = useRef<HTMLButtonElement | null>(null);
+  const textRef = useRef<HTMLTextAreaElement | null>(null);
 
   async function onConfirm() {
     setConfirmOpen(false);
@@ -179,8 +204,8 @@ function WordingEditor() {
         )}
         <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) setConfirmOpen(true); }} className="space-y-2" noValidate>
           <Label htmlFor="new-wording">New wording</Label>
-          <Textarea id="new-wording" rows={4} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
-          <Button type="submit" className="min-h-11" disabled={state.isLoading || !text.trim()}>
+          <Textarea ref={textRef} id="new-wording" rows={4} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
+          <Button ref={submitRef} type="submit" className="min-h-11" disabled={state.isLoading || !text.trim()}>
             {state.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
             Publish new version
           </Button>
@@ -190,7 +215,8 @@ function WordingEditor() {
       </CardContent>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
+        {/* After a publish the button is disabled (saving, then an empty field), so focus lands in the field. */}
+        <AlertDialogContent onCloseAutoFocus={(e) => { e.preventDefault(); returnFocus(submitRef.current, textRef.current); }}>
           <AlertDialogHeader>
             <AlertDialogTitle>Publish new attestation wording?</AlertDialogTitle>
             <AlertDialogDescription>
