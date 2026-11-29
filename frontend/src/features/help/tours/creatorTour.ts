@@ -5,7 +5,7 @@ import type { TourStep } from "@/shared/components/OnboardingTour";
  * with the tattoo domain. */
 export const creatorTourSteps: TourStep[] = [
   {
-    targetSelector: '[data-tour="creator-portfolio-nav"]',
+    targetSelector: '[data-tour="creator-profile-nav"]',
     title: "Your profile",
     body: "Your public profile and your linked social accounts live here.",
   },
