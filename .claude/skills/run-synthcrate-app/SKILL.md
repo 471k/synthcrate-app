@@ -92,7 +92,8 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
   `cd frontend && corepack pnpm exec vite --port 5098 --strictPort` then `PLAYWRIGHT_BASE_URL=http://localhost:5098`.
   The driver (`driver.mjs`) is fine against either; with auto sign-in its pages are seen signed in.
 - **There is no `appsettings.Development.json` or `launchSettings.json`.** `appsettings.json` has empty connection strings and an empty JWT key, so a bare `dotnet run` fails. `start.sh` sets `ConnectionStrings__Default`, `Redis__ConnectionString`, `Jwt__*` and `Hangfire__Dashboard*` from `.env`.
-- **Uploads and AI detection need a dev R2 bucket and an SH Labs key in `.env`;** without them uploads fail at presign and scans stay pending (not configured). `start.sh` maps `R2_*` to `CloudflareR2__*` and `SHLABS_API_KEY` to `AiDetection__ShLabs__ApiKey`.
+- **Uploads and AI detection need a dev R2 bucket and an SH Labs key in `.env`;** without them uploads fail at presign and scans stay pending (not configured). `start.sh` maps `R2_*` to `CloudflareR2__*` and `SHLABS_API_KEY` to `AiDetection__ShLabs__ApiKey`. Details
+  (which fallback runs without each, the log lines): `docs/claude/backend.md`, "AI detection pipeline" → "Local setup".
 - **The API must listen on 5078,** because Vite's proxy (`frontend/vite.config.ts`) targets it.
 - **Git Bash rewrites leading-slash arguments:** `node driver.mjs shot /charts/hype` reaches Node as `C:/Program Files/Git/charts/hype`. The driver undoes the rewrite, and you can also pass `charts/hype`. Use `MSYS_NO_PATHCONV=1` for other tools.
 - **`docker compose` without a filled `.env` refuses to load** (several `:?` variables are required), even for `up mysql`. `start.sh` creates the `.env` first.

@@ -226,6 +226,28 @@ mismatch flags (`AiScanFlagRules`); `AiDetectionRescanSweepJob` queues the perio
 client has every HTTP logger removed, and adapter tests assert no log line carries them. The key comes only from
 `AiDetection__ShLabs__ApiKey` or Vault.
 
+### Local setup (small-fixes P9, 2026-11-29)
+
+AI detection runs locally only with a dev R2 bucket and an SH Labs key in `.env` (names below; never put values in
+a tracked file). Without them the app still starts; uploads or scans just don't happen.
+
+| `.env` variable | Mapped to | Without it |
+|---|---|---|
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | `CloudflareR2__*`: `start.sh:63-65` for the host run, the `api` service in `docker-compose.yml` for containers | `NullR2Service` is registered (`InfrastructureServiceExtensions.cs:166`). The upload command's presign (`UploadCommands.cs:55`) throws "Cloudflare R2 is not configured.", so the upload fails before any scan is queued |
+| `SHLABS_API_KEY` | `AiDetection__ShLabs__ApiKey`: `start.sh:66`, and the `api` service in `docker-compose.yml` | `NotConfiguredAiMusicDetector`; scans stay `Pending` |
+
+- **Detector choice** (`AiDetectionRegistration`, `AiDetectionServices.cs:159-190`): the `Testing` environment gets
+  `FakeAiMusicDetector`; any other environment with a key gets SH Labs; otherwise not configured. Development never
+  gets the fake. That is deliberate (AD1/AD3); whether to add a Development-only fake is an open question for Phi (D4).
+- **Readiness** (`AiDetectionReadiness`): scans run only when the detector has a key **and** R2 is real. A key with
+  no R2 still counts as not configured.
+- **What the log shows** (`AiDetectionJobs.cs:42`, `:48`), every minute: `AiDetectionDispatchJob: not configured,
+  {Pending} pending` while unconfigured, `AiDetectionDispatchJob: disabled` when `AiDetection:Enabled` is false
+  (it is true in `appsettings.json`).
+- **Limits** are configuration (`AiDetection:Limits`, defaults 10/minute, 500/day, 10,000/month; open item O1 is
+  the real plan's numbers). Each scan sends SH Labs a presigned link to the original; Legal must review that before
+  launch (O2).
+
 ## Clocks
 
 Two defect classes, each with its own fix. Name the class in the PR so the fix matches it.
