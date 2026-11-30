@@ -248,6 +248,10 @@ a tracked file). Without them the app still starts; uploads or scans just don't 
 | `R2_AUDIO_BUCKET_NAME` (+ optional `R2_AUDIO_ACCESS_KEY_ID`, `R2_AUDIO_SECRET_ACCESS_KEY`) | `CloudflareR2__Audio*`, same places | Development: audio uses the public dev bucket, one Warning (PB1). See `docs/infra/private-audio-bucket.md` |
 | `SHLABS_API_KEY` | `AiDetection__ShLabs__ApiKey`: `start.sh:66`, and the `api` service in `docker-compose.yml` | `NotConfiguredAiMusicDetector`; scans stay `Pending` |
 
+The dev buckets exist (D13, D14): `R2_BUCKET_NAME=synthcrate-dev-public` with its r2.dev address in `R2_PUBLIC_URL`,
+and `R2_AUDIO_BUCKET_NAME=synthcrate-dev-audio`. One key with Object Read & Write on both goes in `R2_ACCESS_KEY_ID` /
+`R2_SECRET_ACCESS_KEY`; the audio key pair stays empty, so audio uses that key (PD26, PB2).
+
 - **Detector choice** (`AiDetectionRegistration`, `AiDetectionServices.cs:159-190`): the `Testing` environment gets
   `FakeAiMusicDetector`; any other environment with a key gets SH Labs; otherwise not configured. Development never
   gets the fake. That is deliberate (AD1/AD3); whether to add a Development-only fake is an open question for Phi (D4).
