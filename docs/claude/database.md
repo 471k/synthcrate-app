@@ -8,6 +8,13 @@ Rewritten in the extraction (2026-11-26). The template's version described a mul
 that exists here. SynthCrate has **one global catalog**: no row is scoped to a tenant, and who may act on a row is
 decided by `OwnershipGuard` (backend.md, "Ownership").
 
+**Stack (2026-11-30, PD7):** EF Core 10 (`10.0.*`; LTS, supported to November 2028) with the MySQL provider
+**`Microting.EntityFrameworkCore.MySql` 10.0.14**, the maintained fork of Pomelo (same API; Pomelo 9.0.0 has no EF Core 10
+build). It needs MySqlConnector ≥ 2.6.2 and EF Core Relational 10.0.14–10.0.x. The server version is declared once in
+`Persistence/DatabaseServerVersion.cs` (MySQL 8.4). Never take Microting or EF Core 11.x while the app is on .NET 10
+(Dependabot ignores their majors). Query filters: EF Core 10 reads them with `GetDeclaredQueryFilters()`
+(`GetQueryFilter()` is obsolete).
+
 ---
 
 ## DbContext

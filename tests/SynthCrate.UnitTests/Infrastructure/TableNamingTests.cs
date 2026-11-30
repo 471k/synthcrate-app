@@ -5,8 +5,9 @@ namespace SynthCrate.UnitTests.Infrastructure;
 
 /// <summary>
 /// Pre-run cleanup P3. The model-level checks (every mapped table snake_case, the Identity map) live in the integration
-/// project's TableNamingIntegrationTests: building the MySQL model needs Pomelo, whose EF Core 9 build cannot load next
-/// to the EF Core 10 InMemory provider this project uses.
+/// project's TableNamingIntegrationTests. They were put there because building the MySQL model needed Pomelo, whose
+/// EF Core 9 build could not load next to the EF Core 10 InMemory provider this project uses. The move to the Microting
+/// provider on EF Core 10 (2026-11-30, PD7) removed that limit; the checks stayed where they are.
 /// </summary>
 public class TableNamingTests
 {
