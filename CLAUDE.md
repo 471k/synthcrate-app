@@ -95,6 +95,8 @@ cd frontend && pnpm install --frozen-lockfile && pnpm exec tsc -b && pnpm lint &
 - Create an endpoint without a FluentValidation validator, or business logic without a test.
 - Use `var` for non-obvious C# types, or `any` in TypeScript.
 - Serve originals publicly, or put user input in storage keys.
+- Use `IR2Service` for audio objects (`audio/incoming/`, `audio/original/`): audio goes through `IAudioStorage`, the
+  private bucket, which has no public-URL method (PD4).
 - Store IP addresses in clear, in logs or rows.
 - Activate a dormant module (Billing and Subscriptions, PromoCodes, Referrals, the payment-provider plumbing;
   `Features:<Module>:Enabled`, architecture.md "Feature switches") unless a prompt says so. Messaging, GiftCards, SavedPaymentMethods and the rest of Payments were

@@ -325,6 +325,7 @@ public, with no detector (F10).
     (`{trackId}/{uuid}`), but if the bucket's public domain serves every key, an original is reachable by anyone
     who learns its key. "Never serve originals publicly" needs the `audio/` prefix kept off the public domain (a
     bucket or CDN rule) or a separate private bucket. That is infrastructure, out of scope for this run (§3).
+    **Update 2026-11-30:** resolved in code by the private audio bucket (PD4, `run-report-private-audio-bucket-2026-11-30.md`).
 - **3.2 Identical-file detection.** `HashOriginalJob` streams the original through SHA-256 and stores
   `OriginalSha256` (the non-unique index from P1). Rules:
   - same creator, identical bytes: the track fails with "This file is identical to your track "X"" and the object
@@ -1175,7 +1176,9 @@ stubbed, and the owner. No library, vendor or code was added:
   - no AI detection (F10);
   - no real audio inspection (duration, bitrate, F12, F17);
   - no player, so no browser-side play flow;
-  - originals share the public bucket (P3 risk; needs a bucket or CDN rule).
+  - originals share the public bucket (P3 risk; needs a bucket or CDN rule). **Resolved in code 2026-11-30 (PD4, D9):**
+    audio goes through `IAudioStorage` on a private bucket; creating the bucket is pending Phi
+    (`docs/infra/private-audio-bucket.md`).
 - SEO:
   - the interim crawler shell is the main scaling and compliance risk (F11);
   - Rich Results Test and OG preview not reached from the sandbox;
