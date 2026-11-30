@@ -20,6 +20,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Serilog.AspNetCore"
         update-types: ["version-update:semver-major"]
+      # Billing is dormant; upgrade Stripe.net with the monetization work (PD14, 2026-11-30).
+      - dependency-name: "Stripe.net"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
