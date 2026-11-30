@@ -40,13 +40,15 @@ public class UploadEndpointTests(DatabaseFixture fixture)
 {
     private static readonly byte[] Flac = Encoding.ASCII.GetBytes("fLaC\0\0\0\"" + new string('a', 64));
 
-    private async Task<(IHost Host, InMemoryR2Service R2)> StartAsync(UploadOptions? options = null)
+    private async Task<(IHost Host, InMemoryAudioStorage R2)> StartAsync(UploadOptions? options = null)
     {
-        InMemoryR2Service r2 = new();
+        InMemoryAudioStorage r2 = new();
         UploadOptions opts = options ?? new UploadOptions { MaxBytes = 1024 };
         IHost host = await ApiTestHost.StartAsync(fixture, e => e.MapCreatorCatalogEndpoints(), services =>
         {
-            services.AddSingleton<IR2Service>(r2);
+            services.AddSingleton<IAudioStorage>(r2);
+            // The public bucket is strict: any audio key there throws, so every route below proves audio stays private (PD4).
+            services.AddSingleton<IR2Service>(new InMemoryR2Service(rejectAudioKeys: true));
             services.AddSingleton(Options.Create(opts));
         });
         return (host, r2);
@@ -73,7 +75,7 @@ public class UploadEndpointTests(DatabaseFixture fixture)
         Track track = await SeedTrackAsync(Guid.NewGuid());
         Guid intruder = Guid.NewGuid();
         await CatalogSeed.ArtistAsync(fixture, intruder);
-        (IHost host, InMemoryR2Service r2) = await StartAsync();
+        (IHost host, InMemoryAudioStorage r2) = await StartAsync();
         using IHost hostScope = host;
         using HttpClient client = host.GetTestServer().CreateClient();
         string token = ApiTestHost.Token(intruder, "creator");
@@ -88,7 +90,7 @@ public class UploadEndpointTests(DatabaseFixture fixture)
     {
         Guid userId = Guid.NewGuid();
         Track track = await SeedTrackAsync(userId, "../../etc/passwd <script>alert(1)</script> Ünïcødé.mp3");
-        (IHost host, InMemoryR2Service r2) = await StartAsync();
+        (IHost host, InMemoryAudioStorage r2) = await StartAsync();
         using IHost hostScope = host;
         using HttpClient client = host.GetTestServer().CreateClient();
         string token = ApiTestHost.Token(userId, "creator");
@@ -113,11 +115,37 @@ public class UploadEndpointTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task TheUploadRoutes_UseOnlyThePrivateAudioStorage_AndNeverThePublicBucket()
+    {
+        // Private audio bucket P2 (PD4): start and complete with a strict public bucket that throws on any audio key.
+        Guid userId = Guid.NewGuid();
+        Track track = await SeedTrackAsync(userId);
+        InMemoryAudioStorage audio = new();
+        InMemoryR2Service publicBucket = new(rejectAudioKeys: true);
+        using IHost host = await ApiTestHost.StartAsync(fixture, e => e.MapCreatorCatalogEndpoints(), services =>
+        {
+            services.AddSingleton<IAudioStorage>(audio);
+            services.AddSingleton<IR2Service>(publicBucket);
+            services.AddSingleton(Options.Create(new UploadOptions { MaxBytes = 1024 }));
+        });
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string token = ApiTestHost.Token(userId, "creator");
+
+        (await PostAsync(client, $"/api/v1/creator/tracks/{track.Id}/original-upload", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        audio.Put(audio.PresignedKeys.Single(), Flac);
+        (await PostAsync(client, $"/api/v1/creator/tracks/{track.Id}/original-upload/complete", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        audio.Keys.Should().ContainSingle().Which.Should().StartWith("audio/original/");
+        publicBucket.Keys.Should().BeEmpty();
+        publicBucket.PresignedKeys.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task OverCapFile_IsRefused_AndItsObjectDeleted()
     {
         Guid userId = Guid.NewGuid();
         Track track = await SeedTrackAsync(userId);
-        (IHost host, InMemoryR2Service r2) = await StartAsync(new UploadOptions { MaxBytes = 32 });
+        (IHost host, InMemoryAudioStorage r2) = await StartAsync(new UploadOptions { MaxBytes = 32 });
         using IHost hostScope = host;
         using HttpClient client = host.GetTestServer().CreateClient();
         string token = ApiTestHost.Token(userId, "creator");
@@ -137,7 +165,7 @@ public class UploadEndpointTests(DatabaseFixture fixture)
     {
         Guid userId = Guid.NewGuid();
         Track track = await SeedTrackAsync(userId);
-        (IHost host, InMemoryR2Service r2) = await StartAsync();
+        (IHost host, InMemoryAudioStorage r2) = await StartAsync();
         using IHost hostScope = host;
         using HttpClient client = host.GetTestServer().CreateClient();
         string token = ApiTestHost.Token(userId, "creator");
@@ -210,7 +238,7 @@ public class UploadEndpointTests(DatabaseFixture fixture)
     public async Task IdenticalReupload_BySameCreator_IsRejected_AndCrossCreatorDuplicate_IsFlagged()
     {
         byte[] bytes = Encoding.ASCII.GetBytes("fLaC" + Guid.NewGuid().ToString("N"));
-        InMemoryR2Service r2 = new();
+        InMemoryAudioStorage r2 = new();
         Track first = await SeedTrackAsync(Guid.NewGuid(), "First Light");
         Track copy = new(first.ReleaseId, first.ArtistId, "Copy", CatalogSeed.Unique("trk"), null); // same creator
         await using (AppDbContext db = fixture.CreateDbContext())

@@ -149,10 +149,10 @@ public sealed class RedisAiDetectionQuota(IConnectionMultiplexer redis) : IAiDet
     }
 }
 
-/// <summary>Scans can run when the detector has a key and storage can presign originals (not <see cref="NullR2Service"/>).</summary>
-public sealed class AiDetectionReadiness(IAiMusicDetector detector, IR2Service r2) : IAiDetectionReadiness
+/// <summary>Scans can run when the detector has a key and the private audio storage can presign originals.</summary>
+public sealed class AiDetectionReadiness(IAiMusicDetector detector, IAudioStorage audio) : IAiDetectionReadiness
 {
-    public bool IsConfigured => detector.IsConfigured && r2 is not NullR2Service;
+    public bool IsConfigured => detector.IsConfigured && audio.IsConfigured;
 }
 
 /// <summary>Wires AI detection (AI detection P1.8): Testing gets the fake; elsewhere SH Labs when a key is set, else not-configured.</summary>

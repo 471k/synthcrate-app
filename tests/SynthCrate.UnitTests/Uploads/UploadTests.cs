@@ -195,7 +195,7 @@ public class UploadFlowTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly FakeCurrentUser _creator = FakeCurrentUser.Artist();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IAudioStorage _r2 = Substitute.For<IAudioStorage>();
     private readonly IPlanLimitService _limits = Substitute.For<IPlanLimitService>();
     private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly IAudioInspector _inspector = new NotConfiguredAudioInspector();
@@ -203,7 +203,7 @@ public class UploadFlowTests
 
     public UploadFlowTests() =>
         _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(c => ($"https://r2.test/{c.ArgAt<string>(0)}?sig", $"https://cdn.test/{c.ArgAt<string>(0)}"));
+            .Returns(c => $"https://r2.test/{c.ArgAt<string>(0)}?sig");
 
     private async Task<Track> SeedAsync(Guid ownerUserId, string title = "T", bool suspended = false)
     {
@@ -382,7 +382,7 @@ public class UploadFlowTests
 public class HashOriginalJobTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IAudioStorage _r2 = Substitute.For<IAudioStorage>();
     private readonly IAudioProcessingGateway _processing = Substitute.For<IAudioProcessingGateway>();
     private readonly CapturingLogger<HashOriginalJob> _logger = new();
     private static readonly byte[] Audio = Encoding.ASCII.GetBytes("fLaC identical audio bytes");
@@ -538,7 +538,7 @@ public class IncomingAudioCleanupJobTests
     public async Task DeletesOnlyIncomingObjectsOlderThan24Hours_AndLogsOneLine()
     {
         MutableTimeProvider clock = new(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero));
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IAudioStorage r2 = Substitute.For<IAudioStorage>();
         DateTime now = clock.GetUtcNow().UtcDateTime;
         r2.ListByPrefixAsync(AudioKeys.IncomingPrefix, Arg.Any<CancellationToken>()).Returns(new List<R2ObjectInfo>
         {

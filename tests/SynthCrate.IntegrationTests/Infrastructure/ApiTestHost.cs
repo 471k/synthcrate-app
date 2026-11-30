@@ -59,6 +59,7 @@ public static class ApiTestHost
                     services.AddSingleton(Substitute.For<IRealtimeNotifier>());
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<IR2Service>());
+                    services.AddSingleton(Substitute.For<IAudioStorage>());
                     // Creator upload limits (risk-areas P3): the real service on the test database, default options.
                     services.AddSingleton<Microsoft.Extensions.Caching.Distributed.IDistributedCache>(
                         new Microsoft.Extensions.Caching.Distributed.MemoryDistributedCache(

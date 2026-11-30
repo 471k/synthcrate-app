@@ -27,14 +27,14 @@ public record StartOriginalUploadCommand(Guid TrackId) : IRequest<StartOriginalU
 public class StartOriginalUploadHandler(
     IAppDbContext db,
     ICurrentUser currentUser,
-    IR2Service r2,
+    IAudioStorage audio,
     IPlanLimitService limits,
     IOptions<UploadOptions> options,
     TimeProvider clock) : IRequestHandler<StartOriginalUploadCommand, StartOriginalUploadResponse>
 {
     public const string SignedContentType = "application/octet-stream";
     public static readonly IReadOnlyList<string> AcceptedFormats = ["WAV", "FLAC", "AIFF", "MP3"];
-    private static readonly TimeSpan UrlLifetime = TimeSpan.FromMinutes(15); // matches R2Service's presign expiry
+    private static readonly TimeSpan UrlLifetime = TimeSpan.FromMinutes(15); // matches the audio storage's presign expiry
 
     public async Task<StartOriginalUploadResponse> Handle(StartOriginalUploadCommand command, CancellationToken ct)
     {
@@ -52,7 +52,7 @@ public class StartOriginalUploadHandler(
 
         string incomingKey = AudioKeys.Incoming(track.Id);
         DateTime now = clock.GetUtcNow().UtcDateTime;
-        (string uploadUrl, _) = await r2.GeneratePresignedUploadUrlAsync(incomingKey, SignedContentType, ct);
+        string uploadUrl = await audio.GeneratePresignedUploadUrlAsync(incomingKey, SignedContentType, ct);
         db.UploadStarts.Add(new UploadStart(track.ArtistId, track.Id, incomingKey, now));
         await db.SaveChangesAsync(ct);
 
@@ -78,7 +78,7 @@ public record CompleteOriginalUploadCommand(Guid TrackId) : IRequest<CreatorTrac
 public class CompleteOriginalUploadHandler(
     IAppDbContext db,
     ICurrentUser currentUser,
-    IR2Service r2,
+    IAudioStorage audio,
     IPlanLimitService limits,
     IAudioInspector inspector,
     IJobScheduler jobs,
@@ -100,7 +100,7 @@ public class CompleteOriginalUploadHandler(
             .FirstOrDefaultAsync(ct)
             ?? throw new BusinessRuleViolationException(NoUploadMessage);
 
-        R2ObjectStat stat = await r2.HeadAsync(start.IncomingKey, ct)
+        R2ObjectStat stat = await audio.HeadAsync(start.IncomingKey, ct)
             ?? throw new BusinessRuleViolationException(NotReceivedMessage);
 
         long maxBytes = options.Value.MaxBytes;
@@ -125,14 +125,14 @@ public class CompleteOriginalUploadHandler(
             }
         }
 
-        byte[] head = await r2.ReadPrefixAsync(start.IncomingKey, AudioSniffer.PrefixLength, ct);
+        byte[] head = await audio.ReadPrefixAsync(start.IncomingKey, AudioSniffer.PrefixLength, ct);
         SniffedAudio? type = AudioSniffer.Sniff(head);
         if (type is null)
             await RefuseAsync(start, new BusinessRuleViolationException(UnsupportedMessage), ct);
 
         string originalKey = AudioKeys.Original(track.Id, type!); // RefuseAsync always throws, so type is set here
-        await r2.CopyAsync(start.IncomingKey, originalKey, ct);
-        await r2.DeleteAsync(start.IncomingKey, ct);
+        await audio.CopyAsync(start.IncomingKey, originalKey, ct);
+        await audio.DeleteAsync(start.IncomingKey, ct);
 
         AudioInspectionResult inspection = await inspector.InspectAsync(originalKey, ct);
         DateTime now = clock.GetUtcNow().UtcDateTime;
@@ -141,7 +141,7 @@ public class CompleteOriginalUploadHandler(
         start.Complete(now);
         await db.SaveChangesAsync(ct);
 
-        if (replacedKey is not null && replacedKey != originalKey) await r2.DeleteAsync(replacedKey, ct);
+        if (replacedKey is not null && replacedKey != originalKey) await audio.DeleteAsync(replacedKey, ct);
         jobs.EnqueueHashOriginal(track.Id);
         return CreatorCatalogMapping.Map(track);
     }
@@ -149,7 +149,7 @@ public class CompleteOriginalUploadHandler(
     /// <summary>Deletes the incoming object, closes the start, and throws <paramref name="refusal"/>.</summary>
     private async Task RefuseAsync(UploadStart start, Exception refusal, CancellationToken ct)
     {
-        await r2.DeleteAsync(start.IncomingKey, ct);
+        await audio.DeleteAsync(start.IncomingKey, ct);
         start.Complete(clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
         throw refusal;

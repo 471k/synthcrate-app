@@ -54,7 +54,7 @@ public class AiDetectionJobTests(DatabaseFixture fixture)
         public IEnumerable<string> Info => Entries.Where(e => e.Level == LogLevel.Information).Select(e => e.Message);
     }
 
-    private readonly InMemoryR2Service _r2 = new();
+    private readonly InMemoryAudioStorage _r2 = new();
     private readonly FakeAiMusicDetector _detector = new();
     private readonly MemoryQuota _quota = new();
 
@@ -88,7 +88,7 @@ public class AiDetectionJobTests(DatabaseFixture fixture)
         return scan;
     }
 
-    private async Task<Logs<AiDetectionDispatchJob>> DispatchAsync(AiDetectionOptions? options = null, IR2Service? r2 = null)
+    private async Task<Logs<AiDetectionDispatchJob>> DispatchAsync(AiDetectionOptions? options = null, IAudioStorage? r2 = null)
     {
         Logs<AiDetectionDispatchJob> logs = new();
         await using AppDbContext db = fixture.CreateDbContext();
