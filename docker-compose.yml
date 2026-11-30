@@ -176,6 +176,11 @@ services:
       CloudflareR2__BackupBucketName: ${R2_BACKUP_BUCKET_NAME:-}
       CloudflareR2__BackupAccessKeyId: ${R2_BACKUP_ACCESS_KEY_ID:-}
       CloudflareR2__BackupSecretAccessKey: ${R2_BACKUP_SECRET_ACCESS_KEY:-}
+      # Private audio bucket (PD4, docs/infra/private-audio-bucket.md). Blank: audio falls back to the public dev bucket
+      # in Development; a non-Development ASPNETCORE_ENVIRONMENT with R2 set refuses to start without it.
+      CloudflareR2__AudioBucketName: ${R2_AUDIO_BUCKET_NAME:-}
+      CloudflareR2__AudioAccessKeyId: ${R2_AUDIO_ACCESS_KEY_ID:-}
+      CloudflareR2__AudioSecretAccessKey: ${R2_AUDIO_SECRET_ACCESS_KEY:-}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       Resend__FromAddress: ${RESEND_FROM_ADDRESS:-}
       Resend__FromName: ${RESEND_FROM_NAME:-SynthCrate}

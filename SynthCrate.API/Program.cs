@@ -33,6 +33,8 @@ try
             .Enrich.FromLogContext());
 
     builder.Services.AddInfrastructure(builder.Configuration);
+    // Private audio bucket (PD4, D9): refuses to start outside Development/Testing without CloudflareR2:AudioBucketName (PD20).
+    builder.Services.AddAudioStorage(builder.Configuration, builder.Environment);
     // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
     builder.Services.AddAudioProcessing(builder.Environment);
     // AI detection (AI detection prompt 2026-11-28): the fake detector on the test environment only; SH Labs when its

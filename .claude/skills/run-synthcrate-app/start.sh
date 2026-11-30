@@ -63,6 +63,9 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)"
     export CloudflareR2__AccountId="${R2_ACCOUNT_ID:-}" CloudflareR2__AccessKeyId="${R2_ACCESS_KEY_ID:-}"
     export CloudflareR2__SecretAccessKey="${R2_SECRET_ACCESS_KEY:-}" CloudflareR2__BucketName="${R2_BUCKET_NAME:-}"
     export CloudflareR2__PublicUrl="${R2_PUBLIC_URL:-}"
+    # Private audio bucket (PD4); blank falls back to the public dev bucket with one Warning.
+    export CloudflareR2__AudioBucketName="${R2_AUDIO_BUCKET_NAME:-}" CloudflareR2__AudioAccessKeyId="${R2_AUDIO_ACCESS_KEY_ID:-}"
+    export CloudflareR2__AudioSecretAccessKey="${R2_AUDIO_SECRET_ACCESS_KEY:-}"
     export AiDetection__ShLabs__ApiKey="${SHLABS_API_KEY:-}"
     # Dev auto sign-in: demo accounts (Password123, local only) and the dev sign-in endpoint (Development only).
     export Seeding__Enabled="$DEV_AUTO_SIGNIN" DevAuth__Enabled="$DEV_AUTO_SIGNIN"

@@ -26,7 +26,7 @@ namespace SynthCrate.Infrastructure.Jobs;
 public class AiDetectionDispatchJob(
     IAppDbContext db,
     IAiMusicDetector detector,
-    IR2Service r2,
+    IAudioStorage audio,
     IAiDetectionQuota quota,
     IOptions<AiDetectionOptions> options,
     TimeProvider clock,
@@ -42,7 +42,7 @@ public class AiDetectionDispatchJob(
             logger.LogInformation("AiDetectionDispatchJob: disabled");
             return;
         }
-        if (!detector.IsConfigured || r2 is NullR2Service)
+        if (!detector.IsConfigured || !audio.IsConfigured)
         {
             int waiting = await db.TrackAiScans.CountAsync(s => s.Status == AiScanStatus.Pending, ct);
             logger.LogInformation("AiDetectionDispatchJob: not configured, {Pending} pending", waiting);
@@ -83,7 +83,7 @@ public class AiDetectionDispatchJob(
             AiDetectionOutcome outcome;
             try
             {
-                string url = await r2.GeneratePresignedReadUrlAsync(track.OriginalObjectKey, TimeSpan.FromMinutes(o.PresignedUrlTtlMinutes), ct);
+                string url = await audio.GeneratePresignedReadUrlAsync(track.OriginalObjectKey, TimeSpan.FromMinutes(o.PresignedUrlTtlMinutes), ct);
                 outcome = await detector.DetectAsync(new Uri(url, UriKind.RelativeOrAbsolute), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

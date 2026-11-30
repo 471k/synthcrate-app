@@ -5,9 +5,19 @@ using SynthCrate.Domain.Interfaces;
 
 namespace SynthCrate.Infrastructure.Services;
 
-public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
+/// <param name="audioGuard">
+/// Warns when an <c>audio/</c> key reaches this (public) bucket (private audio bucket P3). Null for the R2Service that
+/// <see cref="R2AudioStorage"/> composes over the private bucket, and in hosts that don't register it.
+/// </param>
+public class R2Service(IAmazonS3 s3, IOptions<R2Options> options, PublicBucketAudioGuard? audioGuard = null) : IR2Service
 {
     private readonly R2Options _opts = options.Value;
+
+    private string Guard(string keyOrPrefix)
+    {
+        audioGuard?.Check(keyOrPrefix);
+        return keyOrPrefix;
+    }
 
     public Task<(string UploadUrl, string PublicUrl)> GeneratePresignedUploadUrlAsync(
         string objectKey, string contentType, CancellationToken ct)
@@ -15,7 +25,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         GetPreSignedUrlRequest request = new()
         {
             BucketName = _opts.BucketName,
-            Key = objectKey,
+            Key = Guard(objectKey),
             Verb = HttpVerb.PUT,
             ContentType = contentType,
             Expires = DateTime.UtcNow.AddMinutes(15)
@@ -48,7 +58,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
 
     public Task<string> GeneratePresignedReadUrlAsync(string fileUrl, CancellationToken ct)
     {
-        string objectKey = ToObjectKey(fileUrl);
+        string objectKey = Guard(ToObjectKey(fileUrl));
 
         GetPreSignedUrlRequest request = new()
         {
@@ -67,7 +77,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
 
     public Task<string> GeneratePresignedReadUrlAsync(string objectKey, TimeSpan ttl, CancellationToken ct)
     {
-        string key = ToObjectKey(objectKey);
+        string key = Guard(ToObjectKey(objectKey));
 
         GetPreSignedUrlRequest request = new()
         {
@@ -85,12 +95,12 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         await s3.DeleteObjectAsync(new DeleteObjectRequest
         {
             BucketName = _opts.BucketName,
-            Key = objectKey,
+            Key = Guard(objectKey),
         }, ct);
     }
 
     public string GetPublicUrl(string objectKey) =>
-        $"{_opts.PublicUrl.TrimEnd('/')}/{objectKey}";
+        $"{_opts.PublicUrl.TrimEnd('/')}/{Guard(objectKey)}";
 
     public IReadOnlyList<string> GetKnownPublicUrls(string objectKey) =>
         KnownPrefixes().Select(p => p + objectKey).ToList();
@@ -109,7 +119,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         PutObjectRequest request = new()
         {
             BucketName = _opts.BucketName,
-            Key = objectKey,
+            Key = Guard(objectKey),
             InputStream = stream,
             ContentType = contentType,
             // R2 rejects aws-chunked streaming signatures ("STREAMING-AWS4-HMAC-SHA256-PAYLOAD not implemented");
@@ -131,7 +141,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
             ListObjectsV2Request request = new()
             {
                 BucketName = _opts.BucketName,
-                Prefix = prefix,
+                Prefix = Guard(prefix),
                 ContinuationToken = continuationToken,
             };
 
@@ -197,9 +207,9 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         await s3.CopyObjectAsync(new CopyObjectRequest
         {
             SourceBucket = _opts.BucketName,
-            SourceKey = sourceKey,
+            SourceKey = Guard(sourceKey),
             DestinationBucket = _opts.BucketName,
-            DestinationKey = destinationKey,
+            DestinationKey = Guard(destinationKey),
         }, ct);
     }
 
@@ -210,7 +220,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
             GetObjectMetadataResponse response = await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest
             {
                 BucketName = _opts.BucketName,
-                Key = objectKey,
+                Key = Guard(objectKey),
             }, ct);
             return new R2ObjectStat(response.ContentLength, response.ETag);
         }
@@ -225,7 +235,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         using GetObjectResponse response = await s3.GetObjectAsync(new GetObjectRequest
         {
             BucketName = _opts.BucketName,
-            Key = objectKey,
+            Key = Guard(objectKey),
             ByteRange = new ByteRange(0, length - 1),
         }, ct);
         byte[] buffer = new byte[length];
@@ -244,7 +254,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         GetObjectResponse response = await s3.GetObjectAsync(new GetObjectRequest
         {
             BucketName = _opts.BucketName,
-            Key = objectKey,
+            Key = Guard(objectKey),
         }, ct);
         return response.ResponseStream; // the caller disposes it, which releases the response
     }

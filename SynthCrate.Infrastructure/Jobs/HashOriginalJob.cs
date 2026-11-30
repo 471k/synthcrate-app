@@ -33,7 +33,7 @@ namespace SynthCrate.Infrastructure.Jobs;
 /// </summary>
 public class HashOriginalJob(
     IAppDbContext db,
-    IR2Service r2,
+    IAudioStorage audio,
     IAudioProcessingGateway processing,
     IOptions<UploadOptions> options,
     IAiScanRequester aiScans,
@@ -59,7 +59,7 @@ public class HashOriginalJob(
         }
 
         string sha256;
-        await using (Stream stream = await r2.OpenReadAsync(track.OriginalObjectKey, ct))
+        await using (Stream stream = await audio.OpenReadAsync(track.OriginalObjectKey, ct))
             sha256 = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
@@ -74,7 +74,7 @@ public class HashOriginalJob(
             string key = track.OriginalObjectKey;
             track.RejectOriginal($"This file is identical to your track \"{ownTwin}\". Upload a different file.", now);
             await db.SaveChangesAsync(ct);
-            await r2.DeleteAsync(key, ct);
+            await audio.DeleteAsync(key, ct);
             return "rejected (identical to the creator's own track)";
         }
 
@@ -111,20 +111,20 @@ public class HashOriginalJob(
 /// completion step never ran. Incoming objects are never referenced by a row, so nothing else keeps them.
 /// Idempotent; one Information line per run.
 /// </summary>
-public class IncomingAudioCleanupJob(IR2Service r2, TimeProvider clock, ILogger<IncomingAudioCleanupJob> logger)
+public class IncomingAudioCleanupJob(IAudioStorage audio, TimeProvider clock, ILogger<IncomingAudioCleanupJob> logger)
 {
     internal static readonly TimeSpan MaxAge = TimeSpan.FromHours(24);
 
     public async Task RunAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<R2ObjectInfo> incoming = await r2.ListByPrefixAsync(AudioKeys.IncomingPrefix, ct);
+        IReadOnlyList<R2ObjectInfo> incoming = await audio.ListByPrefixAsync(AudioKeys.IncomingPrefix, ct);
         DateTime cutoff = clock.GetUtcNow().UtcDateTime - MaxAge;
         int deleted = 0, failed = 0;
         foreach (R2ObjectInfo obj in incoming.Where(o => o.LastModified < cutoff))
         {
             try
             {
-                await r2.DeleteAsync(obj.Key, ct);
+                await audio.DeleteAsync(obj.Key, ct);
                 deleted++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
