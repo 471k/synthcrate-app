@@ -39,4 +39,22 @@ public class R2Options
     /// </summary>
     public string BackupAccessKeyId { get; init; } = string.Empty;
     public string BackupSecretAccessKey { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The PRIVATE bucket for audio objects: incoming uploads and originals (PD4, 2026-11-30). Same Cloudflare
+    /// account as BucketName, but with no custom domain and r2.dev disabled, so it has no public address at all;
+    /// the app reaches it only through IAudioStorage (presigned URLs on the S3 endpoint, or server-side reads).
+    /// Outside Development and Testing the app refuses to start when R2 is configured and this is empty (PD20); in
+    /// Development and Testing an empty value falls back to BucketName with one Warning (PB1). See
+    /// docs/infra/private-audio-bucket.md.
+    /// </summary>
+    public string AudioBucketName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// An R2 API token scoped only to AudioBucketName (PB2), same reasoning as the backup token: the public bucket's
+    /// token then can't read originals, and this one can't touch images. When both are empty the primary
+    /// AccessKeyId/SecretAccessKey are used, so that token must then have access to both buckets.
+    /// </summary>
+    public string AudioAccessKeyId { get; init; } = string.Empty;
+    public string AudioSecretAccessKey { get; init; } = string.Empty;
 }
