@@ -70,7 +70,14 @@ describe("ConnectionRow", () => {
 
   it("manual path: 'Get verification code' is disabled until there is a handle", () => {
     renderRow({ action: { kind: "get-code", onClick: vi.fn(), disabled: true } });
-    expect(screen.getByRole("button", { name: "Get TikTok verification code" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Get verification code for TikTok" })).toBeDisabled();
+  });
+
+  it("WCAG 2.5.3: the verification button's accessible name starts with its visible text", () => {
+    renderRow({ action: { kind: "get-code", onClick: vi.fn(), disabled: false } });
+    const btn = screen.getByRole("button", { name: /verification code/i });
+    expect(btn).toHaveTextContent("Get verification code");
+    expect(btn).toHaveAccessibleName(expect.stringMatching(/^Get verification code/));
   });
 
   it("handle added (unverified): shows 'Handle added' and the @handle", () => {

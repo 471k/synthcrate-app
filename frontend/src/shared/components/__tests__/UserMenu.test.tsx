@@ -40,12 +40,20 @@ describe("UserMenu", () => {
     const { unmount } = render(
       <Provider store={makeStore()}><MemoryRouter><UserMenu onLogout={vi.fn()} context={<span>Tinta &amp; Alma · Owner</span>} /></MemoryRouter></Provider>,
     );
-    await user.click(screen.getByRole("button", { name: "User menu" }));
+    await user.click(screen.getByRole("button", { name: /user menu/i }));
     expect(screen.getByText("Tinta & Alma · Owner")).toBeInTheDocument();
     unmount();
     renderMenu();
-    await user.click(screen.getByRole("button", { name: "User menu" }));
+    await user.click(screen.getByRole("button", { name: /user menu/i }));
     expect(screen.queryByText(/·/)).toBeNull();
+  });
+
+  it("WCAG 2.5.3: the button's accessible name contains the visible name, then says it is the user menu", () => {
+    renderMenu();
+    const btn = screen.getByRole("button", { name: /user menu/i });
+    expect(btn).not.toHaveAttribute("aria-label");
+    expect(btn).toHaveAccessibleName(expect.stringContaining("Gabriel"));
+    expect(btn).toHaveAccessibleName(expect.stringMatching(/User menu$/));
   });
 
   it("renders the user display name", () => {

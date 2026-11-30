@@ -27,7 +27,7 @@ export function UserChip({ compact = false }: { compact?: boolean }) {
         {initial}
       </div>
       {/* Name and role drop out below sm: on a phone the avatar alone keeps the header inside the viewport
-          (the button's aria-label still names the menu). */}
+          (the button's hidden "User menu" text still names the menu). */}
       <div className={compact ? "hidden" : "hidden sm:flex flex-col leading-none gap-1"}>
         <span className="text-sm font-medium text-foreground">{displayName}</span>
         <span className="text-xs text-muted-foreground">{ROLE_LABELS[role]}</span>
