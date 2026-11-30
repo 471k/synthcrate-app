@@ -63,7 +63,7 @@ const server = setupServer(
   ),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); vi.unstubAllGlobals(); cleanup(); });
 afterAll(() => server.close());
 
@@ -72,9 +72,10 @@ afterAll(() => server.close());
 function stubClipboard() {
   const writeText = vi.fn().mockResolvedValue(undefined);
   const mockNavigator = new Proxy(globalThis.navigator, {
-    get(target, prop, receiver) {
+    get(target, prop) {
       if (prop === "clipboard") return { writeText };
-      return Reflect.get(target, prop, receiver);
+      // Getters on jsdom's Navigator must run with the real navigator as `this` (msw 3 reads navigator.product).
+      return Reflect.get(target, prop, target);
     },
   });
   vi.stubGlobal("navigator", mockNavigator);

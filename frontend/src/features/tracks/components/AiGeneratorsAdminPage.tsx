@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -59,6 +59,16 @@ function GeneratorList() {
   const [pending, setPending] = useState<AdminAiGenerator | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const openerRef = useRef<HTMLElement | null>(null);
+  const focusAfterSaveRef = useRef(false);
+
+  // The row button is disabled while the save runs, so the dialog's close handler may not have been able to focus
+  // it. Retry once the save has finished AND the re-render has re-enabled the button: checking right after the
+  // awaited mutation ran before that re-render, so the button was still disabled and focus stayed on the page.
+  useEffect(() => {
+    if (updateState.isLoading || !focusAfterSaveRef.current) return;
+    focusAfterSaveRef.current = false;
+    if (document.activeElement === document.body || document.activeElement === null) returnFocus(openerRef.current, null);
+  }, [updateState.isLoading]);
 
   function askToRemove(g: AdminAiGenerator, opener: HTMLElement) {
     openerRef.current = opener;
@@ -67,9 +77,8 @@ function GeneratorList() {
 
   async function confirmRemove(g: AdminAiGenerator) {
     setPending(null);
+    focusAfterSaveRef.current = true;
     await setActive(g, false);
-    // The row button is disabled while the save runs, so the close handler may not have been able to focus it.
-    if (document.activeElement === document.body) returnFocus(openerRef.current, null);
   }
 
   async function onAdd(e: React.FormEvent) {

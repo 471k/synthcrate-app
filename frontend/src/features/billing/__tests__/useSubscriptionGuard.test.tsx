@@ -23,7 +23,7 @@ let subscriptionStatus = "Active";
 const server = setupServer(
   http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ status: subscriptionStatus })),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); subscriptionStatus = "Active"; (FEATURES as { billing: boolean }).billing = true; });
 afterAll(() => server.close());
 

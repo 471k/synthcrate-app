@@ -38,7 +38,7 @@ const server = setupServer(
   }),
   http.get("http://localhost/api/v1/artists/a1/social", () => HttpResponse.json([])),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); artistStatus = 200; lastPut = null; vi.clearAllMocks(); });
 afterAll(() => server.close());
 

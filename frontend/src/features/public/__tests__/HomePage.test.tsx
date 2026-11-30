@@ -37,7 +37,7 @@ const server = setupServer(
 );
 server.events.on("request:start", ({ request }) => { requested.push(request.url); });
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); requested = []; });
 afterAll(() => server.close());
 

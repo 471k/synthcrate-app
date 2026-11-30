@@ -31,7 +31,7 @@ const server = setupServer(
     return linksStatus === 200 ? HttpResponse.json(LINKS) : new HttpResponse(null, { status: linksStatus });
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); linksStatus = 200; linksCalls = 0; });
 afterAll(() => server.close());
 
