@@ -113,7 +113,9 @@ public class PlayIdentityTests
     public void TheHash_NeverContainsTheAddress_AndDependsOnThePepper()
     {
         string hash = PlayIdentity.IpPrefixHash(IPAddress.Parse("203.0.113.77"), Pepper);
-        hash.Should().HaveLength(64).And.NotContain("203");
+        // A lowercase hex digest never contains a dot, so the address check can't match by chance (the old
+        // NotContain("203") hit about 1.5% of random peppers).
+        hash.Should().MatchRegex("^[0-9a-f]{64}$").And.NotContain("203.0.113");
         PlayIdentity.IpPrefixHash(IPAddress.Parse("203.0.113.77"), RandomNumberGenerator.GetBytes(32)).Should().NotBe(hash);
     }
 
