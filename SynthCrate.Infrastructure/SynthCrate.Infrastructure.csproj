@@ -12,10 +12,11 @@
     <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     <PackageReference Include="Hangfire.MySqlStorage" Version="2.0.3" />
     <PackageReference Include="MaxMind.GeoIP2" Version="6.2.0" />
-    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="9.0.23" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.*" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.*" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.15" />
-    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+    <!-- EF Core 10 MySQL provider: the Microting fork of Pomelo (PD7, EF1). Exact 10.0.x; never 11.x, which needs .NET 11. -->
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.14" />
     <PackageReference Include="Resend" Version="0.29.0" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
     <PackageReference Include="StackExchange.Redis" Version="3.4.35" />
@@ -25,13 +26,12 @@
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />
   </ItemGroup>
 
-  <!-- Security overrides of transitive packages (pre-run cleanup P4, 2026-11-27). Neither parent has a release that
-       fixes them: Pomelo.EntityFrameworkCore.MySql 9.0.0 pulls MySqlConnector 2.4.0 (GHSA-473q-m89c-ghf8), and
-       Hangfire.MySqlStorage 2.0.3 pulls Dapper 1.50.5, which pulls System.Data.SqlClient 4.4.0 (GHSA-8g2p-5pqh-5jmc,
-       GHSA-98g6-xh36-x2p7). Each pin is the first patched version. Remove a pin once its parent ships the fix. -->
+  <!-- Security overrides of transitive packages (pre-run cleanup P4, 2026-11-27). Hangfire.MySqlStorage 2.0.3 pulls
+       Dapper 1.50.5, which pulls System.Data.SqlClient 4.4.0 (GHSA-8g2p-5pqh-5jmc, GHSA-98g6-xh36-x2p7); the pin is the
+       first patched version. Remove it once the parent ships the fix. The MySqlConnector pin (Pomelo 9.0.0 pulled
+       2.4.0, GHSA-473q-m89c-ghf8) was removed with the move to Microting 10.0.14, whose own minimum is 2.6.2 (EF3). -->
   <ItemGroup>
     <PackageReference Include="MediatR" Version="15.0.0" />
-    <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
   </ItemGroup>
 

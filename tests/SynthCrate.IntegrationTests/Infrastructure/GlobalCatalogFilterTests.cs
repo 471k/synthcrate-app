@@ -36,9 +36,11 @@ public class GlobalCatalogFilterTests(DatabaseFixture fixture)
         // Every remaining filter reads only DeletedAt (extraction 2.1 item 6). A filter mentioning a studio or tenant
         // would mean tenancy crept back in.
         using AppDbContext ctx = fixture.CreateDbContext();
+        // EF Core 10 replaced GetQueryFilter() with named filters; GetDeclaredQueryFilters() returns every filter,
+        // named or not, so a second (e.g. tenant) filter added under a name can't slip past this check.
         List<string> filters = ctx.Model.GetEntityTypes()
-            .Where(e => e.GetQueryFilter() is not null)
-            .Select(e => e.GetQueryFilter()!.ToString())
+            .SelectMany(e => e.GetDeclaredQueryFilters())
+            .Select(f => f.Expression!.ToString())
             .ToList();
 
         filters.Should().NotBeEmpty();
