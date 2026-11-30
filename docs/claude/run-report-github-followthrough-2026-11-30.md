@@ -38,7 +38,8 @@ All merges: `gh pr merge <n> --merge` (merge commit), no `--admin`, no `--delete
 (`strict=false`; each PR's CI ran on its merge ref with `main`). PRs 25 and 26 were opened early so their CI ran in
 parallel; they were merged in the prompt's order, each only after the PR before it.
 
-**PR states.** Before: open 5, 12, 13, 20, 22. After: open **5, 12, 13, 27**; merged 20, 24, 25, 26; closed 22.
+**PR states.** Before: open 5, 12, 13, 20, 22. After: open **12, 13, 27, 28** (plus this docs PR until it merges); merged
+20, 24, 25, 26; closed 22 (by this run) and 5 (by Dependabot, superseded by 28).
 
 ## P1. Flaky test (PD16)
 
@@ -69,8 +70,10 @@ into the branch, take `main`'s `package.json` plus `"msw": "^3.0.7"`, regenerate
 `corepack pnpm install` (not hand-merged), run `tsc -b`, lint, Vitest, build and Playwright, then push normally and
 merge on green.
 
-**PR 5:** still open (§2 says don't close it by hand). Dependabot rebased it by itself after PR 20 merged (head
-`eb843ee` → `a28cc55`). It will close itself only once `main` has msw 3, which now waits on PR 27.
+**PR 5:** not touched by hand (§2). After PR 20 merged, Dependabot rebased it (`eb843ee` → `a28cc55`) and then, at
+11:11, **closed it itself as "Superseded by #28"** and opened **PR 28** (msw 2.15.0 → 3.0.8 on current `main`). PR 28 is
+not on this run's list, so it was left alone. It bumps msw only, without the 55-file `onUnhandledFrame` rename, so it
+would fail `tsc -b`; Dependabot should close it once PR 27 is in `main`.
 
 ## P4. Dependabot PR 20 (PD13)
 
@@ -126,7 +129,7 @@ recorded as PD15.
 ## Open decisions (for Phi)
 
 - **msw 3 (PR 27):** allow merging `main` into the branch with a regenerated lockfile (recommended; the steps are in
-  P3), or redo the branch from `main`.
+  P3), or redo the branch from `main`. Either way, PR 28 is then closed by Dependabot (or by hand, on a go-ahead).
 - Auto-delete PR head branches after merge (repository setting): not decided; list above.
 
 ## Help surfaces
@@ -136,14 +139,14 @@ own run report), dependency config and bumps (P4, P5), branch cleanup (P7), docs
 
 ## Known gaps
 
-- msw 3 is not in `main`, so PR 5 stays open.
+- msw 3 is not in `main`; Dependabot's PR 28 (msw 3.0.8, bump only) stays open until PR 27 lands.
 - PD4 (private audio bucket) and PD7 (Microting EF provider) are still waiting for their own prompts.
 
 ## Self-check
 
 - [x] `main` == `origin/main` after the docs PR merge (checked in the handoff refresh)
 - [x] Merged or skipped with a reason: 24, 25, 20, 26 merged; 27 skipped (P3 conflict); no MySqlConnector 3.x PR; docs PR
-- [x] PR 22 closed with the comment; 12, 13 untouched; 5 state recorded (open, rebased by Dependabot)
+- [x] PR 22 closed with the comment; 12, 13 untouched; 5 state recorded (closed by Dependabot, superseded by 28)
 - [x] The two leftover branches deleted; no other branch deleted
 - [x] No closing keyword with a `#` number in any commit message or PR body from this run (grep below)
 - [x] No secret anywhere (the gitleaks hook passed on every push); `c2508a9` not in `main`
@@ -152,7 +155,7 @@ own run report), dependency config and bumps (P4, P5), branch cleanup (P7), docs
 
 ```bash
 git fetch origin && git rev-parse --short main origin/main
-gh pr list --state open --json number,title           # 5 12 13 27
+gh pr list --state open --json number,title           # 12 13 27 28
 git log origin/main --since=2026-11-30T09:00 --format=%B | grep -iE "(close|fix|resolve)[sd]? #[0-9]+"   # empty
 git merge-base --is-ancestor c2508a9 origin/main; echo $?   # 1
 git merge-tree --write-tree --name-only origin/main origin/chore/msw-3-2026-11-29   # the P3 conflict
