@@ -3,7 +3,10 @@
 Prompt: `docs/claude/overnight-prompt-apply-decisions-2026-11-30.md` (Desktop's D8, from Phi's decision form of
 2026-11-30 00:43). Run autonomously on 2026-11-30 after D5 (WCAG) and D6 (msw 3), at Phi's request.
 
-> **Outcome: P1 and P2 done locally. P3 STOPPED.** GitHub refused the push to `main` because the branch is protected:
+> **Update, same night (see "Follow-up: release PR route" at the end):** Phi chose the release-branch PR route.
+> `main` reached GitHub through PR #19, then P4 and P5 ran. Final `main` = `origin/main` = `f4974bf`.
+>
+> **Outcome of the first pass: P1 and P2 done locally. P3 STOPPED.** GitHub refused the push to `main` because the branch is protected:
 > changes must come through a pull request with 7 required checks. Under the prompt's STOP rule, **P4 (close #14, #15,
 > #17) and P5 (merge the seven PRs) were skipped**. Nothing changed on GitHub: no push, no PR closed, merged,
 > commented or opened, no branch pushed. Local `main` is 49 commits ahead of `origin/main` (48 + this report).
@@ -207,3 +210,77 @@ c65bc6e docs(public-ux): P4 close and run report
 16f4c7c chore: checkpoint before public catalog UX
 3e7f9de docs: 2026-11-28 decisions UX1-UX9, UI reference, copy placeholders, four overnight prompts and runbook
 ```
+
+## Follow-up: release PR route (Phi, 2026-11-30, "go with the release branch PR route, then run P4–P5")
+
+### P3 via PR #19
+- Live state re-checked (local `main` `a2a5bee`, 49 ahead, `c2508a9` not an ancestor), then
+  `git push origin main:refs/heads/release/2026-11-30` and PR #19 into `main`.
+- **CI did not start**: GitHub marked `ci.yml` as "workflow file issue". Cause: `5cb5c7a` (UX9 P1, 2026-11-28) put a
+  raw carriage-return byte inside `tr -d '…'` in the SPA-headers step, and YAML reads a bare CR as a line break, so
+  the whole file failed to parse. Nobody noticed because `main` hadn't been pushed since. Fixed in `50bbe9a`
+  (`fix(ci): …`, the byte replaced with the `\r` escape; PyYAML parses all workflow files; no other lone CR in
+  `.github/`). That commit was added to the release branch.
+- All 8 checks green on `50bbe9a` (Backend, Frontend incl. e2e, Docker, Help sync, guardrails, CodeQL ×2 + CodeQL).
+  **#19 merged with a merge commit: `752bfe9`.** CI on `main` after the merge: green
+  (<https://github.com/471k/synthcrate-app/actions/runs/46335142897>). The `release/2026-11-30` branch is still on
+  GitHub (harmless; delete when convenient).
+
+### P4: #14, #15, #17
+Already closed when P4 ran, 2 seconds after #19 merged, by the `471k` account through commit `fd7169c`: the D2 triage
+commit message says "Close: #14 #15 #17", which GitHub read as closing keywords. The result is what PD9 wanted, but
+the maintainer comment wasn't posted (`gh pr close` reported "already closed"), and Dependabot answered each with its
+usual "OK, I won't notify you again about this release". **Lesson:** commit messages in this repo must not use
+"close/fix/resolve #N" unless that's meant.
+The new ignore rule also made Dependabot close **#10 and #11** itself ("no longer being updated by Dependabot"), as
+§P1 warned. #12 and #13 remain open (held, PD7).
+
+### P5: merges
+Dependabot's run against the new `main` changed the PR set before P5 started:
+- **#4 → #21.** `@dependabot rebase` on #4 made Dependabot close it as "Superseded by #21": the same four packages
+  (AWSSDK.S3, MySqlConnector 2.6.2, Resend 0.29.0, System.Data.SqlClient 4.9.1), with AWSSDK.S3 at 4.1.3 instead of
+  4.1.2.1 (patch). **Merged #21 in #4's place** (design choice, recorded here).
+- **#16 closed by Dependabot** as "Superseded by #21", but #21 carries MySqlConnector 2.6.2, not 3.0.0. Nothing left to
+  merge; the 3.0.0 bump may come back as a new PR.
+- **#2 → #20** (npm group, now 10 updates, including vite 8.4.0 and vitest 5.1.2, plus @axe-core/playwright 4.14.1).
+  Not in P5's list; left open. It needs `fix/wcag-label-in-name-2026-11-29` in `main` first.
+- **#22 (new): Stripe.net 52 → 53**, dormant payment plumbing, untriaged; left open.
+- **#5** is now msw 3.0.8; left open (needs `chore/msw-3-2026-11-29`).
+
+For each PR: `@dependabot rebase` once, wait for the new head, wait for all 8 checks green, `gh pr merge --merge`,
+`git pull --ff-only`. Commented immediately rather than after 15 minutes, because with `strict=false` Dependabot only
+rebases on conflicts, so waiting would have changed nothing (deviation from the letter of step 1).
+
+| PR | Package | Merge commit | Merged (UTC) |
+|---|---|---|---|
+| #21 (for #4) | NuGet minor/patch group | `63953e1` | 01:41 |
+| #7 | jsdom 31.0.1 | `f5bd95a` | 01:53 |
+| #9 | @testing-library/jest-dom 8.0.0 | `6e92e20` | 02:07 |
+| #3 | @hookform/resolvers 7.0.9 | `3d3f1f2` | 02:20 |
+| #6 | @microsoft/signalr 11.0.0 | `ea1b090` | 02:31 |
+| #8 | MediatR 15.0.0 (PD8) | `f4974bf` | 02:46 |
+
+A first copy of the merge script kept running after it was stopped (it only logged "#4 skipped" and started waiting on
+#7's checks) and was killed before it acted; one rebase comment per PR, no duplicate merges.
+
+### Final checks on `f4974bf` (local)
+
+| Check | Result |
+|---|---|
+| `dotnet build -c Release` | 0 warnings, 0 errors |
+| Unit / Integration | 1822 / 344 passed |
+| `dotnet format --verify-no-changes` | exit 0 |
+| `tsc -b` / lint | clean / 0 errors, 7 warnings |
+| Vitest | 1427 passed |
+| `pnpm build` | OK |
+| Playwright both projects | 172 passed |
+
+### PRs left open, and why
+#5 (msw: waits for `chore/msw-3-2026-11-29`), #20 (npm group: waits for `fix/wcag-label-in-name-2026-11-29`),
+#12 and #13 (EF Core 10: held, PD7), #22 (Stripe.net major: dormant module, not triaged).
+
+### Open
+- Review and merge `fix/wcag-label-in-name-2026-11-29` and `chore/msw-3-2026-11-29` (both now need a PR into `main`;
+  their base `a696816` is in `main`).
+- Triage #20's extra packages (vite 8.4.0, vitest 5.1.2) and #22.
+- MediatR licence: still with Finance/Legal.
