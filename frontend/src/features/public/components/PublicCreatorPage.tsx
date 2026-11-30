@@ -68,7 +68,6 @@ export function PublicCreatorPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                          aria-label={`${data.name} on ${label}`}
                         >
                           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span className="font-medium">{label}</span>

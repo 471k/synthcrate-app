@@ -21,12 +21,12 @@ export function UserMenu({ onLogout, context, compact = false }: { onLogout: () 
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="User menu"
         aria-expanded={open}
         aria-haspopup="true"
         className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
       >
         <UserChip compact={compact} />
+        <span className="sr-only">User menu</span>
         <ChevronDown className="h-3 w-3 text-muted-foreground/70" />
       </button>
 
