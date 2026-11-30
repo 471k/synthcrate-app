@@ -20,6 +20,7 @@ const TRACK = {
   releaseTitle: "Night Drive", releaseSlug: "night-drive", genreName: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z",
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"], disclosureText: null,
     summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+  aiDetection: { state: "Scored", aiInvolvementPercent: 75, verdict: "Fully AI-generated", likelyGenerator: "Suno", vocalsAiPercent: 92, instrumentalAiPercent: null, partialAnalysis: true, analyzedSeconds: 300, scannedAt: "2026-11-27T00:00:00Z", detectorVersion: "v4.3" },
 };
 
 let updates: unknown[] = [];
@@ -40,6 +41,10 @@ const server = setupServer(
   http.put(`${API}/platform/ai-generators/g1`, async ({ request }) => {
     updates.push(await request.json());
     return HttpResponse.json({ id: "g1", name: "Suno", slug: "suno", isOther: false, isActive: false, sortOrder: 10 });
+  }),
+  http.post(`${API}/platform/attestation-wordings`, async ({ request }) => {
+    updates.push(await request.json());
+    return HttpResponse.json({ version: 1, text: "New text", isPlaceholder: false, effectiveFrom: "2026-11-29T00:00:00Z" });
   }),
 );
 
@@ -69,6 +74,14 @@ describe("PublicTrackPage", () => {
     const panel = screen.getByRole("region", { name: /how this track was made/i });
     expect(within(panel).getByText(TRACK.provenance.summary)).toBeInTheDocument();
     expect(screen.getByText(/3:05/)).toBeInTheDocument();
+  });
+
+  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
+    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
   it("says not found for a track that isn't public", async () => {
@@ -107,6 +120,45 @@ describe("AiGeneratorsAdminPage", () => {
     await user.click(await screen.findByRole("button", { name: /^remove$/i }));
     await waitFor(() => expect(updates).toHaveLength(1));
     expect(updates[0]).toMatchObject({ isActive: false });
+  });
+
+  // Small-fixes P3 (WCAG 2.4.3): the dialogs open from a row button and a form submit, not a trigger, so the page
+  // returns focus itself.
+  it("returns focus to the row button when the remove dialog closes", async () => {
+    const user = userEvent.setup();
+    renderAt("/platform/ai-provenance", "/platform/ai-provenance", <AiGeneratorsAdminPage />);
+    const opener = await screen.findByRole("button", { name: /remove from list/i });
+
+    await user.click(opener);
+    await user.click(await screen.findByRole("button", { name: /keep it/i }));
+    await waitFor(() => expect(opener).toHaveFocus());
+
+    await user.click(opener);
+    await user.click(await screen.findByRole("button", { name: /^remove$/i }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+    // Focus is back on the row's button (it may re-render as "Put back"), never lost to the page.
+    await waitFor(() => expect(document.activeElement?.closest("li")).toHaveTextContent("Suno"));
+    expect(document.activeElement?.tagName).toBe("BUTTON");
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("returns focus from the publish dialog to the button, or to the field after a publish", async () => {
+    const user = userEvent.setup();
+    renderAt("/platform/ai-provenance", "/platform/ai-provenance", <AiGeneratorsAdminPage />);
+    const field = await screen.findByLabelText(/new wording/i);
+    await user.type(field, "New text");
+    const publish = screen.getByRole("button", { name: /publish new version/i });
+
+    await user.click(publish);
+    await user.click(await screen.findByRole("button", { name: /^cancel$/i }));
+    await waitFor(() => expect(publish).toHaveFocus());
+
+    await user.click(publish);
+    await user.click(await screen.findByRole("button", { name: /^publish$/i }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+    // The button is disabled once the field is cleared, so focus goes to the field.
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it("marks placeholder wording and keeps Other on the list", async () => {

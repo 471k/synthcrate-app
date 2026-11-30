@@ -125,7 +125,7 @@ export function LoginPage() {
               <Wordmark className="text-2xl" />
             </div>
             <p className="text-sm text-foreground/80">
-              Run your studio. Book clients. Manage your team.
+              Charts and new music made with AI.
             </p>
           </div>
 

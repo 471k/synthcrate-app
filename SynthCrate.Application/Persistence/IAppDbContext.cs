@@ -20,6 +20,7 @@ public interface IAppDbContext
     // Catalog reference data and moderation signals — no filter
     DbSet<Genre> Genres { get; }
     DbSet<ModerationFlag> ModerationFlags { get; }
+    DbSet<SynthCrate.Domain.AiDetection.TrackAiScan> TrackAiScans { get; }
     DbSet<SlugRedirect> SlugRedirects { get; }
     DbSet<ChartSnapshot> ChartSnapshots { get; }
     DbSet<ChartSnapshotEntry> ChartSnapshotEntries { get; }
@@ -33,7 +34,6 @@ public interface IAppDbContext
     DbSet<AttestationWording> AttestationWordings { get; }
     DbSet<TrackProvenance> TrackProvenances { get; }
     DbSet<TrackProvenanceHistory> TrackProvenanceHistory { get; }
-    DbSet<PortfolioImage> PortfolioImages { get; }
     DbSet<NotificationLog> NotificationLogs { get; }
 
     // Dormant, studio-keyed (extraction 2.1 item 7). PromoCode is soft-delete filtered.
@@ -47,12 +47,6 @@ public interface IAppDbContext
     DbSet<SubscriptionRevenueEvent> SubscriptionRevenueEvents { get; }
     DbSet<ReferralCode> ReferralCodes { get; }
     DbSet<ReferralRedemption> ReferralRedemptions { get; }
-
-    // Public reviews — no filter
-    DbSet<Review> Reviews { get; }
-
-    // User-saved portfolio images — no filter; owned by UserId
-    DbSet<SavedPortfolioImage> SavedPortfolioImages { get; }
 
     // Social verification — no filter; handlers check ownership of the subject artist (see AppDbContext)
     DbSet<SocialAccountLink> SocialAccountLinks { get; }

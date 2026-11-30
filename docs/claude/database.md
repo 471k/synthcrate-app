@@ -17,7 +17,7 @@ query means the same thing whoever runs it.
 
 | Group | Entities |
 |---|---|
-| Catalog and people | `Artist` (the creator's profile, `UserId` is its owner), `PortfolioImage`, `SocialAccountLink` (artist subject only), `Review` (artist or portfolio image), `SavedPortfolioImage` |
+| Catalog and people | `Artist` (the creator's profile, `UserId` is its owner), `SocialAccountLink` (artist subject only). (`PortfolioImage`, `Review` and `SavedPortfolioImage` were dropped with the template portfolio, UX5, 2026-11-28, migration `RemoveTemplatePortfolioAndReviews`.) |
 | Trust and support | `ContentReport` and the moderation tables (risk-areas P5; `ContentReport` was the template's `ConductReport`), `FeedbackReport` + `FeedbackMessage` (bug reports, ideas, support threads), `AuditLogEntry` |
 | Product plumbing | `NotificationLog`, `HelpSearchLog`, `UserOnboardingState`, `TrafficEvent`, `TrafficDailyAggregate`, `Plan`, `PlanPrice` |
 | Dormant, studio-keyed (architecture.md, "Feature switches") | `Studio`, `Subscription`, `SubscriptionInvoicePayment`, `SubscriptionRefund`, `SubscriptionRevenueEvent`, `PromoCode`, `ReferralCode`, `ReferralRedemption`, `StudioCredentialRef` |
@@ -27,9 +27,9 @@ query means the same thing whoever runs it.
 
 ## Query filters: soft delete only
 
-Eight entities carry a global filter, and each filter is **only** `DeletedAt == null`: `Artist`, `PortfolioImage`,
-`NotificationLog`, `HelpSearchLog`, `PromoCode`, `StudioCredentialRef`, and since the risk-areas run's P1 the catalog's
-`Release` and `Track`. Public catalog visibility is one rule, `Application/Catalog/CatalogVisibility` (status,
+Seven entities carry a global filter, and each filter is **only** `DeletedAt == null`: `Artist`, `NotificationLog`,
+`HelpSearchLog`, `PromoCode`, `StudioCredentialRef`, and since the risk-areas run's P1 the catalog's `Release` and
+`Track` (the eighth, `PortfolioImage`, went with the template portfolio, UX5, 2026-11-28). Public catalog visibility is one rule, `Application/Catalog/CatalogVisibility` (status,
 suspension, soft delete); no public query writes its own. The template's tenant half of every filter
 went with tenancy. **Decided 2026-11-27 (E5): soft delete stays a non-tenant `DeletedAt` global filter**, not an
 explicit part of each visibility rule (Decisions Log).
@@ -137,7 +137,7 @@ Always name migrations descriptively.
 
 ```bash
 # Add migration
-dotnet ef migrations add AddPortfolioImageStyle \
+dotnet ef migrations add AddTrackBpm \
   --project SynthCrate.Infrastructure \
   --startup-project SynthCrate.API
 

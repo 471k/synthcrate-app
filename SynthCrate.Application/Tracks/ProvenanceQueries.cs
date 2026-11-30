@@ -1,10 +1,13 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Responses;
+using SynthCrate.Domain.AiDetection;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
@@ -79,7 +82,7 @@ public class GetTrackProvenanceValidator : AbstractValidator<GetTrackProvenanceQ
 /// </summary>
 public record GetPublicTrackQuery(string Slug) : IRequest<PublicTrackResponse>;
 
-public class GetPublicTrackHandler(IAppDbContext db) : IRequestHandler<GetPublicTrackQuery, PublicTrackResponse>
+public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions> aiOptions) : IRequestHandler<GetPublicTrackQuery, PublicTrackResponse>
 {
     public const string TakenDownMessage = "This content was removed.";
 
@@ -105,7 +108,9 @@ public class GetPublicTrackHandler(IAppDbContext db) : IRequestHandler<GetPublic
             ? await db.Genres.AsNoTracking().Where(g => g.Id == gid).Select(g => g.Name).FirstOrDefaultAsync(ct)
             : null;
 
-        return PublicTrackMapping.Map(track, genreName);
+        // AI detection P3.2: the latest completed scan only, so a pending rescan never blanks the result (AD2).
+        TrackAiScan? scan = await AiScanReads.LatestCompletedAsync(db, track.Id, ct);
+        return PublicTrackMapping.Map(track, genreName, AiDetectionText.ToPublic(scan, track.AiScoreHiddenReason, aiOptions.Value));
     }
 }
 
@@ -118,12 +123,13 @@ public static class PublicTrackMapping
 {
     public static string CreatorName(Artist a) => $"{a.FirstName} {a.LastName}".Trim();
 
-    public static PublicTrackResponse Map(Track track, string? genreName) =>
+    public static PublicTrackResponse Map(Track track, string? genreName, PublicAiDetectionResponse aiDetection) =>
         new(track.Id, track.Title, track.Slug, CreatorName(track.Artist), track.Artist.Slug,
             track.Release.Title, track.Release.Slug, genreName, track.DurationMs, track.PublishedAt,
             track.Provenance is null
                 ? null
-                : ProvenanceText.ToPublic(track.Provenance, track.Provenance.Generator?.Name ?? string.Empty));
+                : ProvenanceText.ToPublic(track.Provenance, track.Provenance.Generator?.Name ?? string.Empty),
+            aiDetection);
 }
 
 // ── Admin: the full generator list and the wording history ───────────────────

@@ -41,6 +41,7 @@ import {
   ACTIONS_FOR,
   ACTION_LABELS,
   CONFIRM_ACTIONS,
+  flagTypeLabel,
   GROUNDS,
   GROUND_LABELS,
   REPORT_REASONS,
@@ -376,8 +377,13 @@ function FlagsTab() {
           {data.map((f) => (
             <li key={f.id} className="flex items-start justify-between gap-3 p-3 text-sm">
               <span>
-                <span className="font-medium">{f.type}</span> · {f.targetType} <span className="font-mono text-xs">{f.targetId}</span>
+                <span className="font-medium">{flagTypeLabel(f.type)}</span> · {f.targetType} <span className="font-mono text-xs">{f.targetId}</span>
                 <span className="block text-muted-foreground">{f.detail}</span>
+                {f.targetType === "Track" && (
+                  <Link to={`/platform/ai-detection?trackId=${f.targetId}`} className="inline-flex min-h-11 items-center text-link underline underline-offset-2">
+                    Open AI scan
+                  </Link>
+                )}
               </span>
               <Button variant="outline" className="min-h-11" disabled={state.isLoading} onClick={() => void onResolve(f.id)}>Resolve</Button>
             </li>

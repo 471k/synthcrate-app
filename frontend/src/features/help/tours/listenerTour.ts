@@ -7,7 +7,7 @@ export const listenerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="listener-discover-nav"]',
     title: "Discover",
-    body: "Browse creators' work here, search it, and open a creator's page. Signed in, you can save pieces and leave reviews.",
+    body: "Browse every track here, newest first, and filter by genre, the AI that made it, or vocals.",
   },
   {
     targetSelector: '[data-tour="listener-charts-nav"]',
@@ -19,6 +19,12 @@ export const listenerTourSteps: TourStep[] = [
     targetSelector: '[data-tour="listener-report-button"]',
     title: "Report a problem",
     body: "If a track copies your work, impersonates someone or breaks the rules, report it here. Our team reviews every report.",
+  },
+  {
+    // On a track page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="listener-ai-score"]',
+    title: "AI detection",
+    body: "How much of this track an automated detector found to be AI. It's an estimate and can be wrong.",
   },
   {
     targetSelector: '[data-tour="listener-help-button"]',

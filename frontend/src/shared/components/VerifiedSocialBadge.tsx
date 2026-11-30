@@ -6,7 +6,7 @@ interface VerifiedSocialBadgeProps {
 }
 
 /**
- * Same badge variant/color language as ReviewSection.tsx's "Verified client" badge —
+ * The badge variant/color language the template's (deleted) review section used for its "Verified client" badge —
  * a checkmark that means something backed by real data, not a new visual system.
  */
 export function VerifiedSocialBadge({ platform, className }: VerifiedSocialBadgeProps) {

@@ -8,7 +8,7 @@ namespace SynthCrate.Infrastructure.Services;
 /// <param name="Keys">The referenced keys. A key is protected when it is in this set.</param>
 /// <param name="ValuesRead">Non-empty stored values read across all sources.</param>
 /// <param name="ValuesOnNoKnownAddress">Values that matched none of the bucket's known addresses: external
-/// links (portfolio accepts any URL) or an address the bucket was served from that nobody recorded. They
+/// links or an address the bucket was served from that nobody recorded. They
 /// still protect the key their URL path names; the count is reported so an unknown address shows up.</param>
 public sealed record StoredObjectReferences(
     IReadOnlySet<string> Keys, int ValuesRead, int ValuesOnNoKnownAddress)
@@ -23,7 +23,8 @@ public sealed record StoredObjectReferences(
 /// In the template its sources were the 11 columns of a Phase 0 table, found as a superset over every string
 /// column of the model minus the ones that cannot hold a reference. The extraction (2026-11-25) deleted the
 /// tattoo record, design revision, appointment attachment, intake form and consent form columns with their
-/// entities; 6 remain (numbered as before). A new column that stores an object's address
+/// entities, and UX5 (2026-11-28) the portfolio image column with the template portfolio; the rest keep their
+/// numbers. A new column that stores an object's address
 /// MUST be added here, or the sweep will treat its objects as orphans; StoredObjectReferenceReaderTests
 /// has one test per source.
 ///
@@ -46,9 +47,8 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
     {
         List<string> values = [];
 
-        // 1. PortfolioImage.ImageUrl — soft-delete filtered; soft-deleted rows protect their objects.
-        values.AddRange(await db.PortfolioImages.IgnoreQueryFilters()
-            .Select(p => p.ImageUrl).ToListAsync(ct));
+        // 1. (removed) The portfolio image URL column: the template portfolio was deleted (UX5, 2026-11-28). Objects under its
+        //    prefix are no longer protected; the run report's "Before you deploy this branch" section covers that.
 
         // Sources 6 and 11 take NO IgnoreQueryFilters() because FeedbackReport and Studio have no query filter at
         // all (AppDbContext: "No HasQueryFilter" on the first; Studio has no entity block). That absence is
@@ -107,9 +107,9 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
     /// and yields "{ownerId}/portfolio/x.jpg", which is what protects that object. Do not remove it.
     ///
     /// Not decoded (accepted residual risk, Desktop 18 Nov): a leading-slash relative path ("/{ownerId}/...")
-    /// or a protocol-relative URL ("//host/{ownerId}/..."). Unreachable today, because nine of the eleven
-    /// columns are validated by IsR2Url (a known address) and PortfolioImage holds either a presigned upload
-    /// URL or an external link. CandidateKeys_DecodableShapes pins this; relaxing a validator must revisit it.
+    /// or a protocol-relative URL ("//host/{ownerId}/..."). Unreachable today, because the remaining URL columns
+    /// are validated by IsR2Url (a known address); the one column that accepted any link went with the template
+    /// portfolio (UX5). CandidateKeys_DecodableShapes pins this; relaxing a validator must revisit it.
     /// </summary>
     internal static IEnumerable<string> CandidateKeys(string value, IR2Service r2)
     {

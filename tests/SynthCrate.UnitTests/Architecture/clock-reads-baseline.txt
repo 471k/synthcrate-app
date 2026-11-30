@@ -4,7 +4,6 @@
 1	SynthCrate.API/Endpoints/BillingEndpoints.cs
 1	SynthCrate.API/Endpoints/PublicEndpoints.cs
 1	SynthCrate.Application/Artists/Commands/UpdateArtistCommand.cs
-1	SynthCrate.Application/Artists/Commands/UpdateArtistPortfolioCommand.cs
 2	SynthCrate.Application/Billing/Commands/ActivateSubscriptionManuallyCommand.cs
 1	SynthCrate.Application/Billing/Commands/CancelMySubscriptionCommand.cs
 2	SynthCrate.Application/Billing/Commands/CreateSubscriptionCheckoutCommand.cs
@@ -38,8 +37,6 @@
 1	SynthCrate.Domain/Entities/Plan.cs
 1	SynthCrate.Domain/Entities/ReferralCode.cs
 1	SynthCrate.Domain/Entities/ReferralRedemption.cs
-2	SynthCrate.Domain/Entities/Review.cs
-1	SynthCrate.Domain/Entities/SavedPortfolioImage.cs
 1	SynthCrate.Domain/Entities/Studio.cs
 1	SynthCrate.Domain/Entities/Subscription.cs
 1	SynthCrate.Domain/Entities/SubscriptionInvoicePayment.cs

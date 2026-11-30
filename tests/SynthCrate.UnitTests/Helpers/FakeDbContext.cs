@@ -16,6 +16,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ModerationFlag> ModerationFlags => Set<ModerationFlag>();
+    public DbSet<SynthCrate.Domain.AiDetection.TrackAiScan> TrackAiScans => Set<SynthCrate.Domain.AiDetection.TrackAiScan>();
     public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
     public DbSet<ChartSnapshot> ChartSnapshots => Set<ChartSnapshot>();
     public DbSet<ChartSnapshotEntry> ChartSnapshotEntries => Set<ChartSnapshotEntry>();
@@ -29,7 +30,6 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<AttestationWording> AttestationWordings => Set<AttestationWording>();
     public DbSet<TrackProvenance> TrackProvenances => Set<TrackProvenance>();
     public DbSet<TrackProvenanceHistory> TrackProvenanceHistory => Set<TrackProvenanceHistory>();
-    public DbSet<PortfolioImage> PortfolioImages => Set<PortfolioImage>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Studio> Studios => Set<Studio>();
     public DbSet<Plan> Plans => Set<Plan>();
@@ -40,8 +40,6 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<SubscriptionRevenueEvent> SubscriptionRevenueEvents => Set<SubscriptionRevenueEvent>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
-    public DbSet<Review> Reviews => Set<Review>();
-    public DbSet<SavedPortfolioImage> SavedPortfolioImages => Set<SavedPortfolioImage>();
     public DbSet<SocialAccountLink> SocialAccountLinks => Set<SocialAccountLink>();
     public DbSet<FeedbackReport> FeedbackReports => Set<FeedbackReport>();
     public DbSet<FeedbackMessage> FeedbackMessages => Set<FeedbackMessage>();
@@ -88,22 +86,6 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
             .HasMany(r => r.Redemptions)
             .WithOne()
             .HasForeignKey(rr => rr.ReferralCodeId);
-
-        modelBuilder.Entity<PortfolioImage>()
-            .HasOne(p => p.Artist)
-            .WithMany(a => a.Portfolio)
-            .HasForeignKey(p => p.ArtistId);
-
-        modelBuilder.Entity<Review>()
-            .HasOne<PortfolioImage>()
-            .WithMany()
-            .HasForeignKey(r => r.PortfolioImageId)
-            .IsRequired(false);
-
-        modelBuilder.Entity<SavedPortfolioImage>()
-            .HasOne(s => s.PortfolioImage)
-            .WithMany()
-            .HasForeignKey(s => s.PortfolioImageId);
 
         modelBuilder.Entity<FeedbackReport>()
             .HasMany(r => r.Messages)

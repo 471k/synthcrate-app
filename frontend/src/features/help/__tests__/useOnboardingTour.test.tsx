@@ -52,7 +52,7 @@ function TestHost({ role }: { role: Role | null }) {
       <button onClick={restartTour}>Restart</button>
       {tourElement}
       {/* A real nav target so the tour's first step can resolve. */}
-      <button data-tour="creator-portfolio-nav">My Portfolio</button>
+      <button data-tour="creator-profile-nav">My profile</button>
     </>
   );
 }

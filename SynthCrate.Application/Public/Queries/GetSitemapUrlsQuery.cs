@@ -9,9 +9,11 @@ public record SitemapUrlEntry(string Path, DateTime? LastModified);
 public static class SitemapPaths
 {
     // Public, indexable marketing surfaces. Policy pages stay indexable but are deliberately not
-    // listed. Keep in step with frontend/src/shared/seo/siteRoutes.ts (a frontend test asserts it).
+    // listed. Keep in step with frontend/src/shared/seo/siteRoutes.ts (a frontend test asserts it,
+    // against the billing-off route set). UX9 (2026-11-28): /features and /faq were deleted and
+    // /pricing is routed only while Billing is on; turning Billing on must re-add "/pricing" here.
     public static readonly IReadOnlyList<string> Marketing =
     [
-        "/", "/features", "/pricing", "/faq", "/discover", "/contact",
+        "/", "/discover", "/contact",
     ];
 }

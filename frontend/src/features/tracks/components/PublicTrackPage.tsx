@@ -1,9 +1,9 @@
 import { Link, useParams } from "react-router-dom";
-import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
-import { SiteFooter } from "@/shared/components/SiteFooter";
+import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
+import { AiDetectionPanel } from "./AiDetectionPanel";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
 
 function formatDuration(ms: number): string {
@@ -18,45 +18,42 @@ export function PublicTrackPage() {
   const gone = typeof error === "object" && error !== null && "status" in error && error.status === 410;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <PublicCatalogLayout>
       <SeoHead type="track" slug={slug} />
-      <PublicPageHeader />
-      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-4 py-10">
-        {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the track…</p>}
-        {isError && (
-          <div role="alert" className="space-y-2">
-            <h1 className="text-xl font-semibold">{gone ? "This track was removed" : "Track not found"}</h1>
+      {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the track…</p>}
+      {isError && (
+        <div role="alert" className="space-y-2">
+          <h1 className="text-xl font-semibold">{gone ? "This track was removed" : "Track not found"}</h1>
+          <p className="text-sm text-muted-foreground">
+            {gone ? "It was taken down and is no longer available." : "It may have been unpublished, or the link is wrong."}
+          </p>
+          <Link to="/discover" className="text-sm underline">Browse SynthCrate</Link>
+        </div>
+      )}
+      {track && (
+        <article className="space-y-4">
+          <header className="space-y-2">
+            <h1 className="text-2xl font-semibold">{track.title}</h1>
             <p className="text-sm text-muted-foreground">
-              {gone ? "It was taken down and is no longer available." : "It may have been unpublished, or the link is wrong."}
+              by{" "}
+              {track.creatorSlug ? (
+                <Link to={`/artist/${track.creatorSlug}`} className="underline">{track.creatorName}</Link>
+              ) : (
+                track.creatorName
+              )}
+              {" · "}from {track.releaseTitle}
+              {track.genreName && <> · {track.genreName}</>}
+              {track.durationMs !== null && <> · {formatDuration(track.durationMs)}</>}
             </p>
-            <Link to="/discover" className="text-sm underline">Browse SynthCrate</Link>
+            {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
+          </header>
+          {track.provenance && <ProvenancePanel provenance={track.provenance} />}
+          <AiDetectionPanel detection={track.aiDetection} />
+          <div className="flex justify-end">
+            <ReportDialog targetType="Track" targetId={track.id} targetTitle={track.title} />
           </div>
-        )}
-        {track && (
-          <article className="space-y-4">
-            <header className="space-y-2">
-              <h1 className="text-2xl font-semibold">{track.title}</h1>
-              <p className="text-sm text-muted-foreground">
-                by{" "}
-                {track.creatorSlug ? (
-                  <Link to={`/artist/${track.creatorSlug}`} className="underline">{track.creatorName}</Link>
-                ) : (
-                  track.creatorName
-                )}
-                {" · "}from {track.releaseTitle}
-                {track.genreName && <> · {track.genreName}</>}
-                {track.durationMs !== null && <> · {formatDuration(track.durationMs)}</>}
-              </p>
-              {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
-            </header>
-            {track.provenance && <ProvenancePanel provenance={track.provenance} />}
-            <div className="flex justify-end">
-              <ReportDialog targetType="Track" targetId={track.id} targetTitle={track.title} />
-            </div>
-          </article>
-        )}
-      </main>
-      <SiteFooter />
-    </div>
+        </article>
+      )}
+    </PublicCatalogLayout>
   );
 }

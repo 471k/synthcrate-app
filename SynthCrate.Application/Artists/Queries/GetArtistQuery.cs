@@ -16,7 +16,6 @@ public class GetArtistHandler(IAppDbContext db)
     public async Task<ArtistResponse> Handle(GetArtistQuery query, CancellationToken ct)
     {
         Artist? artist = await db.Artists
-            .Include(a => a.Portfolio)
             .FirstOrDefaultAsync(a => a.Id == query.Id, ct);
 
         if (artist is null)

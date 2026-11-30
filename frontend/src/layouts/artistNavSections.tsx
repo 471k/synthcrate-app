@@ -1,9 +1,9 @@
-import { Bell, Disc3, ImagePlus, ShieldAlert } from "lucide-react";
+import { Bell, Disc3, ShieldAlert, UserRound } from "lucide-react";
 import type { NavItem, NavSection } from "@/shared/types/navItem";
 
 interface ArtistNavOptions {
   noticesHref:   string;
-  portfolioHref: string | null;
+  profileHref:   string | null;
   /** Standalone artists get a Notifications link; owners already have the header bell. */
   notifications?: boolean;
   /** Only ArtistLayout's onboarding tour targets these links. */
@@ -21,8 +21,10 @@ export function buildArtistSections(opts: ArtistNavOptions): NavSection[] {
 
   const me: NavItem[] = [
     { label: "My Tracks", href: "/creator/tracks", icon: <Disc3 className={icon} />, tourId: tour("creator-tracks-nav") },
-    ...(opts.portfolioHref
-      ? [{ label: "My Portfolio", href: opts.portfolioHref, icon: <ImagePlus className={icon} />, tourId: tour("creator-portfolio-nav") }]
+    // "My profile" since UX5 (2026-11-28; it was "My Portfolio"). The tour id keeps its old name so tours and tests
+    // keep their hook: it is now a misnomer.
+    ...(opts.profileHref
+      ? [{ label: "My profile", href: opts.profileHref, icon: <UserRound className={icon} />, tourId: tour("creator-profile-nav") }]
       : []),
     { label: "Moderation notices", href: opts.noticesHref, icon: <ShieldAlert className={icon} />, tourId: tour("creator-moderation-nav") },
     ...(opts.notifications

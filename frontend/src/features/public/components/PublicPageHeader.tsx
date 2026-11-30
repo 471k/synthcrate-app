@@ -11,31 +11,18 @@ import { Wordmark } from "@/shared/components/Wordmark";
 export function BrandMark() {
   return (
     <Link
-      to="/discover"
-      aria-label="SynthCrate — Discover studios"
+      to="/"
+      aria-label="SynthCrate home"
       className="flex items-center gap-2 focus-visible:outline-none
                  focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1
                  rounded-sm"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className="h-5 w-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <line x1="12" y1="2" x2="12" y2="18" />
-        <path d="M10 16 L12 22 L14 16" />
-        <circle cx="12" cy="5" r="2" fill="currentColor" stroke="none" />
-        <line x1="8" y1="9" x2="16" y2="9" />
-      </svg>
-      {/* Hidden below 360px, as in the app shell's header: signed out, "Discover · Sign in · Sign up · Register
-          studio" ran 39px past a 320px screen (found by slice 6e's pass; 1.4.10 reflow). The link keeps its
-          aria-label and the pen mark, so it is still named and visible. */}
-      <Wordmark className="text-sm max-[359px]:hidden" />
+      {/* UX6: a neutral "S" monogram replaced the tattoo-era pen icon (a placeholder pending a real logo). The full
+          wordmark hides below 400px: signed out, the header's links ran 39px past a 320px screen (slice 6e; 1.4.10
+          reflow) and still 16px past a 360px one (AI detection run, 2026-11-28). The monogram shows only there, so
+          the brand is never shown twice; the link keeps its aria-label either way. */}
+      <Wordmark variant="monogram" className="text-lg leading-none min-[400px]:hidden" />
+      <Wordmark className="text-sm max-[399px]:hidden" />
     </Link>
   );
 }
@@ -127,24 +114,6 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
           >
             Dashboard
           </Link>
-          <Link
-            role="menuitem"
-            to="/book"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
-                       hover:bg-muted/40 transition-colors"
-          >
-            Book appointment
-          </Link>
-          <Link
-            role="menuitem"
-            to="/saved"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
-                       hover:bg-muted/40 transition-colors"
-          >
-            Saved
-          </Link>
           <div className="border-t border-border/40 mt-1 pt-1">
             <button
               role="menuitem"
@@ -163,8 +132,8 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
 }
 
 // ── PublicPageHeader ────────────────────────────────────────────────────────────
-// Self-contained sticky header for public portfolio pages (StudioPortfolioPage,
-// ArtistPortfolioPage). Reads auth state from Redux internally — no props needed.
+// Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
+// Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
 
 export function PublicPageHeader() {
   const token = useAppSelector((s) => s.auth.token);
@@ -209,23 +178,22 @@ export function PublicPageHeader() {
                 Sign in
               </Link>
               <Link
-                to="/client-register"
+                to="/register"
                 className="text-xs text-muted-foreground hover:text-foreground
                            transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
               >
                 Sign up
               </Link>
               <Link
-                to="/register"
+                to="/creator-register"
                 className="text-xs font-medium px-3 py-2 rounded-md
-                           border-2 border-violet-500 text-violet-700 dark:text-violet-400
-                           bg-violet-500/5
-                           hover:bg-violet-500/15 hover:text-violet-800 dark:hover:text-violet-300
+                           border-2 border-primary text-link
+                           hover:bg-accent
                            transition-colors
                            focus-visible:outline-none focus-visible:ring-2
-                           focus-visible:ring-violet-500"
+                           focus-visible:ring-ring"
               >
-                Register studio
+                For creators
               </Link>
             </>
           )}

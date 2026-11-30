@@ -64,6 +64,13 @@ describe("HelpInsightsPage", () => {
     expect(screen.getByText(/help search insights/i)).toBeInTheDocument();
   });
 
+  // UX9 (2026-11-28): the intro no longer says "studio users".
+  it("describes the data without tattoo-studio wording", () => {
+    renderPage();
+    const intro = screen.getByText(/what users searched for in the in-app help menu/i);
+    expect(intro.textContent ?? "").not.toMatch(/tattoo|studio|appointment|booking/i);
+  });
+
   it("renders both the top-queries and zero-result tables", async () => {
     renderPage();
 

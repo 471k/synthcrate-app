@@ -267,3 +267,39 @@ public class SeoPayloadTests
         await _db.SaveChangesAsync();
     }
 }
+
+/// <summary>UX2 and UX3: validators for the catalog front page's reads and the public creator page.</summary>
+public class PublicCatalogValidatorTests
+{
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(12, true)]
+    [InlineData(50, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    [InlineData(51, false)]
+    public void PublicTrackList_AllowsAPageSizeOfOneToFifty(int pageSize, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(1, pageSize, null, null, null)).IsValid.Should().Be(valid);
+
+    [Theory]
+    [InlineData(0, null, false)]
+    [InlineData(1, "HumanVocals", true)]
+    [InlineData(1, "instrumental", true)]
+    [InlineData(1, "Shouting", false)]
+    public void PublicTrackList_NeedsAPageFromOne_AndAKnownVocalsName(int page, string? vocals, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(page, 12, null, null, vocals)).IsValid.Should().Be(valid);
+
+    [Theory]
+    [InlineData("ana-kola", true)]
+    [InlineData("", false)]
+    public void PublicCreator_RequiresASlug(string slug, bool valid) =>
+        new GetPublicCreatorValidator().Validate(new GetPublicCreatorQuery(slug)).IsValid.Should().Be(valid);
+
+    [Fact]
+    public void PublicCreator_RejectsASlugOver120Characters() =>
+        new GetPublicCreatorValidator().Validate(new GetPublicCreatorQuery(new string('a', 121))).IsValid.Should().BeFalse();
+
+    [Fact]
+    public void PublicGenreList_HasNothingToReject() =>
+        new GetPublicGenreListValidator().Validate(new GetPublicGenreListQuery()).IsValid.Should().BeTrue();
+}

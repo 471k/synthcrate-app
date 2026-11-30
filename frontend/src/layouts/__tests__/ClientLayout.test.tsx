@@ -95,14 +95,13 @@ describe("ClientLayout", () => {
     expect(document.getElementById(MAIN_CONTENT_ID)).toContainElement(screen.getByTestId("outlet"));
   });
 
-  it("scopes the After Hours palette to its root element (DEC01)", () => {
+  it("does not set data-theme itself: the After Hours scope comes from AppThemeScope in main.tsx (UX7)", () => {
     renderLayout();
-    const themed = document.querySelectorAll<HTMLElement>("[data-theme=\"after-hours\"]");
-    expect(themed).toHaveLength(1);
-    // The attribute sits on the layout's outermost element: header and page both inherit it.
-    expect(themed[0]).toContainElement(screen.getByRole("banner"));
-    expect(themed[0]).toContainElement(screen.getByTestId("outlet"));
-    expect(themed[0].parentElement?.closest("[data-theme]")).toBeNull();
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    // The layout still paints its own canvas and holds the header and the page.
+    const root = screen.getByRole("banner").closest(".min-h-screen");
+    expect(root).toHaveClass("bg-background");
+    expect(root).toContainElement(screen.getByTestId("outlet"));
   });
 
   it("has the sidebar toggle in the header (always on screen), not inside the sidebar", () => {
@@ -183,8 +182,8 @@ describe("ClientLayout", () => {
 
   it("ReadOnlyBanner is visible when readOnlyError is set in ui state", () => {
     renderLayout({ readOnlyError: "This action is blocked in read-only mode." });
-    // A client is told to contact the studio, with no link to owner-only Billing.
-    expect(screen.getByText(/contact the studio directly/i)).toBeInTheDocument();
+    // A listener gets the neutral sentence, with no link to owner-only Billing.
+    expect(screen.getByText(/changes can't be saved right now/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
   });
@@ -198,7 +197,7 @@ describe("ClientLayout", () => {
     renderLayout({ planLimitError: "This studio's plan allows up to 6 artists. Upgrade the plan to continue." });
     expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask the studio owner to upgrade the plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/this account has reached a plan limit/i)).toBeInTheDocument();
   });
 
   it("active nav link gets the primary highlight class", () => {

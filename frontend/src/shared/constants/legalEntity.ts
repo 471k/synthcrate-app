@@ -23,10 +23,10 @@ export function legalOperatorText(): string {
 export { SITE_URL } from "@/shared/seo/siteRoutes";
 
 // Short brand line — used for <title> and og:title.
-export const SITE_TAGLINE = "SynthCrate — booking & studio management for tattoo shops";
+export const SITE_TAGLINE = "SynthCrate — charts and new music made with AI";
 
 // Longer SEO copy — used for <meta name="description"> and og:description.
 // Deliberately distinct from SITE_TAGLINE (search snippets want a benefit-led
 // sentence, not the brand line).
 export const SITE_META_DESCRIPTION =
-  "SynthCrate — booking, deposits, consent forms, and client records for tattoo studios. Ditch the DMs and paper forms.";
+  "Discover AI-generated music on SynthCrate: weekly charts, new tracks and genres, with how every track was made shown on its page.";

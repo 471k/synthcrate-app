@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Files.Validators;
 using SynthCrate.Application.Uploads;
 using SynthCrate.Contracts.Responses;
@@ -389,8 +390,9 @@ public class HashOriginalJobTests
     public HashOriginalJobTests() =>
         _r2.OpenReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<Stream>(new MemoryStream(Audio)));
 
-    private HashOriginalJob Sut(DuplicateAcrossCreatorsAction action = DuplicateAcrossCreatorsAction.FlagForReview) =>
-        new(_db, _r2, _processing, Options.Create(new UploadOptions { DuplicateAcrossCreatorsAction = action }), TimeProvider.System, _logger);
+    private HashOriginalJob Sut(DuplicateAcrossCreatorsAction action = DuplicateAcrossCreatorsAction.FlagForReview, bool aiDetection = true) =>
+        new(_db, _r2, _processing, Options.Create(new UploadOptions { DuplicateAcrossCreatorsAction = action }),
+            new AiScanRequester(_db), Options.Create(new AiDetectionOptions { Enabled = aiDetection }), TimeProvider.System, _logger);
 
     private async Task<Track> TrackWithOriginalAsync(Guid artistId, string title, string? sha = null)
     {
@@ -414,6 +416,27 @@ public class HashOriginalJobTests
         await _processing.Received(1).SubmitAsync(t.Id, Arg.Any<CancellationToken>());
         _logger.Entries.Where(e => e.Level == LogLevel.Information).Should().ContainSingle()
             .Which.Message.Should().Contain(t.Id.ToString()).And.Contain("hashed");
+    }
+
+    [Fact]
+    public async Task AHashedUpload_RequestsExactlyOneUploadScan_InTheSameSave()
+    {
+        Track t = await TrackWithOriginalAsync(Guid.NewGuid(), "New");
+        await Sut().RunAsync(t.Id);
+
+        SynthCrate.Domain.AiDetection.TrackAiScan scan = _db.TrackAiScans.Should().ContainSingle().Subject;
+        scan.TrackId.Should().Be(t.Id);
+        scan.Trigger.Should().Be(SynthCrate.Domain.AiDetection.AiScanTrigger.Upload);
+        scan.Status.Should().Be(SynthCrate.Domain.AiDetection.AiScanStatus.Pending);
+        _logger.Entries.Last().Message.Should().Contain("AI scan requested");
+    }
+
+    [Fact]
+    public async Task WithDetectionDisabled_NoScanIsRequested()
+    {
+        Track t = await TrackWithOriginalAsync(Guid.NewGuid(), "New");
+        await Sut(aiDetection: false).RunAsync(t.Id);
+        _db.TrackAiScans.Should().BeEmpty();
     }
 
     [Fact]
@@ -466,6 +489,7 @@ public class HashOriginalJobTests
         saved.OriginalObjectKey.Should().BeNull();
         await _r2.Received(1).DeleteAsync(key, Arg.Any<CancellationToken>());
         await _processing.DidNotReceiveWithAnyArgs().SubmitAsync(default, default);
+        _db.TrackAiScans.Should().BeEmpty("a rejected duplicate is never scanned");
     }
 
     [Fact]

@@ -44,7 +44,7 @@ public class OrphanedObjectSweepJobTests
     public async Task ReportsOnlyTheUnreferencedOldObjects_AndDeletesNothing()
     {
         string referenced = $"{_studio}/portfolio/a/1.jpg";
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = $"{Address}/{referenced}" });
+        _db.Artists.Add(new Artist { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid():N}@test.local", ProfileImageUrl = $"{Address}/{referenced}" });
         await _db.SaveChangesAsync();
         Bucket(
             new R2ObjectInfo(referenced, Old, 10),
@@ -144,7 +144,8 @@ public class OrphanedObjectSweepJobTests
     {
         Bucket(new R2ObjectInfo($"{_studio}/portfolio/a/1.jpg", Old, 10));
         IAppDbContext broken = Substitute.For<IAppDbContext>();
-        broken.PortfolioImages.Returns(_ => throw new InvalidOperationException("database unreachable"));
+        // The first source the reader asks since the portfolio column went with UX5 (2026-11-28).
+        broken.FeedbackReports.Returns(_ => throw new InvalidOperationException("database unreachable"));
 
         Func<Task> act = () => Run(broken);
 
@@ -192,7 +193,7 @@ public class OrphanedObjectSweepJobTests
     // "no keys at all" brake doesn't fire in tests that are about something else.
     private async Task AnyReference()
     {
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = $"{Address}/{_studio}/portfolio/a/kept-elsewhere.jpg" });
+        _db.Artists.Add(new Artist { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid():N}@test.local", ProfileImageUrl = $"{Address}/{_studio}/portfolio/a/kept-elsewhere.jpg" });
         await _db.SaveChangesAsync();
     }
 
@@ -246,7 +247,7 @@ public class OrphanedObjectSweepJobTests
     {
         string referenced = $"{_studio}/portfolio/a/1.jpg";
         string orphan = $"{_studio}/portfolio/a/2.jpg";
-        _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = $"{Address}/{referenced}" });
+        _db.Artists.Add(new Artist { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid():N}@test.local", ProfileImageUrl = $"{Address}/{referenced}" });
         await _db.SaveChangesAsync();
         Bucket(
             Obj(referenced, 10),
@@ -421,7 +422,7 @@ public class OrphanedObjectSweepJobTests
             string key = $"{_studio}/portfolio/a/{i}.jpg";
             objects.Add(Obj(key, 1));
             if (i >= unreferenced)
-                _db.PortfolioImages.Add(new PortfolioImage { ArtistId = Guid.NewGuid(), ImageUrl = $"{Address}/{key}" });
+                _db.Artists.Add(new Artist { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid():N}@test.local", ProfileImageUrl = $"{Address}/{key}" });
         }
         await _db.SaveChangesAsync();
         Bucket([.. objects]);

@@ -23,10 +23,15 @@ describe("SiteFooter", () => {
   it.each([
     ["Privacy Policy", "/privacy"],
     ["Terms of Service", "/terms"],
-    ["Refund Policy", "/refund-policy"],
     ["Contact", "/contact"],
   ])("links %s to the real route %s", (label, href) => {
     renderFooter();
     expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
+  });
+
+  // UX9 (2026-11-28): the Refund Policy describes the dormant Billing module, routed only while its switch is on.
+  it("has no Refund Policy link while Billing is off", () => {
+    renderFooter();
+    expect(screen.queryByRole("link", { name: /refund policy/i })).not.toBeInTheDocument();
   });
 });

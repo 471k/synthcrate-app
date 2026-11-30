@@ -32,7 +32,6 @@ const MY_ARTIST_PROFILE = {
   email:           "owner@ink.test",
   isActive:        true,
   avatarUrl:       null,
-  portfolioImages: [],
   slug:            "owner-artist",
   createdAt:       "2026-01-01T00:00:00Z",
   updatedAt:       "2026-01-01T00:00:00Z",
@@ -151,14 +150,13 @@ describe("OwnerLayout", () => {
     expect(document.getElementById(MAIN_CONTENT_ID)).toContainElement(screen.getByTestId("outlet"));
   });
 
-  it("scopes the After Hours palette to its root element (DEC01)", () => {
+  it("does not set data-theme itself: the After Hours scope comes from AppThemeScope in main.tsx (UX7)", () => {
     renderLayout();
-    const themed = document.querySelectorAll<HTMLElement>("[data-theme=\"after-hours\"]");
-    expect(themed).toHaveLength(1);
-    // The attribute sits on the layout's outermost element: header and page both inherit it.
-    expect(themed[0]).toContainElement(screen.getByRole("banner"));
-    expect(themed[0]).toContainElement(screen.getByTestId("outlet"));
-    expect(themed[0].parentElement?.closest("[data-theme]")).toBeNull();
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    // The layout still paints its own canvas and holds the header and the page.
+    const root = screen.getByRole("banner").closest(".min-h-screen");
+    expect(root).toHaveClass("bg-background");
+    expect(root).toContainElement(screen.getByTestId("outlet"));
   });
 
   it("renders the brand name", () => {

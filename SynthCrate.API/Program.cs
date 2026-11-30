@@ -15,6 +15,7 @@ using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Infrastructure.Persistence.Seed;
 using SynthCrate.Infrastructure.Services;
+using SynthCrate.Infrastructure.Services.AiDetection;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -34,6 +35,9 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
     builder.Services.AddAudioProcessing(builder.Environment);
+    // AI detection (AI detection prompt 2026-11-28): the fake detector on the test environment only; SH Labs when its
+    // key is set; otherwise not-configured, and scans wait as pending.
+    builder.Services.AddAiDetection(builder.Configuration, builder.Environment);
 
     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
@@ -186,6 +190,17 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 4, minute: 15));
 
+        // AI detection (overnight-prompt-ai-detection-2026-11-28 P2): the dispatcher drains pending scans every minute
+        // under the vendor quota; the sweep queues the periodic catalog rescan daily. Both gated by AiDetection:Enabled.
+        recurringJobs.AddOrUpdate<AiDetectionDispatchJob>(
+            "ai-detection-dispatch",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Minutely());
+        recurringJobs.AddOrUpdate<AiDetectionRescanSweepJob>(
+            "ai-detection-rescan-sweep",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 3, minute: 45));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
@@ -256,7 +271,6 @@ try
     app.MapPrometheusScrapingEndpoint();
 
     app.MapPublicEndpoints();
-    app.MapSavedImagesEndpoints();
     app.MapAuthEndpoints();
     app.MapArtistEndpoints();
     app.MapSocialEndpoints();
@@ -268,15 +282,26 @@ try
     // Dormant modules behind Features:<Module>:Enabled, all off by default (extraction P4, architecture.md).
     app.MapDormantModules(featureSwitches);
     app.MapFeedbackEndpoints();
-    app.MapReviewEndpoints();
     app.MapHelpEndpoints();
     app.MapModerationEndpoints();
     app.MapCreatorCatalogEndpoints();
     app.MapCatalogEndpoints();
+    app.MapAiDetectionEndpoints();
     app.MapPlayEndpoints();
     app.MapSeoEndpoints();
     app.MapAudioCostEndpoints();
     app.MapAccountEndpoints();
+
+    // Local dev sign-in (2026-11-29): Development environment AND DevAuth:Enabled only; never mapped anywhere else.
+    if (DevAuthEndpoints.IsAllowed(app.Environment, app.Configuration))
+    {
+        app.MapDevAuthEndpoints();
+        app.Logger.LogWarning("Dev sign-in is mapped (Development, {ConfigKey}=true): local use only", DevAuthEndpoints.ConfigKey);
+    }
+    else if (app.Configuration.GetValue<bool>(DevAuthEndpoints.ConfigKey))
+    {
+        app.Logger.LogWarning("{ConfigKey} is ignored outside the Development environment", DevAuthEndpoints.ConfigKey);
+    }
 
     app.Run();
 }

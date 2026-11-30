@@ -1,7 +1,7 @@
 {
   "name": "SynthCrate",
   "short_name": "SynthCrate",
-  "description": "Appointment booking and studio management for tattoo studios.",
+  "description": "Discover AI-generated music on SynthCrate: weekly charts, new tracks and genres, with how every track was made shown on its page.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",

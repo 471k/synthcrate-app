@@ -23,6 +23,7 @@ public class TrackConfiguration : AuditedEntityConfiguration<Track>
         builder.Property(t => t.FailureReason).HasMaxLength(500);
         builder.Property(t => t.HiddenReason).HasMaxLength(500);
         builder.Property(t => t.PublishBlockedReason).HasMaxLength(300);
+        builder.Property(t => t.AiScoreHiddenReason).HasMaxLength(300);
 
         builder.HasOne(t => t.Release)
                .WithMany(r => r.Tracks)

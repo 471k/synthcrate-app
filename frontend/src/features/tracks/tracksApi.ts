@@ -2,16 +2,25 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type {
   AdminAiGenerator,
+  AdminAiScan,
+  AdminAiScanDetail,
+  AdminAiScanPage,
+  AiDetectionStatus,
   AiGenerator,
   AttestationWording,
+  CreatorAiDetection,
   CreatorQuota,
   CreatorRelease,
   CreatorReleasePage,
   CreatorTrack,
   CreatorTrackProvenance,
   PublicGenre,
+  PublicCreator,
+  PublicGenreList,
   PublicRelease,
   PublicTrack,
+  PublicTrackList,
+  PublicTrackListArgs,
   SaveTrackProvenanceRequest,
   StartOriginalUploadResponse,
 } from "./tracks.types";
@@ -20,7 +29,7 @@ import type {
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -80,6 +89,39 @@ export const tracksApi = createApi({
       }),
       invalidatesTags: (_r, _e, { artistId }) => [{ type: "Quota", id: artistId }],
     }),
+    /** AI detection (P5.3): the creator's scan view of an owned track. */
+    getCreatorAiDetection: builder.query<CreatorAiDetection, string>({
+      query: (id) => `creator/tracks/${id}/ai-detection`,
+      providesTags: (_r, _e, id) => [{ type: "AiDetection", id }],
+    }),
+    requestAiReview: builder.mutation<void, string>({
+      query: (id) => ({ url: `creator/tracks/${id}/ai-detection/review-request`, method: "POST" }),
+      invalidatesTags: (_r, _e, id) => [{ type: "AiDetection", id }],
+    }),
+    /** AI detection admin (P6): status card, scans table, one scan, rescan and public-score visibility. */
+    getAiDetectionStatus: builder.query<AiDetectionStatus, void>({
+      query: () => "platform/ai-detection/status",
+      providesTags: ["AiScans"],
+    }),
+    getAiScans: builder.query<AdminAiScanPage, { status?: string; trackId?: string; page?: number }>({
+      query: ({ status, trackId, page }) => ({
+        url: "platform/ai-detection/scans",
+        params: { page: page ?? 1, ...(status ? { status } : {}), ...(trackId ? { trackId } : {}) },
+      }),
+      providesTags: ["AiScans"],
+    }),
+    getAiScan: builder.query<AdminAiScanDetail, string>({
+      query: (id) => `platform/ai-detection/scans/${id}`,
+      providesTags: ["AiScans"],
+    }),
+    rescanTrack: builder.mutation<AdminAiScan, string>({
+      query: (trackId) => ({ url: `platform/tracks/${trackId}/ai-detection/rescan`, method: "POST" }),
+      invalidatesTags: ["AiScans"],
+    }),
+    setAiScoreVisibility: builder.mutation<void, { trackId: string; hidden: boolean; reason?: string }>({
+      query: ({ trackId, hidden, reason }) => ({ url: `platform/tracks/${trackId}/ai-detection/visibility`, method: "PUT", body: { hidden, reason: reason ?? null } }),
+      invalidatesTags: ["AiScans"],
+    }),
     getAiGenerators: builder.query<AiGenerator[], void>({
       query: () => "ai-generators",
       providesTags: ["Generators"],
@@ -92,6 +134,27 @@ export const tracksApi = createApi({
     }),
     getPublicGenre: builder.query<PublicGenre, string>({
       query: (slug) => `genres/${encodeURIComponent(slug)}`,
+    }),
+    /** The public music creator page (UX3). */
+    getPublicCreator: builder.query<PublicCreator, string>({
+      query: (slug) => `creators/${encodeURIComponent(slug)}`,
+    }),
+    /** Every visible track, newest first, paged and filtered (UX2 home page's "New tracks"; UX4 `/discover`). */
+    getPublicTrackList: builder.query<PublicTrackList, PublicTrackListArgs>({
+      query: ({ page, pageSize, genre, generator, vocals }) => ({
+        url: "tracks",
+        params: {
+          page: page ?? 1,
+          pageSize: pageSize ?? 12,
+          ...(genre ? { genre } : {}),
+          ...(generator ? { generator } : {}),
+          ...(vocals ? { vocals } : {}),
+        },
+      }),
+    }),
+    /** The catalog front page's "Genres" (UX2): only genres with enough visible tracks to be indexed. */
+    getPublicGenreList: builder.query<PublicGenreList, void>({
+      query: () => "genres",
     }),
     getAdminAiGenerators: builder.query<AdminAiGenerator[], void>({
       query: () => "platform/ai-generators",
@@ -126,9 +189,19 @@ export const {
   useSaveTrackProvenanceMutation,
   usePublishTrackMutation,
   useGetAiGeneratorsQuery,
+  useGetCreatorAiDetectionQuery,
+  useRequestAiReviewMutation,
+  useGetAiDetectionStatusQuery,
+  useGetAiScansQuery,
+  useGetAiScanQuery,
+  useRescanTrackMutation,
+  useSetAiScoreVisibilityMutation,
   useGetPublicTrackQuery,
   useGetPublicReleaseQuery,
   useGetPublicGenreQuery,
+  useGetPublicCreatorQuery,
+  useGetPublicTrackListQuery,
+  useGetPublicGenreListQuery,
   useGetAdminAiGeneratorsQuery,
   useCreateAiGeneratorMutation,
   useUpdateAiGeneratorMutation,

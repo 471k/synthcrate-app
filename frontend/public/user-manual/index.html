@@ -262,12 +262,12 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#account-change-password" data-nav-link>Change your password</a></li>
           <li><a href="#account-change-email" data-nav-link>Change your email address</a></li>
           <li><a href="#account-delete" data-nav-link>Delete your account: what goes and what stays</a></li>
-          <li><a href="#discover-browse" data-nav-link>Browse work on Discover</a></li>
+          <li><a href="#catalog-home" data-nav-link>Browse the home page</a></li>
+          <li><a href="#discover-browse" data-nav-link>Browse all music on Discover</a></li>
           <li><a href="#creator-page" data-nav-link>View a creator's page</a></li>
-          <li><a href="#discover-save" data-nav-link>Save work you like</a></li>
-          <li><a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></li>
           <li><a href="#contact-support" data-nav-link>Contact support</a></li>
           <li><a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></li>
+          <li><a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></li>
         </ul>
       </div>
     </div>
@@ -289,11 +289,11 @@ ol.steps li { margin: 6px 0; }
         <ul class="nav-section-list">
           <li><a href="#sign-up-creator" data-nav-link>Create a creator account</a></li>
           <li><a href="#creator-profile" data-nav-link>Edit your creator profile</a></li>
-          <li><a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></li>
           <li><a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></li>
           <li><a href="#creator-notifications" data-nav-link>Check your notifications</a></li>
           <li><a href="#send-feedback" data-nav-link>Send feedback</a></li>
           <li><a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></li>
+          <li><a href="#creator-ai-detection" data-nav-link>Your track&#x27;s AI detection result</a></li>
           <li><a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></li>
           <li><a href="#creator-play-counts-and-filtering" data-nav-link>How plays are counted</a></li>
           <li><a href="#creator-moderation-notices-and-appeals" data-nav-link>Moderation notices and appeals</a></li>
@@ -316,6 +316,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
+          <li><a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></li>
           <li><a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></li>
           <li><a href="#admin-audio-cost-model" data-nav-link>Estimate audio storage and delivery costs</a></li>
         </ul>
@@ -326,12 +327,12 @@ ol.steps li { margin: 6px 0; }
   <main id="main-content">
 <section id="intro" data-role="intro">
 <h1>SynthCrate User Manual</h1>
-<p class="lede">How to use SynthCrate as it is today: browsing creators' work, publishing a portfolio, and the admin back office. It carries the same guides as Help inside the app.</p>
+<p class="lede">How to use SynthCrate as it is today: browsing and charting music, publishing tracks, and the admin back office. It carries the same guides as Help inside the app.</p>
 <h3>The roles</h3>
 <ul>
 <li><span class="role-badge role-everyone">Everyone</span> — what anyone can do, signed in or not: browse Discover, open creators' pages, sign in, manage an account, contact support.</li>
-<li><span class="role-badge role-listener">Listener</span> — a person with a listener account: saves work they like and leaves reviews.</li>
-<li><span class="role-badge role-creator">Creator</span> — a person who publishes work: a public profile, a portfolio, linked social accounts. The label-manager role is not open yet; its account sees the creator's tools.</li>
+<li><span class="role-badge role-listener">Listener</span> — a person with a listener account: their plays count toward the charts.</li>
+<li><span class="role-badge role-creator">Creator</span> — a person who publishes tracks: a public profile, tracks and releases, linked social accounts. The label-manager role is not open yet; its account sees the creator's tools.</li>
 <li><span class="role-badge role-admin">Admin</span> — the SynthCrate team: live traffic, the audit log, feedback and support, moderation, Help insights and plans.</li>
 </ul>
 <h3>How to use this manual</h3>
@@ -426,73 +427,56 @@ ol.steps li { margin: 6px 0; }
 <li>Read what happens, enter your password and choose &quot;Delete my account&quot;.</li>
 <li>Confirm in the dialog. You are signed out and can&#39;t sign in again.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Deleted: your sign-in, your saved images, your tour progress and the notifications sent to you.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Deleted: your sign-in, your tour progress and the notifications sent to you.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Stays: a creator&#39;s profile, tracks and releases, public under the same name. Only an admin can edit them afterwards.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> Stays without your name: reviews and reports you wrote, and support conversations.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Stays without your name: reports you wrote, and support conversations.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Signed in with Google or Apple only? You need a password to confirm; contact support instead.</div>
 <p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
 </section>
 
+<section id="catalog-home" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Browse the home page</h2>
+<p class="lede">The home page shows this week's Top 10, Hype 10 and Staff picks, the newest tracks, and the genres to explore.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open SynthCrate's home page. You don't need an account.</li>
+<li>Each list links to its full chart.</li>
+<li>Open a track to see how it was made, or a creator to hear more of their music.</li>
+<li>Pick a genre to see its newest tracks and its Top 100.</li>
+</ol>
+<p><strong>Related:</strong> <a href="#listener-charts" data-nav-link>How the charts work</a> · <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#creator-page" data-nav-link>View a creator's page</a></p>
+</section>
+
 <section id="discover-browse" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Browse work on Discover</h2>
-<p class="lede">Discover shows the newest portfolio work from creators. Search by keyword, narrow it by category, and open any piece to see more.</p>
+<h2><span class="role-badge role-everyone">Everyone</span> Browse all music on Discover</h2>
+<p class="lede">Discover lists every track on SynthCrate, newest first. Filter it by genre, by the AI that made it, or by its vocals.</p>
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
 <p><strong>Where:</strong> <code>/discover</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open Discover. You don't need an account to browse.</li>
-<li>Type in the search box to find work by style or creator name; the feed updates as you type.</li>
-<li>Use the category buttons above the feed to show one kind of work.</li>
-<li>Click a piece to open it larger, with the creator's name, its reviews, and a link to the creator's page.</li>
-<li>Scroll down and click &quot;Load more&quot; for older work.</li>
+<li>Open Discover. You don&#x27;t need an account.</li>
+<li>Use Genre, Made with and Vocals to narrow the list. Clear filters to see everything again.</li>
+<li>Open a track to see how it was made, or a creator to hear more of their music.</li>
+<li>Use the page numbers at the bottom for older tracks.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Discover never asks for your location: the feed is the same wherever you are.</div>
-<p><strong>Related:</strong> <a href="#discover-save" data-nav-link>Save work you like</a> · <a href="#creator-page" data-nav-link>View a creator's page</a> · <a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a></p>
+<p><strong>Related:</strong> <a href="#catalog-home" data-nav-link>Browse the home page</a> · <a href="#listener-charts" data-nav-link>How the charts work</a> · <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a></p>
 </section>
 
 <section id="creator-page" data-role="everyone">
 <h2><span class="role-badge role-everyone">Everyone</span> View a creator's page</h2>
-<p class="lede">Each creator has a public page with their portfolio, their reviews, and any social accounts they've linked.</p>
+<p class="lede">Each creator has a public page with their tracks, their releases, their bio and any social accounts they've linked.</p>
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
-<p><strong>Where:</strong> <code>/discover</code></p>
+<p><strong>Where:</strong> <code>/artist/&lt;name&gt;</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open a creator's page from their name on Discover, or from a link someone shared.</li>
-<li>The page shows their portfolio. Click a piece to open it larger with its reviews.</li>
-<li>Linked social accounts appear on the page; a Verified badge means the creator proved the account is theirs.</li>
-<li>Use the back button at the top to return to where you came from, or to Discover.</li>
+<li>Open a creator's page from their name on a chart, a track or a release, or from a link someone shared.</li>
+<li>The page lists their tracks, newest first, and their releases. Each track shows which AI generator made it.</li>
+<li>Linked social accounts appear at the top; a Verified badge means the creator proved the account is theirs.</li>
+<li>Open a track to see the full details of how it was made, or to report it.</li>
 </ol>
-<p><strong>Related:</strong> <a href="#portfolio-review" data-nav-link>Leave a review on a piece of work</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
-</section>
-
-<section id="discover-save" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Save work you like</h2>
-<p class="lede">When you're signed in, a bookmark on each piece in the feed saves it to your account.</p>
-<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
-<p><strong>Where:</strong> <code>/discover</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Sign in, then open Discover.</li>
-<li>Click the bookmark on a piece to save it. Click it again to remove it.</li>
-<li>Saved pieces keep their filled bookmark the next time you visit, on any device you sign in on.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> Signed out, the bookmark isn't shown.</div>
-</section>
-
-<section id="portfolio-review" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Leave a review on a piece of work</h2>
-<p class="lede">Signed-in users can rate a piece of work and say what they think of it. Reviews are public.</p>
-<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
-<p><strong>Where:</strong> <code>/discover</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Open a piece of work, from Discover or from a creator's page.</li>
-<li>Under the reviews, click &quot;Write a review&quot;. If you're signed out, you're asked to sign in first.</li>
-<li>Choose a star rating and write your review, then post it.</li>
-<li>Your review appears with the others on that piece.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> You can review a piece once.</div>
-<p><strong>Related:</strong> <a href="#discover-browse" data-nav-link>Browse work on Discover</a></p>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a> · <a href="#listener-report-content" data-nav-link>Report a track</a></p>
 </section>
 
 <section id="contact-support" data-role="everyone">
@@ -518,14 +502,32 @@ ol.steps li { margin: 6px 0; }
 <li>Read &quot;How this track was made&quot; below it: the generator and its version, the vocals (instrumental, AI-generated, human, or a mix) and whether a person edited or arranged the audio.</li>
 <li>Any extra note from the creator appears under the details.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. SynthCrate does not run AI detection.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see &quot;What the AI involvement percentage means&quot;.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Think a track is labelled wrongly, or impersonates someone? Contact support with the track&#x27;s link.</div>
-<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
+<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a> · <a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></p>
+</section>
+
+<section id="listener-ai-detection-score" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> What the AI involvement percentage means</h2>
+<p class="lede">SynthCrate scans every track with an automated AI-music detector (SH Labs) and shows how much of the track sounded AI-generated.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a track page. The &quot;AI detection&quot; panel is below &quot;How this track was made&quot;.</li>
+<li>The percentage is the share of the track&#x27;s 10-second sections that the detector scored as AI. It isn&#x27;t a quality score, and it isn&#x27;t a certainty.</li>
+<li>&quot;Verdict&quot; is the detector&#x27;s overall call: human-made, fully AI-generated, or AI-generated and processed. &quot;Likely generator&quot; names the AI tool it thinks was used, when it can tell.</li>
+<li>&quot;Inconclusive&quot; means the detector wasn&#x27;t confident enough to give a number. &quot;Not scanned yet&quot; means the scan hasn&#x27;t run. &quot;Under review&quot; means our team is checking a disputed score.</li>
+<li>Tracks longer than five minutes are scored on their first five minutes.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Detectors can be wrong, especially on mastered or processed audio.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Tracks are rescanned about every 30 days as the detector improves.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Think the score is wrong? Report the track (see &quot;Report a track&quot;).</div>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a> · <a href="#listener-report-content" data-nav-link>Report a track</a></p>
 </section>
 
 <section id="sign-up-listener" data-role="listener">
 <h2><span class="role-badge role-listener">Listener</span> Create a listener account</h2>
-<p class="lede">A listener account lets you save work you like and leave reviews. Creating one takes your name, email and a password.</p>
+<p class="lede">A listener account makes your plays count toward the charts. Creating one takes your name, email and a password.</p>
 <p><strong>Where:</strong> <code>/register</code></p>
 <h3>Steps</h3>
 <ol class="steps">
@@ -577,7 +579,7 @@ ol.steps li { margin: 6px 0; }
 
 <section id="sign-up-creator" data-role="creator">
 <h2><span class="role-badge role-creator">Creator</span> Create a creator account</h2>
-<p class="lede">A creator account comes with a public profile and a portfolio you can add work to.</p>
+<p class="lede">A creator account comes with a public profile and lets you upload and publish tracks.</p>
 <p><strong>For:</strong> Creator</p>
 <p><strong>Where:</strong> <code>/creator-register</code></p>
 <h3>Steps</h3>
@@ -586,10 +588,10 @@ ol.steps li { margin: 6px 0; }
 <li>Enter your first name, last name, email and a password (twice), then create the account.</li>
 <li>Your public profile is created at the same time, with an address made from your name. You can change that address later on your profile.</li>
 <li>We send a verification email. Open the link in it to confirm your address.</li>
-<li>Sign in, then open &quot;My Portfolio&quot; in the menu to fill in your profile and add work.</li>
+<li>Sign in, then open &quot;My profile&quot; in the menu to fill in your profile, and &quot;My Tracks&quot; to add music.</li>
 </ol>
 <div class="callout callout-warn"><strong>Note:</strong> Signing up with Google or Apple creates a listener account, not a creator account. To publish work, use the creator sign-up form.</div>
-<p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a></p>
+<p><strong>Related:</strong> <a href="#account-verify-email" data-nav-link>Verify your email address</a> · <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a></p>
 </section>
 
 <section id="creator-profile" data-role="creator">
@@ -599,28 +601,12 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/artists/me</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open &quot;My Portfolio&quot; in the menu (owners: &quot;My profile&quot;). The Profile tab is first.</li>
+<li>Open &quot;My profile&quot; in the menu. The Profile tab is first.</li>
 <li>Click Edit.</li>
 <li>Change your first name, last name or public profile address (the last part of your page's link), then click &quot;Save Changes&quot;.</li>
 </ol>
 <div class="callout callout-warn"><strong>Note:</strong> Changing the public profile address changes your page's link, so links you shared before stop working.</div>
-<p><strong>Related:</strong> <a href="#creator-portfolio" data-nav-link>Add work to your portfolio</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
-</section>
-
-<section id="creator-portfolio" data-role="creator">
-<h2><span class="role-badge role-creator">Creator</span> Add work to your portfolio</h2>
-<p class="lede">Add images to your portfolio and tag each one with a category and a style, so people can find it on Discover.</p>
-<p><strong>For:</strong> Creator, Label manager</p>
-<p><strong>Where:</strong> <code>/artists/me</code></p>
-<h3>Steps</h3>
-<ol class="steps">
-<li>Open &quot;My Portfolio&quot; in the menu and choose the Portfolio tab.</li>
-<li>Click &quot;Add image&quot; and choose a JPEG, PNG or WebP file.</li>
-<li>Under each image, pick its category and style. Untagged work shows as &quot;Uncategorized&quot; and &quot;No style&quot;.</li>
-<li>To take an image down, click its remove button.</li>
-</ol>
-<div class="callout callout-tip"><strong>Tip:</strong> New work appears on Discover and on your public page.</div>
-<p><strong>Related:</strong> <a href="#creator-profile" data-nav-link>Edit your creator profile</a> · <a href="#discover-browse" data-nav-link>Browse work on Discover</a></p>
+<p><strong>Related:</strong> <a href="#creator-page" data-nav-link>View a creator's page</a> · <a href="#creator-social-verification" data-nav-link>Link and verify your social accounts</a></p>
 </section>
 
 <section id="creator-social-verification" data-role="creator">
@@ -630,7 +616,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/artists/me</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open &quot;My Portfolio&quot; and choose the Social tab.</li>
+<li>Open &quot;My profile&quot; and choose the Social tab.</li>
 <li>Add your handle for an account.</li>
 <li>To verify it, either connect the account (a pop-up asks you to sign in to it), or request a code, copy it into the account's bio, and click &quot;I've added it — Verify&quot;. The code starts with SYNTH-.</li>
 <li>Once verified, the account shows a Verified badge on your public page. You can remove the code from your bio afterwards.</li>
@@ -684,7 +670,24 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> If the attestation wording changes, you are asked to accept the new wording the next time you save. Tracks you already published keep the version you accepted.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> You can correct the details of a published track later; every change is recorded.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> The attestation text shown now is a placeholder until Legal provides the final wording.</div>
-<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a>, <a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a></p>
+<div class="callout callout-tip"><strong>Tip:</strong> After upload, an automated detector scans the audio and shows an AI involvement percentage on your public page. See &quot;Your track&#x27;s AI detection result&quot;.</div>
+<p><strong>Related:</strong> <a href="#listener-ai-labels" data-nav-link>What the AI label on a track means</a>, <a href="#creator-upload-limits" data-nav-link>File types, size and daily limits</a>, <a href="#creator-ai-detection" data-nav-link>Your track&#x27;s AI detection result</a></p>
+</section>
+
+<section id="creator-ai-detection" data-role="creator">
+<h2><span class="role-badge role-creator">Creator</span> Your track&#x27;s AI detection result</h2>
+<p class="lede">After upload, an automated detector (SH Labs) scans your track&#x27;s audio. The result is on your track page and, publicly, on the track&#x27;s page.</p>
+<p><strong>For:</strong> Creator, Label manager</p>
+<p><strong>Where:</strong> <code>/creator/tracks</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Scans run within minutes of your upload, and again automatically about every 30 days.</li>
+<li>Open &quot;My Tracks&quot;, then the track. The &quot;AI detection&quot; section shows the result, what you declared beside what was detected, and the detector&#x27;s raw figures.</li>
+<li>The AI involvement percentage, the verdict, the likely generator and the vocals and instrumental scores are public on your track&#x27;s page. The raw certainty and confidence figures are shown only to you.</li>
+<li>Think the result is wrong? Choose &quot;Ask for a review&quot;. The track is scanned again and an admin looks at the result; your public page keeps the current score until then.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically.</div>
+<p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a> · <a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></p>
 </section>
 
 <section id="creator-upload-limits" data-role="creator">
@@ -902,7 +905,7 @@ ol.steps li { margin: 6px 0; }
 <li>In the report, read the details and the reporter&#x27;s contact (never shown to the creator), choose &quot;Assign to me&quot;, and add internal notes as you go.</li>
 <li>Under &quot;Decide&quot;, choose the action and the ground, write the facts and circumstances (the creator reads these), and tick &quot;Counts as a strike&quot; if it should. Choose &quot;Record decision&quot;. Take-downs, suspensions and dismissals ask you to confirm.</li>
 <li>Under &quot;Appeals&quot;, read the creator&#x27;s appeal next to the original statement. &quot;Uphold and restore&quot; (after confirming) reverses the decision; &quot;Reject&quot; leaves it in place. Either way the creator is told.</li>
-<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
+<li>Under &quot;Flags&quot;, review what the system raised (duplicate audio, a protected-name match, repeat strikes, a reporter whose reports keep being dismissed, a track that scores as human-made, vocals that don&#x27;t match the declaration, and a creator&#x27;s request to review an AI scan) and choose &quot;Resolve&quot; once you&#x27;ve looked.</li>
 <li>Under &quot;Protected names&quot;, add the names of artists who could be impersonated. A creator whose name matches raises a flag; nothing is blocked.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Take down removes the content and its page answers that it was removed; Hide removes it quietly. Both disappear from charts at once.</div>
@@ -911,7 +914,27 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> Flags never act on their own, and nothing suspends anyone automatically.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every assignment, note, decision and appeal outcome is recorded in the audit log.</div>
-<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+<p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a>, <a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></p>
+</section>
+
+<section id="admin-ai-detection" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Monitor AI detection and handle disputed scores</h2>
+<p class="lede">AI Detection shows whether scanning is set up, how much of the vendor&#x27;s quota is used, every scan with its result, and the controls to rescan a track or hide a disputed public score.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/ai-detection</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;AI Detection&quot; in the menu. The status card shows whether detection is on and configured, today&#x27;s and this month&#x27;s usage against the plan limits, what the vendor reports as remaining, any pause after a rate limit, pending and failed scans, and the tracks in scope.</li>
+<li>&quot;Backlog fits the rescan interval&quot; says whether the whole catalog can be rescanned every interval, plus new uploads, within the daily and monthly limits. When it says no, it tells you how long a full rescan takes at the current limit.</li>
+<li>In the scans table, filter by status, and choose &quot;Details&quot; to open a scan with every stored field and the detector&#x27;s raw response (with a copy button).</li>
+<li>Choose &quot;Rescan now&quot; to queue a new scan for a track. It uses one request from today&#x27;s quota.</li>
+<li>Choose &quot;Hide public score&quot; and give a reason to hide a disputed score from the track&#x27;s public page; the creator still sees it. &quot;Show public score&quot; puts it back.</li>
+<li>The three AI flags (a track that scores as human-made, vocals that don&#x27;t match the declaration, a creator&#x27;s request for a review) appear under &quot;Flags&quot; in Moderation, each with a link to the track&#x27;s scans.</li>
+</ol>
+<div class="callout callout-warn"><strong>Note:</strong> Creators&#x27; audio is sent to SH Labs for every scan; Legal must review their data terms before launch.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Limits and thresholds are configuration (AiDetection in the settings), not page controls.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every rescan and every hide or show is in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a> · <a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a> · <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>
 
 <section id="admin-seo-and-sitemaps" data-role="admin">

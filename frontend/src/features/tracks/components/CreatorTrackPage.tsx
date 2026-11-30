@@ -8,11 +8,12 @@ import { apiErrorMessage, useGetCreatorTrackQuery, usePublishTrackMutation } fro
 import { STATUS_LABELS } from "../tracks.types";
 import { ProvenanceForm } from "./ProvenanceForm";
 import { TrackAudioUpload } from "./TrackAudioUpload";
+import { CreatorAiDetectionPanel } from "./CreatorAiDetectionPanel";
 import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
- * the audio upload (P3), stats (P4) and moderation notices (P5) here.
+ * the audio upload (P3), stats (P4) and moderation notices (P5) here, and the AI detection result (AI detection P5.3).
  */
 export function CreatorTrackPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -57,6 +58,13 @@ export function CreatorTrackPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* AI detection P5.3: the scan result (also public) and the review request. */}
+      <Card>
+        <CardContent className="pt-6">
+          <CreatorAiDetectionPanel trackId={id} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="pt-6">

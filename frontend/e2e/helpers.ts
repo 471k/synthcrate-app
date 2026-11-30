@@ -93,7 +93,7 @@ export async function loginAs(page: Page, token: string, email: string, landingU
 export function artistFixture(overrides: Record<string, unknown> = {}) {
   return {
     id: ARTIST_ID, userId: "user-id-creator", firstName: "Rafaela", lastName: "Costa", email: "rafaela@example.com",
-    isActive: true, avatarUrl: null, portfolioImages: [], slug: "rafaela-costa",
+    isActive: true, avatarUrl: null, slug: "rafaela-costa",
     createdAt: "2026-01-15T10:00:00.000Z", updatedAt: "2026-06-01T10:00:00.000Z",
     ...overrides,
   };

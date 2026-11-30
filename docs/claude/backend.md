@@ -156,6 +156,11 @@ Defined once in `Extensions/AuthorizationExtensions.cs`. Never redefine inline.
 A policy says which roles may call an endpoint; it never says which rows. Rows are `OwnershipGuard`'s job.
 `label_manager` is dormant until labels are designed.
 
+**Local dev sign-in (2026-11-29).** `DevAuthEndpoints` (`POST /api/v1/dev/sign-in`) is mapped only when
+`DevAuthEndpoints.IsAllowed`: the Development environment and `DevAuth:Enabled=true`. `DevSignInCommand` issues the
+ordinary tokens of a seeded demo account (`Application/Auth/DevAccounts.cs`; `DataSeeder` behind `Seeding:Enabled`),
+so every policy and ownership guard applies as for a password sign-in. Never set either switch outside a local machine.
+
 ---
 
 ## SignalR Hubs
@@ -208,6 +213,40 @@ logger.LogInformation("Artist profile {ArtistId} updated", artist.Id);
 Always use structured properties. Never string interpolation in logs, and never PII (ids only).
 The request middleware enriches every log with `user_id` and `request_id` automatically — do not add them
 manually per log line. (The template's `tenant_id` enrichment went with tenancy.)
+
+## AI detection pipeline (2026-11-28)
+
+`HashOriginalJob` requests an `Upload` scan (`IAiScanRequester`, one open scan per track) in the same save as the hash,
+and only on its success path. `AiDetectionDispatchJob` (every minute, one at a time) drains pending scans under the
+vendor quota kept in Redis (`IAiDetectionQuota`), presigns the original for `AiDetection:PresignedUrlTtlMinutes`, calls
+`IAiMusicDetector` (SH Labs adapter; the fake on the Testing environment only), saves after each scan, and raises the
+mismatch flags (`AiScanFlagRules`); `AiDetectionRescanSweepJob` queues the periodic rescan. Read models map the latest
+**completed** scan through `AiDetectionText.ToPublic` only. Detection never gates, removes or ranks anything (AD6).
+**Never log the presigned URL** (a bearer credential to unreleased audio), the API key or a request body: the SH Labs
+client has every HTTP logger removed, and adapter tests assert no log line carries them. The key comes only from
+`AiDetection__ShLabs__ApiKey` or Vault.
+
+### Local setup (small-fixes P9, 2026-11-29)
+
+AI detection runs locally only with a dev R2 bucket and an SH Labs key in `.env` (names below; never put values in
+a tracked file). Without them the app still starts; uploads or scans just don't happen.
+
+| `.env` variable | Mapped to | Without it |
+|---|---|---|
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | `CloudflareR2__*`: `start.sh:63-65` for the host run, the `api` service in `docker-compose.yml` for containers | `NullR2Service` is registered (`InfrastructureServiceExtensions.cs:166`). The upload command's presign (`UploadCommands.cs:55`) throws "Cloudflare R2 is not configured.", so the upload fails before any scan is queued |
+| `SHLABS_API_KEY` | `AiDetection__ShLabs__ApiKey`: `start.sh:66`, and the `api` service in `docker-compose.yml` | `NotConfiguredAiMusicDetector`; scans stay `Pending` |
+
+- **Detector choice** (`AiDetectionRegistration`, `AiDetectionServices.cs:159-190`): the `Testing` environment gets
+  `FakeAiMusicDetector`; any other environment with a key gets SH Labs; otherwise not configured. Development never
+  gets the fake. That is deliberate (AD1/AD3); whether to add a Development-only fake is an open question for Phi (D4).
+- **Readiness** (`AiDetectionReadiness`): scans run only when the detector has a key **and** R2 is real. A key with
+  no R2 still counts as not configured.
+- **What the log shows** (`AiDetectionJobs.cs:42`, `:48`), every minute: `AiDetectionDispatchJob: not configured,
+  {Pending} pending` while unconfigured, `AiDetectionDispatchJob: disabled` when `AiDetection:Enabled` is false
+  (it is true in `appsettings.json`).
+- **Limits** are configuration (`AiDetection:Limits`, defaults 10/minute, 500/day, 10,000/month; open item O1 is
+  the real plan's numbers). Each scan sends SH Labs a presigned link to the original; Legal must review that before
+  launch (O2).
 
 ## Clocks
 

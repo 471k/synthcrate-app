@@ -89,6 +89,14 @@ describe("ChartPage", () => {
     expect(screen.getByText(/neither do plays by visitors who aren't signed in/)).toBeInTheDocument();
   });
 
+  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
+    renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    expect(document.querySelector("main#main-content")).not.toBeNull();
+  });
+
   it("says so when nothing has charted yet", async () => {
     renderAt("/charts/hype", "/charts/:type", <ChartPage />);
     expect(await screen.findByText(/No tracks have charted yet this week/)).toBeInTheDocument();

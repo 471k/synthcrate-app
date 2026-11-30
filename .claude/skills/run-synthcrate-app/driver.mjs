@@ -15,7 +15,7 @@ const repo = resolve(here, "../../..");
 const require = createRequire(join(repo, "frontend", "package.json"));
 const { chromium } = require("@playwright/test");
 
-const base = process.env.SYNTHCRATE_WEB_URL ?? "http://localhost:5199";
+const base = process.env.SYNTHCRATE_WEB_URL ?? `http://localhost:${process.env.WEB_PORT ?? 5099}`;
 const outDir = join(here, ".run");
 mkdirSync(outDir, { recursive: true });
 

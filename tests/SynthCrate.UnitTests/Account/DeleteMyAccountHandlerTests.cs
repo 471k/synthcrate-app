@@ -39,13 +39,10 @@ public class DeleteMyAccountHandlerTests
     }
 
     [Fact]
-    public async Task Success_DetachesTheProfile_DeletesPrivateRows_AnonymisesKeptRows_AndDeletesTheUser()
+    public async Task Success_DetachesTheProfile_AndDeletesTheUser()
     {
         Artist artist = new() { UserId = _user.UserId, FirstName = "Ana", LastName = "Kola", Email = "me@test.local" };
         _db.Artists.Add(artist);
-        _db.SavedPortfolioImages.Add(new SavedPortfolioImage { UserId = _user.UserId, PortfolioImageId = Guid.NewGuid() });
-        Review review = Review.ForArtist(Guid.NewGuid(), _user.UserId, "Ana Kola", 5, "Great");
-        _db.Reviews.Add(review);
         await _db.SaveChangesAsync();
         DeleteMyAccountCommand command = new(new DeleteMyAccountRequest("right"));
 
@@ -56,10 +53,6 @@ public class DeleteMyAccountHandlerTests
         kept.AccountDeletedAt.Should().NotBeNull();
         kept.Email.Should().BeEmpty();
         kept.FirstName.Should().Be("Ana");
-        _db.SavedPortfolioImages.Should().BeEmpty();
-        Review keptReview = _db.Reviews.Single();
-        keptReview.AuthorUserId.Should().Be(_user.UserId);
-        keptReview.AuthorName.Should().Be(Review.DeletedAuthorName);
         await _identity.Received(1).DeleteUserAsync(_user.UserId, Arg.Any<CancellationToken>());
         command.AuditTargetId.Should().Be(_user.UserId);
         command.AuditAction.Should().Be("account.deleted");

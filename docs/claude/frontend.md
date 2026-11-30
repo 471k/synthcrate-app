@@ -1,6 +1,9 @@
 # Frontend Instructions — React 19 + Redux Toolkit
 
 > Load this file when working on anything inside `frontend/`.
+> Building or changing a public catalog page (charts, genre, track, release, creator, search, player, the track row)?
+> Also load `docs/claude/ui-reference-2026-11-28.md` for structure and Beatport/Traxsource benchmarks. This file wins
+> on anything visual.
 
 Rewritten in the extraction (2026-11-26) for the shell that remains: the template's tattoo-studio features
 (bookings, schedule, clients, designs, forms, deposits and payments, studios), its tenant header and its studio
@@ -94,7 +97,26 @@ export const FEATURES = {
   unmapped endpoint is skipped (`useGetSubscriptionQuery(undefined, { skip: !FEATURES.billing })`).
 - There is no config endpoint, so the server and the build are kept in step by deployment configuration: turn a
   module on in both. A test that needs a module on mocks the module (`vi.mock("@/shared/config/features", ...)`).
-- `app/__tests__/router.test.tsx` pins that no dormant route is registered while the switches are off.
+- `app/__tests__/router.test.tsx` pins that no dormant route is registered while the switches are off;
+  `router.billing.test.tsx` mocks Billing on.
+- **Public pages of a dormant module (UX9, 2026-11-28):** `/pricing` and `/refund-policy` describe the Billing module,
+  so `router.tsx` renders them only while `FEATURES.billing` is on and sends them home (`<Navigate to="/" replace />`)
+  otherwise; the footer's Refund Policy link follows the same flag, and `shared/seo/siteRoutes.ts` keeps both out of
+  `STATIC_ROUTES` (so `prerender-meta.ts` writes no HTML for them) unless `VITE_FEATURES_BILLING=true`
+  (`BILLING_ONLY_ROUTES`). No nginx rule: the switch is build-time. The tattoo-era `/features` and `/faq` pages were
+  deleted: the SPA redirects them home and nginx answers `301 /` first (`absolute_redirect off`, relative Location).
+
+## Placeholder brand assets
+
+Generated, not drawn, until design supplies a logo (UX6, UX9). Both scripts use the Playwright Chromium the repo
+already has and are run by hand, never by `pnpm build`:
+- `scripts/generate-og-image.mjs` → `public/og-image.png` (1200×630, the default share image). Its tagline mirrors
+  `SITE_TAGLINE`.
+- `scripts/generate-app-icons.mjs` → `public/icons/icon-192.png` and `icon-512.png`: the Bodoni Moda "S" in `#863BFF`
+  on `#19161D`. The font is embedded as a `data:` URL (Chromium refuses a `file://` font from a `setContent` page), and
+  the script refuses to write an icon if the font did not load.
+- `public/favicon.svg` is hand-written (the same "S" on a violet rounded square).
+`scripts/__tests__/brandAssets.test.ts` pins the sizes and that the old marks are gone.
 
 ---
 
@@ -153,6 +175,15 @@ interface AuthState {
 ```
 
 There is no tenant id: the token carries no tenant claim, and no request sends an `X-Tenant-Id` header.
+
+**Local dev auto sign-in (2026-11-29).** `src/dev/` holds `devAutoSignIn.ts` and `DevRoleSwitcher.tsx`. `main.tsx`
+loads them only when `import.meta.env.DEV && VITE_DEV_AUTO_SIGNIN === "true"` (the run skill's `start.sh` sets it):
+before the first render, with no stored session, it calls `POST /api/v1/dev/sign-in` for the remembered role
+(`localStorage["dev-sign-in-mode"]`: `listener`, `creator` (default), `admin` or `signed-out`) and dispatches
+`setCredentials` with the ordinary tokens. The switcher sets the mode, dispatches `logout` and reloads. An existing
+session is never replaced. Production builds contain none of it: `import.meta.env.DEV` is `false` there, so Vite drops
+both dynamic imports (verified with the flag set at build time: no match in `dist`). Playwright e2e expects a signed-out
+start, so point it at a Vite without the flag.
 
 ---
 
@@ -270,13 +301,33 @@ layout (`DataTable`'s card/table switch, `ConnectionRow`).
 **The public product pages follow the same rule** (the creator's public page, Discover, the portfolio feed), so a
 visitor sees the same column count on a creator's work signed in or out. Left on the shell scale there: the image
 lightboxes' split (`md:`, sized to the dialog's own `max-w-3xl` = 768px, not to the page) and the horizontal
-scrollers' gutter bleed (`-mx-4 px-4 sm:mx-0 sm:px-0`). **The marketing pages stay out** (pricing, features,
-legal).
+scrollers' gutter bleed (`-mx-4 px-4 sm:mx-0 sm:px-0`). **The marketing pages stay out** (pricing and
+legal; the features page was deleted in UX9).
 
 **Target sizes: 44px and 46px are project targets, not WCAG.** docs/03 sets frequent controls at a
 46px minimum height, with 44px as a comfortable-target project goal. WCAG 2.2 AA (2.5.8) is **24x24 CSS px
 with spacing exceptions** (docs/08). Never describe 44 or 46 as a WCAG or AA requirement in a comment, PR
 or test name. Check width and spacing too, not height alone.
+
+---
+
+## Public catalog layout (UX1, 2026-11-28)
+
+`features/public/components/PublicCatalogLayout.tsx` is the one shell of the public catalog: `/` (signed out),
+`/charts/*`, `/genre/*`, `/track/*`, `/release/*`, `/artist/*` and `/discover`. It renders `PublicPageHeader`,
+`<main id="main-content">` and `SiteFooter`; the palette comes from the app-wide scope below. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
+creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width. **Every new public catalog page
+uses it** rather than building its own header/main/footer.
+
+## Theme scope and brand mark (UX6, UX7, 2026-11-28)
+
+One wrapper, `shared/components/AppThemeScope.tsx` in `main.tsx`, sets `data-theme="after-hours"` for every SPA page
+(it paints the canvas: `min-h-screen bg-background`). **Layouts and pages must not set `data-theme`.** Radix portals
+and the toaster get the palette through the `body:has([data-theme])` selectors in `index.css`. Embeds and the crawler
+shell are API-rendered and stay neutral. The palette still follows `prefers-color-scheme`.
+
+The header's brand mark is `Wordmark variant="monogram"` (a Bodoni "S", `aria-hidden`; the link carries the name),
+shown only where the full wordmark is hidden. It is a **placeholder pending a real logo**.
 
 ---
 

@@ -24,7 +24,7 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         // The creator who owns the profile, or an admin; anyone else gets 404 (OwnershipGuard). The template let any
         // studio owner through and relied on the tenant filter to keep them inside their studio.
         Artist artist = await OwnershipGuard.LoadOwnedArtistAsync(
-            db.Artists.Include(a => a.Portfolio), command.Id, currentUser, ct);
+            db.Artists, command.Id, currentUser, ct);
 
         bool emailTaken = await db.Artists.AnyAsync(a => a.Email == req.Email && a.Id != command.Id, ct);
         if (emailTaken)

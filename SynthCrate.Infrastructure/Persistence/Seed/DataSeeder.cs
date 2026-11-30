@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SynthCrate.Application.Auth;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
@@ -12,7 +13,7 @@ namespace SynthCrate.Infrastructure.Persistence.Seed;
 
 /// <summary>
 /// Baseline product data (the core plan tiers, always reconciled) and, behind Seeding:Enabled, three
-/// demo accounts. The template's demo tattoo studios, clients, appointments and designs were removed in
+/// demo accounts (DevAccounts; the creator with its creator profile). The template's demo tattoo studios, clients, appointments and designs were removed in
 /// the extraction (2026-11-25). The demo password is the template's public one; this must never run
 /// against a real database (see Program.cs).
 /// </summary>
@@ -22,9 +23,8 @@ public static class DataSeeder
 
     internal static readonly Guid FreePlanId = new("aaaa0006-0000-0000-0000-000000000000");
 
-    private const string AdminUserId = "dddd0000-0000-0000-0000-000000000000";
-    private const string ListenerUserId = "dddd0000-0000-0000-0000-000000000001";
-    private const string CreatorUserId = "dddd0000-0000-0000-0000-000000000002";
+    // The demo creator's public profile slug (fixed, so a re-run finds it).
+    internal const string DemoCreatorSlug = "cato-demo";
 
     public static async Task SeedAsync(IServiceProvider services)
     {
@@ -33,11 +33,12 @@ public static class DataSeeder
         UserManager<IdentityUser> userManager =
             scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
 
-        // Demo accounts: identity users only. A creator has no public profile until the
-        // risk-areas run's CreatorProfile exists.
-        await EnsureUserAsync(userManager, AdminUserId, "admin@synthcrate.test", "admin", "Admin");
-        await EnsureUserAsync(userManager, ListenerUserId, "listener@synthcrate.test", "listener", "Lena");
-        await EnsureUserAsync(userManager, CreatorUserId, "creator@synthcrate.test", "creator", "Cato");
+        // Demo accounts (DevAccounts; the local dev sign-in signs in as them). The creator also gets the creator
+        // profile that creator sign-up makes (an Artist row by UserId), or every creator page would find none.
+        await EnsureUserAsync(userManager, DevAccounts.AdminUserId, DevAccounts.AdminEmail, "admin", "Admin");
+        await EnsureUserAsync(userManager, DevAccounts.ListenerUserId, DevAccounts.ListenerEmail, "listener", "Lena");
+        await EnsureUserAsync(userManager, DevAccounts.CreatorUserId, DevAccounts.CreatorEmail, "creator", "Cato");
+        await EnsureDemoCreatorProfileAsync(db);
 
         ILogger logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DataSeeder");
         await ReconcileCoreTiersAsync(db, logger);
@@ -133,6 +134,34 @@ public static class DataSeeder
         }
 
         await db.SaveChangesAsync();
+    }
+
+    private static async Task EnsureDemoCreatorProfileAsync(AppDbContext db)
+    {
+        Guid userId = Guid.Parse(DevAccounts.CreatorUserId);
+        // No IgnoreQueryFilters (it would need an approved-usage row): a soft-deleted demo profile is invisible here,
+        // so the insert below then hits the unique slug index, and the catch leaves the deleted profile as it is.
+        if (await db.Artists.AnyAsync(a => a.UserId == userId || a.Slug == DemoCreatorSlug))
+            return;
+
+        Artist artist = new()
+        {
+            UserId = userId,
+            FirstName = "Cato",
+            LastName = "Demo",
+            Email = DevAccounts.CreatorEmail,
+        };
+        artist.SetSlug(DemoCreatorSlug);
+        db.Artists.Add(artist);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // The soft-deleted demo profile (above) holds the slug. Demo data only: leave it deleted.
+            db.Entry(artist).State = EntityState.Detached;
+        }
     }
 
     private static async Task EnsureUserAsync(

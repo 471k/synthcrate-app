@@ -155,14 +155,14 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
 
     if (result.error?.status === 402) {
       const data = result.error.data as { message?: string } | undefined;
-      const message = data?.message ?? "Your studio is in read-only mode.";
+      const message = data?.message ?? "This account is in read-only mode.";
       api.dispatch(setReadOnlyError(message));
     }
 
     if (result.error?.status === 403) {
       const data = result.error.data as { code?: string; message?: string } | undefined;
       if (data?.code === "PLAN_LIMIT_EXCEEDED") {
-        api.dispatch(setPlanLimitError(data.message ?? "This studio's plan limit was reached."));
+        api.dispatch(setPlanLimitError(data.message ?? "This account's plan limit was reached."));
       }
     }
 

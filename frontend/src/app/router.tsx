@@ -3,7 +3,7 @@ import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, 
 import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
 import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
-import { AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, GenrePage, PublicReleasePage, PublicTrackPage } from "@/features/tracks";
+import { AiDetectionAdminPage, AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, GenrePage, PublicReleasePage, PublicTrackPage } from "@/features/tracks";
 import { AudioCostPage } from "@/features/platform/components/AudioCostPage";
 import { ChartPage, ChartsAdminPage } from "@/features/plays";
 import { BillingPage, SubscribePage } from "@/features/billing";
@@ -21,7 +21,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { ArtistPortfolioPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, FeaturesPage, PricingPage, FaqPage } from "@/features/public";
+import { PublicCreatorPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, PricingPage } from "@/features/public";
 import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
@@ -70,9 +70,8 @@ export function getRoleRedirectPath(role: Role): string {
 
 function IndexRedirect() {
   const role = useAppSelector((s) => s.auth.role);
-  // Unauthenticated root visit now lands on the public Home surface (PENA-102)
-  // instead of being bounced straight into /discover. Authenticated users still
-  // go to their role home.
+  // A signed-out visit to / gets the catalog front page (UX2, 2026-11-28): charts, new tracks and genres.
+  // Signed-in users still go to their role home (a listener lands on /discover, where the tour mounts).
   if (!role) return <HomePage />;
   return <Navigate to={getRoleRedirectPath(role)} replace />;
 }
@@ -131,7 +130,7 @@ export const routes = [
   // Direct creator sign-up (P2, Phi 2026-11-25).
   { path: "/creator-register", element: <CreatorRegisterPage /> },
   { path: "/discover",        element: <DiscoverPage /> },
-  { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  { path: "/artist/:slug",            element: <PublicCreatorPage /> },
   { path: "/track/:slug",             element: <PublicTrackPage /> },
   { path: "/release/:slug",           element: <PublicReleasePage /> },
   { path: "/genre/:slug",             element: <GenrePage /> },
@@ -141,11 +140,15 @@ export const routes = [
   // ── Public policy / legal surfaces ───────────────────────────────────────────
   { path: "/privacy",         element: <PrivacyPolicyPage /> },
   { path: "/terms",           element: <TermsOfServicePage /> },
-  { path: "/refund-policy",   element: <RefundPolicyPage /> },
   { path: "/contact",         element: <ContactPage /> },
-  { path: "/features",        element: <FeaturesPage /> },
-  { path: "/pricing",         element: <PricingPage /> },
-  { path: "/faq",             element: <FaqPage /> },
+  // UX9 (2026-11-28): the tattoo-era Features and FAQ pages were deleted; old links go home. nginx answers them
+  // with a 301 first (nginx.conf.template), so this redirect only covers in-app navigation and `pnpm dev`.
+  { path: "/features",        element: <Navigate to="/" replace /> },
+  { path: "/faq",             element: <Navigate to="/" replace /> },
+  // Pricing and the refund policy describe the dormant Billing module, so they are routed only while its switch is
+  // on, like /platform/subscriptions (no nginx rule: the switch is build-time and a 301 would outlive it).
+  { path: "/pricing",         element: FEATURES.billing ? <PricingPage /> : <Navigate to="/" replace /> },
+  { path: "/refund-policy",   element: FEATURES.billing ? <RefundPolicyPage /> : <Navigate to="/" replace /> },
 
   {
     path: "/",
@@ -187,6 +190,7 @@ export const routes = [
                   // The template's conduct-report inbox became the moderation queue (risk-areas P5).
                   { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
                   { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
+                  { path: "ai-detection",      element: <ErrorBoundary><AiDetectionAdminPage /></ErrorBoundary> },
                   { path: "charts",            element: <ErrorBoundary><ChartsAdminPage /></ErrorBoundary> },
                   { path: "audio-cost",        element: <ErrorBoundary><AudioCostPage /></ErrorBoundary> },
                   { path: "creators/:artistId/uploads", element: <ErrorBoundary><CreatorQuotaAdminPage /></ErrorBoundary> },

@@ -5,9 +5,9 @@ import type { TourStep } from "@/shared/components/OnboardingTour";
  * with the tattoo domain. */
 export const creatorTourSteps: TourStep[] = [
   {
-    targetSelector: '[data-tour="creator-portfolio-nav"]',
+    targetSelector: '[data-tour="creator-profile-nav"]',
     title: "Your profile",
-    body: "Your public profile, your portfolio and your linked social accounts live here.",
+    body: "Your public profile and your linked social accounts live here.",
   },
   {
     targetSelector: '[data-tour="creator-tracks-nav"]',
@@ -19,6 +19,12 @@ export const creatorTourSteps: TourStep[] = [
     targetSelector: '[data-tour="creator-public-page-link"]',
     title: "Your public page",
     body: "Each published track has its own public page and link. Search engines and link previews show the same title, description and AI provenance.",
+  },
+  {
+    // On a track's page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="creator-ai-detection-panel"]',
+    title: "AI detection",
+    body: "Your track's scan result, which is also public. Think it's wrong? Ask for a review.",
   },
   {
     targetSelector: '[data-tour="creator-moderation-nav"]',

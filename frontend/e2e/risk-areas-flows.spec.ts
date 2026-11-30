@@ -72,7 +72,8 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
       await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json({ id: "t1", title: "Night Drive", slug: "night-drive",
         creatorName: "Rafaela Costa", creatorSlug: "rafaela-costa", releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: null,
         durationMs: 185000, publishedAt: NOW, provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [],
-          disclosureText: null, summary: "Made with AI: Suno (v5). Instrumental. Not edited by a person." } })));
+          disclosureText: null, summary: "Made with AI: Suno (v5). Instrumental. Not edited by a person." },
+        aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null, instrumentalAiPercent: null, partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null } })));
       await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({ chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23",
         periodEnd: "2026-11-29", version: 1, computedAt: NOW, nextCursor: null,
         entries: [{ rank: 1, previousRank: null, track: { id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Rafaela Costa", creatorSlug: "rafaela-costa", generatorName: "Suno" } }] })));
@@ -124,7 +125,8 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
         factsAndCircumstances: "The reporter showed an earlier release.", basedOnNotice: true, automatedMeans: false, territorialScope: "global",
         redressInfo: "[PLACEHOLDER: Legal wording pending] You can appeal this decision within 30 days.", appealWindowDays: 30 };
       const publicTrack = { id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Rafaela Costa", creatorSlug: "rafaela-costa",
-        releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: null, durationMs: 185000, publishedAt: NOW, provenance: null };
+        releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: null, durationMs: 185000, publishedAt: NOW, provenance: null,
+        aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null, instrumentalAiPercent: null, partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null } };
 
       await page.route("**/api/v1/tracks/night-drive", (r) => status === "TakenDown"
         ? r.fulfill(json({ status: 410, message: "This content was removed." }, 410))

@@ -35,7 +35,7 @@ export function ArtistLayout() {
   const navSections: NavSection[] = withNavBadges(
     buildArtistSections({
       noticesHref:   "/creator/moderation",
-      portfolioHref: myArtist ? `/artists/${myArtist.id}` : null,
+      profileHref: myArtist ? `/artists/${myArtist.id}` : null,
       notifications: true,
       tourIds:       true,
     }),
@@ -49,7 +49,7 @@ export function ArtistLayout() {
 
   const { ref: headerRef, folded: headerFolded } = useHeaderFold<HTMLElement>(HEADER_FOLD_BELOW_REM.artist);
   return (
-    <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
       <ReadOnlyBanner />
       <PlanLimitBanner />

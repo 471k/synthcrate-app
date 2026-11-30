@@ -29,7 +29,6 @@ const MY_ARTIST: ArtistResponse = {
   email:           "artist@ink.test",
   isActive:        true,
   avatarUrl:       null,
-  portfolioImages: [],
   slug: null,
   createdAt:       "2024-01-01T00:00:00Z",
   updatedAt:       "2024-01-01T00:00:00Z",
@@ -130,14 +129,13 @@ describe("ArtistLayout", () => {
     expect(document.getElementById(MAIN_CONTENT_ID)).toContainElement(screen.getByTestId("outlet"));
   });
 
-  it("scopes the After Hours palette to its root element (DEC01)", () => {
+  it("does not set data-theme itself: the After Hours scope comes from AppThemeScope in main.tsx (UX7)", () => {
     renderLayout();
-    const themed = document.querySelectorAll<HTMLElement>("[data-theme=\"after-hours\"]");
-    expect(themed).toHaveLength(1);
-    // The attribute sits on the layout's outermost element: header and page both inherit it.
-    expect(themed[0]).toContainElement(screen.getByRole("banner"));
-    expect(themed[0]).toContainElement(screen.getByTestId("outlet"));
-    expect(themed[0].parentElement?.closest("[data-theme]")).toBeNull();
+    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
+    // The layout still paints its own canvas and holds the header and the page.
+    const root = screen.getByRole("banner").closest(".min-h-screen");
+    expect(root).toHaveClass("bg-background");
+    expect(root).toContainElement(screen.getByTestId("outlet"));
   });
 
   it("has the sidebar toggle in the header (always on screen), not inside the sidebar", () => {
@@ -165,14 +163,14 @@ describe("ArtistLayout", () => {
     }
   });
 
-  it("shows 'My Portfolio' nav link once the artist record loads", async () => {
+  it("shows 'My profile' nav link once the artist record loads", async () => {
     renderLayout();
-    expect(await screen.findByRole("link", { name: /my portfolio/i })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /my profile/i })).toBeInTheDocument();
   });
 
-  it("'My Portfolio' link points to the artist's own profile page", async () => {
+  it("'My profile' link points to the artist's own profile page", async () => {
     renderLayout();
-    const link = await screen.findByRole("link", { name: /my portfolio/i });
+    const link = await screen.findByRole("link", { name: /my profile/i });
     expect(link).toHaveAttribute("href", `/artists/${MY_ARTIST.id}`);
   });
 
@@ -227,8 +225,8 @@ describe("ArtistLayout", () => {
 
   it("ReadOnlyBanner is visible when readOnlyError is set in ui state", () => {
     renderLayout({ readOnlyError: "Grace period: studio is in read-only mode." });
-    // An artist gets their own sentence, not the server's owner-facing one, and no link to owner-only Billing.
-    expect(screen.getByText(/studio owner can sort this out/i)).toBeInTheDocument();
+    // A creator gets the neutral sentence, not the server's owner-facing one, and no link to owner-only Billing.
+    expect(screen.getByText(/changes can't be saved right now/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
   });
@@ -242,7 +240,7 @@ describe("ArtistLayout", () => {
     renderLayout({ planLimitError: "This studio's plan allows up to 6 artists. Upgrade the plan to continue." });
     expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /manage subscription/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask the studio owner to upgrade the plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/this account has reached a plan limit/i)).toBeInTheDocument();
   });
 
   it("active nav link gets the primary background class", () => {
@@ -256,12 +254,12 @@ describe("ArtistLayout", () => {
     expect(screen.getByRole("button", { name: /open navigation menu/i })).toBeInTheDocument();
   });
 
-  it("opening the drawer includes the conditional 'My Portfolio' item once the artist record loads", async () => {
+  it("opening the drawer includes the conditional 'My profile' item once the artist record loads", async () => {
     const user = userEvent.setup();
     renderLayout();
     await user.click(screen.getByRole("button", { name: /open navigation menu/i }));
 
-    const portfolioLinks = await screen.findAllByRole("link", { name: /my portfolio/i });
+    const portfolioLinks = await screen.findAllByRole("link", { name: /my profile/i });
     expect(portfolioLinks.length).toBeGreaterThanOrEqual(1);
   });
 

@@ -268,19 +268,26 @@ jobs:
           has_header() { local out; out=$(curl -sI "$B$1" | tr -d '\r'); grep -qi -- "$2" <<<"$out"; }
           # Per-route metadata is in the raw HTML (frontend/scripts/prerender-meta.ts), the home page and
           # unknown/dynamic routes fall through to the SPA shell (index.html carries &amp; in its title).
-          body_has /pricing '<title>Pricing — SynthCrate</title>' "/pricing must carry its own <title>"
+          # (/pricing is prerendered only with the Billing switch on since UX9, so /contact stands in for it.)
+          body_has /contact '<title>Contact — SynthCrate</title>' "/contact must carry its own <title>"
           body_has /discover '<title>Discover — SynthCrate</title>' "/discover must carry its own <title>"
-          body_has / 'booking &amp; studio management' "/ must keep the default title"
+          body_has / 'charts and new music made with AI' "/ must keep the default title"
           body_has /s/some-studio 'id="root"' "/s/:slug must fall through to the SPA shell"
           # The default shell is served for every dynamic route, so it must NOT carry a canonical (a "/"
           # canonical would tell crawlers each studio/artist page duplicates the home page).
           out=$(curl -fsS "$B/s/some-studio"); if grep -qi 'rel="canonical"' <<<"$out"; then fail "/s/:slug raw HTML must not carry a canonical"; fi
-          body_has /pricing 'rel="canonical" href="http://localhost:8081/pricing"' "/pricing must carry its canonical on the build's VITE_PUBLIC_URL"
+          body_has /contact 'rel="canonical" href="http://localhost:8081/contact"' "/contact must carry its canonical on the build's VITE_PUBLIC_URL"
+          # UX9 (2026-11-28): the deleted tattoo-era Features and FAQ pages answer a permanent redirect home.
+          for r in /features /faq; do
+            out=$(curl -sI "$B$r" | tr -d '\r')
+            grep -qE '^HTTP/[0-9.]+ 301' <<<"$out" || fail "$r must answer 301"
+            grep -qiE '^location: (https?://[^/]+)?/$' <<<"$out" || fail "$r must redirect to /"
+          done
           # Private routes are noindex (case-insensitive, query string included); public ones carry no header.
           for r in /dashboard /Dashboard '/dashboard?tab=1' /login /my-studios /platform /embed/x; do
             has_header "$r" '^x-robots-tag: noindex, nofollow' || fail "$r must be noindex"
           done
-          for r in / /pricing /faq /discover /s/some-studio /artist/some-artist; do
+          for r in / /contact /discover /s/some-studio /artist/some-artist; do
             if has_header "$r" '^x-robots-tag'; then fail "$r must not carry X-Robots-Tag"; fi
           done
           # The sitemap is proxied to the API (no backend here => 502); the SPA fallback would answer 200.

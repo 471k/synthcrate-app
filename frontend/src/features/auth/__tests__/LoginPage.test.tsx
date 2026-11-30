@@ -273,7 +273,7 @@ describe("LoginPage", () => {
 
   it("renders the SynthCrate brand mark", () => {
     renderPage();
-    const heroSection = screen.getByText(/run your studio\. book clients\. manage your team\./i).parentElement!;
+    const heroSection = screen.getByText(/charts and new music made with ai\./i).parentElement!;
     expect(within(heroSection).getByText("SynthCrate")).toBeInTheDocument();
   });
 
@@ -380,9 +380,13 @@ describe("LoginPage", () => {
 
   it("renders the updated subtitle copy", () => {
     renderPage();
-    expect(
-      screen.getByText("Run your studio. Book clients. Manage your team.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Charts and new music made with AI.")).toBeInTheDocument();
+  });
+
+  // UX9 (2026-11-28): no tattoo-studio wording anywhere on the sign-in page.
+  it("says nothing about studios, bookings or appointments", () => {
+    renderPage();
+    expect(document.body.textContent ?? "").not.toMatch(/tattoo|studio|appointment|booking/i);
   });
 
   it("does NOT render the old subtitle", () => {
@@ -419,7 +423,7 @@ describe("LoginPage", () => {
 
   it("PenLine icon has aria-hidden to suppress screen reader announcement", () => {
     renderPage();
-    const heroSection = screen.getByText(/run your studio\. book clients\. manage your team\./i).parentElement!;
+    const heroSection = screen.getByText(/charts and new music made with ai\./i).parentElement!;
     expect(within(heroSection).getByText("SynthCrate")).toBeInTheDocument();
   });
 
