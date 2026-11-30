@@ -116,6 +116,15 @@ one**, checks ownership with `Application/Common/Guards/OwnershipGuard`:
 
 Uploads follow the same rule: presigned keys are `{userId}/…`, and a caller may only reference their own prefix.
 
+**Audio is private by construction (PD4, 2026-11-30).** Track uploads and originals (`AudioKeys`: `audio/incoming/`,
+`audio/original/`) go only through `IAudioStorage` (`Domain/Interfaces/IAudioStorage.cs`), implemented by
+`R2AudioStorage` on the private bucket `CloudflareR2:AudioBucketName` with its own `r2-audio` S3 client. The interface
+has **no public-URL member** (a unit test enforces it), so no code path can hand out a public link to audio. Never use
+`IR2Service` for audio objects: it is the public bucket, and `PublicBucketAudioGuard` logs a Warning for any `audio/`
+key that reaches it. Outside Development/Testing the API refuses to start without the audio bucket (PD20); in
+Development/Testing it falls back to the public bucket with one Warning (PB1). Wiring: `AudioStorageRegistration`.
+Operator steps: `docs/infra/private-audio-bucket.md`.
+
 Dormant modules (Billing, Payments, PromoCodes, Referrals) are still keyed on a studio. They resolve "the caller's
 studio" through `IDormantStudioContext` (`Studio.OwnerEmail` equals the caller's email; `RequireStudioIdAsync`
 throws 404 when there is none). It is a stand-in until monetization rekeys them; don't use it in new code.
@@ -233,14 +242,15 @@ a tracked file). Without them the app still starts; uploads or scans just don't 
 
 | `.env` variable | Mapped to | Without it |
 |---|---|---|
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | `CloudflareR2__*`: `start.sh:63-65` for the host run, the `api` service in `docker-compose.yml` for containers | `NullR2Service` is registered (`InfrastructureServiceExtensions.cs:166`). The upload command's presign (`UploadCommands.cs:55`) throws "Cloudflare R2 is not configured.", so the upload fails before any scan is queued |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | `CloudflareR2__*`: `start.sh` for the host run, the `api` service in `docker-compose.yml` for containers | `NullR2Service` and `NullAudioStorage` are registered (`InfrastructureServiceExtensions.cs`, `AudioStorageRegistration.cs`). The upload command's presign (`UploadCommands.cs`) throws "Cloudflare R2 is not configured.", so the upload fails before any scan is queued |
+| `R2_AUDIO_BUCKET_NAME` (+ optional `R2_AUDIO_ACCESS_KEY_ID`, `R2_AUDIO_SECRET_ACCESS_KEY`) | `CloudflareR2__Audio*`, same places | Development: audio uses the public dev bucket, one Warning (PB1). See `docs/infra/private-audio-bucket.md` |
 | `SHLABS_API_KEY` | `AiDetection__ShLabs__ApiKey`: `start.sh:66`, and the `api` service in `docker-compose.yml` | `NotConfiguredAiMusicDetector`; scans stay `Pending` |
 
 - **Detector choice** (`AiDetectionRegistration`, `AiDetectionServices.cs:159-190`): the `Testing` environment gets
   `FakeAiMusicDetector`; any other environment with a key gets SH Labs; otherwise not configured. Development never
   gets the fake. That is deliberate (AD1/AD3); whether to add a Development-only fake is an open question for Phi (D4).
-- **Readiness** (`AiDetectionReadiness`): scans run only when the detector has a key **and** R2 is real. A key with
-  no R2 still counts as not configured.
+- **Readiness** (`AiDetectionReadiness`): scans run only when the detector has a key **and** the audio storage is
+  configured (`IAudioStorage.IsConfigured`). A key with no R2 still counts as not configured.
 - **What the log shows** (`AiDetectionJobs.cs:42`, `:48`), every minute: `AiDetectionDispatchJob: not configured,
   {Pending} pending` while unconfigured, `AiDetectionDispatchJob: disabled` when `AiDetection:Enabled` is false
   (it is true in `appsettings.json`).

@@ -31,6 +31,12 @@ being checked under `audio/incoming/{trackId}/` (`AudioKeys`, `SynthCrate.Applic
 images and PDFs uploaded through a presigned URL under `{userId}/{folder}/{file}`
 (`GetPresignedUploadUrlQuery.cs`); generated sitemaps under `seo/sitemaps/` (`SeoQueries.cs`).
 
+**Since 2026-11-30 (PD4) audio lives in its own private bucket** (`CloudflareR2:AudioBucketName`, reached only through
+`IAudioStorage`); the public bucket keeps images, PDFs and sitemaps. `R2ExportJob` backs up both: the public bucket to
+the backup bucket's root, the audio bucket to `audio-bucket/<key>` (PB3). Setup and Phi's Cloudflare steps:
+[`private-audio-bucket.md`](private-audio-bucket.md). In Development an unset audio bucket falls back to the public
+one, which is what the paragraph above describes.
+
 **Corrected 2026-09-05 — the original operational-hardening prompt's premise here was wrong.**
 It assumed R2 supports S3-style object versioning as a toggle; checked directly against the real
 `synthcrate-prod` bucket's Settings page (Cloudflare dashboard → R2 → bucket → Settings) and no
