@@ -10,6 +10,19 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "chore"
+    # Majors track the .NET release; remove when the app moves to a new .NET (PD9, 2026-11-30). Also silences majors
+    # of Microsoft.AspNetCore.Identity/DataProtection.EntityFrameworkCore, which move with the EF provider change (PD7).
+    # Keys: https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.AspNetCore"
+        update-types: ["version-update:semver-major"]
+      # Billing is dormant; upgrade Stripe.net with the monetization work (PD14, 2026-11-30).
+      - dependency-name: "Stripe.net"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"

@@ -279,7 +279,7 @@ jobs:
           body_has /contact 'rel="canonical" href="http://localhost:8081/contact"' "/contact must carry its canonical on the build's VITE_PUBLIC_URL"
           # UX9 (2026-11-28): the deleted tattoo-era Features and FAQ pages answer a permanent redirect home.
           for r in /features /faq; do
-            out=$(curl -sI "$B$r" | tr -d '')
+            out=$(curl -sI "$B$r" | tr -d '\r')
             grep -qE '^HTTP/[0-9.]+ 301' <<<"$out" || fail "$r must answer 301"
             grep -qiE '^location: (https?://[^/]+)?/$' <<<"$out" || fail "$r must redirect to /"
           done

@@ -79,9 +79,18 @@ describe("PublicCreatorPage (UX3: the music creator page)", () => {
     expect(within(releases).getByText(/2025 · 3 tracks/)).toBeInTheDocument();
     expect(within(releases).getByText(/2026 · 1 track$/)).toBeInTheDocument();
 
-    const social = screen.getByRole("link", { name: "Ana Kola on YouTube" });
+    const social = screen.getByRole("link", { name: /YouTube.*@anakola/ });
     expect(social).toHaveAttribute("href", "https://www.youtube.com/@anakola");
     expect(within(social).getByText("Verified")).toBeInTheDocument();
+  });
+
+  it("WCAG 2.5.3: a social link's accessible name is its visible text (platform label and @handle)", async () => {
+    renderAt("ana");
+    const list = await screen.findByRole("list", { name: "Social accounts" });
+    const social = within(list).getByRole("link");
+    expect(social).not.toHaveAttribute("aria-label");
+    expect(social).toHaveAccessibleName(expect.stringContaining("YouTube"));
+    expect(social).toHaveAccessibleName(expect.stringContaining("@anakola"));
   });
 
   it("shows the empty state and hides Releases when the creator has published nothing", async () => {
