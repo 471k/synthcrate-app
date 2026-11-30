@@ -12,7 +12,8 @@ cover the new bucket. **Creating the bucket, its CORS policy and its token is Ph
 ## Checklist
 
 - [x] 0.1 Live state: `main` = `origin/main` = `7f23bdf` when work started; rebased onto `80e7a91` (PR 27 merged by
-      D12) and then onto the D12 docs merge before pushing; tree clean; open PRs 12, 13, 28
+      D12) and then onto `bb929a3` (the D12 docs merge, PR 30) before pushing; one Decisions Log conflict (both sides
+      appended rows), resolved by keeping both; tree clean; open PRs 12, 13, 28
 - [x] 0.2 Branch `feat/private-audio-bucket`
 - [x] 0.3 Baseline (see Deviations 1)
 - [x] P1 Options and the `IAudioStorage` port
@@ -49,7 +50,7 @@ refuses to start in every environment.
 
 | Suite | Before (`main`) | After | New |
 |---|---|---|---|
-| Unit | 1841 | **1866** | `AudioStorageRegistrationTests` (env × config matrix, refusal, message has no bucket/credential, token choice, half token, **no member named `*Public*`**, null storage), `PrivateAudioCallersTests` (each caller's constructor takes `IAudioStorage` and not `IR2Service`; readiness), `PublicBucketAudioGuardTests` (warning with prefix only, all 11 key-taking calls guarded, silent under the fallback and for non-audio keys, DI injects the guard), `R2ExportServiceAudioBucketTests` (both passes, prefix, skip rules, one failure, per-pass systemic throw, DI with and without `r2-audio`) |
+| Unit | 1822 | **1866** | `AudioStorageRegistrationTests` (env × config matrix, refusal, message has no bucket/credential, token choice, half token, **no member named `*Public*`**, null storage), `PrivateAudioCallersTests` (each caller's constructor takes `IAudioStorage` and not `IR2Service`; readiness), `PublicBucketAudioGuardTests` (warning with prefix only, all 11 key-taking calls guarded, silent under the fallback and for non-audio keys, DI injects the guard), `R2ExportServiceAudioBucketTests` (both passes, prefix, skip rules, one failure, per-pass systemic throw, DI with and without `r2-audio`) |
 | Integration | 344 | **345** | `TheUploadRoutes_UseOnlyThePrivateAudioStorage_AndNeverThePublicBucket`; every upload-route test now runs with a strict public bucket (`InMemoryR2Service(rejectAudioKeys: true)`) that throws on any `audio/` key; `InMemoryAudioStorage` replaces the R2 fake for audio |
 | Format | clean | clean | |
 | Frontend | unchanged by this branch | | see Deviations 1 |
@@ -65,7 +66,7 @@ presigned URLs work only on the S3 API endpoint, never on a custom domain, so a 
 
 1. **Baseline (0.3) and frontend checks.** I started D9 while D12's PR 27 was in CI, on a branch from `7f23bdf`, and
    rebased onto `80e7a91` before pushing (nothing was pushed before the rebase). The backend baseline is `main`'s
-   green CI plus the first local build/test of this branch (1841 unit, 344 integration). This branch changes no
+   green CI plus the counts on `main` (1822 unit, 344 integration; measured on the D10 branch cut from the same `main`). This branch changes no
    frontend file, so `tsc -b`, lint, Vitest and Playwright are the same as on `main`; they ran locally on PR 27's merge
    (identical frontend: Vitest 1432, Playwright 172) and run again in the PR's required "Frontend" check.
 2. **`AddAudioStorage` is its own registration in `Program.cs`**, not inside `AddInfrastructure`, because the bucket
