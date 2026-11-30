@@ -41,7 +41,7 @@ const server = setupServer(
   http.get(`${API}/genres/nope`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

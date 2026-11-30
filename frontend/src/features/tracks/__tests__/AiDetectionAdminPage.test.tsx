@@ -40,7 +40,7 @@ const server = setupServer(
   http.put(`${API}/platform/tracks/:id/ai-detection/visibility`, async ({ request }) => { visibility.push(await request.json()); return new HttpResponse(null, { status: 204 }); }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); status = STATUS; scans = [SCAN]; rescans = []; visibility = []; });
 afterAll(() => server.close());
 

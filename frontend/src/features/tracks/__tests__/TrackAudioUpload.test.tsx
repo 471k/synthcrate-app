@@ -66,7 +66,7 @@ class FakeXhr {
   }
 }
 
-beforeAll(() => { server.listen({ onUnhandledRequest: "error" }); vi.stubGlobal("XMLHttpRequest", FakeXhr); });
+beforeAll(() => { server.listen({ onUnhandledFrame: "error" }); vi.stubGlobal("XMLHttpRequest", FakeXhr); });
 afterEach(() => { server.resetHandlers(); cleanup(); completeCalls = 0; overrideBodies = []; FakeXhr.mode = "ok"; });
 afterAll(() => { server.close(); vi.unstubAllGlobals(); });
 

@@ -367,7 +367,7 @@ describe("index route", () => {
     http.get("http://localhost/api/v1/tracks", () => HttpResponse.json({ tracks: [] })),
     http.get("http://localhost/api/v1/genres", () => HttpResponse.json({ genres: [] })),
   );
-  beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+  beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
   afterAll(() => server.close());
 
   function renderAt(path: string, role: string | null) {
