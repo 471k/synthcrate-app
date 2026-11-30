@@ -31,6 +31,7 @@
        GHSA-98g6-xh36-x2p7). Each pin is the first patched version. Remove a pin once its parent ships the fix. -->
   <ItemGroup>
     <PackageReference Include="MediatR" Version="15.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
   </ItemGroup>
