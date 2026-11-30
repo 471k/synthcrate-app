@@ -123,7 +123,9 @@ has **no public-URL member** (a unit test enforces it), so no code path can hand
 `IR2Service` for audio objects: it is the public bucket, and `PublicBucketAudioGuard` logs a Warning for any `audio/`
 key that reaches it. Outside Development/Testing the API refuses to start without the audio bucket (PD20); in
 Development/Testing it falls back to the public bucket with one Warning (PB1). Wiring: `AudioStorageRegistration`.
-Operator steps: `docs/infra/private-audio-bucket.md`.
+Buckets (PD22, CF1): production `synthcrate-prod-audio`, local dev `synthcrate-dev-audio` (put the dev one in
+`.env` as `R2_AUDIO_BUCKET_NAME`; never point a local run at the production bucket). Operator steps:
+`docs/infra/private-audio-bucket.md`.
 
 Dormant modules (Billing, Payments, PromoCodes, Referrals) are still keyed on a studio. They resolve "the caller's
 studio" through `IDormantStudioContext` (`Studio.OwnerEmail` equals the caller's email; `RequireStudioIdAsync`
