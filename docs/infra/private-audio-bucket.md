@@ -31,16 +31,24 @@ Behaviour (`AudioStorageRegistration`):
 - Any `audio/` key that still reaches the public bucket logs `Audio key on the public bucket (audio/original/)`
   (prefix only), except under the Development fallback.
 
+## Status (2026-11-30, D13, through the Cloudflare MCP)
+
+| Bucket | Use | Location | Custom domain | r2.dev | CORS | Token |
+|---|---|---|---|---|---|---|
+| `synthcrate-prod-audio` | production audio | EEUR, Standard | none | disabled | none yet: pending the production domain | not created |
+| `synthcrate-dev-audio` | local development audio | EEUR, Standard | none | disabled | `PUT` from `http://localhost:5099`, header `Content-Type`, max age 3600 | not created |
+
+Steps 1–3 below are done for these two buckets (production CORS excepted). The MCP connection could not create API
+tokens (it lacks the Account API Tokens Write scope), so step 4 is still Phi's. There is **no `synthcrate-prod-private`**:
+the runbook text naming it came from the template project by name substitution (see the note in
+`docs/infra/secrets-rotation-runbook.md`). There is also no SynthCrate public (primary) bucket yet, so local uploads
+still fail at presign until the `R2_*` primary settings point at one.
+
 ## Steps for Phi (Cloudflare dashboard)
 
-> **Check first:** `docs/infra/secrets-rotation-runbook.md` (primary-token row) says a `synthcrate-prod-private` bucket
-> exists and the primary token can reach it. That text came across with the template extraction and may not describe
-> your account. If such an empty, private bucket really exists, you can use it as the audio bucket (skip step 1, still
-> check steps 2–4); otherwise create one.
-
 1. **Create the bucket** in the same account as the public bucket: R2 → Create bucket. A name like
-   `synthcrate-audio` (any name; it isn't secret, but it doesn't go in the repo either). Default storage class,
-   automatic location.
+   `synthcrate-prod-audio` (done, PD22; names follow the account's `<project>-<env>-<qualifier>` pattern and are not
+   secret). Default storage class, location hint EEUR like the account's other buckets.
 2. **Keep it private.** Bucket → Settings:
    - **Custom Domains: none.** Don't connect a domain.
    - **Public Development URL (r2.dev): Disabled** (the default; leave it).
@@ -63,10 +71,14 @@ Behaviour (`AudioStorageRegistration`):
    `PUT` with `Content-Type` is all the upload flow needs (the client sends `application/octet-stream`). Don't add
    `GET` or `HEAD`: no browser reads audio from this bucket (the AI-detection vendor fetches a presigned GET
    server-to-server, which CORS doesn't affect). Add the dev origin only to a dev bucket.
+   Production stays without CORS until the production domain is decided; the dev bucket has the dev origin only.
    Check it with `bash tools/deploy-checks/check-r2-cors.sh <account-id> <audio-bucket> <origin>` (a preflight; no
    keys, prints neither id nor bucket).
 4. **API token** (R2 → Manage R2 API Tokens → Create API token): permission **Object Read & Write**, **Apply to
-   specific buckets only** → the audio bucket. Copy the Access Key ID and Secret Access Key once.
+   specific buckets only** → the audio bucket. Copy the Access Key ID and Secret Access Key once. **Not done yet:**
+   one token for `synthcrate-dev-audio` (into the local `.env`), and one for `synthcrate-prod-audio` at the first
+   deployment (into that environment's secret store; GitHub secret names `R2_AUDIO_ACCESS_KEY_ID` /
+   `R2_AUDIO_SECRET_ACCESS_KEY`, which `docs/infra/cd.yml.inherited` passes through since PD23).
 5. **Set the three variables** where the environment reads its secrets (Vault or the deployment's secret store;
    locally `.env`, which is untracked): `R2_AUDIO_BUCKET_NAME`, `R2_AUDIO_ACCESS_KEY_ID`, `R2_AUDIO_SECRET_ACCESS_KEY`.
    `start.sh` and `docker-compose.yml` already pass them through as `CloudflareR2__Audio*`.
