@@ -23,6 +23,12 @@ updates:
       # Billing is dormant; upgrade Stripe.net with the monetization work (PD14, 2026-11-30).
       - dependency-name: "Stripe.net"
         update-types: ["version-update:semver-major"]
+      # EF Core and its MySQL provider track the .NET release too: EF Core 11 and Microting 11.x need .NET 11 (STS),
+      # and the app stays on .NET 10 LTS. Remove both when the app moves to a new .NET (EF2, 2026-11-30).
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microting.EntityFrameworkCore.MySql"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"

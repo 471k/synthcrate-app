@@ -5,7 +5,8 @@ namespace SynthCrate.Infrastructure.Persistence;
 /// <summary>
 /// The MySQL server version EF Core generates SQL for — declared once, read everywhere.
 /// <para>
-/// The MySQL provider (Microting.EntityFrameworkCore.MySql, the Pomelo fork) emits different SQL for different declared versions (for example, a correlated
+/// The MySQL provider (Microting.EntityFrameworkCore.MySql, the Pomelo fork) emits different SQL
+/// for different declared versions (for example, a correlated
 /// subquery becomes a LATERAL join only when the declared version is at least 8.0.14, and
 /// cannot be translated at all below that). So every context that talks to MySQL must declare
 /// the same version, or a test can pass on SQL production never runs. Until this constant
