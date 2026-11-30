@@ -36,13 +36,16 @@ Behaviour (`AudioStorageRegistration`):
 | Bucket | Use | Location | Custom domain | r2.dev | CORS | Token |
 |---|---|---|---|---|---|---|
 | `synthcrate-prod-audio` | production audio | EEUR, Standard | none | disabled | none yet: pending the production domain | not created |
-| `synthcrate-dev-audio` | local development audio | EEUR, Standard | none | disabled | `PUT` from `http://localhost:5099`, header `Content-Type`, max age 3600 | not created |
+| `synthcrate-dev-audio` | local development audio | EEUR, Standard | none | disabled | `PUT` from `http://localhost:5099`, header `Content-Type`, max age 3600 | not created (PD26: the dev key below) |
+| `synthcrate-dev-public` | local development public bucket (dev images; D14, PD25) | EEUR, Standard | none | **enabled** (dev images only) | `GET`, `PUT`, `HEAD` from `http://localhost:5099`, header `Content-Type`, max age 3600 | not created (PD26: the dev key below) |
 
-Steps 1–3 below are done for these two buckets (production CORS excepted). The MCP connection could not create API
+Steps 1–3 below are done for the two audio buckets (production CORS excepted). The MCP connection could not create API
 tokens (it lacks the Account API Tokens Write scope), so step 4 is still Phi's. There is **no `synthcrate-prod-private`**:
 the runbook text naming it came from the template project by name substitution (see the note in
-`docs/infra/secrets-rotation-runbook.md`). There is also no SynthCrate public (primary) bucket yet, so local uploads
-still fail at presign until the `R2_*` primary settings point at one.
+`docs/infra/secrets-rotation-runbook.md`). The dev public bucket `synthcrate-dev-public` exists since D14 (PD25) and the
+local `.env` points `R2_BUCKET_NAME` and `R2_PUBLIC_URL` at it; local uploads still fail at presign until Phi's dev key
+and the account id are in `.env` (PD26). There is no SynthCrate **production** public bucket yet: that waits for the
+production domain (a custom domain, never r2.dev, serves production images).
 
 ## Steps for Phi (Cloudflare dashboard)
 
@@ -76,7 +79,9 @@ still fail at presign until the `R2_*` primary settings point at one.
    keys, prints neither id nor bucket).
 4. **API token** (R2 → Manage R2 API Tokens → Create API token): permission **Object Read & Write**, **Apply to
    specific buckets only** → the audio bucket. Copy the Access Key ID and Secret Access Key once. **Not done yet:**
-   one token for `synthcrate-dev-audio` (into the local `.env`), and one for `synthcrate-prod-audio` at the first
+   for local development, **one** token with Object Read & Write on both `synthcrate-dev-public` and
+   `synthcrate-dev-audio`, put in the primary `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` with `R2_ACCOUNT_ID`, while
+   the audio key pair stays empty so audio uses the primary key (PD26, PB2); and one for `synthcrate-prod-audio` at the first
    deployment (into that environment's secret store; GitHub secret names `R2_AUDIO_ACCESS_KEY_ID` /
    `R2_AUDIO_SECRET_ACCESS_KEY`, which `docs/infra/cd.yml.inherited` passes through since PD23).
 5. **Set the three variables** where the environment reads its secrets (Vault or the deployment's secret store;
@@ -96,6 +101,11 @@ still fail at presign until the `R2_*` primary settings point at one.
   production data needs moving.
 - To work against a private bucket locally, create a separate **dev** audio bucket with the dev origin in its CORS
   policy; never point a local run at the production bucket.
+- **The dev buckets (D13, D14):** `synthcrate-dev-public` is the dev public bucket (`R2_BUCKET_NAME`; its r2.dev
+  address goes in `R2_PUBLIC_URL`, dev images only) and `synthcrate-dev-audio` is the dev audio bucket
+  (`R2_AUDIO_BUCKET_NAME`). One key with Object Read & Write on both buckets is enough: put it in `R2_ACCESS_KEY_ID` /
+  `R2_SECRET_ACCESS_KEY` with `R2_ACCOUNT_ID`, and leave `R2_AUDIO_ACCESS_KEY_ID` / `R2_AUDIO_SECRET_ACCESS_KEY` empty
+  so the audio bucket uses that key (PD26, PB2).
 
 ## Not covered here
 
