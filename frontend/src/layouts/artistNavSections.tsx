@@ -24,7 +24,7 @@ export function buildArtistSections(opts: ArtistNavOptions): NavSection[] {
     // "My profile" since UX5 (2026-11-28; it was "My Portfolio"). The tour id keeps its old name so tours and tests
     // keep their hook: it is now a misnomer.
     ...(opts.profileHref
-      ? [{ label: "My profile", href: opts.profileHref, icon: <UserRound className={icon} />, tourId: tour("creator-portfolio-nav") }]
+      ? [{ label: "My profile", href: opts.profileHref, icon: <UserRound className={icon} />, tourId: tour("creator-profile-nav") }]
       : []),
     { label: "Moderation notices", href: opts.noticesHref, icon: <ShieldAlert className={icon} />, tourId: tour("creator-moderation-nav") },
     ...(opts.notifications

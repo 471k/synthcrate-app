@@ -7,7 +7,15 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * To run against a live backend, set PLAYWRIGHT_BASE_URL=http://localhost:5173
  * and ensure `dotnet run --project SynthCrate.API` is running on port 5078.
+ *
+ * Small-fixes SF3 (2026-11-29): with PLAYWRIGHT_BASE_URL set, Playwright starts no server and uses that one;
+ * otherwise it starts Vite on PLAYWRIGHT_PORT (default 5173) with --strictPort, so it fails loudly instead of
+ * drifting to another port. Point it only at a Vite started WITHOUT VITE_DEV_AUTO_SIGNIN: the specs expect to start
+ * signed out, and this config never sets that flag. CI sets neither variable, so CI still starts Vite on 5173.
  */
+const baseUrlOverride = process.env.PLAYWRIGHT_BASE_URL;
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 5173);
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -18,7 +26,7 @@ export default defineConfig({
   // the one-line annotations the github reporter prints.
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "html",
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173",
+    baseURL: baseUrlOverride ?? `http://localhost:${port}`,
     // CI traces the FIRST attempt and keeps it only if that attempt failed. "on-first-retry" traced the retry,
     // which for a flaky test is the attempt that passed, so the failure itself was never recorded (the
     // owner-phone-navigation tour test, flaky since #415, had no trace to read).
@@ -46,12 +54,15 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], colorScheme: "dark" },
     },
   ],
-  webServer: {
-    command: "pnpm dev",
-    url: "http://localhost:5173",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    stdout: "pipe",
-    stderr: "pipe",
-  },
+  webServer: baseUrlOverride
+    ? undefined
+    : {
+        // Vite's own bin through node: works whether or not pnpm is on PATH (locally it often is only via corepack).
+        command: `node node_modules/vite/bin/vite.js --port ${port} --strictPort`,
+        url: `http://localhost:${port}`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+        stdout: "pipe",
+        stderr: "pipe",
+      },
 });

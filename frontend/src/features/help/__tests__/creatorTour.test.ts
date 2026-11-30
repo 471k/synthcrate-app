@@ -5,7 +5,7 @@ import { flattenNavItems } from "@/shared/utils/navSections";
 
 describe("creatorTourSteps", () => {
   it("opens on the creator's own profile", () => {
-    expect(creatorTourSteps[0].targetSelector).toBe('[data-tour="creator-portfolio-nav"]');
+    expect(creatorTourSteps[0].targetSelector).toBe('[data-tour="creator-profile-nav"]');
   });
 
   it("targets a real nav item for every nav step", () => {

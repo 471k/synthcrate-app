@@ -24,7 +24,12 @@ change in Settings — the number comes from the tier itself).
 
 ## What does NOT back up automatically today
 
-### Cloudflare R2 (portfolio images, consent-form PDFs, other uploads)
+### Cloudflare R2 (audio originals, upload staging, user images, sitemaps)
+
+What the bucket holds today (from code, 2026-11-29): audio originals under `audio/original/{trackId}/` and uploads
+being checked under `audio/incoming/{trackId}/` (`AudioKeys`, `SynthCrate.Application/Uploads/AudioSniffer.cs`);
+images and PDFs uploaded through a presigned URL under `{userId}/{folder}/{file}`
+(`GetPresignedUploadUrlQuery.cs`); generated sitemaps under `seo/sitemaps/` (`SeoQueries.cs`).
 
 **Corrected 2026-09-05 — the original operational-hardening prompt's premise here was wrong.**
 It assumed R2 supports S3-style object versioning as a toggle; checked directly against the real
@@ -66,8 +71,9 @@ if that growth becomes a real cost concern — not needed at current scale.
    `/hangfire` was never reachable via the public domain at all, see
    `frontend/nginx.conf.template`'s history). Log line: `R2ExportJob completed: 0 copied, 0
    already up to date, 0 failed`. Confirmed this is the *correct* result, not a bug — the
-   production R2 bucket is genuinely empty (the app only went live 2026-09-04, no real
-   studio/client has uploaded a portfolio image or signed a consent form in production yet).
+   production R2 bucket was genuinely empty. (That check ran on the template's production deployment, which
+   SynthCrate inherited this runbook from; SynthCrate itself has no production deployment yet, so nothing has been
+   uploaded to a SynthCrate production bucket.)
    Re-run this trigger once real objects exist to confirm the actual copy path, not just the
    empty-bucket path.
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Starts SynthCrate locally: compose MySQL + Redis, the API on the host (http://localhost:5078, the port Vite
-# proxies /api and /hubs to) and the Vite dev server (http://localhost:$WEB_PORT, default 5199). Idempotent: anything
+# proxies /api and /hubs to) and the Vite dev server (http://localhost:$WEB_PORT, default 5099). Idempotent: anything
 # already up is reused. Run from the repo root. Never prints .env values.
 #
 # Local dev auto sign-in (2026-11-29), on by default: the API runs with Seeding:Enabled (demo accounts) and
 # DevAuth:Enabled (POST /api/v1/dev/sign-in, Development only), and Vite with VITE_DEV_AUTO_SIGNIN=true, so the app
 # opens signed in as the demo creator, with a switcher bottom left. DEV_AUTO_SIGNIN=false turns all three off.
-# WEB_PORT picks Vite's port (Windows reserves 5174-5273 on this machine since 2026-11-29; use e.g. WEB_PORT=5099).
+# WEB_PORT (environment or .env) picks Vite's port; the default is 5099 because Windows reserves 5174-5273 on this
+# machine since 2026-11-29.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 SKILL_DIR=.claude/skills/run-synthcrate-app
@@ -39,7 +40,7 @@ PY
 fi
 set -a; . ./.env; set +a
 : "${MYSQL_HOST_PORT:=3306}" "${REDIS_HOST_PORT:=6379}"
-WEB_PORT="${WEB_PORT:-5199}"
+WEB_PORT="${WEB_PORT:-5099}"
 WEB_URL="http://localhost:$WEB_PORT"
 
 # 2. MySQL + Redis only (never `docker compose up` everything, never `down -v`).

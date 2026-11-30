@@ -52,11 +52,17 @@ All of these must be true. Tick them in the blockers doc, not here.
 Each query needs Phi's OK at the time (read-only pod, as in the production verification playbook;
 select ids and counts only, never names or emails).
 
+> **Stale queries (small-fixes P8, 2026-11-29).** Both queries below predate the extraction. The credential table
+> still exists but is now `studio_credential_refs` (snake_case table names since 2026-11-27; columns keep their
+> PascalCase names), dormant and studio-keyed (extraction 2.1 item 7). There is no `payments` table: Payments was
+> deleted in the extraction (2026-11-25), so the second query has no target. Rewrite both against the schema of the
+> day when POK is reactivated; don't run them as written.
+
 ```sql
 -- Studios that saved POK keys on production. Those keys are POK *staging* keys (production
 -- has only ever talked to POK staging), so each of these studios must reconnect after step 1.
 SELECT LEFT(StudioId, 8) AS studio, CreatedAt
-FROM StudioCredentialRefs
+FROM studio_credential_refs  -- was StudioCredentialRefs
 WHERE Provider = 'Pok' AND DeletedAt IS NULL;
 
 -- Card payments still open at POK staging. After step 1 the app can no longer reach them.
