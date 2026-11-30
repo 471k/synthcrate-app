@@ -77,6 +77,8 @@ public static class AudioStorageRegistration
 
         (string accessKeyId, string secretAccessKey, _) = ResolveCredentials(options);
         services.AddSingleton(placement);
+        // R2Service (the public bucket) takes it as an optional dependency and warns on audio keys (P3).
+        services.AddSingleton<PublicBucketAudioGuard>();
         services.AddKeyedSingleton<IAmazonS3>(AudioS3ClientKey,
             new AmazonS3Client(new BasicAWSCredentials(accessKeyId, secretAccessKey),
                 InfrastructureServiceExtensions.CreateR2S3Config(options.AccountId)));
