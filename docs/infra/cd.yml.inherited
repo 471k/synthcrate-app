@@ -180,6 +180,10 @@ jobs:
       - name: Ensure namespaces exist
         run: kubectl apply -f k8s/base/namespace.yaml
 
+      # SynthCrate, PD20/PD23 (2026-11-30): CloudflareR2__AudioBucketName names the PRIVATE audio bucket
+      # (uploads and originals; production: synthcrate-prod-audio). Outside Development/Testing the API refuses to start
+      # when it is empty or equal to CloudflareR2__BucketName. The Audio* token pair is optional (scoped to
+      # the audio bucket only, PB2); blank uses the primary token. See docs/infra/private-audio-bucket.md.
       - name: Populate tattooos-api-secrets
         run: |
           kubectl create secret generic tattooos-api-secrets \
@@ -199,6 +203,9 @@ jobs:
             --from-literal=CloudflareR2__BackupBucketName="${{ secrets.R2_BACKUP_BUCKET_NAME }}" \
             --from-literal=CloudflareR2__BackupAccessKeyId="${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}" \
             --from-literal=CloudflareR2__BackupSecretAccessKey="${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}" \
+            --from-literal=CloudflareR2__AudioBucketName="${{ secrets.R2_AUDIO_BUCKET_NAME }}" \
+            --from-literal=CloudflareR2__AudioAccessKeyId="${{ secrets.R2_AUDIO_ACCESS_KEY_ID }}" \
+            --from-literal=CloudflareR2__AudioSecretAccessKey="${{ secrets.R2_AUDIO_SECRET_ACCESS_KEY }}" \
             --from-literal=Resend__ApiKey="${{ secrets.RESEND_API_KEY }}" \
             --from-literal=Resend__FromAddress="${{ secrets.RESEND_FROM_ADDRESS }}" \
             --from-literal=Twilio__AccountSid="${{ secrets.TWILIO_ACCOUNT_SID }}" \
@@ -403,6 +410,10 @@ jobs:
       # file's comment). Deliberately NOT tattooos-staging-api-secrets: the base
       # Deployments' envFrom references are unprefixed, so a prefixed Secret name here would
       # silently fail to resolve.
+      # SynthCrate, PD20/PD23 (2026-11-30): CloudflareR2__AudioBucketName names the PRIVATE audio bucket
+      # (uploads and originals; staging: no bucket created yet). Outside Development/Testing the API refuses to start
+      # when it is empty or equal to CloudflareR2__BucketName. The Audio* token pair is optional (scoped to
+      # the audio bucket only, PB2); blank uses the primary token. See docs/infra/private-audio-bucket.md.
       - name: Populate tattooos-api-secrets (staging)
         run: |
           kubectl create secret generic tattooos-api-secrets \
@@ -418,6 +429,9 @@ jobs:
             --from-literal=CloudflareR2__BucketName="${{ secrets.STAGING_R2_BUCKET_NAME }}" \
             --from-literal=CloudflareR2__PublicUrl="${{ secrets.STAGING_R2_PUBLIC_URL }}" \
             --from-literal=CloudflareR2__LegacyPublicUrls__0="${{ secrets.STAGING_R2_LEGACY_PUBLIC_URL }}" \
+            --from-literal=CloudflareR2__AudioBucketName="${{ secrets.STAGING_R2_AUDIO_BUCKET_NAME }}" \
+            --from-literal=CloudflareR2__AudioAccessKeyId="${{ secrets.STAGING_R2_AUDIO_ACCESS_KEY_ID }}" \
+            --from-literal=CloudflareR2__AudioSecretAccessKey="${{ secrets.STAGING_R2_AUDIO_SECRET_ACCESS_KEY }}" \
             --from-literal=Resend__ApiKey="${{ secrets.STAGING_RESEND_API_KEY }}" \
             --from-literal=Resend__FromAddress="${{ secrets.STAGING_RESEND_FROM_ADDRESS }}" \
             --from-literal=Sms__AllowedRecipients="${{ secrets.STAGING_SMS_ALLOWED_RECIPIENTS }}" \
