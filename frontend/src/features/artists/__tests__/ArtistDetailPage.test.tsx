@@ -25,6 +25,7 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 const ARTIST: ArtistResponse = {
   id: "a1", userId: "u-maria", firstName: "Maria", lastName: "Silva", email: "maria@example.com", isActive: true,
   avatarUrl: null, slug: "maria-silva", createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-11-02T10:00:00Z",
+  bio: null, profileImageUrl: null, headerImageUrl: null,
 };
 
 let artistStatus = 200;
@@ -125,6 +126,64 @@ describe("ArtistDetailPage", () => {
     renderPage("creator", "u-maria", "/artists/a1?social=connected&platform=TikTok");
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("TikTok connected successfully!"));
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/artists/a1?tab=social"));
+  });
+
+  // ── D16: bio (P2) and the image editors (P4) ────────────────────────────────
+
+  it("the bio field counts characters, refuses more than 2,000, and Save sends the bio", async () => {
+    const user = userEvent.setup();
+    renderPage("creator", "u-maria");
+    await screen.findByRole("heading", { level: 1, name: "Maria Silva" });
+    await user.click(screen.getByRole("button", { name: /edit/i }));
+
+    const bio = screen.getByLabelText("Bio");
+    expect(bio).toHaveAttribute("aria-describedby", "bio-counter");
+    expect(screen.getByText("0 / 2000")).toHaveAttribute("id", "bio-counter");
+    await user.type(bio, "Modular{Enter}ambient");
+    expect(screen.getByText("15 / 2000")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(lastPut).toMatchObject({ bio: "Modular\nambient" }));
+
+    cleanup();
+    lastPut = null;
+    renderPage("creator", "u-maria");
+    await screen.findByRole("heading", { level: 1, name: "Maria Silva" });
+    await user.click(screen.getByRole("button", { name: /edit/i }));
+    const longBio = screen.getByLabelText("Bio");
+    await user.click(longBio);
+    await user.paste("x".repeat(2001));
+    expect(screen.getByText("2001 / 2000")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    expect(await screen.findByText("Your bio can be up to 2,000 characters.")).toBeInTheDocument();
+    expect(lastPut).toBeNull();
+  });
+
+  it("shows the bio with its line breaks, and the photo in the avatar", async () => {
+    server.use(http.get("http://localhost/api/v1/artists/a1", () => HttpResponse.json({
+      ...ARTIST, bio: "Line one\nLine two", profileImageUrl: "https://cdn.test/p.jpg",
+    })));
+    renderPage("creator", "u-maria");
+    const bio = await screen.findByText(/Line one/);
+    expect(bio).toHaveClass("whitespace-pre-line");
+    expect(bio.textContent).toBe("Line one\nLine two");
+    expect(screen.getByRole("img", { name: "Your profile photo" })).toHaveAttribute("src", "https://cdn.test/p.jpg");
+  });
+
+  it("the owner and an admin get the photo and header editors; another viewer does not", async () => {
+    renderPage("creator", "u-maria");
+    expect(await screen.findByRole("button", { name: "Upload photo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload header" })).toBeInTheDocument();
+    cleanup();
+
+    renderPage("admin", "u-admin");
+    expect(await screen.findByRole("button", { name: "Upload photo" })).toBeInTheDocument();
+    cleanup();
+
+    // Defence in depth: since D16 the server answers 404 to anyone but the owner or an admin (CP6).
+    renderPage("creator", "u-someone-else");
+    await screen.findByRole("heading", { level: 1, name: "Maria Silva" });
+    expect(screen.queryByRole("button", { name: "Upload photo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload header" })).not.toBeInTheDocument();
   });
 
   it("a profile that can't be found says so and leads back to Discover", async () => {

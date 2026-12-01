@@ -10,4 +10,7 @@ public record ArtistResponse(
     string? AvatarUrl,
     string? Slug,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? Bio,
+    string? ProfileImageUrl,
+    string? HeaderImageUrl);

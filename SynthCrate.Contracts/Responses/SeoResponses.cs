@@ -33,11 +33,11 @@ public record PublicReleaseTrackResponse(Guid Id, string Title, string Slug, int
 public record PublicGenreResponse(Guid Id, string Name, string Slug, List<ChartTrackResponse> Tracks);
 
 /// <summary>
-/// A public creator page (UX3): who they are, their linked social accounts, their visible tracks (newest first, at most
+/// A public creator page (UX3; photo and header image since D16): who they are, their linked social accounts, their visible tracks (newest first, at most
 /// 50) and their releases with at least one visible track. No portfolio, rating, review count or own-profile flag.
 /// </summary>
 public record PublicCreatorResponse(
-    Guid Id, string Name, string Slug, string? Bio, string? ProfileImageUrl,
+    Guid Id, string Name, string Slug, string? Bio, string? ProfileImageUrl, string? HeaderImageUrl,
     List<PublicSocialLinkResponse> SocialLinks, List<ChartTrackResponse> Tracks, List<PublicCreatorReleaseResponse> Releases);
 
 public record PublicCreatorReleaseResponse(Guid Id, string Title, string Slug, DateTime? PublishedAt, int TrackCount);

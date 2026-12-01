@@ -237,4 +237,45 @@ public class UpdateArtistHandlerTests
 
         await act.Should().ThrowAsync<NotFoundException>();
     }
+    // ── Bio (D16 P2) ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_Bio_IsTrimmedAndLineBreaksAreNormalised()
+    {
+        Artist artist = await SeedArtist("Rui", "Tavares", "rui@studio.com");
+
+        ArtistResponse result = await CreateSut().Handle(new UpdateArtistCommand(artist.Id,
+            new UpdateArtistRequest("Rui", "Tavares", "rui@studio.com", null, "  Line one\r\nLine two  ")), default);
+
+        result.Bio.Should().Be("Line one\nLine two");
+        _db.Artists.Single(a => a.Id == artist.Id).Bio.Should().Be("Line one\nLine two");
+    }
+
+    [Fact]
+    public async Task Handle_BlankBio_ClearsIt()
+    {
+        Artist artist = await SeedArtist("Rui", "Tavares", "rui@studio.com");
+        artist.Bio = "Old bio";
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(new UpdateArtistCommand(artist.Id,
+            new UpdateArtistRequest("Rui", "Tavares", "rui@studio.com", null, "   ")), default);
+
+        _db.Artists.Single(a => a.Id == artist.Id).Bio.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_SuspendedOwner_ThrowsForbidden_AndNothingChanges()
+    {
+        FakeCurrentUser owner = FakeCurrentUser.Artist();
+        Artist artist = await SeedArtist("Rui", "Tavares", "rui@studio.com", owner.UserId);
+        artist.Suspend("test", DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => new UpdateArtistHandler(_db, owner).Handle(new UpdateArtistCommand(artist.Id,
+            new UpdateArtistRequest("Renamed", "Tavares", "rui@studio.com")), default);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _db.Artists.Single(a => a.Id == artist.Id).FirstName.Should().Be("Rui");
+    }
 }

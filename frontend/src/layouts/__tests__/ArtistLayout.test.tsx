@@ -32,6 +32,7 @@ const MY_ARTIST: ArtistResponse = {
   slug: null,
   createdAt:       "2024-01-01T00:00:00Z",
   updatedAt:       "2024-01-01T00:00:00Z",
+  bio: null, profileImageUrl: null, headerImageUrl: null,
 };
 
 // ── MSW server ─────────────────────────────────────────────────────────────────

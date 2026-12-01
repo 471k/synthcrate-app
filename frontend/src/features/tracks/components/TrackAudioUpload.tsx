@@ -4,6 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Label } from "@/shared/components/ui/label";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
+import { putWithProgress } from "@/shared/utils/putWithProgress";
 import {
   apiErrorMessage,
   useCompleteOriginalUploadMutation,
@@ -14,21 +15,6 @@ import type { CreatorTrack } from "../tracks.types";
 import { UploadQuotaSummary } from "./UploadQuotaSummary";
 
 const ACCEPT = ".wav,.flac,.aif,.aiff,.mp3,audio/wav,audio/x-wav,audio/flac,audio/aiff,audio/x-aiff,audio/mpeg";
-
-/** PUTs the file to the presigned URL with progress; resolves false when cancelled. Not data fetching: a user action. */
-function putWithProgress(url: string, file: File, contentType: string, onProgress: (pct: number) => void, signal: AbortSignal): Promise<boolean> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", contentType);
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve(true) : reject(new Error("upload failed")));
-    xhr.onerror = () => reject(new Error("upload failed"));
-    xhr.onabort = () => resolve(false);
-    signal.addEventListener("abort", () => xhr.abort());
-    xhr.send(file);
-  });
-}
 
 function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;

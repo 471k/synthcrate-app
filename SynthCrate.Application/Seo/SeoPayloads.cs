@@ -205,10 +205,12 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
             ? $"{name} on {SiteName}: {items.Count} track{(items.Count == 1 ? "" : "s")} made with AI."
             : a.Bio!);
         string robots = items.Count >= options.Value.MinVisibleItemsToIndex ? Index : NoIndex;
+        // D16 P3: the profile photo is the creator's JSON-LD image and og:image (the default image when unset).
+        string? image = string.IsNullOrWhiteSpace(a.ProfileImageUrl) ? null : a.ProfileImageUrl;
         JsonObject doc = JsonLd.Graph(
-            JsonLd.MusicGroup(name, url, string.IsNullOrWhiteSpace(a.Bio) ? null : a.Bio, null, items),
+            JsonLd.MusicGroup(name, url, string.IsNullOrWhiteSpace(a.Bio) ? null : a.Bio, image, items),
             JsonLd.Breadcrumbs((SiteName, Abs("/")), (name, url)));
-        return Payload(title, description, url, robots, "profile", null, doc, name, items.Select(i => new SeoLinkResponse(i.Name, i.Url)).ToList());
+        return Payload(title, description, url, robots, "profile", image, doc, name, items.Select(i => new SeoLinkResponse(i.Name, i.Url)).ToList());
     }
 
     private async Task<SeoPayloadResponse> GenreAsync(string slug, CancellationToken ct)

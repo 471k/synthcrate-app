@@ -116,6 +116,14 @@ one**, checks ownership with `Application/Common/Guards/OwnershipGuard`:
 
 Uploads follow the same rule: presigned keys are `{userId}/…`, and a caller may only reference their own prefix.
 
+**Profile images (D16, CP3).** The profile photo and header image use their own flow on the public bucket
+(`IR2Service`), not the generic presign: `POST /api/v1/artists/{id}/images/{photo|header}/upload` presigns a PUT to
+`images/creators/{artistId:N}/incoming/{uploadId}`; `/complete` checks size (`ProfileImages:MaxBytes`, 5 MB), magic
+bytes (`ImageSniffer`: JPEG, PNG, WebP) and refuses EXIF, then copies to the final key and sets `ProfileImageUrl` or
+`HeaderImageUrl`. Keys are built only in `ProfileImageKeys` from ids; the client sends back only the upload id. Every
+route goes through `OwnershipGuard` and refuses a suspended creator. Logs carry artist id, kind, size and format,
+never the URL or key.
+
 **Audio is private by construction (PD4, 2026-11-30).** Track uploads and originals (`AudioKeys`: `audio/incoming/`,
 `audio/original/`) go only through `IAudioStorage` (`Domain/Interfaces/IAudioStorage.cs`), implemented by
 `R2AudioStorage` on the private bucket `CloudflareR2:AudioBucketName` with its own `r2-audio` S3 client. The interface

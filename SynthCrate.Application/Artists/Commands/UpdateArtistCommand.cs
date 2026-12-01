@@ -25,6 +25,8 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         // studio owner through and relied on the tenant filter to keep them inside their studio.
         Artist artist = await OwnershipGuard.LoadOwnedArtistAsync(
             db.Artists, command.Id, currentUser, ct);
+        // A suspended creator can't edit their profile (Decisions Log 2026-11-27, CP7); an admin acting on it can.
+        CatalogOwnershipGuard.EnsureNotSuspended(artist, currentUser);
 
         bool emailTaken = await db.Artists.AnyAsync(a => a.Email == req.Email && a.Id != command.Id, ct);
         if (emailTaken)
@@ -33,6 +35,7 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         artist.FirstName = req.FirstName;
         artist.LastName = req.LastName;
         artist.Email = req.Email;
+        artist.Bio = NormalizeBio(req.Bio);
         artist.UpdatedAt = DateTime.UtcNow;
 
         string? slug = null;
@@ -76,4 +79,8 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
 
         return ArtistMapping.Map(artist);
     }
+
+    /// <summary>Blank becomes null; line breaks are stored as <c>\n</c>; outer whitespace is trimmed (D16 P2).</summary>
+    internal static string? NormalizeBio(string? bio) =>
+        string.IsNullOrWhiteSpace(bio) ? null : bio.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
 }

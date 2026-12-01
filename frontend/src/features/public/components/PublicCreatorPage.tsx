@@ -15,7 +15,7 @@ function errorStatus(error: unknown): number | undefined {
 }
 
 /**
- * The public music creator page at `/artist/:slug` (UX3, 2026-11-28): photo, name, bio, linked social accounts, the
+ * The public music creator page at `/artist/:slug` (UX3, 2026-11-28; header image since D16): photo, name, bio, linked social accounts, the
  * creator's visible tracks (newest first) and releases. No view counting, reviews, portfolio or profile nudges: those
  * belonged to the template's portfolio page, whose backend stays in place unused by this page.
  */
@@ -40,6 +40,17 @@ export function PublicCreatorPage() {
       )}
       {data && (
         <article className="space-y-8">
+          {/* D16 P5: the creator's header image, decorative. A broken image collapses (no broken icon, no empty box). */}
+          {data.headerImageUrl && (
+            <ImageWithFallback
+              src={data.headerImageUrl}
+              alt=""
+              loading="eager"
+              data-testid="creator-header-image"
+              className="aspect-[4/1] w-full rounded-lg object-cover"
+              fallbackClassName="hidden"
+            />
+          )}
           <header className="flex flex-col gap-4 page-md:flex-row page-md:items-start">
             {data.profileImageUrl ? (
               <ImageWithFallback
