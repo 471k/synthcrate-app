@@ -291,6 +291,8 @@ export interface PublicCreator {
   slug: string;
   bio: string | null;
   profileImageUrl: string | null;
+  /** A wide 4:1 banner (D16); null when the creator hasn't set one. */
+  headerImageUrl: string | null;
   socialLinks: { platform: string; handle: string; isVerified: boolean; profileUrl: string }[];
   tracks: PublicCatalogTrack[];
   releases: { id: string; title: string; slug: string; publishedAt: string | null; trackCount: number }[];

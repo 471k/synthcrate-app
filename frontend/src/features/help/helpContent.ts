@@ -184,7 +184,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "View a creator's page",
     route: "/charts",
     keywords: ["creator page", "artist page", "profile", "public page", "social", "verified", "tracks", "releases", "music"],
-    summary: "Each creator has a public page with their tracks, their releases, their bio and any social accounts they've linked.",
+    summary: "Each creator has a public page with their photo, header image, bio, tracks, releases and any social accounts they've linked.",
     steps: [
       "Open a creator's page from their name on a chart, a track or a release, or from a link someone shared.",
       "The page lists their tracks, newest first, and their releases. Each track shows which AI generator made it.",

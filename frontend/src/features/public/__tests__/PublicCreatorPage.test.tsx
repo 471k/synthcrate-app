@@ -14,7 +14,7 @@ import { PublicCreatorPage } from "@/features/public/components/PublicCreatorPag
 
 const API = "http://localhost/api/v1";
 const CREATOR = {
-  id: "a1", name: "Ana Kola", slug: "ana", bio: "Synthwave from Tirana.", profileImageUrl: null,
+  id: "a1", name: "Ana Kola", slug: "ana", bio: "Synthwave from Tirana.", profileImageUrl: null, headerImageUrl: null,
   socialLinks: [{ platform: "YouTube", handle: "anakola", isVerified: true, profileUrl: "https://www.youtube.com/@anakola" }],
   tracks: [
     { id: "t2", title: "Glass Rain", slug: "glass-rain", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Udio" },
@@ -36,6 +36,9 @@ const server = setupServer(
   }),
   http.get(`${API}/creators/quiet`, () => HttpResponse.json({ ...CREATOR, name: "Quiet One", slug: "quiet", bio: null, socialLinks: [], tracks: [], releases: [] })),
   http.get(`${API}/creators/gone`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })),
+  http.get(`${API}/creators/banner`, () => HttpResponse.json({
+    ...CREATOR, slug: "banner", profileImageUrl: "https://cdn.test/p.jpg", headerImageUrl: "https://cdn.test/h.jpg",
+  })),
 );
 server.events.on("request:start", ({ request }) => { requested.push(`${request.method} ${request.url}`); });
 
@@ -58,6 +61,24 @@ function renderAt(slug: string) {
 }
 
 describe("PublicCreatorPage (UX3: the music creator page)", () => {
+  // D16 P5: the header image is a decorative 4:1 banner above the header; nothing is drawn without one.
+  it("shows the header image as a decorative banner, with the photo and bio still there", async () => {
+    renderAt("banner");
+    expect(await screen.findByRole("heading", { level: 1, name: "Ana Kola" })).toBeInTheDocument();
+    const banner = screen.getByTestId("creator-header-image");
+    expect(banner).toHaveAttribute("src", "https://cdn.test/h.jpg");
+    expect(banner).toHaveAttribute("alt", "");
+    expect(banner).toHaveClass("aspect-[4/1]");
+    expect(screen.getByRole("img", { name: "Ana Kola" })).toHaveAttribute("src", "https://cdn.test/p.jpg");
+    expect(screen.getByText("Synthwave from Tirana.")).toBeInTheDocument();
+  });
+
+  it("draws no banner and no empty box without a header image", async () => {
+    renderAt("ana");
+    await screen.findByRole("heading", { level: 1, name: "Ana Kola" });
+    expect(screen.queryByTestId("creator-header-image")).not.toBeInTheDocument();
+  });
+
   it("shows loading first", () => {
     renderAt("ana");
     expect(screen.getByRole("status")).toHaveTextContent(/loading the creator/i);
