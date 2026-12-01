@@ -9,6 +9,7 @@ import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { apiErrorMessage, useCreateReleaseMutation, useCreateTrackMutation, useGetMyReleasesQuery } from "../tracksApi";
 import { STATUS_LABELS, type CreatorReleaseWithTracks } from "../tracks.types";
+import { ReleaseDeleteButton } from "./CatalogDeleteControls";
 
 /** The creator's releases and tracks (risk-areas P2): create a release, add tracks, open a track to finish it. */
 export function CreatorCatalogPage() {
@@ -90,7 +91,10 @@ function ReleaseCard({ item }: { item: CreatorReleaseWithTracks }) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="text-base">{item.release.title}</CardTitle>
-        <span className="text-xs text-muted-foreground">{STATUS_LABELS[item.release.status]}</span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="text-xs text-muted-foreground">{STATUS_LABELS[item.release.status]}</span>
+          <ReleaseDeleteButton release={item.release} tracks={item.tracks} />
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {item.tracks.length === 0 ? (

@@ -14,6 +14,8 @@ export interface CreatorRelease {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Why the owner can't delete it right now (D19 DL2); null or absent when they can. */
+  deleteBlockedReason?: string | null;
 }
 
 export interface CreatorTrack {
@@ -31,6 +33,8 @@ export interface CreatorTrack {
   failureReason?: string | null;
   inspectionPending?: boolean;
   publishBlockedReason?: string | null;
+  /** Why the owner can't delete it right now (D19 DL2); set on the single-track read. */
+  deleteBlockedReason?: string | null;
 }
 
 export interface StartOriginalUploadResponse {
