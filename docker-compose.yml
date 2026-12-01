@@ -256,6 +256,11 @@ services:
     environment:
       BACKEND_HOST: api
       BACKEND_PORT: 8080
+      # D20 (CSP4): the report-only CSP's image and upload origins. Images come from the dev bucket's r2.dev address
+      # (R2_PUBLIC_URL in .env); presigned PUTs go to the R2 S3 endpoint, written as a wildcard so no account id
+      # appears in a header or a committed file.
+      CSP_IMAGE_ORIGINS: ${R2_PUBLIC_URL:-}
+      CSP_UPLOAD_ORIGINS: https://*.r2.cloudflarestorage.com
     ports:
       - "8081:8080"
 

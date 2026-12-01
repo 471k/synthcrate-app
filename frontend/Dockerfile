@@ -19,9 +19,13 @@ RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 
+# CSP_IMAGE_ORIGINS / CSP_UPLOAD_ORIGINS (D20, CSP4): the public image address and the presigned-upload host for the
+# report-only Content-Security-Policy in nginx.conf.template. Empty by default; set per environment.
 ENV BACKEND_HOST=api \
     BACKEND_PORT=8080 \
-    IS_STAGING=""
+    IS_STAGING="" \
+    CSP_IMAGE_ORIGINS="" \
+    CSP_UPLOAD_ORIGINS=""
 
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/dist /usr/share/nginx/html
