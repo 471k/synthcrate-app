@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using MediatR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +14,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using SynthCrate.API.Endpoints;
 using SynthCrate.Application.Artists.Images;
+using SynthCrate.Application.Common.Images;
 using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Common.Behaviors;
 using SynthCrate.Application.Common.Guards;
@@ -153,7 +157,7 @@ public class ProfileImageEndpointTests(DatabaseFixture fixture)
             ApiTestHost.Token(userId, "creator"), new CompleteProfileImageUploadRequest($"{Guid.NewGuid():N}.png"));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        (await ApiTestHost.ReadMessageAsync(response)).Should().Be(ProfileImageMessages.NotReceived);
+        (await ApiTestHost.ReadMessageAsync(response)).Should().Be(ImageUploadMessages.NotReceived);
         (await ReloadAsync(artist.Id)).ProfileImageUrl.Should().BeNull();
     }
 
@@ -161,9 +165,9 @@ public class ProfileImageEndpointTests(DatabaseFixture fixture)
     {
         // kind, bytes, declared type, expected message
         { "too big", new byte[64], "image/png", "That image is 0 MB; the most allowed is 0 MB." },
-        { "wrong type", Gif, "image/png", ProfileImageMessages.UnsupportedType },
-        { "extension mismatch", Jpeg, "image/png", ProfileImageMessages.UnsupportedType },
-        { "exif", JpegWithExif, "image/jpeg", ProfileImageMessages.HasMetadata },
+        { "wrong type", Gif, "image/png", ImageUploadMessages.UnsupportedType },
+        { "extension mismatch", Jpeg, "image/png", ImageUploadMessages.UnsupportedType },
+        { "exif", JpegWithExif, "image/jpeg", ImageUploadMessages.HasMetadata },
     };
 
     [Theory]
@@ -432,5 +436,23 @@ public class ProfileImageEndpointTests(DatabaseFixture fixture)
         seo.Og.Image.Should().Be("https://cdn.test/images/creators/x/photo/p.jpg");
         seo.JsonLd.Should().Contain("\"image\":\"https://cdn.test/images/creators/x/photo/p.jpg\"");
         seo.Description.Should().Be("Ambient textures from a modular rig."); // Clip folds the line break into a space
+    }
+
+    [Fact]
+    public async Task ImageRoutes_UseTheImageRateLimits_NotTheAudioOnes()
+    {
+        (IHost host, _) = await StartAsync();
+        using IHost hostScope = host;
+        EndpointDataSource source = host.Services.GetRequiredService<EndpointDataSource>();
+
+        string? PolicyOf(string suffix, string method) => source.Endpoints.OfType<RouteEndpoint>()
+            .Single(e => e.RoutePattern.RawText!.StartsWith("/api/v1/artists/{id:guid}/images/", StringComparison.Ordinal)
+                && e.RoutePattern.RawText.EndsWith(suffix, StringComparison.Ordinal)
+                && e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method))
+            .Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+
+        PolicyOf("/upload", "POST").Should().Be("image-presign");
+        PolicyOf("/complete", "POST").Should().Be("image-complete");
+        PolicyOf("}", "DELETE").Should().Be("image-complete");
     }
 }
