@@ -9,8 +9,12 @@ import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { apiErrorMessage, useCreateReleaseMutation, useCreateTrackMutation, useGetMyReleasesQuery } from "../tracksApi";
 import { STATUS_LABELS, type CreatorReleaseWithTracks } from "../tracks.types";
+import { ReleaseCoverEditor } from "./ReleaseCoverEditor";
 
-/** The creator's releases and tracks (risk-areas P2): create a release, add tracks, open a track to finish it. */
+/**
+ * The creator's releases and tracks (risk-areas P2): create a release, give it a cover (D18), add tracks, open a track to
+ * finish it.
+ */
 export function CreatorCatalogPage() {
   const { data, isLoading, isError, refetch } = useGetMyReleasesQuery();
   const [createRelease, createState] = useCreateReleaseMutation();
@@ -93,6 +97,7 @@ function ReleaseCard({ item }: { item: CreatorReleaseWithTracks }) {
         <span className="text-xs text-muted-foreground">{STATUS_LABELS[item.release.status]}</span>
       </CardHeader>
       <CardContent className="space-y-3">
+        <ReleaseCoverEditor releaseId={item.release.id} releaseTitle={item.release.title} coverUrl={item.release.coverUrl} />
         {item.tracks.length === 0 ? (
           <p className="text-sm text-muted-foreground">No tracks on this release yet.</p>
         ) : (

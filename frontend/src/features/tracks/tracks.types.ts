@@ -59,6 +59,15 @@ export interface CreatorQuota {
   maxFileBytes?: number | null;
 }
 
+/** A presigned PUT for one release cover (D18): send the file there, then complete with `uploadId`. */
+export interface StartReleaseCoverUploadResponse {
+  uploadUrl: string;
+  uploadId: string;
+  contentType: string;
+  expiresAt: string;
+  maxBytes: number;
+}
+
 export interface CreatorReleaseWithTracks {
   release: CreatorRelease;
   tracks: CreatorTrack[];

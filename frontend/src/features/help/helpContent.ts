@@ -219,7 +219,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open \"My profile\" in the menu. The Profile tab is first.",
       "Click Edit.",
       "Change your name, bio or public profile address (the last part of your page's link), then click \"Save Changes\".",
-      "To add a photo or header image, click \"Upload photo\" or \"Upload header\" and pick a JPEG, PNG or WebP file. Photos are cropped to a square, headers to a wide strip.",
+      "To add a photo or header image, click \"Upload photo\" or \"Upload header\" and pick a JPEG, PNG or WebP file.",
+      "After you pick an image, drag and zoom to frame it, then click \"Use this crop\". Photos are square, headers a wide strip.",
       "To take one down, click Remove.",
     ],
     warnings: [
@@ -653,6 +654,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Every rescan and every hide or show is in the audit log.",
     ],
     relatedArticleIds: ["admin-moderation-queue", "admin-ai-provenance", "admin-audit-log"],
+  },
+  {
+    id: "creator-release-cover",
+    roles: CREATORS,
+    title: "Add cover art to a release",
+    route: "/creator/tracks",
+    keywords: ["cover", "artwork", "album art", "release image", "crop", "cover art", "square"],
+    summary: "Give each release a square cover. It shows on every page that lists the release or its tracks, and in link previews.",
+    steps: [
+      "Open \"My Tracks\" in the menu.",
+      "On the release, click \"Upload cover\".",
+      "Pick a JPEG, PNG or WebP image.",
+      "Drag and zoom to frame it (or use the arrow keys and + and -), then click \"Use this crop\".",
+      "To take it down, click Remove. The release shows a placeholder instead.",
+    ],
+    warnings: [
+      "Covers are square. Use an image of at least 640×640 pixels; 1400×1400 or more looks best.",
+      "Location and camera data are removed before the image is uploaded.",
+      "The cover shows on the release page, its tracks' pages, charts, Discover, your profile and in link previews.",
+    ],
+    relatedArticleIds: ["creator-your-public-pages", "creator-profile"],
   },
   {
     id: "creator-your-public-pages",

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
@@ -23,14 +23,24 @@ import {
   useStartProfileImageUploadMutation,
   type ProfileImageKind,
 } from "../artistsApi";
-import { ACCEPTED_IMAGE_TYPES, ProfileImageRejected, prepareProfileImage } from "../prepareProfileImage";
+import { ACCEPTED_IMAGE_TYPES, ImageRejected, checkImageFile, prepareImage, type PixelArea } from "@/shared/utils/prepareImage";
+
+// CV9: the crop dialog (and react-easy-crop) loads only when a file is picked.
+const ImageCropDialog = lazy(() => import("@/shared/components/ImageCropDialog"));
+
+/** The largest output per kind, in pixels; a smaller crop is never upscaled (D16 CP4). */
+const PROFILE_IMAGE_OUTPUT: Record<ProfileImageKind, { width: number; height: number }> = {
+  photo:  { width: 800,  height: 800 },
+  header: { width: 2400, height: 600 },
+};
 
 type Phase = "idle" | "preparing" | "uploading" | "saving";
 
 const COPY: Record<ProfileImageKind, {
-  heading: string; empty: string; upload: string; alt: string; removeTitle: string; removeBody: string; saved: string; removed: string;
+  heading: string; empty: string; upload: string; alt: string; removeTitle: string; removeBody: string; saved: string; removed: string; cropTitle: string;
 }> = {
   photo: {
+    cropTitle: "Frame your profile photo",
     heading: "Profile photo",
     empty: "No photo yet",
     upload: "Upload photo",
@@ -41,6 +51,7 @@ const COPY: Record<ProfileImageKind, {
     removed: "Profile photo removed.",
   },
   header: {
+    cropTitle: "Frame your header image",
     heading: "Header image",
     empty: "No header image yet",
     upload: "Upload header",
@@ -55,8 +66,9 @@ const COPY: Record<ProfileImageKind, {
 const FALLBACK_ERROR = "Upload failed. Try again.";
 
 /**
- * One profile image (D16 P4): the photo (square, shown round) or the header (a 4:1 strip). Pick a file → the browser
- * crops, resizes and re-encodes it (which drops location and camera data) → start → PUT with progress → complete.
+ * One profile image (D16 P4): the photo (square, shown round) or the header (a 4:1 strip). Pick a file → frame it in the
+ * crop dialog (D18 P5) → the browser crops, resizes and re-encodes it (which drops location and camera data) → start →
+ * PUT with progress → complete.
  * Remove asks first. Shown to the profile's owner and to admins; the server's OwnershipGuard enforces the same.
  */
 export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: string; kind: ProfileImageKind; imageUrl: string | null }) {
@@ -69,6 +81,7 @@ export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: str
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const busy = phase !== "idle" || isRemoving;
@@ -82,15 +95,34 @@ export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: str
     if (message) setError(message);
   }
 
-  async function onFile(file: File) {
+  /** A picked file: checked for type and size, then framed in the crop dialog. */
+  function onFile(file: File) {
     setError(null);
     setAnnouncement("");
+    try {
+      checkImageFile(file);
+    } catch (e) {
+      finish(e instanceof ImageRejected ? e.message : FALLBACK_ERROR);
+      return;
+    }
+    setCropFile(file);
+  }
+
+  function onCropCancel() {
+    setCropFile(null);
+    finish(null);
+  }
+
+  async function onCropConfirm(area: PixelArea) {
+    const file = cropFile;
+    setCropFile(null);
+    if (!file) return;
     setPhase("preparing");
     let prepared: Blob;
     try {
-      prepared = await prepareProfileImage(file, kind);
+      prepared = await prepareImage(file, { area, output: PROFILE_IMAGE_OUTPUT[kind] });
     } catch (e) {
-      finish(e instanceof ProfileImageRejected ? e.message : FALLBACK_ERROR);
+      finish(e instanceof ImageRejected ? e.message : FALLBACK_ERROR);
       return;
     }
 
@@ -177,9 +209,9 @@ export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: str
           tabIndex={-1}
           aria-hidden="true"
           disabled={busy}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
         />
-        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5" disabled={busy}
+        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5" disabled={busy || cropFile !== null}
           onClick={() => inputRef.current?.click()}>
           {phase === "idle"
             ? <ImagePlus className="h-4 w-4" aria-hidden="true" />
@@ -217,6 +249,19 @@ export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: str
       {error && <p className="text-sm text-destructive-text" role="alert">{error}</p>}
       <LiveAnnouncement message={announcement} />
       <UnsavedChangesGuard when={phase === "uploading" || phase === "saving"} />
+
+      {cropFile && (
+        <Suspense fallback={<p className="text-xs text-muted-foreground" role="status">Loading editor…</p>}>
+          <ImageCropDialog
+            file={cropFile}
+            aspect={kind === "photo" ? 1 : 4}
+            shape={kind === "photo" ? "round" : "rect"}
+            title={copy.cropTitle}
+            onConfirm={(area) => void onCropConfirm(area)}
+            onCancel={onCropCancel}
+          />
+        </Suspense>
+      )}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
