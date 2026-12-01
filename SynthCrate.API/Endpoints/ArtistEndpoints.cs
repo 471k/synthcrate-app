@@ -24,11 +24,11 @@ public static class ArtistEndpoints
 
         // Profile photo and header image (D16 P3): start → browser PUT to storage → complete; remove.
         group.MapPost($"{{id:guid}}/images/{KindRoute}/upload", StartImageUpload)
-             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("upload-presign");
+             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("image-presign");
         group.MapPost($"{{id:guid}}/images/{KindRoute}/complete", CompleteImageUpload)
-             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("upload-complete");
+             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("image-complete");
         group.MapDelete($"{{id:guid}}/images/{KindRoute}", RemoveImage)
-             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("upload-complete");
+             .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("image-complete");
     }
 
     private static async Task<IResult> GetMyArtist(

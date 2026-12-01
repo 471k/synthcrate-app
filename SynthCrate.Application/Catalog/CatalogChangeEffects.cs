@@ -72,6 +72,17 @@ public class CatalogChangeEffects(IAppDbContext db, IJobScheduler jobs, ICatalog
         jobs.EnqueueSitemapRegeneration(sitemapTypes);
     }
 
+    /// <summary>
+    /// A release's cover changed (D18 CV7): its page, its tracks' pages and embeds, its creator's page, its tracks'
+    /// genre pages and the chart pages are dropped from the cache. No chart rebuild (what's eligible didn't change) and
+    /// no sitemap regeneration (the sitemaps carry no image entries).
+    /// </summary>
+    public async Task InvalidateReleaseCoverAsync(Guid releaseId, CancellationToken ct)
+    {
+        AffectedCatalogPages pages = await CollectAsync(ModerationTargetType.Release, releaseId, ct);
+        await cache.RemoveAsync(pages.CacheKeys, ct);
+    }
+
     /// <summary>A track or release change touches every shard but the static pages; a creator change touches all.</summary>
     public static string[] SitemapTypesFor(ModerationTargetType type) => type switch
     {

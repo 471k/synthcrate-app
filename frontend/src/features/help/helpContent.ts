@@ -184,10 +184,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "View a creator's page",
     route: "/charts",
     keywords: ["creator page", "artist page", "profile", "public page", "social", "verified", "tracks", "releases", "music"],
-    summary: "Each creator has a public page with their photo, header image, bio, tracks, releases and any social accounts they've linked.",
+    summary: "Each creator has a public page with their photo, header image, bio, tracks, releases (with their cover art) and any social accounts they've linked.",
     steps: [
       "Open a creator's page from their name on a chart, a track or a release, or from a link someone shared.",
-      "The page lists their tracks, newest first, and their releases. Each track shows which AI generator made it.",
+      "The page lists their tracks, newest first, and their releases. Each track shows its release's cover and which AI generator made it.",
       "Linked social accounts appear at the top; a Verified badge means the creator proved the account is theirs.",
       "Open a track to see the full details of how it was made, or to report it.",
     ],
@@ -219,7 +219,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open \"My profile\" in the menu. The Profile tab is first.",
       "Click Edit.",
       "Change your name, bio or public profile address (the last part of your page's link), then click \"Save Changes\".",
-      "To add a photo or header image, click \"Upload photo\" or \"Upload header\" and pick a JPEG, PNG or WebP file. Photos are cropped to a square, headers to a wide strip.",
+      "To add a photo or header image, click \"Upload photo\" or \"Upload header\" and pick a JPEG, PNG or WebP file.",
+      "After you pick an image, drag and zoom to frame it, then click \"Use this crop\". Photos are square, headers a wide strip.",
       "To take one down, click Remove.",
     ],
     warnings: [
@@ -510,7 +511,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open \"Charts\" in the menu, or in the site header on wider screens, to see this week's Top 100.",
       "Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre's chart opens from that genre's page.",
-      "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the track and its creator. Select a track to open its page.",
+      "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator. Select a track to open its page.",
     ],
     tips: [
       "A week runs Monday to Sunday (UTC). Charts are updated once a day; on Mondays the chart shows the week that just ended, complete.",
@@ -695,6 +696,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
     relatedArticleIds: ["creator-upload-limits", "creator-moderation-notices-and-appeals"],
   },
   {
+    id: "creator-release-cover",
+    roles: CREATORS,
+    title: "Add cover art to a release",
+    route: "/creator/tracks",
+    keywords: ["cover", "artwork", "album art", "release image", "crop", "cover art", "square"],
+    summary: "Give each release a square cover. It shows on every page that lists the release or its tracks, and in link previews.",
+    steps: [
+      "Open \"My Tracks\" in the menu.",
+      "On the release, click \"Upload cover\".",
+      "Pick a JPEG, PNG or WebP image.",
+      "Drag and zoom to frame it (or use the arrow keys and + and -), then click \"Use this crop\".",
+      "To take it down, click Remove. The release shows a placeholder instead.",
+    ],
+    warnings: [
+      "Covers are square. Use an image of at least 640×640 pixels; 1400×1400 or more looks best.",
+      "Location and camera data are removed before the image is uploaded.",
+      "The cover shows on the release page, its tracks' pages, charts, Discover, your profile and in link previews.",
+    ],
+    relatedArticleIds: ["creator-your-public-pages", "creator-profile"],
+  },
+  {
     id: "creator-your-public-pages",
     roles: CREATORS,
     title: "How your track and profile appear on the web and in search",
@@ -703,7 +725,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Every published track gets a public page with its own link, and so do your releases and your creator profile. Search engines and link previews show the same title, description and AI provenance you see on the page.",
     steps: [
       "Open the track under \"My Tracks\". Once it is published, choose \"View the public page\" to open it.",
-      "Share that link anywhere. Link previews (messaging apps, social sites) show the track's title, your name and the site image.",
+      "Share that link anywhere. Link previews (messaging apps, social sites) show the track's title, your name and the release cover (or the site image when there's none).",
       "Your release has its own page listing its public tracks, and your profile lists your tracks.",
     ],
     tips: [

@@ -12,7 +12,7 @@ export const creatorTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="creator-tracks-nav"]',
     title: "Your tracks",
-    body: "Create releases and tracks here, then open a track to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how it was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts.",
+    body: "Create releases and tracks here. Give each release a cover with \"Upload cover\". Open a track to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how it was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts.",
   },
   {
     // On a published track's page only; elsewhere the tour skips this step.

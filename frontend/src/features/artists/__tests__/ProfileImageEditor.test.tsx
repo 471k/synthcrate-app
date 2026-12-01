@@ -9,13 +9,27 @@ import authReducer from "@/features/auth/authSlice";
 import { artistsApi, type ProfileImageKind } from "../artistsApi";
 import { ProfileImageEditor } from "../components/ProfileImageEditor";
 
-// D16 P4. jsdom has no canvas, so the browser-side preparation is mocked; the storage PUT is mocked too (it is a
-// presigned URL outside the API). The API calls go through MSW.
+// D16 P4, D18 P5. jsdom has no canvas, so the browser-side preparation is mocked; the storage PUT is mocked too (it is a
+// presigned URL outside the API). The API calls go through MSW. The crop dialog is replaced by a stand-in that returns
+// a fixed area (the real dialog, with react-easy-crop, has its own tests in shared/components/__tests__).
 const prepareMock = vi.hoisted(() => vi.fn());
-vi.mock("../prepareProfileImage", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../prepareProfileImage")>();
-  return { ...actual, prepareProfileImage: prepareMock };
+vi.mock("@/shared/utils/prepareImage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/utils/prepareImage")>();
+  return { ...actual, prepareImage: prepareMock };
 });
+const AREA = { x: 10, y: 20, width: 300, height: 300 };
+const cropProps = vi.hoisted(() => ({ last: null as null | { aspect: number; shape?: string; title: string } }));
+vi.mock("@/shared/components/ImageCropDialog", () => ({
+  default: (props: { aspect: number; shape?: string; title: string; onConfirm: (a: typeof AREA) => void; onCancel: () => void }) => {
+    cropProps.last = { aspect: props.aspect, shape: props.shape, title: props.title };
+    return (
+      <div role="dialog" aria-label={props.title}>
+        <button type="button" onClick={() => props.onConfirm({ x: 10, y: 20, width: 300, height: 300 })}>Use this crop</button>
+        <button type="button" onClick={props.onCancel}>Cancel</button>
+      </div>
+    );
+  },
+}));
 const putMock = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/utils/putWithProgress", () => ({ putWithProgress: putMock }));
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -66,9 +80,11 @@ function renderEditor(kind: ProfileImageKind, imageUrl: string | null = null) {
   );
 }
 
-function pickFile(user: ReturnType<typeof userEvent.setup>, kind: ProfileImageKind) {
+/** Picks a file and confirms the crop dialog's (stand-in) crop. */
+async function pickFile(user: ReturnType<typeof userEvent.setup>, kind: ProfileImageKind) {
   const input = document.getElementById(`profile-image-${kind}`) as HTMLInputElement;
-  return user.upload(input, new File([new Uint8Array([1, 2, 3])], "me.png", { type: "image/png" }));
+  await user.upload(input, new File([new Uint8Array([1, 2, 3])], "me.png", { type: "image/png" }));
+  await user.click(await screen.findByRole("button", { name: "Use this crop" }));
 }
 
 describe("ProfileImageEditor", () => {
@@ -89,7 +105,7 @@ describe("ProfileImageEditor", () => {
     expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
   });
 
-  it.each<ProfileImageKind>(["photo", "header"])("uploads a %s: prepare, start as JPEG, PUT the prepared file, complete", async (kind) => {
+  it.each<ProfileImageKind>(["photo", "header"])("uploads a %s: crop, prepare, start as JPEG, PUT the prepared file, complete", async (kind) => {
     const prepared = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" });
     prepareMock.mockResolvedValue(prepared);
     putMock.mockResolvedValue(true);
@@ -99,7 +115,12 @@ describe("ProfileImageEditor", () => {
     await pickFile(user, kind);
 
     await waitFor(() => expect(completedWith).toEqual({ kind, uploadId: UPLOAD_ID }));
-    expect(prepareMock).toHaveBeenCalledWith(expect.any(File), kind);
+    expect(cropProps.last).toEqual(kind === "photo"
+      ? { aspect: 1, shape: "round", title: "Frame your profile photo" }
+      : { aspect: 4, shape: "rect", title: "Frame your header image" });
+    expect(prepareMock).toHaveBeenCalledWith(expect.any(File), {
+      area: AREA, output: kind === "photo" ? { width: 800, height: 800 } : { width: 2400, height: 600 },
+    });
     expect(started).toEqual({ kind, contentType: "image/jpeg" });
     expect(putMock).toHaveBeenCalledWith("https://storage.test/signed", prepared, "image/jpeg", expect.any(Function), expect.any(AbortSignal));
     const saved = kind === "photo" ? "Profile photo updated." : "Header image updated.";
@@ -152,15 +173,41 @@ describe("ProfileImageEditor", () => {
   });
 
   it("shows the preparation refusal and never starts an upload", async () => {
-    const { ProfileImageRejected } = await import("../prepareProfileImage");
-    prepareMock.mockRejectedValue(new ProfileImageRejected("That image is larger than 20 MB. Choose a smaller one."));
+    const { ImageRejected } = await import("@/shared/utils/prepareImage");
+    prepareMock.mockRejectedValue(new ImageRejected("That image couldn't be read. Try another file."));
     const user = userEvent.setup();
     renderEditor("photo");
 
     await pickFile(user, "photo");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("That image is larger than 20 MB. Choose a smaller one.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That image couldn't be read. Try another file.");
     expect(started).toBeNull();
+  });
+
+  it("refuses a file of the wrong type before the crop dialog opens", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderEditor("photo");
+    const input = document.getElementById("profile-image-photo") as HTMLInputElement;
+
+    await user.upload(input, new File([new Uint8Array([1])], "me.gif", { type: "image/gif" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a JPEG, PNG or WebP image.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(prepareMock).not.toHaveBeenCalled();
+  });
+
+  it("cancelling the crop dialog uploads nothing and leaves the editor ready", async () => {
+    const user = userEvent.setup();
+    renderEditor("header");
+    const input = document.getElementById("profile-image-header") as HTMLInputElement;
+
+    await user.upload(input, new File([new Uint8Array([1])], "wide.png", { type: "image/png" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(prepareMock).not.toHaveBeenCalled();
+    expect(started).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload header" })).toBeEnabled();
   });
 
   it("asks before removing, and Keep it leaves the image", async () => {

@@ -26,7 +26,9 @@ public record TrackPlayExclusionsResponse(Guid TrackId, int QualifiedPlays, int 
 public record PlayExclusionCountResponse(string Reason, int Count);
 
 /// <summary>A track as it appears on a chart.</summary>
-public record ChartTrackResponse(Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName);
+/// <summary>A track row (charts, discover, genre and creator pages). <c>CoverUrl</c> is its release's cover (D18 CV6).</summary>
+public record ChartTrackResponse(
+    Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName, string? CoverUrl = null);
 
 public record ChartEntryResponse(int Rank, int? PreviousRank, ChartTrackResponse Track);
 

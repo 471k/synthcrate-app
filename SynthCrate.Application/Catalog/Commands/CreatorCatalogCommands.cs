@@ -33,7 +33,7 @@ public class CreateReleaseHandler(IAppDbContext db, ICurrentUser currentUser, Ti
         };
         db.Releases.Add(release);
         await db.SaveChangesAsync(ct);
-        return CreatorCatalogMapping.Map(release);
+        return CreatorCatalogMapping.Map(release, coverUrl: null); // a new release has no cover yet
     }
 }
 
@@ -47,7 +47,7 @@ public class CreateReleaseValidator : AbstractValidator<CreateReleaseCommand>
 /// <summary>The owner or an admin edits a release; anyone else gets 404; a suspended owner gets 403.</summary>
 public record UpdateReleaseCommand(Guid Id, UpdateReleaseRequest Request) : IRequest<CreatorReleaseResponse>;
 
-public class UpdateReleaseHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock)
+public class UpdateReleaseHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock, IR2Service r2)
     : IRequestHandler<UpdateReleaseCommand, CreatorReleaseResponse>
 {
     public async Task<CreatorReleaseResponse> Handle(UpdateReleaseCommand command, CancellationToken ct)
@@ -56,7 +56,7 @@ public class UpdateReleaseHandler(IAppDbContext db, ICurrentUser currentUser, Ti
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
         release.Rename(command.Request.Title.Trim(), clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
-        return CreatorCatalogMapping.Map(release);
+        return CreatorCatalogMapping.Map(release, r2);
     }
 }
 

@@ -67,6 +67,11 @@ public static class RateLimitingExtensions
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "upload-complete", 20, 3600);
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "track-create", 30, 3600);
 
+                    // D18 CV5: images (profile photo, header, release cover) get their own allowance, so a creator
+                    // setting several images in one sitting doesn't use up the audio upload limits above.
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "image-presign", 30, 3600);
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "image-complete", 60, 3600);
+
                     // Risk-areas P4.1: the anonymous play endpoints. Per signed-in user, else per hashed client
                     // address (never the address in clear in the Redis key). RateLimits:plays overrides the default.
                     // Risk-areas P5.3: anonymous content reports, same partitioning. RateLimits:report-create overrides.

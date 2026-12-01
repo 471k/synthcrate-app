@@ -9,7 +9,8 @@ public record CreatorReleaseResponse(
     DateTime? PublishedAt,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    string? DeleteBlockedReason = null);
+    string? DeleteBlockedReason = null,
+    string? CoverUrl = null);
 
 /// <summary>
 /// A track as its owner sees it (statuses as their enum names). <c>DeleteBlockedReason</c> (D19 DL2) says why the owner

@@ -83,6 +83,30 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
+    public async Task Source14_ReleaseCoverKey()
+    {
+        string key = $"images/releases/{Guid.NewGuid():N}/cover/{Guid.NewGuid():N}.jpg";
+        Release release = new(Guid.NewGuid(), "R", $"r-{Guid.NewGuid():N}");
+        release.SetCover(key, DateTime.UtcNow);
+        _db.Releases.Add(release);
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Source14_SoftDeletedReleasesCover_StillProtectsIt()
+    {
+        string key = $"images/releases/{Guid.NewGuid():N}/cover/{Guid.NewGuid():N}.jpg";
+        Release release = new(Guid.NewGuid(), "R", $"r-{Guid.NewGuid():N}") { DeletedAt = DateTime.UtcNow };
+        release.SetCover(key, DateTime.UtcNow);
+        _db.Releases.Add(release);
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Source13_SoftDeletedArtistsHeaderImage_StillProtectsIt()
     {
         string key = Key("images/creators/a/header");

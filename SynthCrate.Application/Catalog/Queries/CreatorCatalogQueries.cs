@@ -17,7 +17,7 @@ namespace SynthCrate.Application.Catalog.Queries;
 /// </summary>
 public record GetMyReleasesQuery(int Page = 1, int PageSize = 20) : IRequest<CreatorReleasePageResponse>;
 
-public class GetMyReleasesHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetMyReleasesHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<GetMyReleasesQuery, CreatorReleasePageResponse>
 {
     public async Task<CreatorReleasePageResponse> Handle(GetMyReleasesQuery query, CancellationToken ct)
@@ -44,7 +44,7 @@ public class GetMyReleasesHandler(IAppDbContext db, ICurrentUser currentUser)
                     db, r.Id, r.Tracks.Where(t => t.DeletedAt == null).Select(t => t.Id).ToList(), ct);
 
         List<CreatorReleaseWithTracksResponse> items = page.Select(r => new CreatorReleaseWithTracksResponse(
-            CreatorCatalogMapping.Map(r) with { DeleteBlockedReason = blocked.GetValueOrDefault(r.Id) ? CatalogDeleteMessages.ReleaseBlocked : null },
+            CreatorCatalogMapping.Map(r, r2) with { DeleteBlockedReason = blocked.GetValueOrDefault(r.Id) ? CatalogDeleteMessages.ReleaseBlocked : null },
             r.Tracks.Where(t => t.DeletedAt == null).OrderBy(t => t.CreatedAt).Select(CreatorCatalogMapping.Map).ToList()))
             .ToList();
         return new CreatorReleasePageResponse(items, total, query.Page, query.PageSize);

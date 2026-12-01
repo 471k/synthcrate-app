@@ -1,5 +1,6 @@
 using FluentValidation;
 using SynthCrate.Application.Artists.Images;
+using SynthCrate.Application.Common.Images;
 
 namespace SynthCrate.Application.Artists.Validators;
 
@@ -12,7 +13,7 @@ public class StartProfileImageUploadValidator : AbstractValidator<StartProfileIm
         RuleFor(x => x.Kind).IsInEnum();
         RuleFor(x => x.ContentType)
             .Must(t => ImageSniffer.ForContentType(t) is not null)
-            .WithMessage(ProfileImageMessages.UnsupportedType);
+            .WithMessage(ImageUploadMessages.UnsupportedType);
     }
 }
 
@@ -28,7 +29,7 @@ public class CompleteProfileImageUploadValidator : AbstractValidator<CompletePro
     {
         RuleFor(x => x.ArtistId).NotEmpty();
         RuleFor(x => x.Kind).IsInEnum();
-        RuleFor(x => x.UploadId).NotEmpty().Matches(UploadIdPattern).WithMessage("That upload isn't valid. Start it again.");
+        RuleFor(x => x.UploadId).NotEmpty().Matches(UploadIdPattern).WithMessage(ImageUploadMessages.InvalidUploadId);
     }
 }
 

@@ -4,6 +4,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Catalog.Covers;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Public.Queries;
@@ -72,7 +73,7 @@ public class GetEmbedHandler(SeoPayloadBuilder builder) : IRequestHandler<GetEmb
     public async Task<string> Handle(GetEmbedQuery q, CancellationToken ct)
     {
         SeoPaths.TryParse(q.Type, out SeoPageType type);
-        return EmbedRenderer.Render(await builder.BuildAsync(type, q.Slug, ct));
+        return EmbedRenderer.Render(await builder.BuildAsync(type, q.Slug, ct), builder.DefaultImageUrl);
     }
 }
 
@@ -90,7 +91,7 @@ public class GetEmbedValidator : AbstractValidator<GetEmbedQuery>
 /// <summary>A public release page (risk-areas P6). Visibility rule; taken down is 410, other hidden 404, old slug 301.</summary>
 public record GetPublicReleaseQuery(string Slug) : IRequest<PublicReleaseResponse>;
 
-public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo) : IRequestHandler<GetPublicReleaseQuery, PublicReleaseResponse>
+public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo, IR2Service r2) : IRequestHandler<GetPublicReleaseQuery, PublicReleaseResponse>
 {
     public async Task<PublicReleaseResponse> Handle(GetPublicReleaseQuery q, CancellationToken ct)
     {
@@ -104,7 +105,8 @@ public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo) : 
             .Include(t => t.Provenance!).ThenInclude(p => p.Generator).OrderBy(t => t.CreatedAt).ToListAsync(ct);
         return new PublicReleaseResponse(r.Id, r.Title, r.Slug, PublicTrackMapping.CreatorName(r.Artist), r.Artist.Slug, r.PublishedAt,
             tracks.Select(t => new PublicReleaseTrackResponse(t.Id, t.Title, t.Slug, t.DurationMs,
-                t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty))).ToList());
+                t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty))).ToList(),
+            ReleaseCoverUrls.Of(r2, r.CoverObjectKey)); // the release passed the visibility rule above (CV6)
     }
 }
 
@@ -116,15 +118,15 @@ public class GetPublicReleaseValidator : AbstractValidator<GetPublicReleaseQuery
 /// <summary>A public genre page (risk-areas P6): the genre's 50 most recent publicly visible tracks.</summary>
 public record GetPublicGenreQuery(string Slug) : IRequest<PublicGenreResponse>;
 
-public class GetPublicGenreHandler(IAppDbContext db) : IRequestHandler<GetPublicGenreQuery, PublicGenreResponse>
+public class GetPublicGenreHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetPublicGenreQuery, PublicGenreResponse>
 {
     public async Task<PublicGenreResponse> Handle(GetPublicGenreQuery q, CancellationToken ct)
     {
         Genre genre = await db.Genres.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == q.Slug, ct) ?? throw new NotFoundException(nameof(Genre), q.Slug);
         List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.GenreId == genre.Id)
-            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
             .OrderByDescending(t => t.PublishedAt).Take(50).ToListAsync(ct);
-        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(ChartTracks.Map).ToList());
+        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(t => ChartTracks.Map(t, r2)).ToList());
     }
 }
 
@@ -141,7 +143,7 @@ public class GetPublicGenreValidator : AbstractValidator<GetPublicGenreQuery>
 /// </summary>
 public record GetPublicCreatorQuery(string Slug) : IRequest<PublicCreatorResponse>;
 
-public class GetPublicCreatorHandler(IAppDbContext db, SeoPayloadBuilder seo) : IRequestHandler<GetPublicCreatorQuery, PublicCreatorResponse>
+public class GetPublicCreatorHandler(IAppDbContext db, SeoPayloadBuilder seo, IR2Service r2) : IRequestHandler<GetPublicCreatorQuery, PublicCreatorResponse>
 {
     public async Task<PublicCreatorResponse> Handle(GetPublicCreatorQuery q, CancellationToken ct)
     {
@@ -152,18 +154,21 @@ public class GetPublicCreatorHandler(IAppDbContext db, SeoPayloadBuilder seo) : 
             throw new NotFoundException(nameof(Artist), q.Slug);
         }
         List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.ArtistId == a.Id)
-            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
             .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id).Take(50).ToListAsync(ct);
         // Releases with at least one visible track (the sitemap's rule), newest first, with that visible-track count.
-        List<PublicCreatorReleaseResponse> releases = await db.Releases.AsNoTracking().WherePubliclyVisible().Where(r => r.ArtistId == a.Id)
-            .Select(r => new { r.Id, r.Title, r.Slug, r.PublishedAt, TrackCount = db.Tracks.WherePubliclyVisible().Count(t => t.ReleaseId == r.Id) })
+        // The cover key is projected in the same query (no N+1) and mapped to a URL after it (CV6).
+        var releaseRows = await db.Releases.AsNoTracking().WherePubliclyVisible().Where(r => r.ArtistId == a.Id)
+            .Select(r => new { r.Id, r.Title, r.Slug, r.PublishedAt, r.CoverObjectKey, TrackCount = db.Tracks.WherePubliclyVisible().Count(t => t.ReleaseId == r.Id) })
             .Where(r => r.TrackCount > 0)
             .OrderByDescending(r => r.PublishedAt).ThenByDescending(r => r.Id)
-            .Select(r => new PublicCreatorReleaseResponse(r.Id, r.Title, r.Slug, r.PublishedAt, r.TrackCount))
             .ToListAsync(ct);
+        List<PublicCreatorReleaseResponse> releases = releaseRows
+            .Select(r => new PublicCreatorReleaseResponse(r.Id, r.Title, r.Slug, r.PublishedAt, r.TrackCount, ReleaseCoverUrls.Of(r2, r.CoverObjectKey)))
+            .ToList();
         List<PublicSocialLinkResponse> socialLinks = await PublicSocialLinks.ForArtistAsync(db, a.Id, ct);
         // Distinct by track id (ui-reference §8: a benchmark listed one track twice).
-        List<ChartTrackResponse> trackRows = tracks.DistinctBy(t => t.Id).Select(ChartTracks.Map).ToList();
+        List<ChartTrackResponse> trackRows = tracks.DistinctBy(t => t.Id).Select(t => ChartTracks.Map(t, r2)).ToList();
         return new PublicCreatorResponse(a.Id, PublicTrackMapping.CreatorName(a), a.Slug!, a.Bio, a.ProfileImageUrl, a.HeaderImageUrl, socialLinks, trackRows, releases);
     }
 }
@@ -185,7 +190,7 @@ public class GetPublicCreatorValidator : AbstractValidator<GetPublicCreatorQuery
 public record GetPublicTrackListQuery(int Page, int PageSize, string? Genre, string? Generator, string? Vocals)
     : IRequest<PublicTrackListResponse>;
 
-public class GetPublicTrackListHandler(IAppDbContext db) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
+public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
 {
     public async Task<PublicTrackListResponse> Handle(GetPublicTrackListQuery q, CancellationToken ct)
     {
@@ -213,11 +218,11 @@ public class GetPublicTrackListHandler(IAppDbContext db) : IRequestHandler<GetPu
 
         int total = await tracks.CountAsync(ct);
         List<Track> page = await tracks
-            .Include(t => t.Artist).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
+            .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
             .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id)
             .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
             .ToListAsync(ct);
-        return new PublicTrackListResponse(page.Select(ChartTracks.Map).ToList(), q.Page, q.PageSize, total);
+        return new PublicTrackListResponse(page.Select(t => ChartTracks.Map(t, r2)).ToList(), q.Page, q.PageSize, total);
     }
 }
 
@@ -278,7 +283,7 @@ public static class SitemapTypes
     public static string Key(string type, int n) => $"{StoragePrefix}{type}-{n}.xml";
 }
 
-public class SitemapBuilder(IAppDbContext db, IOptions<SeoOptions> options)
+public class SitemapBuilder(IAppDbContext db, IOptions<SeoOptions> options, IR2Service r2)
 {
     public async Task<List<SitemapUrlEntry>> EntriesAsync(string type, CancellationToken ct)
     {
@@ -308,7 +313,7 @@ public class SitemapBuilder(IAppDbContext db, IOptions<SeoOptions> options)
                     .Select(s => new SitemapUrlEntry(SeoPaths.Genre(s), null)).ToList();
             case SitemapTypes.Charts:
                 List<SitemapUrlEntry> charts = [];
-                GetChartHandler reader = new(db);
+                GetChartHandler reader = new(db, r2);
                 foreach ((ChartType chartType, string slug) in new[] { (ChartType.OverallTop100, "top-100"), (ChartType.Hype, "hype"), (ChartType.StaffPicks, "staff-picks") })
                 {
                     ChartResponse chart = await reader.Handle(new GetChartQuery(chartType, null, null, Math.Max(1, min)), ct);

@@ -4,6 +4,7 @@ import { PublicCatalogLayout } from "./PublicCatalogLayout";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { useGetPublicCreatorQuery } from "@/features/tracks/tracksApi";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
+import { CoverArt } from "@/shared/components/CoverArt";
 import { ShowMoreText } from "@/shared/components/ShowMoreText";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { VerifiedSocialBadge } from "@/shared/components/VerifiedSocialBadge";
@@ -100,9 +101,12 @@ export function PublicCreatorPage() {
             ) : (
               <ul className="divide-y rounded-md border" aria-label={`Tracks by ${data.name}`}>
                 {data.tracks.map((t) => (
-                  <li key={t.id} className="px-3 py-2 text-sm">
-                    <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
-                    {t.generatorName && <span className="block text-xs text-muted-foreground">Made with {t.generatorName}</span>}
+                  <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <CoverArt url={t.coverUrl} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
+                      {t.generatorName && <span className="block text-xs text-muted-foreground">Made with {t.generatorName}</span>}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -115,6 +119,7 @@ export function PublicCreatorPage() {
               <ul className="divide-y rounded-md border" aria-label={`Releases by ${data.name}`}>
                 {data.releases.map((r) => (
                   <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <CoverArt url={r.coverUrl} size="md" />
                     <Link to={`/release/${r.slug}`} className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{r.title}</Link>
                     <span className="tabular-nums text-muted-foreground">
                       {r.publishedAt && <>{new Date(r.publishedAt).getFullYear()} · </>}
