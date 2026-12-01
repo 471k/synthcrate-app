@@ -36,6 +36,9 @@ const MARCO: ArtistResponse = {
   slug:            "marco-santos",
   createdAt:       "2026-01-01T00:00:00Z",
   updatedAt:       "2026-01-01T00:00:00Z",
+  bio:             null,
+  profileImageUrl: null,
+  headerImageUrl:  null,
 };
 
 describe("store — logout wipes API caches", () => {

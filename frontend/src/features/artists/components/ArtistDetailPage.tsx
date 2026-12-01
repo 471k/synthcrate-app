@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -12,11 +12,12 @@ import {
   Mail,
   Pencil,
 } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
+import { Textarea } from "@/shared/components/ui/textarea";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import {
@@ -35,13 +36,23 @@ import {
   useUpdateArtistMutation,
 } from "../artistsApi";
 import { ArtistSocialTab } from "./ArtistSocialTab";
+import { ProfileImageEditor } from "./ProfileImageEditor";
 import { SITE_URL } from "@/shared/constants/legalEntity";
+
+const BIO_MAX_LENGTH = 2000;
+
+// Mirrors UpdateArtistValidator (D16 P2): up to 2,000 characters, plain text with line breaks.
+// eslint-disable-next-line no-control-regex
+const BIO_CONTROL_CHARACTERS = /[\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
 
 const editSchema = z.object({
   firstName:  z.string().min(1, "First name is required"),
   lastName:   z.string().min(1, "Last name is required"),
   email:      z.string().email("Invalid email"),
   slug:       z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers, hyphens only").optional().or(z.literal("")),
+  bio:        z.string()
+    .max(BIO_MAX_LENGTH, "Your bio can be up to 2,000 characters.")
+    .refine((v) => !BIO_CONTROL_CHARACTERS.test(v), "Your bio can contain text and line breaks only."),
 });
 
 type EditFormValues = z.infer<typeof editSchema>;
@@ -139,9 +150,11 @@ export function ArtistDetailPage() {
     handleSubmit,
     formState: { errors },
     reset,
+    control,
   } = useForm<EditFormValues>({
     resolver: zodResolver(editSchema),
   });
+  const bioLength = (useWatch({ control, name: "bio" }) ?? "").length;
 
   function startEdit() {
     if (!artist) return;
@@ -150,6 +163,7 @@ export function ArtistDetailPage() {
       lastName:   artist.lastName,
       email:      artist.email,
       slug:       artist.slug ?? "",
+      bio:        artist.bio ?? "",
     });
     setIsEditing(true);
   }
@@ -163,6 +177,7 @@ export function ArtistDetailPage() {
         lastName:        values.lastName,
         email:           values.email,
         slug:            values.slug?.trim() || undefined,
+        bio:             values.bio,
       },
     });
     if ("data" in result) {
@@ -202,6 +217,7 @@ export function ArtistDetailPage() {
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <Avatar className="h-14 w-14 text-base shrink-0">
+              {artist.profileImageUrl && <AvatarImage src={artist.profileImageUrl} alt="" className="object-cover" />}
               <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
                 {getInitials(artist.firstName, artist.lastName)}
               </AvatarFallback>
@@ -291,6 +307,26 @@ export function ArtistDetailPage() {
               )}
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="bio">Bio</Label>
+              <Textarea
+                id="bio"
+                rows={6}
+                aria-describedby="bio-counter"
+                aria-invalid={errors.bio ? true : undefined}
+                {...register("bio")}
+              />
+              <p
+                id="bio-counter"
+                className={cn("text-xs text-right", bioLength > BIO_MAX_LENGTH ? "text-destructive-text" : "text-muted-foreground")}
+              >
+                {bioLength} / {BIO_MAX_LENGTH}
+              </p>
+              {errors.bio && (
+                <p className="text-xs text-destructive-text">{errors.bio.message}</p>
+              )}
+            </div>
+
             <SubscriptionGatedButton type="submit" className="w-full" disabled={isSaving}>
               {isSaving ? (
                 <>
@@ -314,8 +350,23 @@ export function ArtistDetailPage() {
 
             {/* Profile tab */}
             <TabsContent value="profile" className="mt-4 space-y-4">
+              {(isAdmin || isOwnProfile) && (
+                <Card>
+                  <CardContent className="p-4 space-y-6">
+                    <ProfileImageEditor artistId={artist.id} kind="photo" imageUrl={artist.profileImageUrl} />
+                    <ProfileImageEditor artistId={artist.id} kind="header" imageUrl={artist.headerImageUrl} />
+                  </CardContent>
+                </Card>
+              )}
+
               <Card>
                 <CardContent className="p-4 space-y-3">
+                  {artist.bio ? (
+                    <p className="text-sm whitespace-pre-line">{artist.bio}</p>
+                  ) : (isAdmin || isOwnProfile) && (
+                    <p className="text-sm text-muted-foreground">No bio yet. Click Edit to write one.</p>
+                  )}
+
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <div className="flex items-center gap-2 min-w-0">
                       <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
