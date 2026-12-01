@@ -184,10 +184,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "View a creator's page",
     route: "/charts",
     keywords: ["creator page", "artist page", "profile", "public page", "social", "verified", "tracks", "releases", "music"],
-    summary: "Each creator has a public page with their photo, header image, bio, tracks, releases and any social accounts they've linked.",
+    summary: "Each creator has a public page with their photo, header image, bio, tracks, releases (with their cover art) and any social accounts they've linked.",
     steps: [
       "Open a creator's page from their name on a chart, a track or a release, or from a link someone shared.",
-      "The page lists their tracks, newest first, and their releases. Each track shows which AI generator made it.",
+      "The page lists their tracks, newest first, and their releases. Each track shows its release's cover and which AI generator made it.",
       "Linked social accounts appear at the top; a Verified badge means the creator proved the account is theirs.",
       "Open a track to see the full details of how it was made, or to report it.",
     ],
@@ -510,7 +510,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open \"Charts\" in the menu, or in the site header on wider screens, to see this week's Top 100.",
       "Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre's chart opens from that genre's page.",
-      "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the track and its creator. Select a track to open its page.",
+      "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator. Select a track to open its page.",
     ],
     tips: [
       "A week runs Monday to Sunday (UTC). Charts are updated once a day; on Mondays the chart shows the week that just ended, complete.",
@@ -663,7 +663,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Every published track gets a public page with its own link, and so do your releases and your creator profile. Search engines and link previews show the same title, description and AI provenance you see on the page.",
     steps: [
       "Open the track under \"My Tracks\". Once it is published, choose \"View the public page\" to open it.",
-      "Share that link anywhere. Link previews (messaging apps, social sites) show the track's title, your name and the site image.",
+      "Share that link anywhere. Link previews (messaging apps, social sites) show the track's title, your name and the release cover (or the site image when there's none).",
       "Your release has its own page listing its public tracks, and your profile lists your tracks.",
     ],
     tips: [

@@ -14,6 +14,8 @@ export interface CreatorRelease {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The release cover's public URL (D18); null when there is none. */
+  coverUrl: string | null;
 }
 
 export interface CreatorTrack {
@@ -243,6 +245,8 @@ export interface PublicTrack {
   publishedAt: string | null;
   provenance: PublicProvenance | null;
   aiDetection: PublicAiDetection;
+  /** Its release's cover (D18); null when the release has none. */
+  coverUrl: string | null;
 }
 
 export const VOCALS_LABELS: Record<VocalsMode, string> = {
@@ -272,6 +276,8 @@ export interface PublicRelease {
   creatorSlug: string | null;
   publishedAt: string | null;
   tracks: { id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null }[];
+  /** The release cover (D18); null when there is none. */
+  coverUrl: string | null;
 }
 
 /** A track row on the catalog front page (UX2): the same shape as a chart entry's track. */
@@ -282,6 +288,8 @@ export interface PublicCatalogTrack {
   creatorName: string;
   creatorSlug: string | null;
   generatorName: string | null;
+  /** The track's release cover (D18); null when it has none. */
+  coverUrl: string | null;
 }
 
 /** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */
@@ -295,7 +303,7 @@ export interface PublicCreator {
   headerImageUrl: string | null;
   socialLinks: { platform: string; handle: string; isVerified: boolean; profileUrl: string }[];
   tracks: PublicCatalogTrack[];
-  releases: { id: string; title: string; slug: string; publishedAt: string | null; trackCount: number }[];
+  releases: { id: string; title: string; slug: string; publishedAt: string | null; trackCount: number; coverUrl: string | null }[];
 }
 
 /** `GET /api/v1/tracks`: a page of publicly visible tracks, newest first (UX2 home page; UX4 `/discover`). */
@@ -325,5 +333,5 @@ export interface PublicGenre {
   id: string;
   name: string;
   slug: string;
-  tracks: { id: string; title: string; slug: string; creatorName: string; creatorSlug: string | null; generatorName: string | null }[];
+  tracks: PublicCatalogTrack[];
 }

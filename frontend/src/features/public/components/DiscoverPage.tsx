@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Label } from "@/shared/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
+import { CoverArt } from "@/shared/components/CoverArt";
 import { useGetAiGeneratorsQuery, useGetPublicGenreListQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
 import { VOCALS_LABELS, type VocalsMode } from "@/features/tracks/tracks.types";
 
@@ -145,11 +146,14 @@ export function DiscoverPage() {
         <>
           <ul className="divide-y rounded-md border" aria-label="Tracks">
             {data.tracks.map((t) => (
-              <li key={t.id} className="px-3 py-2 text-sm">
-                <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
-                <span className="block text-xs text-muted-foreground">
-                  {t.creatorSlug ? <Link to={`/artist/${t.creatorSlug}`} className="hover:underline">{t.creatorName}</Link> : t.creatorName}
-                  {t.generatorName && <> · Made with {t.generatorName}</>}
+              <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <CoverArt url={t.coverUrl} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
+                  <span className="block text-xs text-muted-foreground">
+                    {t.creatorSlug ? <Link to={`/artist/${t.creatorSlug}`} className="hover:underline">{t.creatorName}</Link> : t.creatorName}
+                    {t.generatorName && <> · Made with {t.generatorName}</>}
+                  </span>
                 </span>
               </li>
             ))}
