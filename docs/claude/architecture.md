@@ -149,6 +149,7 @@ modules' jobs go through `RegisterDormantJobs`.
 | `TrafficRollupJob` | daily 02:30 | always on |
 | `OrphanedObjectSweepJob` | daily 05:30 (report-only unless `OrphanedObjectSweep:Mode=Quarantine`) | always on |
 | `R2ExportJob` | daily 06:00 | always on |
+| `DeletedCatalogPurgeJob` | daily 04:30 (audio of tracks deleted more than `CatalogDelete:RestoreDays`, 30, days ago) | always on (D19) |
 | `AiDetectionDispatchJob` | every minute (`DisableConcurrentExecution`) | always on, gated by `AiDetection:Enabled`; waits as "not configured" without a key or R2 |
 | `AiDetectionRescanSweepJob` | daily 03:45 | always on, gated by `AiDetection:Enabled` |
 | `PastDueReminderJob`, `StorageReconciliationJob` | daily 07:00, 08:00 | Billing |
@@ -248,6 +249,7 @@ entities. "Template #" is the number the template's table gave the row; code com
 | `Application/Social/Commands/ExchangeSocialOAuthCodeCommand.cs` | Artist | Anonymous OAuth callback; the `state` parameter is what is trusted; inactive artists refused | — |
 | `Infrastructure/Services/StoredObjectReferenceReader.cs` (×2) | Artist, Track | The orphan sweep must count every stored reference, deleted rows included, before it treats an object as unreferenced | — |
 | `Application/Seo/SeoPayloads.cs` (×2: track, release) | Track, Release | D19 DL5: a page whose row was deleted by its creator answers 410, not 404; reads the deleted flag of the row with that slug only | — |
+| `Infrastructure/Jobs/DeletedCatalogPurgeJob.cs` | Track | D19 DL3: reads only tracks deleted more than `CatalogDelete:RestoreDays` ago that still have an original, to purge their audio | — |
 | `Application/Tracks/ProvenanceQueries.cs` (`GetPublicTrackHandler`) | Track | D19 DL5: same 410 for the public track read | — |
 | `Application/Notifications/Queries/GetNotificationsQuery.cs` | NotificationLog | Admin platform notices; `DeletedAt == null` restated | — |
 | `Application/Platform/Queries/GetPlanUsageReportQuery.cs` (notifications) | NotificationLog | Admin report, dormant counting (same as `PlanLimitService`) | 25 |
