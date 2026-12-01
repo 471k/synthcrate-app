@@ -10,6 +10,10 @@ import { ARTIST_ID, ADMIN_TOKEN, CREATOR_TOKEN, LANDING, artistFixture, mockApiF
 const ARTIST = artistFixture();
 
 async function mockArtist(page: Page) {
+  // React Router's ScrollRestoration keys every fresh document load as "default", so page.goto after signing in
+  // restored the scroll position the sign-in page had (D16 found this once the profile grew taller than 420px). These
+  // checks are about the layout from the top of the page, so each document starts with no saved positions.
+  await page.addInitScript(() => sessionStorage.removeItem("react-router-scroll-positions"));
   await mockApiFallback(page);
   const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   await page.route(`**/api/v1/artists/${ARTIST_ID}`, (route) => route.fulfill(json(ARTIST)));
