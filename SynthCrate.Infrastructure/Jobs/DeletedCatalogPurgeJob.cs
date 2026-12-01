@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SynthCrate.Application.Catalog.Covers;
 using SynthCrate.Application.Catalog.Delete;
+using SynthCrate.Application.Common.Images;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Interfaces;
@@ -9,18 +11,23 @@ using SynthCrate.Domain.Interfaces;
 namespace SynthCrate.Infrastructure.Jobs;
 
 /// <summary>
-/// Removes the audio of tracks deleted more than <c>CatalogDelete:RestoreDays</c> (30) days ago (D19 DL3), daily. For each
-/// such track that still has an original: delete the object through <see cref="IAudioStorage"/> (the private bucket; a
-/// missing object counts as deleted), then clear the keys on the row (<see cref="Track.PurgeStorage"/>) and save, one
-/// track at a time, so a failure leaves the others consistent. Rows are never hard-deleted. Release covers aren't
-/// purged here: covers arrive with D18, which wasn't on <c>main</c> when this job was written (run report).
-///
-/// One Information line per run (tracks examined, objects deleted, failures) and one Warning per failure, ids only:
-/// never a key or URL.
+/// Removes the stored files of catalog rows deleted more than <c>CatalogDelete:RestoreDays</c> (30) days ago (D19 DL3),
+/// daily. Rows are never hard-deleted, and each row is saved on its own, so a failure leaves the others consistent.
+/// <list type="bullet">
+/// <item>Tracks that still have an original: delete the object through <see cref="IAudioStorage"/> (the private bucket;
+/// a missing object counts as deleted), then clear the keys (<see cref="Track.PurgeStorage"/>).</item>
+/// <item>Releases that still have a cover (added in D22, once D18's covers and this job were both on <c>main</c>): delete
+/// the object on the public bucket through <see cref="IR2Service"/>, only under the release's own prefix (D18 CV3; a key
+/// outside it is left to the orphan sweep, which no longer sees it referenced), then clear the key
+/// (<see cref="Release.PurgeCover"/>). A restore afterwards brings the release back without a cover.</item>
+/// </list>
+/// One Information line per run (rows examined, purged, failed) and one Warning per failure, ids only: never a key or
+/// URL.
 /// </summary>
 public class DeletedCatalogPurgeJob(
     IAppDbContext db,
     IAudioStorage audio,
+    IR2Service images,
     IOptions<CatalogDeleteOptions> options,
     TimeProvider clock,
     ILogger<DeletedCatalogPurgeJob> logger)
@@ -54,7 +61,34 @@ public class DeletedCatalogPurgeJob(
             }
         }
 
-        logger.LogInformation("DeletedCatalogPurgeJob checked {Tracks} deleted tracks past the {Days}-day window: {Deleted} purged, {Failed} failed",
-            due.Count, options.Value.RestoreDays, deleted, failed);
+        // IgnoreQueryFilters: approved usage (architecture.md); this job reads deleted rows only.
+        List<Release> releasesDue = await db.Releases.IgnoreQueryFilters()
+            .Where(r => r.DeletedAt != null && r.DeletedAt < cutoff && r.CoverObjectKey != null)
+            .OrderBy(r => r.DeletedAt)
+            .ToListAsync(ct);
+
+        int coversPurged = 0;
+        int coversFailed = 0;
+        foreach (Release release in releasesDue)
+        {
+            try
+            {
+                await PublicImageUpload.DeleteIfUnderPrefixAsync(
+                    images, ReleaseCoverKeys.OwnedPrefix(release.Id), release.CoverObjectKey, ct);
+                release.PurgeCover(now);
+                await db.SaveChangesAsync(ct);
+                coversPurged++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                coversFailed++;
+                logger.LogWarning(ex, "DeletedCatalogPurgeJob: cover of release {ReleaseId} not purged", release.Id);
+            }
+        }
+
+        logger.LogInformation(
+            "DeletedCatalogPurgeJob checked {Tracks} deleted tracks past the {Days}-day window: {Deleted} purged, {Failed} failed; " +
+            "{Releases} deleted releases with a cover: {CoversPurged} covers purged, {CoversFailed} failed",
+            due.Count, options.Value.RestoreDays, deleted, failed, releasesDue.Count, coversPurged, coversFailed);
     }
 }

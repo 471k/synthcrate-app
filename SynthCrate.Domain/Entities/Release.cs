@@ -58,6 +58,16 @@ public class Release : AuditedEntity
     }
 
     /// <summary>
+    /// The purge job removed the cover of a release deleted past the restore window (D19 DL3, added in D22). A restore
+    /// after this brings the release back without a cover.
+    /// </summary>
+    public void PurgeCover(DateTime now)
+    {
+        CoverObjectKey = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
     /// Sets or clears the cover (D18 CV1): a bare key on the public bucket under <c>images/releases/{releaseId}/</c>.
     /// The URL is computed when mapping, so a change of public address needs no data change.
     /// </summary>

@@ -645,7 +645,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "A track deleted with its release is listed under the release: restore the release to bring both back.",
-      "After 30 days the audio (and, later, the cover) is removed from storage, so the item can no longer be restored. The row shows \"Audio removed\".",
+      "After 30 days the audio and the release cover are removed from storage. A track whose audio was removed can no longer be restored, and neither can its release; the row shows \"Audio removed\". A release restored after its cover was removed comes back without a cover.",
       "Plays and chart history were never deleted, so a restored track keeps them.",
       "Every delete and restore is recorded in the audit log.",
     ],
