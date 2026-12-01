@@ -38,7 +38,7 @@ public static class CreatorCatalogMapping
     public static CreatorReleaseResponse Map(Release r, IR2Service r2) => Map(r, ReleaseCoverUrls.Of(r2, r.CoverObjectKey));
 
     public static CreatorReleaseResponse Map(Release r, string? coverUrl) =>
-        new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt, coverUrl);
+        new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt, CoverUrl: coverUrl);
 
     public static CreatorTrackResponse Map(Track t) =>
         new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt,

@@ -22,7 +22,7 @@ const TRACK: CreatorTrack = {
   createdAt: NOW, updatedAt: NOW, originalBytes: null, originalContentType: null, failureReason: null, inspectionPending: false,
   publishBlockedReason: null, deleteBlockedReason: null,
 };
-const RELEASE: CreatorRelease = { id: "r1", title: "Night Drive EP", slug: "night-drive-ep", status: "Draft", publishedAt: null, createdAt: NOW, updatedAt: NOW };
+const RELEASE: CreatorRelease = { id: "r1", title: "Night Drive EP", slug: "night-drive-ep", status: "Draft", publishedAt: null, createdAt: NOW, updatedAt: NOW, coverUrl: null };
 
 let deleted: string[] = [];
 let deleteStatus = 204;
