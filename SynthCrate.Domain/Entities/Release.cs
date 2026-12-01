@@ -38,6 +38,25 @@ public class Release : AuditedEntity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Soft-deletes the release (PD31, D19 DL1). The handler deletes its tracks with the same instant, which is how a
+    /// restore tells them from tracks deleted earlier on their own (DL7). Deleting a deleted release changes nothing.
+    /// </summary>
+    public void Delete(DateTime now)
+    {
+        if (DeletedAt is not null) return;
+        DeletedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>An admin restore within the window (DL7).</summary>
+    public void RestoreDeleted(DateTime now)
+    {
+        if (DeletedAt is null) return;
+        DeletedAt = null;
+        UpdatedAt = now;
+    }
+
     public void Publish(DateTime now)
     {
         if (Status != ReleaseStatus.Draft)

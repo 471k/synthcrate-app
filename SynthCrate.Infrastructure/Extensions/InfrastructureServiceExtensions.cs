@@ -237,6 +237,8 @@ public static class InfrastructureServiceExtensions
         services.Configure<SynthCrate.Application.Moderation.ModerationOptions>(configuration.GetSection(SynthCrate.Application.Moderation.ModerationOptions.SectionName));
         services.AddScoped<SynthCrate.Application.Catalog.ICatalogCache, DistributedCatalogCache>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationPropagation>();
+        // D19 DL6: the same side effects for the delete flow and restores.
+        services.AddScoped<SynthCrate.Application.Catalog.CatalogChangeEffects>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationNotifier>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationSignals>();
 

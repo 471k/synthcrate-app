@@ -1987,6 +1987,9 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<DateTime?>("StoragePurgedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<Guid?>("TakenDownByDecisionId")
                         .HasColumnType("char(36)");
 

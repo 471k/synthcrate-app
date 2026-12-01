@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Responses;
@@ -96,6 +97,9 @@ public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions
             .FirstOrDefaultAsync(t => t.Slug == query.Slug, ct);
         if (track is null)
         {
+            // D19 DL5: deleted by its creator answers 410 too (IgnoreQueryFilters: approved usage, the flag only).
+            if (await db.Tracks.IgnoreQueryFilters().AnyAsync(t => t.Slug == query.Slug && t.DeletedAt != null, ct))
+                throw new GoneException(CatalogDeleteMessages.TrackGone);
             // D11b (risk-areas P5.4): taken down by a moderation decision (the track or its release) answers 410 Gone;
             // anything else not visible stays 404, so a draft or a hidden track is indistinguishable from none.
             bool takenDown = await db.Tracks.AsNoTracking().AnyAsync(t => t.Slug == query.Slug

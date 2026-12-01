@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Responses;
@@ -35,8 +36,15 @@ public class GetMyReleasesHandler(IAppDbContext db, ICurrentUser currentUser)
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .ToListAsync(ct);
 
+        // D19 DL2: which releases on this page can't be deleted right now (one query per release on the page, at most 100).
+        Dictionary<Guid, bool> blocked = [];
+        if (!OwnershipGuard.IsAdmin(currentUser))
+            foreach (Release r in page)
+                blocked[r.Id] = await CatalogDeleteRules.IsUnderModerationAsync(
+                    db, r.Id, r.Tracks.Where(t => t.DeletedAt == null).Select(t => t.Id).ToList(), ct);
+
         List<CreatorReleaseWithTracksResponse> items = page.Select(r => new CreatorReleaseWithTracksResponse(
-            CreatorCatalogMapping.Map(r),
+            CreatorCatalogMapping.Map(r) with { DeleteBlockedReason = blocked.GetValueOrDefault(r.Id) ? CatalogDeleteMessages.ReleaseBlocked : null },
             r.Tracks.Where(t => t.DeletedAt == null).OrderBy(t => t.CreatedAt).Select(CreatorCatalogMapping.Map).ToList()))
             .ToList();
         return new CreatorReleasePageResponse(items, total, query.Page, query.PageSize);
@@ -58,8 +66,13 @@ public record GetCreatorTrackQuery(Guid TrackId) : IRequest<CreatorTrackResponse
 public class GetCreatorTrackHandler(IAppDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetCreatorTrackQuery, CreatorTrackResponse>
 {
-    public async Task<CreatorTrackResponse> Handle(GetCreatorTrackQuery query, CancellationToken ct) =>
-        CreatorCatalogMapping.Map(await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, query.TrackId, currentUser, ct));
+    public async Task<CreatorTrackResponse> Handle(GetCreatorTrackQuery query, CancellationToken ct)
+    {
+        Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, query.TrackId, currentUser, ct);
+        // D19 DL2: the page replaces its Delete button with this reason. Admins aren't refused, so they never see one.
+        string? deleteBlocked = OwnershipGuard.IsAdmin(currentUser) ? null : await CatalogDeleteRules.TrackBlockedReasonAsync(db, track.Id, ct);
+        return CreatorCatalogMapping.Map(track) with { DeleteBlockedReason = deleteBlocked };
+    }
 }
 
 public class GetCreatorTrackValidator : AbstractValidator<GetCreatorTrackQuery>

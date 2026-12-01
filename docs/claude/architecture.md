@@ -247,6 +247,8 @@ entities. "Template #" is the number the template's table gave the row; code com
 | `Application/Artists/Commands/UpdateArtistCommand.cs` | Artist | Same uniqueness check, soft-deleted profiles included, when a creator changes their slug | — |
 | `Application/Social/Commands/ExchangeSocialOAuthCodeCommand.cs` | Artist | Anonymous OAuth callback; the `state` parameter is what is trusted; inactive artists refused | — |
 | `Infrastructure/Services/StoredObjectReferenceReader.cs` (×2) | Artist, Track | The orphan sweep must count every stored reference, deleted rows included, before it treats an object as unreferenced | — |
+| `Application/Seo/SeoPayloads.cs` (×2: track, release) | Track, Release | D19 DL5: a page whose row was deleted by its creator answers 410, not 404; reads the deleted flag of the row with that slug only | — |
+| `Application/Tracks/ProvenanceQueries.cs` (`GetPublicTrackHandler`) | Track | D19 DL5: same 410 for the public track read | — |
 | `Application/Notifications/Queries/GetNotificationsQuery.cs` | NotificationLog | Admin platform notices; `DeletedAt == null` restated | — |
 | `Application/Platform/Queries/GetPlanUsageReportQuery.cs` (notifications) | NotificationLog | Admin report, dormant counting (same as `PlanLimitService`) | 25 |
 | `Infrastructure/Services/PlanLimitService.cs` | NotificationLog | Dormant plan-limit counting | — |

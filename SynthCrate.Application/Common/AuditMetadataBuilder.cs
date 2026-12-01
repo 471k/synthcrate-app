@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SynthCrate.Application.Artists.Images;
 using SynthCrate.Application.Billing.Commands;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Feedback.Commands;
 using SynthCrate.Application.Plans.Commands;
 using SynthCrate.Application.Platform.Commands;
@@ -84,6 +85,9 @@ public static class AuditMetadataBuilder
             ["kind"] = c.Kind.ToString(),
             ["hadImage"] = c.HadImage,
         },
+        // The delete flow (D19 DL8): the previous status, and for a release how many tracks went with it.
+        DeleteTrackCommand c => new Dictionary<string, object?> { ["previousStatus"] = c.PreviousStatus },
+        DeleteReleaseCommand c => new Dictionary<string, object?> { ["previousStatus"] = c.PreviousStatus, ["trackCount"] = c.TrackCount },
         _ => new Dictionary<string, object?>(),
     });
 

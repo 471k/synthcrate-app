@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Tracks;
@@ -133,6 +134,10 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
         if (t is null)
         {
             await RedirectOrThrowAsync(SeoTargetType.Track, slug, ct);
+            // D19 DL5: a track its creator deleted answers 410, so search engines drop it. IgnoreQueryFilters: approved
+            // usage (architecture.md); only the deleted flag is read.
+            if (await db.Tracks.IgnoreQueryFilters().AnyAsync(x => x.Slug == slug && x.DeletedAt != null, ct))
+                throw new GoneException(CatalogDeleteMessages.TrackGone);
             bool takenDown = await db.Tracks.AsNoTracking().AnyAsync(x => x.Slug == slug
                 && (x.Status == TrackStatus.TakenDown || x.Release.Status == ReleaseStatus.TakenDown), ct);
             if (takenDown) throw new GoneException(GetPublicTrackHandler.TakenDownMessage);
@@ -165,6 +170,9 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
         if (r is null)
         {
             await RedirectOrThrowAsync(SeoTargetType.Release, slug, ct);
+            // D19 DL5 (IgnoreQueryFilters: approved usage).
+            if (await db.Releases.IgnoreQueryFilters().AnyAsync(x => x.Slug == slug && x.DeletedAt != null, ct))
+                throw new GoneException(CatalogDeleteMessages.ReleaseGone);
             if (await db.Releases.AsNoTracking().AnyAsync(x => x.Slug == slug && x.Status == ReleaseStatus.TakenDown, ct))
                 throw new GoneException(GetPublicTrackHandler.TakenDownMessage);
             throw new NotFoundException(nameof(Release), slug);

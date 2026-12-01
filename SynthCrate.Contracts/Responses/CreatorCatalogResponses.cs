@@ -8,9 +8,13 @@ public record CreatorReleaseResponse(
     string Status,
     DateTime? PublishedAt,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? DeleteBlockedReason = null);
 
-/// <summary>A track as its owner sees it (statuses as their enum names).</summary>
+/// <summary>
+/// A track as its owner sees it (statuses as their enum names). <c>DeleteBlockedReason</c> (D19 DL2) says why the owner
+/// can't delete it right now; it is set on the single-track read only.
+/// </summary>
 public record CreatorTrackResponse(
     Guid Id,
     Guid ReleaseId,
@@ -25,7 +29,8 @@ public record CreatorTrackResponse(
     string? OriginalContentType = null,
     string? FailureReason = null,
     bool InspectionPending = false,
-    string? PublishBlockedReason = null);
+    string? PublishBlockedReason = null,
+    string? DeleteBlockedReason = null);
 
 /// <summary>A release with its tracks, for the creator's catalog editor.</summary>
 public record CreatorReleaseWithTracksResponse(CreatorReleaseResponse Release, List<CreatorTrackResponse> Tracks);
