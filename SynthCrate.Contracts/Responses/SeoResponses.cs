@@ -25,7 +25,8 @@ public record SeoLinkResponse(string Text, string Href);
 
 /// <summary>A public release page (risk-areas P6): the release and its publicly visible tracks.</summary>
 public record PublicReleaseResponse(
-    Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, DateTime? PublishedAt, List<PublicReleaseTrackResponse> Tracks);
+    Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, DateTime? PublishedAt, List<PublicReleaseTrackResponse> Tracks,
+    string? CoverUrl = null);
 
 public record PublicReleaseTrackResponse(Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName);
 
@@ -40,7 +41,7 @@ public record PublicCreatorResponse(
     Guid Id, string Name, string Slug, string? Bio, string? ProfileImageUrl, string? HeaderImageUrl,
     List<PublicSocialLinkResponse> SocialLinks, List<ChartTrackResponse> Tracks, List<PublicCreatorReleaseResponse> Releases);
 
-public record PublicCreatorReleaseResponse(Guid Id, string Title, string Slug, DateTime? PublishedAt, int TrackCount);
+public record PublicCreatorReleaseResponse(Guid Id, string Title, string Slug, DateTime? PublishedAt, int TrackCount, string? CoverUrl = null);
 
 /// <summary>A page of publicly visible tracks, newest first (UX2 home page; UX4 `/discover` with filters).</summary>
 public record PublicTrackListResponse(List<ChartTrackResponse> Tracks, int Page, int PageSize, int TotalCount);

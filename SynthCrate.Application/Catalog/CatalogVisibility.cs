@@ -35,6 +35,13 @@ public static class CatalogVisibility
     public static IQueryable<Artist> WherePubliclyVisible(this IQueryable<Artist> artists) =>
         artists.Where(a => a.SuspendedAt == null && a.DeletedAt == null);
 
+    /// <summary>The release rule for one loaded release and its creator (D18 CV6: a hidden release never shows its cover).</summary>
+    public static bool IsPubliclyVisible(Release release, Artist artist) =>
+        release.Status == ReleaseStatus.Published
+        && release.DeletedAt == null
+        && artist.SuspendedAt == null
+        && artist.DeletedAt == null;
+
     /// <summary>The same rule for one loaded track (its <c>Release</c> and <c>Artist</c> must be loaded).</summary>
     public static bool IsPubliclyVisible(Track track) =>
         track.Status == TrackStatus.Published

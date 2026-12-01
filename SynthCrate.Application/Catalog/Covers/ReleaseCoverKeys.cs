@@ -1,3 +1,4 @@
+using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Interfaces;
 
 namespace SynthCrate.Application.Catalog.Covers;
@@ -31,4 +32,11 @@ public static class ReleaseCoverUrls
 {
     public static string? Of(IR2Service r2, string? coverObjectKey) =>
         string.IsNullOrEmpty(coverObjectKey) ? null : r2.GetPublicUrl(coverObjectKey);
+
+    /// <summary>
+    /// A track's cover in a public payload (CV6: tracks show their release's cover): null unless the release is publicly
+    /// visible. The track's <c>Release</c> and <c>Artist</c> must be loaded.
+    /// </summary>
+    public static string? ForPublicTrack(IR2Service r2, Track track) =>
+        CatalogVisibility.IsPubliclyVisible(track.Release, track.Artist) ? Of(r2, track.Release.CoverObjectKey) : null;
 }

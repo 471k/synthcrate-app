@@ -70,7 +70,13 @@ public static class SeoShellRenderer
 /// </summary>
 public static class EmbedRenderer
 {
-    public static string Render(SeoPayloadResponse p)
+    public static string Render(SeoPayloadResponse p) => Render(p, defaultImageUrl: null);
+
+    /// <summary>
+    /// Renders the card. When the payload's og:image isn't the site's default image (a release cover, D18 CV6), the card
+    /// shows it as a square thumbnail before the details.
+    /// </summary>
+    public static string Render(SeoPayloadResponse p, string? defaultImageUrl)
     {
         string link = WebUtility.HtmlEncode(p.Canonical);
         StringBuilder html = new();
@@ -82,8 +88,12 @@ public static class EmbedRenderer
         html.Append("<style>body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#f5f5f5}")
             .Append("main{padding:16px}h1{font-size:18px;margin:0 0 4px}p{font-size:14px;margin:0 0 12px;color:#ccc}")
             .Append("a{display:inline-block;padding:10px 14px;min-height:44px;box-sizing:border-box;border-radius:6px;background:#f5f5f5;color:#111;text-decoration:none;font-weight:600}")
-            .Append("a:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}</style>");
+            .Append("a:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}")
+            .Append("img{display:block;width:96px;height:96px;object-fit:cover;border-radius:6px;margin:0 0 12px}</style>");
         html.Append("</head><body><main>");
+        if (defaultImageUrl is not null && !string.IsNullOrEmpty(p.Og.Image) && p.Og.Image != defaultImageUrl)
+            html.Append("<img src=\"").Append(WebUtility.HtmlEncode(p.Og.Image)).Append("\" alt=\"")
+                .Append(WebUtility.HtmlEncode($"Cover of {p.Heading}")).Append("\" width=\"96\" height=\"96\" />");
         html.Append("<h1>").Append(WebUtility.HtmlEncode(p.Heading)).Append("</h1>");
         html.Append("<p>").Append(WebUtility.HtmlEncode(p.Description)).Append("</p>");
         if (p.Og.Audio is not null)
