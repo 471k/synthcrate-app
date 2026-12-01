@@ -25,6 +25,8 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         // studio owner through and relied on the tenant filter to keep them inside their studio.
         Artist artist = await OwnershipGuard.LoadOwnedArtistAsync(
             db.Artists, command.Id, currentUser, ct);
+        // A suspended creator can't edit their profile (Decisions Log 2026-11-27, CP7); an admin acting on it can.
+        CatalogOwnershipGuard.EnsureNotSuspended(artist, currentUser);
 
         bool emailTaken = await db.Artists.AnyAsync(a => a.Email == req.Email && a.Id != command.Id, ct);
         if (emailTaken)
