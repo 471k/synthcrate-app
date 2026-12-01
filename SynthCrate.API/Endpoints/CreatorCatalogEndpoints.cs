@@ -2,6 +2,7 @@ using MediatR;
 using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Catalog.Commands;
 using SynthCrate.Application.Catalog.Covers;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Catalog.Queries;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
@@ -23,6 +24,9 @@ public static class CreatorCatalogEndpoints
 
         group.MapPost("/releases", CreateRelease).RequireAuthorization("CreatorAndAbove");
         group.MapPut("/releases/{id:guid}", UpdateRelease).RequireAuthorization("CreatorAndAbove");
+        // D19: delete a release (with its tracks) or a track; soft delete, ownership guard (404), 409 under moderation.
+        group.MapDelete("/releases/{id:guid}", DeleteRelease).RequireAuthorization("CreatorAndAbove");
+        group.MapDelete("/tracks/{id:guid}", DeleteTrack).RequireAuthorization("CreatorAndAbove");
         // D18: release cover art (start → browser PUT → complete; remove), image rate limits (CV5).
         group.MapPost("/releases/{id:guid}/cover/upload", StartCoverUpload)
              .RequireAuthorization("CreatorAndAbove").RequireRateLimiting("image-presign");
@@ -58,6 +62,17 @@ public static class CreatorCatalogEndpoints
     private static async Task<IResult> UpdateRelease(Guid id, UpdateReleaseRequest request, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new UpdateReleaseCommand(id, request), ct));
 
+    private static async Task<IResult> DeleteRelease(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteReleaseCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> DeleteTrack(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteTrackCommand(id), ct);
+        return Results.NoContent();
+    }
     private static async Task<IResult> StartCoverUpload(
         Guid id, StartReleaseCoverUploadRequest request, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new StartReleaseCoverUploadCommand(id, request.ContentType), ct));

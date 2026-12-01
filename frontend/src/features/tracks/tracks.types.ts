@@ -14,6 +14,8 @@ export interface CreatorRelease {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Why the owner can't delete it right now (D19 DL2); null or absent when they can. */
+  deleteBlockedReason?: string | null;
   /** The release cover's public URL (D18); null when there is none. */
   coverUrl: string | null;
 }
@@ -33,6 +35,8 @@ export interface CreatorTrack {
   failureReason?: string | null;
   inspectionPending?: boolean;
   publishBlockedReason?: string | null;
+  /** Why the owner can't delete it right now (D19 DL2); set on the single-track read. */
+  deleteBlockedReason?: string | null;
 }
 
 export interface StartOriginalUploadResponse {
@@ -57,6 +61,26 @@ export interface CreatorQuota {
   uploadsPerDayResetsAt: string | null;
   /** The largest file accepted, on the creator's own read; checked before an upload starts. */
   maxFileBytes?: number | null;
+}
+
+/** One deleted track or release within the restore window (D19 P3, admin). */
+export interface DeletedCatalogItem {
+  id: string;
+  type: "Track" | "Release";
+  title: string;
+  creatorName: string;
+  deletedAt: string;
+  daysLeft: number;
+  storagePurged: boolean;
+  trackCount: number;
+}
+
+export interface DeletedCatalogPage {
+  items: DeletedCatalogItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  restoreDays: number;
 }
 
 /** A presigned PUT for one release cover (D18): send the file there, then complete with `uploadId`. */

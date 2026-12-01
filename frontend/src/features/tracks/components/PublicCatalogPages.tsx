@@ -5,7 +5,7 @@ import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { CoverArt } from "@/shared/components/CoverArt";
-import { useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
+import { apiErrorMessage, useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
 
 function formatDuration(ms: number): string {
   const total = Math.round(ms / 1000);
@@ -21,6 +21,8 @@ export function PublicReleasePage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data, isLoading, isError, error, refetch } = useGetPublicReleaseQuery(slug);
   const status = errorStatus(error);
+  // D19 DL5: a 410 is either a moderation takedown or the creator's own delete; the server's message says which.
+  const deletedByCreator = status === 410 && apiErrorMessage(error, "").includes("deleted by its creator");
 
   return (
     <PublicCatalogLayout>
@@ -28,9 +30,9 @@ export function PublicReleasePage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the release…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{status === 410 ? "This release was removed" : status === 404 ? "Release not found" : "Something went wrong"}</h1>
+          <h1 className="text-xl font-semibold">{deletedByCreator ? "This release was deleted" : status === 410 ? "This release was removed" : status === 404 ? "Release not found" : "Something went wrong"}</h1>
           <p className="text-sm text-muted-foreground">
-            {status === 410 ? "It was taken down and is no longer available." : status === 404 ? "It may have been unpublished, or the link is wrong." : "The release could not be loaded."}
+            {deletedByCreator ? "Its creator deleted it, so it's no longer available." : status === 410 ? "It was taken down and is no longer available." : status === 404 ? "It may have been unpublished, or the link is wrong." : "The release could not be loaded."}
           </p>
           {status !== 404 && status !== 410 && <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>}
           <p><Link to="/charts/top-100" className="text-sm underline">Browse the charts</Link></p>

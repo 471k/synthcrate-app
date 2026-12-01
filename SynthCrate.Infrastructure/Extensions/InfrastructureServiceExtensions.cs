@@ -210,6 +210,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPlanLimitService, PlanLimitService>();
         // Upload limits and rules (risk-areas P3); every value is a placeholder (F5), defaults in UploadOptions.
         services.Configure<SynthCrate.Application.Uploads.UploadOptions>(configuration.GetSection(SynthCrate.Application.Uploads.UploadOptions.SectionName));
+        services.Configure<SynthCrate.Application.Catalog.Delete.CatalogDeleteOptions>(configuration.GetSection(SynthCrate.Application.Catalog.Delete.CatalogDeleteOptions.SectionName));
         // Profile photo and header image limits (D16 CP4); default 5 MiB per image.
         services.Configure<SynthCrate.Application.Artists.Images.ProfileImageOptions>(
             configuration.GetSection(SynthCrate.Application.Artists.Images.ProfileImageOptions.SectionName));
@@ -239,6 +240,8 @@ public static class InfrastructureServiceExtensions
         services.Configure<SynthCrate.Application.Moderation.ModerationOptions>(configuration.GetSection(SynthCrate.Application.Moderation.ModerationOptions.SectionName));
         services.AddScoped<SynthCrate.Application.Catalog.ICatalogCache, DistributedCatalogCache>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationPropagation>();
+        // D19 DL6: the same side effects for the delete flow and restores.
+        services.AddScoped<SynthCrate.Application.Catalog.CatalogChangeEffects>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationNotifier>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationSignals>();
 

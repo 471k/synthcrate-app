@@ -187,6 +187,11 @@ try
             "audio-cost-budget",
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5, minute: 0));
+        // D19 DL3: the audio of tracks deleted more than CatalogDelete:RestoreDays (30) days ago is removed daily.
+        recurringJobs.AddOrUpdate<DeletedCatalogPurgeJob>(
+            "deleted-catalog-purge",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 4, minute: 30));
         recurringJobs.AddOrUpdate<PlayEventRetentionPurgeJob>(
             "play-event-retention-purge",
             j => j.RunAsync(CancellationToken.None),

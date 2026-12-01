@@ -37,6 +37,11 @@ export const adminTourSteps: TourStep[] = [
     body: "Reports about tracks, releases and creators, your decisions and their statements of reasons, creators' appeals, system flags and protected names.",
   },
   {
+    targetSelector: '[data-tour="admin-recently-deleted-nav"]',
+    title: "Recently deleted",
+    body: "Tracks and releases creators deleted in the last 30 days. Restore one here if it was deleted by mistake.",
+  },
+  {
     targetSelector: '[data-tour="admin-ai-provenance-nav"]',
     title: "AI provenance",
     body: "The AI generator list creators choose from, and the attestation wording they accept before publishing.",

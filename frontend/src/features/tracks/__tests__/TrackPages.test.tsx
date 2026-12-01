@@ -30,6 +30,7 @@ const server = setupServer(
   http.get(`${API}/tracks/night-drive`, () => HttpResponse.json(TRACK)),
   http.get(`${API}/tracks/hidden`, () => HttpResponse.json({ status: 404, message: "Not found" }, { status: 404 })),
   http.get(`${API}/tracks/removed`, () => HttpResponse.json({ status: 410, message: "Gone" }, { status: 410 })),
+  http.get(`${API}/tracks/deleted`, () => HttpResponse.json({ status: 410, message: "This track was deleted by its creator." }, { status: 410 })),
   http.get(`${API}/creator/releases`, () => HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 })),
   http.get(`${API}/platform/ai-generators`, () => HttpResponse.json([
     { id: "g1", name: "Suno", slug: "suno", isOther: false, isActive: true, sortOrder: 10 },
@@ -92,6 +93,12 @@ describe("PublicTrackPage", () => {
   it("says removed for a taken-down track (410)", async () => {
     renderAt("/track/removed", "/track/:slug", <PublicTrackPage />);
     expect(await screen.findByRole("heading", { name: /was removed/i })).toBeInTheDocument();
+  });
+
+  it("says deleted, not taken down, for a track its creator deleted (410, D19)", async () => {
+    renderAt("/track/deleted", "/track/:slug", <PublicTrackPage />);
+    expect(await screen.findByRole("heading", { name: "This track was deleted" })).toBeInTheDocument();
+    expect(screen.getByText("Its creator deleted it, so it's no longer available.")).toBeInTheDocument();
   });
 });
 

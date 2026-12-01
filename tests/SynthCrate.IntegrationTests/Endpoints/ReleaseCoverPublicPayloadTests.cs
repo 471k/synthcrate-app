@@ -48,6 +48,7 @@ public class ReleaseCoverPublicPayloadTests(DatabaseFixture fixture)
             settings.BaseUrl.Returns(Site);
             services.AddSingleton(settings);
             services.AddScoped<ICatalogCache, DistributedCatalogCache>();
+            services.AddScoped<CatalogChangeEffects>();
             services.AddSingleton<IR2Service>(r2);
             services.AddOptions<SeoOptions>();
             services.AddOptions<ReleaseCoverOptions>();

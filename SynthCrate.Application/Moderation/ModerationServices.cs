@@ -36,28 +36,11 @@ public static class StatementOfReasons
 }
 
 /// <summary>
-/// Takedown propagation (risk-areas P5.4): after a decision or restore that changes what the public can see, remove
-/// the cached catalog, SEO and embed payloads for every affected page and enqueue the chart rebuild for every
-/// affected track. The read paths also apply the visibility rule, so nothing depends on these running first.
-/// It also enqueues the sitemap shard regeneration for the affected types (P6.5). Which pages are affected is
-/// <see cref="CatalogCacheInvalidation"/> (shared with cover changes since D18).
+/// Takedown propagation (risk-areas P5.4): the same side effects as every other public-visibility change, now in
+/// <see cref="CatalogChangeEffects"/> (shared with the delete flow, D19 DL6). Kept as its own type so moderation's
+/// handlers and their tests stay as they were.
 /// </summary>
-public class ModerationPropagation(IAppDbContext db, IJobScheduler jobs, ICatalogCache cache)
-{
-    public async Task PropagateAsync(ModerationTargetType type, Guid targetId, CancellationToken ct)
-    {
-        AffectedCatalogPages pages = await CatalogCacheInvalidation.CollectAsync(db, type, targetId, ct);
-
-        await cache.RemoveAsync(pages.CacheKeys, ct);
-        foreach (Guid id in pages.TrackIds) jobs.EnqueueChartRebuildForTrack(id);
-        jobs.EnqueueSitemapRegeneration(type switch
-        {
-            ModerationTargetType.Track => [SitemapTypes.Tracks, SitemapTypes.Releases, SitemapTypes.Creators, SitemapTypes.Genres, SitemapTypes.Charts],
-            ModerationTargetType.Release => [SitemapTypes.Tracks, SitemapTypes.Releases, SitemapTypes.Creators, SitemapTypes.Genres, SitemapTypes.Charts],
-            _ => SitemapTypes.All,
-        });
-    }
-}
+public class ModerationPropagation(IAppDbContext db, IJobScheduler jobs, ICatalogCache cache) : CatalogChangeEffects(db, jobs, cache);
 
 /// <summary>
 /// Tells the creator and the reporter (risk-areas P5.3). Email through <see cref="INotificationService"/>, an in-app

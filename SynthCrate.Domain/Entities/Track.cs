@@ -60,6 +60,46 @@ public class Track : AuditedEntity
     /// Records an accepted original (risk-areas P3.1): a key the server built, the sniffed content type and the size
     /// read from storage. Allowed while the track waits for audio or after a failed upload, which it resets.
     /// </summary>
+    /// <summary>
+    /// Soft-deletes the track (PD31, D19 DL1): it leaves every public surface at once (the global <c>DeletedAt</c> filter and
+    /// <c>CatalogVisibility</c>), its slug stays reserved, and its history rows stay. Deleting a deleted track changes nothing.
+    /// </summary>
+    public void Delete(DateTime now)
+    {
+        if (DeletedAt is not null) return;
+        DeletedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>An admin restore within the window (DL7): the track returns with the status it had, which never changed.</summary>
+    public void RestoreDeleted(DateTime now)
+    {
+        if (DeletedAt is null) return;
+        DeletedAt = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>True once the purge job removed the original after the restore window (DL3): it can't be restored then.</summary>
+    public bool StoragePurged => StoragePurgedAt is not null;
+
+    /// <summary>When the purge job removed this deleted track's audio (DL3); null otherwise.</summary>
+    public DateTime? StoragePurgedAt { get; private set; }
+
+    /// <summary>
+    /// After the restore window the audio is gone from storage (DL3): the keys and sizes are cleared so nothing points at
+    /// a deleted object and the orphan sweep stops protecting it. Rows are never hard-deleted.
+    /// </summary>
+    public void PurgeStorage(DateTime now)
+    {
+        OriginalObjectKey = null;
+        OriginalContentType = null;
+        OriginalBytes = null;
+        RenditionBytes = null;
+        PreviewBytes = null;
+        StoragePurgedAt = now;
+        UpdatedAt = now;
+    }
+
     public void AttachOriginal(string objectKey, string contentType, long bytes, bool inspectionPending, DateTime now)
     {
         if (Status is not (TrackStatus.Uploaded or TrackStatus.Failed))

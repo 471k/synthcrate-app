@@ -133,8 +133,10 @@ replace/remove rule) with `ImageSniffer` and `ImageUploadMessages`. Profile imag
 (`ReleaseCovers:MaxBytes`), keys only from `ReleaseCoverKeys` (`images/releases/{releaseId:N}/...`). The key is stored in
 `Release.CoverObjectKey`; every response maps it to a URL with `ReleaseCoverUrls`, and public payloads only when the
 release is publicly visible (`ReleaseCoverUrls.ForPublicTrack`, `CatalogVisibility.IsPubliclyVisible(release, artist)`).
-A cover change drops the affected cached pages through `CatalogCacheInvalidation` (shared with moderation).
-`StoredObjectReferenceReader` source 14 protects cover keys, soft-deleted releases included.
+A cover change drops the affected cached pages through `CatalogChangeEffects.InvalidateReleaseCoverAsync` (the side-effects
+service shared with moderation and the delete flow; no chart rebuild, no sitemap regeneration).
+`StoredObjectReferenceReader` source 14 protects cover keys, soft-deleted releases included. `DeletedCatalogPurgeJob` deletes the cover of a release
+deleted past the 30-day restore window and clears the key (D22, DL3b), after which the reader no longer protects it.
 
 **Audio is private by construction (PD4, 2026-11-30).** Track uploads and originals (`AudioKeys`: `audio/incoming/`,
 `audio/original/`) go only through `IAudioStorage` (`Domain/Interfaces/IAudioStorage.cs`), implemented by

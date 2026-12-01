@@ -49,6 +49,7 @@ public class ReleaseCoverEndpointTests(DatabaseFixture fixture)
         {
             services.AddSingleton<IR2Service>(r2);
             services.AddSingleton<ICatalogCache>(cache);
+            services.AddScoped<CatalogChangeEffects>();
             services.AddSingleton(Options.Create(new ReleaseCoverOptions { MaxBytes = maxBytes }));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
         });

@@ -84,7 +84,7 @@ public class CompleteReleaseCoverUploadHandler(
     IAppDbContext db,
     ICurrentUser currentUser,
     IR2Service r2,
-    ICatalogCache cache,
+    CatalogChangeEffects effects,
     IOptions<ReleaseCoverOptions> options,
     TimeProvider clock,
     ILogger<CompleteReleaseCoverUploadHandler> logger) : IRequestHandler<CompleteReleaseCoverUploadCommand, CreatorReleaseResponse>
@@ -109,7 +109,7 @@ public class CompleteReleaseCoverUploadHandler(
         await db.SaveChangesAsync(ct);
 
         await PublicImageUpload.DeleteIfUnderPrefixAsync(r2, ReleaseCoverKeys.OwnedPrefix(release.Id), replacedKey, ct);
-        await CatalogCacheInvalidation.ForReleaseAsync(db, cache, release.Id, ct);
+        await effects.InvalidateReleaseCoverAsync(release.Id, ct);
         logger.LogInformation("Release cover set: release {ReleaseId}, {SizeBytes} bytes, {Format}",
             release.Id, image.SizeBytes, image.Type.Format);
         return CreatorCatalogMapping.Map(release, r2);
@@ -147,7 +147,7 @@ public class RemoveReleaseCoverHandler(
     IAppDbContext db,
     ICurrentUser currentUser,
     IR2Service r2,
-    ICatalogCache cache,
+    CatalogChangeEffects effects,
     TimeProvider clock) : IRequestHandler<RemoveReleaseCoverCommand, CreatorReleaseResponse>
 {
     public async Task<CreatorReleaseResponse> Handle(RemoveReleaseCoverCommand command, CancellationToken ct)
@@ -162,7 +162,7 @@ public class RemoveReleaseCoverHandler(
         release.SetCover(null, clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
         await PublicImageUpload.DeleteIfUnderPrefixAsync(r2, ReleaseCoverKeys.OwnedPrefix(release.Id), currentKey, ct);
-        await CatalogCacheInvalidation.ForReleaseAsync(db, cache, release.Id, ct);
+        await effects.InvalidateReleaseCoverAsync(release.Id, ct);
         return CreatorCatalogMapping.Map(release, r2);
     }
 }

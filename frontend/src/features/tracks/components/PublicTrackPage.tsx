@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { CoverArt } from "@/shared/components/CoverArt";
-import { useGetPublicTrackQuery } from "../tracksApi";
+import { apiErrorMessage, useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
 import { AiDetectionPanel } from "./AiDetectionPanel";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
@@ -17,6 +17,8 @@ export function PublicTrackPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data: track, isLoading, isError, error } = useGetPublicTrackQuery(slug);
   const gone = typeof error === "object" && error !== null && "status" in error && error.status === 410;
+  // D19 DL5: a 410 is either a moderation takedown or the creator's own delete; the server's message says which.
+  const deletedByCreator = gone && apiErrorMessage(error, "").includes("deleted by its creator");
 
   return (
     <PublicCatalogLayout>
@@ -24,9 +26,11 @@ export function PublicTrackPage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the track…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{gone ? "This track was removed" : "Track not found"}</h1>
+          <h1 className="text-xl font-semibold">{deletedByCreator ? "This track was deleted" : gone ? "This track was removed" : "Track not found"}</h1>
           <p className="text-sm text-muted-foreground">
-            {gone ? "It was taken down and is no longer available." : "It may have been unpublished, or the link is wrong."}
+            {deletedByCreator
+              ? "Its creator deleted it, so it's no longer available."
+              : gone ? "It was taken down and is no longer available." : "It may have been unpublished, or the link is wrong."}
           </p>
           <Link to="/discover" className="text-sm underline">Browse SynthCrate</Link>
         </div>
