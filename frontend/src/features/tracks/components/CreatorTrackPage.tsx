@@ -10,6 +10,7 @@ import { ProvenanceForm } from "./ProvenanceForm";
 import { TrackAudioUpload } from "./TrackAudioUpload";
 import { CreatorAiDetectionPanel } from "./CreatorAiDetectionPanel";
 import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
+import { TrackDeleteSection } from "./CatalogDeleteControls";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
@@ -100,6 +101,8 @@ export function CreatorTrackPage() {
           <LiveAnnouncement message={announcement} />
         </CardContent>
       </Card>
+
+      <TrackDeleteSection track={track} />
     </div>
   );
 }

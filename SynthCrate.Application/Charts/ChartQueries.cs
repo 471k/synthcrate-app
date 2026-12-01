@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Catalog.Covers;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Contracts.Responses;
@@ -22,7 +23,7 @@ namespace SynthCrate.Application.Charts;
 /// </summary>
 public record GetChartQuery(ChartType ChartType, string? GenreSlug, int? After, int Limit = 50) : IRequest<ChartResponse>;
 
-public class GetChartHandler(IAppDbContext db) : IRequestHandler<GetChartQuery, ChartResponse>
+public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetChartQuery, ChartResponse>
 {
     public async Task<ChartResponse> Handle(GetChartQuery query, CancellationToken ct)
     {
@@ -61,12 +62,15 @@ public class GetChartHandler(IAppDbContext db) : IRequestHandler<GetChartQuery, 
                 ArtistSlug = x.Track.Artist.Slug,
                 OtherName = x.Track.Provenance != null ? x.Track.Provenance.OtherGeneratorName : null,
                 GeneratorName = x.Track.Provenance != null && x.Track.Provenance.Generator != null ? x.Track.Provenance.Generator.Name : null,
+                // Chart-eligible tracks are publicly visible, so their release is too (D18 CV6).
+                CoverKey = x.Track.Release.CoverObjectKey,
             })
             .ToListAsync(ct);
 
         List<ChartEntryResponse> entries = rows.Take(query.Limit)
             .Select(r => new ChartEntryResponse(r.Rank, r.PreviousRank,
-                new ChartTrackResponse(r.Id, r.Title, r.Slug, $"{r.FirstName} {r.LastName}".Trim(), r.ArtistSlug, r.OtherName ?? r.GeneratorName)))
+                new ChartTrackResponse(r.Id, r.Title, r.Slug, $"{r.FirstName} {r.LastName}".Trim(), r.ArtistSlug, r.OtherName ?? r.GeneratorName,
+                    ReleaseCoverUrls.Of(r2, r.CoverKey))))
             .ToList();
         int? next = rows.Count > query.Limit ? entries[^1].Rank : null;
         return new ChartResponse(query.ChartType.ToString(), query.GenreSlug, snapshot.PeriodStart, snapshot.PeriodEnd,
@@ -75,7 +79,7 @@ public class GetChartHandler(IAppDbContext db) : IRequestHandler<GetChartQuery, 
 
     private async Task<ChartResponse> StaffPicksAsync(int after, int limit, CancellationToken ct)
     {
-        List<ChartTrackResponse> visible = await ChartTracks.VisibleStaffPicksAsync(db, ct);
+        List<ChartTrackResponse> visible = await ChartTracks.VisibleStaffPicksAsync(db, r2, ct);
         List<ChartEntryResponse> all = visible.Select((t, i) => new ChartEntryResponse(i + 1, null, t)).ToList();
         List<ChartEntryResponse> page = all.Where(e => e.Rank > after).Take(limit).ToList();
         int? next = page.Count > 0 && page[^1].Rank < all.Count ? page[^1].Rank : null;
@@ -96,20 +100,22 @@ public class GetChartValidator : AbstractValidator<GetChartQuery>
 
 internal static class ChartTracks
 {
-    public static ChartTrackResponse Map(Track t) =>
+    /// <summary>A track row. The track's <c>Artist</c> and <c>Release</c> must be loaded (the cover is the release's, CV6).</summary>
+    public static ChartTrackResponse Map(Track t, IR2Service r2) =>
         new(t.Id, t.Title, t.Slug, PublicTrackMapping.CreatorName(t.Artist), t.Artist.Slug,
-            t.Provenance is null ? null : t.Provenance.OtherGeneratorName ?? t.Provenance.Generator?.Name);
+            t.Provenance is null ? null : t.Provenance.OtherGeneratorName ?? t.Provenance.Generator?.Name,
+            ReleaseCoverUrls.ForPublicTrack(r2, t));
 
-    public static async Task<List<ChartTrackResponse>> VisibleStaffPicksAsync(IAppDbContext db, CancellationToken ct)
+    public static async Task<List<ChartTrackResponse>> VisibleStaffPicksAsync(IAppDbContext db, IR2Service r2, CancellationToken ct)
     {
         List<Guid> ids = await db.StaffPicks.AsNoTracking().OrderBy(p => p.SortOrder).Select(p => p.TrackId).ToListAsync(ct);
         List<Track> tracks = await db.Tracks.AsNoTracking().WhereChartEligible()
             .Where(t => ids.Contains(t.Id))
-            .Include(t => t.Artist)
+            .Include(t => t.Artist).Include(t => t.Release)
             .Include(t => t.Provenance).ThenInclude(p => p!.Generator)
             .ToListAsync(ct);
         Dictionary<Guid, Track> byId = tracks.ToDictionary(t => t.Id);
-        return ids.Where(byId.ContainsKey).Select(id => Map(byId[id])).ToList();
+        return ids.Where(byId.ContainsKey).Select(id => Map(byId[id], r2)).ToList();
     }
 }
 
@@ -118,7 +124,7 @@ internal static class ChartTracks
 /// <summary>Admin: every staff pick, including any whose track is no longer visible (shown, flagged, not public).</summary>
 public record GetStaffPicksQuery : IRequest<List<StaffPickResponse>>;
 
-public class GetStaffPicksHandler(IAppDbContext db) : IRequestHandler<GetStaffPicksQuery, List<StaffPickResponse>>
+public class GetStaffPicksHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetStaffPicksQuery, List<StaffPickResponse>>
 {
     public async Task<List<StaffPickResponse>> Handle(GetStaffPicksQuery query, CancellationToken ct)
     {
@@ -131,7 +137,7 @@ public class GetStaffPicksHandler(IAppDbContext db) : IRequestHandler<GetStaffPi
             .ToListAsync(ct);
         Dictionary<Guid, Track> byId = tracks.ToDictionary(t => t.Id);
         return picks.Where(p => byId.ContainsKey(p.TrackId))
-            .Select(p => new StaffPickResponse(p.Id, p.SortOrder, p.AddedAt, ChartTracks.Map(byId[p.TrackId]),
+            .Select(p => new StaffPickResponse(p.Id, p.SortOrder, p.AddedAt, ChartTracks.Map(byId[p.TrackId], r2),
                 CatalogVisibility.IsPubliclyVisible(byId[p.TrackId])))
             .ToList();
     }
@@ -147,7 +153,7 @@ public record AddStaffPickCommand(string TrackSlug) : IRequest<StaffPickResponse
     public Guid AuditTargetId => Guid.Empty;
 }
 
-public class AddStaffPickHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock)
+public class AddStaffPickHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock, IR2Service r2)
     : IRequestHandler<AddStaffPickCommand, StaffPickResponse>
 {
     public const string AlreadyPickedMessage = "This track is already a staff pick.";
@@ -155,7 +161,7 @@ public class AddStaffPickHandler(IAppDbContext db, ICurrentUser currentUser, Tim
     public async Task<StaffPickResponse> Handle(AddStaffPickCommand command, CancellationToken ct)
     {
         Track track = await db.Tracks.AsNoTracking().WherePubliclyVisible()
-            .Include(t => t.Artist)
+            .Include(t => t.Artist).Include(t => t.Release)
             .Include(t => t.Provenance).ThenInclude(p => p!.Generator)
             .FirstOrDefaultAsync(t => t.Slug == command.TrackSlug, ct)
             ?? throw new NotFoundException(nameof(Track), command.TrackSlug);
@@ -165,7 +171,7 @@ public class AddStaffPickHandler(IAppDbContext db, ICurrentUser currentUser, Tim
         StaffPick pick = new(track.Id, currentUser.UserId, sortOrder, clock.GetUtcNow().UtcDateTime);
         db.StaffPicks.Add(pick);
         await db.SaveChangesAsync(ct);
-        return new StaffPickResponse(pick.Id, pick.SortOrder, pick.AddedAt, ChartTracks.Map(track), true);
+        return new StaffPickResponse(pick.Id, pick.SortOrder, pick.AddedAt, ChartTracks.Map(track, r2), true);
     }
 }
 

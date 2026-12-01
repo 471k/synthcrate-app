@@ -38,6 +38,45 @@ public class Release : AuditedEntity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Soft-deletes the release (PD31, D19 DL1). The handler deletes its tracks with the same instant, which is how a
+    /// restore tells them from tracks deleted earlier on their own (DL7). Deleting a deleted release changes nothing.
+    /// </summary>
+    public void Delete(DateTime now)
+    {
+        if (DeletedAt is not null) return;
+        DeletedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>An admin restore within the window (DL7).</summary>
+    public void RestoreDeleted(DateTime now)
+    {
+        if (DeletedAt is null) return;
+        DeletedAt = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// The purge job removed the cover of a release deleted past the restore window (D19 DL3, added in D22). A restore
+    /// after this brings the release back without a cover.
+    /// </summary>
+    public void PurgeCover(DateTime now)
+    {
+        CoverObjectKey = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Sets or clears the cover (D18 CV1): a bare key on the public bucket under <c>images/releases/{releaseId}/</c>.
+    /// The URL is computed when mapping, so a change of public address needs no data change.
+    /// </summary>
+    public void SetCover(string? key, DateTime now)
+    {
+        CoverObjectKey = key;
+        UpdatedAt = now;
+    }
+
     public void Publish(DateTime now)
     {
         if (Status != ReleaseStatus.Draft)

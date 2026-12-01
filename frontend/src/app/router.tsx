@@ -5,6 +5,7 @@ import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, R
 import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
 import { AiDetectionAdminPage, AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, GenrePage, PublicReleasePage, PublicTrackPage } from "@/features/tracks";
 import { AudioCostPage } from "@/features/platform/components/AudioCostPage";
+import { RecentlyDeletedPage } from "@/features/tracks/components/RecentlyDeletedPage";
 import { ChartPage, ChartsAdminPage } from "@/features/plays";
 import { BillingPage, SubscribePage } from "@/features/billing";
 import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
@@ -187,6 +188,7 @@ export const routes = [
                   { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
                   { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
                   { path: "moderation",        element: <ErrorBoundary><ModerationQueuePage /></ErrorBoundary> },
+                  { path: "recently-deleted",  element: <ErrorBoundary><RecentlyDeletedPage /></ErrorBoundary> },
                   // The template's conduct-report inbox became the moderation queue (risk-areas P5).
                   { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
                   { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },

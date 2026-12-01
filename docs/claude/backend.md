@@ -124,6 +124,20 @@ bytes (`ImageSniffer`: JPEG, PNG, WebP) and refuses EXIF, then copies to the fin
 route goes through `OwnershipGuard` and refuses a suspended creator. Logs carry artist id, kind, size and format,
 never the URL or key.
 
+**Release covers and the shared image pipeline (D18, CV1–CV8).** The completion steps live in
+`Application/Common/Images/PublicImageUpload` (`VerifyAndPromoteAsync`: HEAD → size → sniff → extension match → EXIF →
+copy → delete staging, every refusal deleting the staging object and answering 422; `DeleteIfUnderPrefixAsync` for the
+replace/remove rule) with `ImageSniffer` and `ImageUploadMessages`. Profile images and covers both use it, under the
+`image-presign` / `image-complete` rate limits. Covers: `POST /api/v1/creator/releases/{id}/cover/upload` and
+`/complete`, `DELETE .../cover` (`Application/Catalog/Covers`), `CatalogOwnershipGuard` + suspension check, 10 MB
+(`ReleaseCovers:MaxBytes`), keys only from `ReleaseCoverKeys` (`images/releases/{releaseId:N}/...`). The key is stored in
+`Release.CoverObjectKey`; every response maps it to a URL with `ReleaseCoverUrls`, and public payloads only when the
+release is publicly visible (`ReleaseCoverUrls.ForPublicTrack`, `CatalogVisibility.IsPubliclyVisible(release, artist)`).
+A cover change drops the affected cached pages through `CatalogChangeEffects.InvalidateReleaseCoverAsync` (the side-effects
+service shared with moderation and the delete flow; no chart rebuild, no sitemap regeneration).
+`StoredObjectReferenceReader` source 14 protects cover keys, soft-deleted releases included. `DeletedCatalogPurgeJob` deletes the cover of a release
+deleted past the 30-day restore window and clears the key (D22, DL3b), after which the reader no longer protects it.
+
 **Audio is private by construction (PD4, 2026-11-30).** Track uploads and originals (`AudioKeys`: `audio/incoming/`,
 `audio/original/`) go only through `IAudioStorage` (`Domain/Interfaces/IAudioStorage.cs`), implemented by
 `R2AudioStorage` on the private bucket `CloudflareR2:AudioBucketName` with its own `r2-audio` S3 client. The interface

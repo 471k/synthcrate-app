@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
+import { CoverArt } from "@/shared/components/CoverArt";
 import { useSeoHead } from "@/features/seo/useSeoHead";
 import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
 import type { SeoPayload } from "@/features/seo/seoApi";
@@ -120,6 +121,7 @@ export function ChartPage() {
                   <li key={entry.track.id} className="flex items-center gap-3 px-3 py-2">
                     <span className="w-8 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
                     {type !== "staff-picks" && <span className="w-10"><Movement entry={entry} /></span>}
+                    <CoverArt url={entry.track.coverUrl} size="sm" />
                     <span className="min-w-0 flex-1">
                       <Link to={`/track/${entry.track.slug}`} className="block truncate text-sm font-medium underline-offset-2 hover:underline">
                         {entry.track.title}

@@ -220,7 +220,7 @@ public class SeoEndpointTests(DatabaseFixture fixture)
         IAppSettings settings = Substitute.For<IAppSettings>();
         settings.BaseUrl.Returns(Site);
         IOptions<SeoOptions> options = Options.Create(new SeoOptions());
-        await new SitemapRegenerationJob(new SitemapBuilder(db, options), _storage, settings, options, NullLogger<SitemapRegenerationJob>.Instance)
+        await new SitemapRegenerationJob(new SitemapBuilder(db, options, new InMemoryR2Service()), _storage, settings, options, NullLogger<SitemapRegenerationJob>.Instance)
             .RunAsync(null);
     }
 

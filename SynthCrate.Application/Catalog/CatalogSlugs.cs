@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using SynthCrate.Application.Catalog.Covers;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Seo;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Interfaces;
 
 namespace SynthCrate.Application.Catalog;
 
@@ -32,8 +34,11 @@ public static class CatalogSlugs
 /// <summary>Owner-facing projections of catalog rows.</summary>
 public static class CreatorCatalogMapping
 {
-    public static CreatorReleaseResponse Map(Release r) =>
-        new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt);
+    /// <summary>The owner's view of a release; the cover URL comes from its stored key (D18 CV1).</summary>
+    public static CreatorReleaseResponse Map(Release r, IR2Service r2) => Map(r, ReleaseCoverUrls.Of(r2, r.CoverObjectKey));
+
+    public static CreatorReleaseResponse Map(Release r, string? coverUrl) =>
+        new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt, CoverUrl: coverUrl);
 
     public static CreatorTrackResponse Map(Track t) =>
         new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt,

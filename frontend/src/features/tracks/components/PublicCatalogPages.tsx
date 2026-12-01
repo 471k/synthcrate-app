@@ -4,7 +4,8 @@ import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogL
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
-import { useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
+import { CoverArt } from "@/shared/components/CoverArt";
+import { apiErrorMessage, useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
 
 function formatDuration(ms: number): string {
   const total = Math.round(ms / 1000);
@@ -20,6 +21,8 @@ export function PublicReleasePage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data, isLoading, isError, error, refetch } = useGetPublicReleaseQuery(slug);
   const status = errorStatus(error);
+  // D19 DL5: a 410 is either a moderation takedown or the creator's own delete; the server's message says which.
+  const deletedByCreator = status === 410 && apiErrorMessage(error, "").includes("deleted by its creator");
 
   return (
     <PublicCatalogLayout>
@@ -27,9 +30,9 @@ export function PublicReleasePage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the release…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{status === 410 ? "This release was removed" : status === 404 ? "Release not found" : "Something went wrong"}</h1>
+          <h1 className="text-xl font-semibold">{deletedByCreator ? "This release was deleted" : status === 410 ? "This release was removed" : status === 404 ? "Release not found" : "Something went wrong"}</h1>
           <p className="text-sm text-muted-foreground">
-            {status === 410 ? "It was taken down and is no longer available." : status === 404 ? "It may have been unpublished, or the link is wrong." : "The release could not be loaded."}
+            {deletedByCreator ? "Its creator deleted it, so it's no longer available." : status === 410 ? "It was taken down and is no longer available." : status === 404 ? "It may have been unpublished, or the link is wrong." : "The release could not be loaded."}
           </p>
           {status !== 404 && status !== 410 && <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>}
           <p><Link to="/charts/top-100" className="text-sm underline">Browse the charts</Link></p>
@@ -37,12 +40,16 @@ export function PublicReleasePage() {
       )}
       {data && (
         <article className="space-y-4">
-          <header className="space-y-1">
-            <h1 className="text-2xl font-semibold">{data.title}</h1>
-            <p className="text-sm text-muted-foreground">
-              by {data.creatorSlug ? <Link to={`/artist/${data.creatorSlug}`} className="underline">{data.creatorName}</Link> : data.creatorName}
-              {data.publishedAt && <> · {new Date(data.publishedAt).getFullYear()}</>}
-            </p>
+          {/* D18: the cover above the title on small screens, beside it from the md breakpoint. */}
+          <header className="flex flex-col gap-4 page-md:flex-row page-md:items-end">
+            <CoverArt url={data.coverUrl} size="lg" releaseTitle={data.title} loading="eager" className="page-md:w-64" />
+            <div className="min-w-0 space-y-1">
+              <h1 className="break-words text-2xl font-semibold">{data.title}</h1>
+              <p className="text-sm text-muted-foreground">
+                by {data.creatorSlug ? <Link to={`/artist/${data.creatorSlug}`} className="underline">{data.creatorName}</Link> : data.creatorName}
+                {data.publishedAt && <> · {new Date(data.publishedAt).getFullYear()}</>}
+              </p>
+            </div>
           </header>
           {data.tracks.length === 0 ? (
             <ResourceEmptyState icon={<Disc3 className="h-10 w-10" />} heading="No tracks available" body="None of this release's tracks are public right now." />
@@ -96,11 +103,14 @@ export function GenrePage() {
           ) : (
             <ul className="divide-y rounded-md border" aria-label={`Latest ${data.name} tracks`}>
               {data.tracks.map((t) => (
-                <li key={t.id} className="px-3 py-2 text-sm">
-                  <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
-                  <span className="block text-xs text-muted-foreground">
-                    {t.creatorSlug ? <Link to={`/artist/${t.creatorSlug}`} className="hover:underline">{t.creatorName}</Link> : t.creatorName}
-                    {t.generatorName && <> · Made with {t.generatorName}</>}
+                <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <CoverArt url={t.coverUrl} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
+                    <span className="block text-xs text-muted-foreground">
+                      {t.creatorSlug ? <Link to={`/artist/${t.creatorSlug}`} className="hover:underline">{t.creatorName}</Link> : t.creatorName}
+                      {t.generatorName && <> · Made with {t.generatorName}</>}
+                    </span>
                   </span>
                 </li>
               ))}

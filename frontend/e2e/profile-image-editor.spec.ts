@@ -1,9 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ARTIST_ID, CREATOR_TOKEN, LANDING, artistFixture, loginAs, mockApiFallback } from "./helpers";
 
-// D16 P4: the profile photo editor in a real browser. The API and storage are mocked with page.route (as the audio
-// upload is in risk-areas-flows.spec.ts), but the browser-side preparation is real: createImageBitmap + canvas crop
-// the picked PNG and re-encode it as JPEG, which is what strips location and camera data before upload.
+// D16 P4 (crop dialog since D18 P5): the profile photo editor in a real browser. The API and storage are mocked with
+// page.route (as the audio upload is in risk-areas-flows.spec.ts), but the crop dialog and the browser-side preparation
+// are real: createImageBitmap + canvas crop the picked PNG and re-encode it as JPEG, which is what strips location and
+// camera data before upload.
 
 // A 1×1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -42,6 +43,10 @@ async function pickPhoto(page: Page) {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload photo" }).click();
   await (await chooser).setFiles({ name: "me.png", mimeType: "image/png", buffer: PNG });
+  // D18 P5: frame it in the crop dialog, then confirm.
+  const dialog = page.getByRole("dialog", { name: "Frame your profile photo" });
+  await expect(dialog.getByRole("button", { name: "Use this crop" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Use this crop" }).click();
 }
 
 test("a creator uploads a photo: the browser re-encodes it as JPEG, and it shows on their profile", async ({ page }) => {
@@ -57,7 +62,7 @@ test("a creator uploads a photo: the browser re-encodes it as JPEG, and it shows
 });
 
 test("a refused photo shows the server's message", async ({ page }) => {
-  await setUp(page, "This image contains camera or location data. Upload it through SynthCrate's photo button, which removes that data.");
+  await setUp(page, "This image contains camera or location data. Upload it through SynthCrate's upload button, which removes that data.");
 
   await pickPhoto(page);
 

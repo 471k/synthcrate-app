@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Plays;
 using SynthCrate.Contracts.Responses;
@@ -8,6 +9,7 @@ using SynthCrate.Domain.Charts;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Exceptions;
+using SynthCrate.Domain.Interfaces;
 using SynthCrate.Domain.Plays;
 using SynthCrate.UnitTests.Helpers;
 
@@ -234,6 +236,25 @@ public class ChartTests
     }
 
     [Fact]
+    public async Task ChartRead_EachRowCarriesItsReleasesCover()
+    {
+        Track withCover = await PlaySeed.VisibleTrackAsync(_db, Now);
+        Track without = await PlaySeed.VisibleTrackAsync(_db, Now);
+        Release release = await _db.Releases.SingleAsync(r => r.Id == withCover.ReleaseId);
+        release.SetCover("images/releases/r/cover/c.jpg", Now);
+        await PlaysAsync(withCover, listeners: 2);
+        await PlaysAsync(without, listeners: 1);
+        await Computer().ComputeAsync(Week, default);
+        IR2Service r2 = Substitute.For<IR2Service>();
+        r2.GetPublicUrl("images/releases/r/cover/c.jpg").Returns("https://cdn/images/releases/r/cover/c.jpg");
+
+        ChartResponse chart = await new GetChartHandler(_db, r2).Handle(new GetChartQuery(ChartType.OverallTop100, null, null), default);
+
+        chart.Entries.Select(e => (e.Track.Id, e.Track.CoverUrl)).Should().Equal(
+            (withCover.Id, "https://cdn/images/releases/r/cover/c.jpg"), (without.Id, (string?)null));
+    }
+
+    [Fact]
     public async Task ChartRead_FiltersVisibilityOnRead_AndPagesByRank()
     {
         Track a = await PlaySeed.VisibleTrackAsync(_db, Now);
@@ -244,7 +265,7 @@ public class ChartTests
         await PlaysAsync(c, listeners: 1);
         await Computer().ComputeAsync(Week, default);
 
-        GetChartHandler sut = new(_db);
+        GetChartHandler sut = new(_db, Substitute.For<IR2Service>());
         ChartResponse page1 = await sut.Handle(new GetChartQuery(ChartType.OverallTop100, null, null, 2), default);
         page1.Entries.Select(e => e.Track.Id).Should().Equal(a.Id, b.Id);
         page1.NextCursor.Should().Be(2);
@@ -264,11 +285,11 @@ public class ChartTests
     [Fact]
     public async Task ChartRead_WithNoSnapshot_IsEmpty_AndAnUnknownGenreIs404()
     {
-        ChartResponse empty = await new GetChartHandler(_db).Handle(new GetChartQuery(ChartType.Hype, null, null), default);
+        ChartResponse empty = await new GetChartHandler(_db, Substitute.For<IR2Service>()).Handle(new GetChartQuery(ChartType.Hype, null, null), default);
         empty.Entries.Should().BeEmpty();
         empty.Version.Should().BeNull();
 
-        await new GetChartHandler(_db).Invoking(h => h.Handle(new GetChartQuery(ChartType.GenreTop100, "nope", null), default))
+        await new GetChartHandler(_db, Substitute.For<IR2Service>()).Invoking(h => h.Handle(new GetChartQuery(ChartType.GenreTop100, "nope", null), default))
             .Should().ThrowAsync<NotFoundException>();
     }
 
@@ -309,17 +330,17 @@ public class ChartTests
         Track hidden = await PlaySeed.VisibleTrackAsync(_db, Now, slug: "hidden");
         hidden.Hide("x", Now);
         await _db.SaveChangesAsync();
-        AddStaffPickHandler add = new(_db, admin, new MutableTimeProvider(Now));
+        AddStaffPickHandler add = new(_db, admin, new MutableTimeProvider(Now), Substitute.For<IR2Service>());
 
         StaffPickResponse pick = await add.Handle(new AddStaffPickCommand("alpha"), default);
         pick.SortOrder.Should().Be(1);
         await add.Invoking(h => h.Handle(new AddStaffPickCommand("alpha"), default)).Should().ThrowAsync<ConflictException>();
         await add.Invoking(h => h.Handle(new AddStaffPickCommand("hidden"), default)).Should().ThrowAsync<NotFoundException>();
 
-        ChartResponse chart = await new GetChartHandler(_db).Handle(new GetChartQuery(ChartType.StaffPicks, null, null), default);
+        ChartResponse chart = await new GetChartHandler(_db, Substitute.For<IR2Service>()).Handle(new GetChartQuery(ChartType.StaffPicks, null, null), default);
         chart.Entries.Select(e => e.Track.Id).Should().Equal(a.Id);
 
         await new RemoveStaffPickHandler(_db).Handle(new RemoveStaffPickCommand(pick.Id), default);
-        (await new GetStaffPicksHandler(_db).Handle(new GetStaffPicksQuery(), default)).Should().BeEmpty();
+        (await new GetStaffPicksHandler(_db, Substitute.For<IR2Service>()).Handle(new GetStaffPicksQuery(), default)).Should().BeEmpty();
     }
 }

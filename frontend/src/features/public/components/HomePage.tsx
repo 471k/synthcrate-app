@@ -6,6 +6,7 @@ import { SITE_TAGLINE, SITE_META_DESCRIPTION, SITE_URL } from "@/shared/constant
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
+import { CoverArt } from "@/shared/components/CoverArt";
 import { Button } from "@/shared/components/ui/button";
 import { useGetChartQuery } from "@/features/plays/playsApi";
 import type { ChartEntry } from "@/features/plays/plays.types";
@@ -50,18 +51,21 @@ function HomeSection({ id, heading, state, isEmpty, emptyText, viewAll, classNam
   );
 }
 
-/** A track's title (to its page), its creator (to their page, when public) and the generator that made it. */
+/** A track's cover, title (to its page), its creator (to their page, when public) and the generator that made it. */
 function TrackLine({ track }: { track: PublicCatalogTrack }) {
   return (
-    <span className="min-w-0 flex-1">
-      <Link to={`/track/${track.slug}`} className="block truncate text-sm font-medium underline-offset-2 hover:underline">
-        {track.title}
-      </Link>
-      <span className="block truncate text-xs text-muted-foreground">
-        {track.creatorSlug ? <Link to={`/artist/${track.creatorSlug}`} className="hover:underline">{track.creatorName}</Link> : track.creatorName}
-        {track.generatorName && <> · Made with {track.generatorName}</>}
+    <>
+      <CoverArt url={track.coverUrl} size="sm" />
+      <span className="min-w-0 flex-1">
+        <Link to={`/track/${track.slug}`} className="block truncate text-sm font-medium underline-offset-2 hover:underline">
+          {track.title}
+        </Link>
+        <span className="block truncate text-xs text-muted-foreground">
+          {track.creatorSlug ? <Link to={`/artist/${track.creatorSlug}`} className="hover:underline">{track.creatorName}</Link> : track.creatorName}
+          {track.generatorName && <> · Made with {track.generatorName}</>}
+        </span>
       </span>
-    </span>
+    </>
   );
 }
 
@@ -80,8 +84,8 @@ function ChartList({ label, entries }: { label: string; entries: ChartEntry[] })
 
 /**
  * The catalog front page for signed-out visitors (UX2, 2026-11-28): this week's Top 10, Hype 10 and Staff picks, the
- * newest tracks and the genres with enough visible tracks to be indexed. No artwork, BPM, key, play or price slots
- * (ui-reference §16). The copy is neutral placeholder text; final wording is Marketing's.
+ * newest tracks and the genres with enough visible tracks to be indexed. Rows show the release cover (D18); no BPM, key,
+ * play or price slots (ui-reference §16). The copy is neutral placeholder text; final wording is Marketing's.
  */
 export function HomePage() {
   // `/` is deliberately not in ROUTE_META (siteRoutes.ts): its head is set here.
@@ -145,7 +149,7 @@ export function HomePage() {
             emptyText="No tracks have been published yet.">
             <ul className="grid divide-y rounded-md border page-md:grid-cols-2 page-md:divide-y-0" aria-label="New tracks">
               {latestTracks.map((t) => (
-                <li key={t.id} className="flex items-center px-3 py-2 page-md:border-b">
+                <li key={t.id} className="flex items-center gap-3 px-3 py-2 page-md:border-b">
                   <TrackLine track={t} />
                 </li>
               ))}

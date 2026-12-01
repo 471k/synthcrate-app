@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Catalog.Covers;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Tracks;
@@ -84,7 +86,7 @@ public static class SeoPaths
 /// Titles and descriptions come from the templates recorded in docs/claude/seo.md. The thin-page guard marks creator,
 /// genre and chart pages with fewer than <c>Seo:MinVisibleItemsToIndex</c> visible items noindex,follow.
 /// </summary>
-public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalogCache cache, IOptions<SeoOptions> options)
+public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalogCache cache, IOptions<SeoOptions> options, IR2Service r2)
 {
     public const string Index = "index,follow";
     public const string NoIndex = "noindex,follow";
@@ -97,6 +99,9 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
     private string Base => settings.BaseUrl.TrimEnd('/');
     private string Abs(string path) => Base + path;
     private string DefaultImage => Abs("/og-image.png");
+
+    /// <summary>The site image og:image falls back to when a page has no image of its own.</summary>
+    public string DefaultImageUrl => DefaultImage;
 
     public static string CacheKey(SeoPageType type, string slug) => type switch
     {
@@ -133,6 +138,10 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
         if (t is null)
         {
             await RedirectOrThrowAsync(SeoTargetType.Track, slug, ct);
+            // D19 DL5: a track its creator deleted answers 410, so search engines drop it. IgnoreQueryFilters: approved
+            // usage (architecture.md); only the deleted flag is read.
+            if (await db.Tracks.IgnoreQueryFilters().AnyAsync(x => x.Slug == slug && x.DeletedAt != null, ct))
+                throw new GoneException(CatalogDeleteMessages.TrackGone);
             bool takenDown = await db.Tracks.AsNoTracking().AnyAsync(x => x.Slug == slug
                 && (x.Status == TrackStatus.TakenDown || x.Release.Status == ReleaseStatus.TakenDown), ct);
             if (takenDown) throw new GoneException(GetPublicTrackHandler.TakenDownMessage);
@@ -145,18 +154,20 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
         string url = Abs(SeoPaths.Track(t.Slug));
         string? creatorUrl = t.Artist.Slug is null ? null : Abs(SeoPaths.Creator(t.Artist.Slug));
         bool releaseVisible = t.Release.Status == ReleaseStatus.Published;
+        // D18 CV6: a track shows its release's cover, never a hidden release's.
+        string? image = releaseVisible ? ReleaseCoverUrls.Of(r2, t.Release.CoverObjectKey) : null;
         string title = $"{t.Title} by {creator} | {SiteName}";
         string description = Clip($"Listen to {t.Title} by {creator}{(genre is null ? "" : $", {genre}")} on {SiteName}. {provenance}");
 
         JsonObject doc = JsonLd.Graph(
             JsonLd.MusicRecording(t.Title, url, JsonLd.ArtistRef(creator, creatorUrl),
                 releaseVisible ? new JsonObject { ["@type"] = "MusicAlbum", ["name"] = t.Release.Title, ["url"] = Abs(SeoPaths.Release(t.Release.Slug)) } : null,
-                t.DurationMs, genre, t.PublishedAt, null, provenance),
+                t.DurationMs, genre, t.PublishedAt, image, provenance),
             JsonLd.Breadcrumbs((SiteName, Abs("/")), (creator, creatorUrl ?? url), (t.Title, url)));
         List<SeoLinkResponse> links = [];
         if (creatorUrl is not null) links.Add(new SeoLinkResponse(creator, creatorUrl));
         if (releaseVisible) links.Add(new SeoLinkResponse(t.Release.Title, Abs(SeoPaths.Release(t.Release.Slug))));
-        return Payload(title, description, url, Index, "music.song", null, doc, t.Title, links);
+        return Payload(title, description, url, Index, "music.song", image, doc, t.Title, links);
     }
 
     private async Task<SeoPayloadResponse> ReleaseAsync(string slug, CancellationToken ct)
@@ -165,6 +176,9 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
         if (r is null)
         {
             await RedirectOrThrowAsync(SeoTargetType.Release, slug, ct);
+            // D19 DL5 (IgnoreQueryFilters: approved usage).
+            if (await db.Releases.IgnoreQueryFilters().AnyAsync(x => x.Slug == slug && x.DeletedAt != null, ct))
+                throw new GoneException(CatalogDeleteMessages.ReleaseGone);
             if (await db.Releases.AsNoTracking().AnyAsync(x => x.Slug == slug && x.Status == ReleaseStatus.TakenDown, ct))
                 throw new GoneException(GetPublicTrackHandler.TakenDownMessage);
             throw new NotFoundException(nameof(Release), slug);
@@ -176,14 +190,15 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
         string url = Abs(SeoPaths.Release(r.Slug));
         string? creatorUrl = r.Artist.Slug is null ? null : Abs(SeoPaths.Creator(r.Artist.Slug));
         List<(string Name, string Url)> items = tracks.Select(t => (t.Title, Abs(SeoPaths.Track(t.Slug)))).ToList();
+        string? image = ReleaseCoverUrls.Of(r2, r.CoverObjectKey); // D18 CV6: the release passed the visibility rule
         string title = $"{r.Title} by {creator} | {SiteName}";
         string description = Clip($"{r.Title}, a release by {creator} on {SiteName}: {items.Count} track{(items.Count == 1 ? "" : "s")}.");
         JsonObject doc = JsonLd.Graph(
-            JsonLd.MusicAlbum(r.Title, url, JsonLd.ArtistRef(creator, creatorUrl), items, r.PublishedAt, null),
+            JsonLd.MusicAlbum(r.Title, url, JsonLd.ArtistRef(creator, creatorUrl), items, r.PublishedAt, image),
             JsonLd.Breadcrumbs((SiteName, Abs("/")), (creator, creatorUrl ?? url), (r.Title, url)));
         List<SeoLinkResponse> links = items.Select(i => new SeoLinkResponse(i.Name, i.Url)).ToList();
         if (creatorUrl is not null) links.Insert(0, new SeoLinkResponse(creator, creatorUrl));
-        return Payload(title, description, url, Index, "music.album", null, doc, r.Title, links);
+        return Payload(title, description, url, Index, "music.album", image, doc, r.Title, links);
     }
 
     private async Task<SeoPayloadResponse> CreatorAsync(string slug, CancellationToken ct)
@@ -238,7 +253,7 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
             "staff-picks" => (ChartType.StaffPicks, "Staff picks"),
             _ => throw new NotFoundException("Chart", slug),
         };
-        ChartResponse chart = await new GetChartHandler(db).Handle(new GetChartQuery(type, null, null, 100), ct);
+        ChartResponse chart = await new GetChartHandler(db, r2).Handle(new GetChartQuery(type, null, null, 100), ct);
         string url = Abs(SeoPaths.Chart(slug));
         List<(string Name, string Url)> items = chart.Entries.Select(e => (e.Track.Title, Abs(SeoPaths.Track(e.Track.Slug)))).ToList();
         string title = $"{label} chart: AI music | {SiteName}";

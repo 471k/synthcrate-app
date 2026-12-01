@@ -45,7 +45,8 @@ public record PublicTrackResponse(
     int? DurationMs,
     DateTime? PublishedAt,
     PublicProvenanceResponse? Provenance,
-    PublicAiDetectionResponse AiDetection);
+    PublicAiDetectionResponse AiDetection,
+    string? CoverUrl = null);
 
 /// <summary>Provenance as listeners see it: no attestation details beyond the fact it was given.</summary>
 public record PublicProvenanceResponse(

@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.AiDetection;
 using SynthCrate.Application.Catalog;
+using SynthCrate.Application.Catalog.Covers;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Contracts.Responses;
@@ -82,7 +84,7 @@ public class GetTrackProvenanceValidator : AbstractValidator<GetTrackProvenanceQ
 /// </summary>
 public record GetPublicTrackQuery(string Slug) : IRequest<PublicTrackResponse>;
 
-public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions> aiOptions) : IRequestHandler<GetPublicTrackQuery, PublicTrackResponse>
+public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions> aiOptions, IR2Service r2) : IRequestHandler<GetPublicTrackQuery, PublicTrackResponse>
 {
     public const string TakenDownMessage = "This content was removed.";
 
@@ -96,6 +98,9 @@ public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions
             .FirstOrDefaultAsync(t => t.Slug == query.Slug, ct);
         if (track is null)
         {
+            // D19 DL5: deleted by its creator answers 410 too (IgnoreQueryFilters: approved usage, the flag only).
+            if (await db.Tracks.IgnoreQueryFilters().AnyAsync(t => t.Slug == query.Slug && t.DeletedAt != null, ct))
+                throw new GoneException(CatalogDeleteMessages.TrackGone);
             // D11b (risk-areas P5.4): taken down by a moderation decision (the track or its release) answers 410 Gone;
             // anything else not visible stays 404, so a draft or a hidden track is indistinguishable from none.
             bool takenDown = await db.Tracks.AsNoTracking().AnyAsync(t => t.Slug == query.Slug
@@ -110,7 +115,8 @@ public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions
 
         // AI detection P3.2: the latest completed scan only, so a pending rescan never blanks the result (AD2).
         TrackAiScan? scan = await AiScanReads.LatestCompletedAsync(db, track.Id, ct);
-        return PublicTrackMapping.Map(track, genreName, AiDetectionText.ToPublic(scan, track.AiScoreHiddenReason, aiOptions.Value));
+        return PublicTrackMapping.Map(track, genreName, AiDetectionText.ToPublic(scan, track.AiScoreHiddenReason, aiOptions.Value),
+            ReleaseCoverUrls.ForPublicTrack(r2, track));
     }
 }
 
@@ -123,13 +129,14 @@ public static class PublicTrackMapping
 {
     public static string CreatorName(Artist a) => $"{a.FirstName} {a.LastName}".Trim();
 
-    public static PublicTrackResponse Map(Track track, string? genreName, PublicAiDetectionResponse aiDetection) =>
+    public static PublicTrackResponse Map(Track track, string? genreName, PublicAiDetectionResponse aiDetection, string? coverUrl) =>
         new(track.Id, track.Title, track.Slug, CreatorName(track.Artist), track.Artist.Slug,
             track.Release.Title, track.Release.Slug, genreName, track.DurationMs, track.PublishedAt,
             track.Provenance is null
                 ? null
                 : ProvenanceText.ToPublic(track.Provenance, track.Provenance.Generator?.Name ?? string.Empty),
-            aiDetection);
+            aiDetection,
+            coverUrl);
 }
 
 // ── Admin: the full generator list and the wording history ───────────────────
