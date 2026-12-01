@@ -10,7 +10,7 @@ GitHub go-ahead (PD36): push, PR and merge on green for `feat/release-covers-cro
 |---|---|---|---|
 | D18 release covers + crop dialog | `feat/release-covers-cropper` (6 commits, unchanged) | #39 | `2f88619` |
 | D19 delete flow + D18 merge + cover purge | `feat/catalog-delete` (5 + merge + 2 commits) | #40 | `12acbb0` |
-| D20 report-only CSP + main merge + records | `feat/csp-report-only` (3 + merge + records) | the PR after #40 | in the claude-shared D22 report |
+| D20 report-only CSP + main merge + records | `feat/csp-report-only` (3 + merge + records) | #41, **open, not merged (STOP)** | none |
 
 ### D19 ↔ D18 merge (16 conflicted files)
 
@@ -41,6 +41,20 @@ cover:
 
 Help: the admin "Restore a deleted track or release" note now says the cover is purged too (helpContent and manual).
 
+### D20: STOP, PR #41 not merged
+
+CI's Backend job failed on #41 with two D20 unit tests that pass on Windows:
+`CspReportReducerTests.DocumentPath_DropsHostQueryAndFragment("/creator/tracks?x=1")` and
+`ControlCharactersAndLongValues_AreCleaned`. The cause is in D20's own code, not the merge. On Linux,
+`Uri.TryCreate("/creator/tracks?x=1", UriKind.Absolute, ...)` succeeds as a `file://` URI, and `AbsolutePath` then
+percent-escapes `?` and CR/LF (`/creator/tracks%3Fx=1`, `/a%0D%0Ab`), so `CspReportReducer.DocumentPath` keeps the query
+and the escaped control characters. Production runs on Linux. Real reports are less affected, because browsers send
+absolute `https://` document URLs, but the reduction rule (CSP5) isn't met for a relative or odd value. The likely
+one-line fix: accept the parsed URI only when its scheme is `http` or `https`
+(`... && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)`). D22's prompt allows no application
+change beyond the D19 conflict resolution and the cover purge, and a red check is a STOP, so the fix wasn't pushed and
+#41 stays open for Phi's decision. Everything else on #41 is green (7 of 8 checks).
+
 ### D20 ↔ main merge
 
 Only `architecture.md` conflicted: D20's Security row is kept next to the merged Catalog row, and the Decisions Log has
@@ -58,7 +72,7 @@ D18, D19 and D20 now point to their merged PRs.
 
 ## Tests
 
-| Suite | D19 merged tree | D20 merged tree (final `main`) |
+| Suite | D19 merged tree (final `main`, `12acbb0`) | D20 merged tree (local, Windows) |
 |---|---|---|
 | Unit | 1955 | 1980 |
 | Integration | 427 | 434 |
@@ -66,7 +80,7 @@ D18, D19 and D20 now point to their merged PRs.
 | Playwright (both projects) | 188 | 188 |
 
 Build 0 warnings; `dotnet format --verify-no-changes`, `tsc -b` clean; lint 0 errors (the same 7 warnings). CI: 8/8
-required checks green on #39 and #40.
+required checks green on #39 and #40; on #41 the Backend job is red (above), the other 7 are green.
 
 ## Open decisions / known gaps
 
