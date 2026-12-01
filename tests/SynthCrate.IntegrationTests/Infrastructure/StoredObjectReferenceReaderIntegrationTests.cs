@@ -65,4 +65,28 @@ public class StoredObjectReferenceReaderIntegrationTests(DatabaseFixture fixture
         await r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task ASoftDeletedReleasesCover_IsStillReferenced_UnderTheRealQueryFilters()
+    {
+        string live = $"images/releases/{Guid.NewGuid():N}/cover/{Guid.NewGuid():N}.jpg";
+        string deleted = $"images/releases/{Guid.NewGuid():N}/cover/{Guid.NewGuid():N}.jpg";
+        await using (AppDbContext seed = fixture.CreateDbContext())
+        {
+            Artist artist = new() { FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid()}@test.com" };
+            seed.Artists.Add(artist);
+            Release liveRelease = new(artist.Id, "Live", $"live-{Guid.NewGuid():N}");
+            liveRelease.SetCover(live, DateTime.UtcNow);
+            Release deletedRelease = new(artist.Id, "Deleted", $"deleted-{Guid.NewGuid():N}") { DeletedAt = DateTime.UtcNow };
+            deletedRelease.SetCover(deleted, DateTime.UtcNow);
+            seed.Releases.AddRange(liveRelease, deletedRelease);
+            await seed.SaveChangesAsync();
+        }
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        StoredObjectReferences references = await new StoredObjectReferenceReader(db, R2()).ReadAsync(default);
+
+        references.IsReferenced(live).Should().BeTrue();
+        references.IsReferenced(deleted).Should().BeTrue();
+    }
 }
