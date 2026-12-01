@@ -81,7 +81,7 @@ public class CreatorCatalogHandlerTests
         Func<Task>[] writes =
         [
             () => new CreateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new CreateReleaseCommand(new CreateReleaseRequest("X")), default),
-            () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
+            () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System, Substitute.For<IR2Service>()).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
             () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
             () => new UpdateTrackHandler(_db, _creator, TimeProvider.System).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X")), default),
         ];
@@ -119,7 +119,7 @@ public class CreatorCatalogHandlerTests
 
         Func<Task>[] writes =
         [
-            () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
+            () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System, Substitute.For<IR2Service>()).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
             () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
             () => new UpdateTrackHandler(_db, _creator, TimeProvider.System).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X")), default),
         ];

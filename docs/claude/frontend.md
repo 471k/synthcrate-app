@@ -331,6 +331,20 @@ shown only where the full wordmark is hidden. It is a **placeholder pending a re
 
 ---
 
+## Images: covers, cropping and uploads (D16, D18)
+
+- `shared/components/CoverArt` shows a release cover (`sm` 40 px rows, `md` 96 px, `lg` up to 320 px) with explicit
+  width/height, lazy loading in rows, `alt=""` when the title sits beside it, and the `Disc3` placeholder.
+- `shared/components/ImageCropDialog` (default export, react-easy-crop 6.2.5) is **always** loaded with `React.lazy`
+  and a `Suspense` fallback ("Loading editor…"), so the library stays out of the entry bundle. It returns a
+  `PixelArea` in source pixels; keyboard: the "Crop area" group takes arrows (10 px, Shift 50 px) and +/-, plus four
+  visible nudge buttons.
+- `shared/utils/prepareImage` (`checkImageFile`, `prepareImage(file, { area, output, minSourcePx })`) crops, scales down
+  and re-encodes to JPEG through a canvas; jsdom has no canvas, so component tests mock it and the crop dialog.
+- The upload itself is a user action: start (RTK mutation) → `shared/utils/putWithProgress` → complete (RTK mutation).
+  `ProfileImageEditor` and `ReleaseCoverEditor` follow the same states (preparing, uploading with progress and Cancel,
+  saving, error, toast, remove with a confirm dialog).
+
 ## Component Rules
 
 - One component per file. File name matches component name.

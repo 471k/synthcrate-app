@@ -38,6 +38,16 @@ public class Release : AuditedEntity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Sets or clears the cover (D18 CV1): a bare key on the public bucket under <c>images/releases/{releaseId}/</c>.
+    /// The URL is computed when mapping, so a change of public address needs no data change.
+    /// </summary>
+    public void SetCover(string? key, DateTime now)
+    {
+        CoverObjectKey = key;
+        UpdatedAt = now;
+    }
+
     public void Publish(DateTime now)
     {
         if (Status != ReleaseStatus.Draft)

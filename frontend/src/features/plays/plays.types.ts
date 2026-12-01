@@ -33,6 +33,8 @@ export interface ChartTrack {
   creatorName: string;
   creatorSlug: string | null;
   generatorName: string | null;
+  /** The track's release cover (D18); null when it has none. */
+  coverUrl: string | null;
 }
 
 export interface ChartEntry {

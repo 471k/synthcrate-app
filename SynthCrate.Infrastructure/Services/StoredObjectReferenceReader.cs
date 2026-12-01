@@ -81,6 +81,11 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
         values.AddRange((await db.Tracks.IgnoreQueryFilters()
             .Where(t => t.OriginalObjectKey != null).Select(t => t.OriginalObjectKey).ToListAsync(ct))!);
 
+        // 14. Release.CoverObjectKey (D18): bare keys under images/releases/. Soft-deleted releases protect their covers
+        //     too, as source 12 does. IgnoreQueryFilters: approved usage (architecture.md).
+        values.AddRange((await db.Releases.IgnoreQueryFilters()
+            .Where(r => r.CoverObjectKey != null).Select(r => r.CoverObjectKey).ToListAsync(ct))!);
+
         // 11. Studio.CoverImageUrl — never written today; Studio has no tenant filter.
         values.AddRange((await db.Studios
             .Where(s => s.CoverImageUrl != null).Select(s => s.CoverImageUrl).ToListAsync(ct))!);

@@ -8,7 +8,8 @@ public record CreatorReleaseResponse(
     string Status,
     DateTime? PublishedAt,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? CoverUrl = null);
 
 /// <summary>A track as its owner sees it (statuses as their enum names).</summary>
 public record CreatorTrackResponse(

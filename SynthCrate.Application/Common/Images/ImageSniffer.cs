@@ -1,14 +1,14 @@
 using System.Buffers.Binary;
 
-namespace SynthCrate.Application.Artists.Images;
+namespace SynthCrate.Application.Common.Images;
 
 /// <summary>An image type recognised from a file's first bytes.</summary>
 public record SniffedImage(string Format, string ContentType, string Extension);
 
 /// <summary>
-/// Recognises profile images by magic bytes, never by file name or declared type (CP4, D16), modelled on
-/// <c>AudioSniffer</c>. No package: JPEG (<c>FF D8 FF</c>), PNG (the 8-byte signature) and WebP (<c>RIFF....WEBP</c>).
-/// Everything else (GIF, SVG, HEIC, ...) is refused.
+/// Recognises uploaded images (profile images, release covers) by magic bytes, never by file name or declared type
+/// (CP4, D16; shared since D18 CV2), modelled on <c>AudioSniffer</c>. No package: JPEG (<c>FF D8 FF</c>), PNG (the
+/// 8-byte signature) and WebP (<c>RIFF....WEBP</c>). Everything else (GIF, SVG, HEIC, ...) is refused.
 /// </summary>
 public static class ImageSniffer
 {

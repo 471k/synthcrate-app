@@ -148,6 +148,7 @@ public class SeoPayloadTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ICatalogCache _cache = Substitute.For<ICatalogCache>();
     private readonly IAppSettings _settings = Substitute.For<IAppSettings>();
+    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
 
     public SeoPayloadTests()
     {
@@ -155,7 +156,7 @@ public class SeoPayloadTests
         _cache.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
     }
 
-    private SeoPayloadBuilder Sut() => new(_db, _settings, _cache, Options.Create(new SeoOptions()));
+    private SeoPayloadBuilder Sut() => new(_db, _settings, _cache, Options.Create(new SeoOptions()), _r2);
 
     [Fact]
     public async Task ATrack_HasItsTemplatedTitle_AbsoluteCanonical_MusicSong_AndNoAudio()

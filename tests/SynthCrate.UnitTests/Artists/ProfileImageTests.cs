@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using NSubstitute;
 using SynthCrate.Application.Artists.Images;
+using SynthCrate.Application.Common.Images;
 using SynthCrate.Application.Artists.Validators;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.UnitTests.Helpers;
@@ -236,5 +237,5 @@ public class ProfileImageTests
 
     [Fact]
     public void TooBigMessage_ShowsMegabytes() =>
-        ProfileImageMessages.TooBig(6 * 1024 * 1024 + 300_000, 5 * 1024 * 1024).Should().Be("That image is 6.3 MB; the most allowed is 5 MB.");
+        ImageUploadMessages.TooBig(6 * 1024 * 1024 + 300_000, 5 * 1024 * 1024).Should().Be("That image is 6.3 MB; the most allowed is 5 MB.");
 }

@@ -39,47 +39,17 @@ public static class StatementOfReasons
 /// Takedown propagation (risk-areas P5.4): after a decision or restore that changes what the public can see, remove
 /// the cached catalog, SEO and embed payloads for every affected page and enqueue the chart rebuild for every
 /// affected track. The read paths also apply the visibility rule, so nothing depends on these running first.
-/// It also enqueues the sitemap shard regeneration for the affected types (P6.5).
+/// It also enqueues the sitemap shard regeneration for the affected types (P6.5). Which pages are affected is
+/// <see cref="CatalogCacheInvalidation"/> (shared with cover changes since D18).
 /// </summary>
 public class ModerationPropagation(IAppDbContext db, IJobScheduler jobs, ICatalogCache cache)
 {
     public async Task PropagateAsync(ModerationTargetType type, Guid targetId, CancellationToken ct)
     {
-        List<(Guid Id, string Slug)> tracks = await ModerationTargets.AffectedTracksAsync(db, type, targetId, ct);
-        List<string> keys = tracks.SelectMany(t => CatalogCacheKeys.ForTrack(t.Slug)).ToList();
-        List<Guid> trackIds = tracks.Select(t => t.Id).ToList();
+        AffectedCatalogPages pages = await CatalogCacheInvalidation.CollectAsync(db, type, targetId, ct);
 
-        // The release and creator pages list their tracks (titles and links in the payload and its JSON-LD), so every
-        // affected track's release and creator page goes too, whatever the target type.
-        HashSet<Guid> releaseIds = (await db.Tracks.AsNoTracking().Where(t => trackIds.Contains(t.Id))
-            .Select(t => t.ReleaseId).Distinct().ToListAsync(ct)).ToHashSet();
-        HashSet<Guid> artistIds = (await db.Tracks.AsNoTracking().Where(t => trackIds.Contains(t.Id))
-            .Select(t => t.ArtistId).Distinct().ToListAsync(ct)).ToHashSet();
-        if (type == ModerationTargetType.Release)
-        {
-            releaseIds.Add(targetId);
-            Guid? artistId = await db.Releases.AsNoTracking().Where(r => r.Id == targetId).Select(r => (Guid?)r.ArtistId).FirstOrDefaultAsync(ct);
-            if (artistId is Guid releaseArtist) artistIds.Add(releaseArtist);
-        }
-        else if (type == ModerationTargetType.CreatorProfile)
-        {
-            artistIds.Add(targetId);
-            List<Guid> creatorReleases = await db.Releases.AsNoTracking().Where(r => r.ArtistId == targetId).Select(r => r.Id).ToListAsync(ct);
-            releaseIds.UnionWith(creatorReleases);
-        }
-
-        List<string> releaseSlugs = await db.Releases.AsNoTracking().Where(r => releaseIds.Contains(r.Id)).Select(r => r.Slug).ToListAsync(ct);
-        keys.AddRange(releaseSlugs.SelectMany(CatalogCacheKeys.ForRelease));
-        List<string?> creatorSlugs = await db.Artists.AsNoTracking().Where(a => artistIds.Contains(a.Id)).Select(a => a.Slug).ToListAsync(ct);
-        keys.AddRange(creatorSlugs.OfType<string>().SelectMany(CatalogCacheKeys.ForCreator));
-
-        List<string> genreSlugs = await db.Tracks.AsNoTracking().Where(t => trackIds.Contains(t.Id) && t.GenreId != null)
-            .Join(db.Genres, t => t.GenreId, g => g.Id, (t, g) => g.Slug).Distinct().ToListAsync(ct);
-        keys.AddRange(genreSlugs.Select(CatalogCacheKeys.SeoGenre));
-        keys.AddRange(CatalogCacheKeys.ForCharts());
-
-        await cache.RemoveAsync(keys, ct);
-        foreach ((Guid id, _) in tracks) jobs.EnqueueChartRebuildForTrack(id);
+        await cache.RemoveAsync(pages.CacheKeys, ct);
+        foreach (Guid id in pages.TrackIds) jobs.EnqueueChartRebuildForTrack(id);
         jobs.EnqueueSitemapRegeneration(type switch
         {
             ModerationTargetType.Track => [SitemapTypes.Tracks, SitemapTypes.Releases, SitemapTypes.Creators, SitemapTypes.Genres, SitemapTypes.Charts],
