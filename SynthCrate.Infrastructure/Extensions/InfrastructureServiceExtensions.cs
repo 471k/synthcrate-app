@@ -210,6 +210,9 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPlanLimitService, PlanLimitService>();
         // Upload limits and rules (risk-areas P3); every value is a placeholder (F5), defaults in UploadOptions.
         services.Configure<SynthCrate.Application.Uploads.UploadOptions>(configuration.GetSection(SynthCrate.Application.Uploads.UploadOptions.SectionName));
+        // Profile photo and header image limits (D16 CP4); default 5 MiB per image.
+        services.Configure<SynthCrate.Application.Artists.Images.ProfileImageOptions>(
+            configuration.GetSection(SynthCrate.Application.Artists.Images.ProfileImageOptions.SectionName));
         // AI music detection (AI detection prompt 2026-11-28): on by default (AD3); thresholds are placeholders (O4),
         // limits default to SH Labs' free plan (O1); the key comes from AiDetection__ShLabs__ApiKey or Vault only.
         services.AddOptions<SynthCrate.Application.AiDetection.AiDetectionOptions>()

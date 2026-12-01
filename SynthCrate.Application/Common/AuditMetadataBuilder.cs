@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SynthCrate.Application.Artists.Images;
 using SynthCrate.Application.Billing.Commands;
 using SynthCrate.Application.Feedback.Commands;
 using SynthCrate.Application.Plans.Commands;
@@ -76,6 +77,13 @@ public static class AuditMetadataBuilder
         RequestSocialVerificationCodeCommand c => new Dictionary<string, object?> { ["platform"] = c.Platform.ToString() },
         VerifySocialBioCodeCommand c => new Dictionary<string, object?> { ["platform"] = c.Platform.ToString() },
         DisconnectSocialAccountCommand c => new Dictionary<string, object?> { ["platform"] = c.Platform.ToString() },
+        // Profile images (D16 CP8): the kind only. Never the URL, the key or the upload id.
+        CompleteProfileImageUploadCommand c => new Dictionary<string, object?> { ["kind"] = c.Kind.ToString() },
+        RemoveProfileImageCommand c => new Dictionary<string, object?>
+        {
+            ["kind"] = c.Kind.ToString(),
+            ["hadImage"] = c.HadImage,
+        },
         _ => new Dictionary<string, object?>(),
     });
 

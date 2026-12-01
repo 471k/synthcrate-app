@@ -23,6 +23,8 @@ public class ArtistConfiguration : AuditedEntityConfiguration<Artist>
         builder.Property(a => a.Bio).HasMaxLength(2000);
         builder.Property(a => a.IsActive).HasDefaultValue(true);
         builder.Property(a => a.AvatarUrl).HasMaxLength(512).IsRequired(false);
+        // D16 CP2: the header image's public URL. ProfileImageUrl keeps its longtext column (no data change in D16).
+        builder.Property(a => a.HeaderImageUrl).HasMaxLength(512).IsRequired(false);
 
         // Risk-areas P1.1: suspension, upload trust tier and the detached state after account deletion.
         builder.Property(a => a.SuspensionReason).HasMaxLength(500);

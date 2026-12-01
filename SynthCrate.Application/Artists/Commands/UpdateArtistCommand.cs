@@ -35,6 +35,7 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         artist.FirstName = req.FirstName;
         artist.LastName = req.LastName;
         artist.Email = req.Email;
+        artist.Bio = NormalizeBio(req.Bio);
         artist.UpdatedAt = DateTime.UtcNow;
 
         string? slug = null;
@@ -78,4 +79,8 @@ public class UpdateArtistHandler(IAppDbContext db, ICurrentUser currentUser)
 
         return ArtistMapping.Map(artist);
     }
+
+    /// <summary>Blank becomes null; line breaks are stored as <c>\n</c>; outer whitespace is trimmed (D16 P2).</summary>
+    internal static string? NormalizeBio(string? bio) =>
+        string.IsNullOrWhiteSpace(bio) ? null : bio.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
 }

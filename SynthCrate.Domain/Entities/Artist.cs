@@ -15,13 +15,25 @@ public class Artist : AuditedEntity
     public string LastName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? Slug { get; private set; }
+    /// <summary>Plain text, up to 2000 characters, line breaks kept as <c>\n</c> (D16 P2).</summary>
     public string? Bio { get; set; }
+
+    /// <summary>
+    /// The profile photo's public URL: the one profile-photo field (CP1, D16), read by the public payloads and SEO.
+    /// Written only through the profile image upload (Application/Artists/Images).
+    /// </summary>
     public string? ProfileImageUrl { get; set; }
+
+    /// <summary>The header image's public URL, a wide 4:1 banner (CP2, D16). Same upload flow as the photo.</summary>
+    public string? HeaderImageUrl { get; set; }
 
     /// <summary>False for seed/test records that should not appear in client-facing dropdowns.</summary>
     public bool IsActive { get; set; } = true;
 
-    /// <summary>URL of the artist's profile photo. Null when not set — show initials fallback in the UI.</summary>
+    /// <summary>
+    /// Obsolete (CP1, D16): never written; <see cref="ProfileImageUrl"/> is the profile photo. Kept in the schema
+    /// because <c>StoredObjectReferenceReader</c> still reads it; dropping the column is a later cleanup migration.
+    /// </summary>
     public string? AvatarUrl { get; set; }
 
     /// <summary>Set while the creator is suspended: their work is not publicly visible and they cannot write.</summary>

@@ -46,6 +46,46 @@ public class UpdateArtistValidatorTests
         _sut.ShouldFailOn(Command("Rui", "Tavares", "not-an-email", null), "Request.Email");
     }
 
+    // ── Bio (D16 P2) ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Validate_BioOf2000Characters_IsValid()
+    {
+        _sut.ShouldBeValid(WithBio(new string('b', 2000)));
+    }
+
+    [Fact]
+    public void Validate_BioOf2001Characters_FailsWithTheLimitMessage()
+    {
+        FluentValidation.Results.ValidationResult result = _sut.Validate(WithBio(new string('b', 2001)));
+
+        Assert.Contains(result.Errors, e => e.PropertyName == "Request.Bio" && e.ErrorMessage == UpdateArtistValidator.BioTooLongMessage);
+    }
+
+    [Fact]
+    public void Validate_BioWithLineBreaks_IsValid()
+    {
+        _sut.ShouldBeValid(WithBio("First line\nSecond line\r\nThird line"));
+    }
+
+    [Theory]
+    [InlineData("tab\there")]
+    [InlineData("bell\u0007")]
+    [InlineData("nul\u0000")]
+    public void Validate_BioWithAControlCharacter_FailsOnBio(string bio)
+    {
+        _sut.ShouldFailOn(WithBio(bio), "Request.Bio");
+    }
+
+    [Fact]
+    public void Validate_NoBio_IsValid()
+    {
+        _sut.ShouldBeValid(WithBio(null));
+    }
+
+    private static UpdateArtistCommand WithBio(string? bio) =>
+        new(Guid.NewGuid(), new UpdateArtistRequest("Rui", "Tavares", "rui@studio.com", null, bio));
+
     private static UpdateArtistCommand Command(string first, string last, string email, List<string>? specializations) =>
         new(Guid.NewGuid(), new UpdateArtistRequest(first, last, email));
 

@@ -63,15 +63,17 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
                      .Select(f => f.AttachmentUrls).ToListAsync(ct))
             values.AddRange(urls);
 
-        // 9-10. Artist.ProfileImageUrl / AvatarUrl — never written today (Phase 0 rows 9-10); read anyway,
-        //    so the first writer is covered without anyone remembering this file.
+        // 9, 10 and 13. Artist.ProfileImageUrl / AvatarUrl / HeaderImageUrl (13 is new in D16; 11 is Studio). The profile
+        //    photo and header image are written by the profile image upload (D16, keys under images/creators/);
+        //    AvatarUrl is never written (CP1) but is read anyway until its column is dropped.
         var artistImages = await db.Artists.IgnoreQueryFilters()
-            .Where(a => a.ProfileImageUrl != null || a.AvatarUrl != null)
-            .Select(a => new { a.ProfileImageUrl, a.AvatarUrl }).ToListAsync(ct);
+            .Where(a => a.ProfileImageUrl != null || a.AvatarUrl != null || a.HeaderImageUrl != null)
+            .Select(a => new { a.ProfileImageUrl, a.AvatarUrl, a.HeaderImageUrl }).ToListAsync(ct);
         foreach (var a in artistImages)
         {
             if (a.ProfileImageUrl is not null) values.Add(a.ProfileImageUrl);
             if (a.AvatarUrl is not null) values.Add(a.AvatarUrl);
+            if (a.HeaderImageUrl is not null) values.Add(a.HeaderImageUrl);
         }
 
         // 12. Track.OriginalObjectKey (risk-areas P3): bare keys under audio/original/. Soft-deleted tracks protect

@@ -164,7 +164,7 @@ public class GetPublicCreatorHandler(IAppDbContext db, SeoPayloadBuilder seo) : 
         List<PublicSocialLinkResponse> socialLinks = await PublicSocialLinks.ForArtistAsync(db, a.Id, ct);
         // Distinct by track id (ui-reference §8: a benchmark listed one track twice).
         List<ChartTrackResponse> trackRows = tracks.DistinctBy(t => t.Id).Select(ChartTracks.Map).ToList();
-        return new PublicCreatorResponse(a.Id, PublicTrackMapping.CreatorName(a), a.Slug!, a.Bio, a.ProfileImageUrl, socialLinks, trackRows, releases);
+        return new PublicCreatorResponse(a.Id, PublicTrackMapping.CreatorName(a), a.Slug!, a.Bio, a.ProfileImageUrl, a.HeaderImageUrl, socialLinks, trackRows, releases);
     }
 }
 

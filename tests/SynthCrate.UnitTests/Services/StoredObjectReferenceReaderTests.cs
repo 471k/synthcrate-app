@@ -73,6 +73,26 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
+    public async Task Source13_ArtistHeaderImage()
+    {
+        string key = Key("images/creators/a/header");
+        _db.Artists.Add(new Artist { FirstName = "A", LastName = "B", Email = "a@b.test", HeaderImageUrl = Url(key) });
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Source13_SoftDeletedArtistsHeaderImage_StillProtectsIt()
+    {
+        string key = Key("images/creators/a/header");
+        _db.Artists.Add(new Artist { FirstName = "A", LastName = "B", Email = "a@b.test", HeaderImageUrl = Url(key), DeletedAt = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Source11_StudioCoverImage()
     {
         string key = Key("cover");

@@ -10,5 +10,6 @@ internal static class ArtistMapping
     internal static ArtistResponse Map(Artist a) =>
         new(a.Id, a.UserId, a.FirstName, a.LastName, a.Email,
             a.IsActive, a.AvatarUrl,
-            a.Slug, a.CreatedAt, a.UpdatedAt);
+            a.Slug, a.CreatedAt, a.UpdatedAt,
+            a.Bio, a.ProfileImageUrl, a.HeaderImageUrl);
 }
