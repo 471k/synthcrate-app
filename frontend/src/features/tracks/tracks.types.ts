@@ -57,6 +57,26 @@ export interface CreatorQuota {
   maxFileBytes?: number | null;
 }
 
+/** One deleted track or release within the restore window (D19 P3, admin). */
+export interface DeletedCatalogItem {
+  id: string;
+  type: "Track" | "Release";
+  title: string;
+  creatorName: string;
+  deletedAt: string;
+  daysLeft: number;
+  storagePurged: boolean;
+  trackCount: number;
+}
+
+export interface DeletedCatalogPage {
+  items: DeletedCatalogItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  restoreDays: number;
+}
+
 export interface CreatorReleaseWithTracks {
   release: CreatorRelease;
   tracks: CreatorTrack[];

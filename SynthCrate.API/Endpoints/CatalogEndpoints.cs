@@ -1,4 +1,5 @@
 using MediatR;
+using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Seo;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
@@ -31,6 +32,25 @@ public static class CatalogEndpoints
         admin.MapGet("/creators/{artistId:guid}/upload-quota", GetCreatorUploadQuota);
         admin.MapPut("/creators/{artistId:guid}/upload-tier", SetUploadTier);
         admin.MapPut("/creators/{artistId:guid}/upload-limit-override", SetLimitOverride);
+        // D19 P3 (DL7): tracks and releases deleted within the restore window, and their restore.
+        admin.MapGet("/catalog/deleted", GetDeletedCatalog);
+        admin.MapPost("/catalog/tracks/{id:guid}/restore", RestoreDeletedTrack);
+        admin.MapPost("/catalog/releases/{id:guid}/restore", RestoreDeletedRelease);
+    }
+
+    private static async Task<IResult> GetDeletedCatalog(ISender mediator, CancellationToken ct, int page = 1, int pageSize = 25) =>
+        Results.Ok(await mediator.Send(new GetDeletedCatalogQuery(page, pageSize), ct));
+
+    private static async Task<IResult> RestoreDeletedTrack(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new RestoreDeletedTrackCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RestoreDeletedRelease(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new RestoreDeletedReleaseCommand(id), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> GetAiGenerators(ISender mediator, CancellationToken ct) =>

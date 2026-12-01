@@ -631,6 +631,26 @@ export const HELP_ARTICLES: HelpArticle[] = [
     relatedArticleIds: ["admin-creator-upload-limits", "admin-audit-log", "admin-ai-detection"],
   },
   {
+    id: "admin-recently-deleted",
+    roles: [Admin],
+    title: "Restore a deleted track or release",
+    route: "/platform/recently-deleted",
+    keywords: ["deleted", "recently deleted", "restore", "undelete", "trash", "removed by creator", "recover"],
+    summary: "Recently deleted lists the tracks and releases creators deleted in the last 30 days. Restore one if it was deleted by mistake.",
+    steps: [
+      "Open \"Recently deleted\" in the menu.",
+      "Find the item: each row shows its title, creator, type (a release shows how many tracks it brings back), when it was deleted and how many days are left.",
+      "Choose Restore, then confirm. It returns to the creator's catalog with the status it had; a published one is public again.",
+    ],
+    tips: [
+      "A track deleted with its release is listed under the release: restore the release to bring both back.",
+      "After 30 days the audio (and, later, the cover) is removed from storage, so the item can no longer be restored. The row shows \"Audio removed\".",
+      "Plays and chart history were never deleted, so a restored track keeps them.",
+      "Every delete and restore is recorded in the audit log.",
+    ],
+    relatedArticleIds: ["admin-moderation-queue", "admin-audit-log"],
+  },
+  {
     id: "admin-ai-detection",
     roles: [Admin],
     title: "Monitor AI detection and handle disputed scores",

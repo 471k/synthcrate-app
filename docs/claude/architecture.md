@@ -249,6 +249,7 @@ entities. "Template #" is the number the template's table gave the row; code com
 | `Application/Social/Commands/ExchangeSocialOAuthCodeCommand.cs` | Artist | Anonymous OAuth callback; the `state` parameter is what is trusted; inactive artists refused | — |
 | `Infrastructure/Services/StoredObjectReferenceReader.cs` (×2) | Artist, Track | The orphan sweep must count every stored reference, deleted rows included, before it treats an object as unreferenced | — |
 | `Application/Seo/SeoPayloads.cs` (×2: track, release) | Track, Release | D19 DL5: a page whose row was deleted by its creator answers 410, not 404; reads the deleted flag of the row with that slug only | — |
+| `Application/Catalog/Delete/CatalogRestoreCommands.cs` (list ×4, restores ×3) | Release, Track | D19 DL7: the admin "Recently deleted" list and restores read soft-deleted rows; every route is `AdminOnly` | — |
 | `Infrastructure/Jobs/DeletedCatalogPurgeJob.cs` | Track | D19 DL3: reads only tracks deleted more than `CatalogDelete:RestoreDays` ago that still have an original, to purge their audio | — |
 | `Application/Tracks/ProvenanceQueries.cs` (`GetPublicTrackHandler`) | Track | D19 DL5: same 410 for the public track read | — |
 | `Application/Notifications/Queries/GetNotificationsQuery.cs` | NotificationLog | Admin platform notices; `DeletedAt == null` restated | — |

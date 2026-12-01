@@ -316,6 +316,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
+          <li><a href="#admin-recently-deleted" data-nav-link>Restore a deleted track or release</a></li>
           <li><a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></li>
           <li><a href="#admin-seo-and-sitemaps" data-nav-link>What search engines see: indexing, sitemaps and the thin-page rule</a></li>
           <li><a href="#admin-audio-cost-model" data-nav-link>Estimate audio storage and delivery costs</a></li>
@@ -918,6 +919,24 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> The repeat-strike and reporter-abuse flags stay off until their thresholds are set (Legal decides them).</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every assignment, note, decision and appeal outcome is recorded in the audit log.</div>
 <p><strong>Related:</strong> <a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a>, <a href="#admin-audit-log" data-nav-link>Review the audit log</a>, <a href="#admin-ai-detection" data-nav-link>Monitor AI detection and handle disputed scores</a></p>
+</section>
+
+<section id="admin-recently-deleted" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Restore a deleted track or release</h2>
+<p class="lede">Recently deleted lists the tracks and releases creators deleted in the last 30 days. Restore one if it was deleted by mistake.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/recently-deleted</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Recently deleted&quot; in the menu.</li>
+<li>Find the item: each row shows its title, creator, type (a release shows how many tracks it brings back), when it was deleted and how many days are left.</li>
+<li>Choose Restore, then confirm. It returns to the creator&#x27;s catalog with the status it had; a published one is public again.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A track deleted with its release is listed under the release: restore the release to bring both back.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> After 30 days the audio (and, later, the cover) is removed from storage, so the item can no longer be restored. The row shows &quot;Audio removed&quot;.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Plays and chart history were never deleted, so a restored track keeps them.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every delete and restore is recorded in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a> · <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>
 
 <section id="admin-ai-detection" data-role="admin">

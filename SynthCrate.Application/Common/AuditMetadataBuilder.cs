@@ -88,6 +88,8 @@ public static class AuditMetadataBuilder
         // The delete flow (D19 DL8): the previous status, and for a release how many tracks went with it.
         DeleteTrackCommand c => new Dictionary<string, object?> { ["previousStatus"] = c.PreviousStatus },
         DeleteReleaseCommand c => new Dictionary<string, object?> { ["previousStatus"] = c.PreviousStatus, ["trackCount"] = c.TrackCount },
+        RestoreDeletedTrackCommand c => new Dictionary<string, object?> { ["status"] = c.RestoredStatus },
+        RestoreDeletedReleaseCommand c => new Dictionary<string, object?> { ["status"] = c.RestoredStatus, ["trackCount"] = c.TrackCount },
         _ => new Dictionary<string, object?>(),
     });
 

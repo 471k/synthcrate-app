@@ -14,6 +14,7 @@ import type {
   CreatorReleasePage,
   CreatorTrack,
   CreatorTrackProvenance,
+  DeletedCatalogPage,
   PublicGenre,
   PublicCreator,
   PublicGenreList,
@@ -29,7 +30,7 @@ import type {
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans", "DeletedCatalog"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -38,6 +39,27 @@ export const tracksApi = createApi({
     createRelease: builder.mutation<CreatorRelease, { title: string }>({
       query: (body) => ({ url: "creator/releases", method: "POST", body }),
       invalidatesTags: ["MyCatalog"],
+    }),
+    // D19: delete (owner or admin) and the admin's "Recently deleted" list and restore.
+    deleteTrack: builder.mutation<void, string>({
+      query: (id) => ({ url: `creator/tracks/${id}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, id) => [{ type: "Track", id }, "MyCatalog", "Quota", "DeletedCatalog"],
+    }),
+    deleteRelease: builder.mutation<void, string>({
+      query: (id) => ({ url: `creator/releases/${id}`, method: "DELETE" }),
+      invalidatesTags: ["MyCatalog", "Quota", "DeletedCatalog"],
+    }),
+    getDeletedCatalog: builder.query<DeletedCatalogPage, { page: number; pageSize: number }>({
+      query: (params) => ({ url: "platform/catalog/deleted", params }),
+      providesTags: ["DeletedCatalog"],
+    }),
+    restoreDeletedTrack: builder.mutation<void, string>({
+      query: (id) => ({ url: `platform/catalog/tracks/${id}/restore`, method: "POST" }),
+      invalidatesTags: ["DeletedCatalog", "MyCatalog"],
+    }),
+    restoreDeletedRelease: builder.mutation<void, string>({
+      query: (id) => ({ url: `platform/catalog/releases/${id}/restore`, method: "POST" }),
+      invalidatesTags: ["DeletedCatalog", "MyCatalog"],
     }),
     createTrack: builder.mutation<CreatorTrack, { releaseId: string; title: string }>({
       query: (body) => ({ url: "creator/tracks", method: "POST", body }),
@@ -183,6 +205,11 @@ export const {
   useGetMyReleasesQuery,
   useCreateReleaseMutation,
   useCreateTrackMutation,
+  useDeleteTrackMutation,
+  useDeleteReleaseMutation,
+  useGetDeletedCatalogQuery,
+  useRestoreDeletedTrackMutation,
+  useRestoreDeletedReleaseMutation,
   useGetCreatorTrackQuery,
   useUpdateTrackMutation,
   useGetTrackProvenanceQuery,
