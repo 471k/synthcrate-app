@@ -5,6 +5,9 @@ Prompt: `docs/claude/overnight-prompt-creator-profile-editor-2026-12-01.md` (Des
 `main` `72524bd` (the D15 merge commit). **GitHub: none.** Phi gave no go-ahead for D16, so everything is committed
 locally, not pushed, no PR: **waiting for Phi's go-ahead**.
 
+**Update (D17, recorded in D22):** pushed with Phi's go-ahead (PD30); PR #38 merged on 8/8 green, merge commit
+`353edcb`.
+
 **Result:** creators (and admins acting on a profile) can write a bio and set or remove a profile photo and a header
 image. Uploads follow the audio pattern (ids-only keys, server-side sniffing, 5 MB cap, EXIF refused; the browser crops,
 resizes and re-encodes to JPEG first). Two authorization gaps on the same endpoints are closed first: the private artist
@@ -139,7 +142,8 @@ Also: build 0 warnings / 0 errors; `dotnet format --verify-no-changes` clean; `t
 2. **Interactive cropper**: not built; center crop only. Possible follow-up.
 3. Image moderation (automatic checks) and likeness rules stay with the existing report flow (`CreatorProfile` target)
    and Legal, as the spec says. `AvatarUrl` drop is a later migration.
-4. **GitHub**: push `feat/creator-profile-editor`, open the PR, merge on green, only with Phi's go-ahead.
+4. ~~**GitHub**: push `feat/creator-profile-editor`, open the PR, merge on green, only with Phi's go-ahead.~~ Done in
+   D17: PR #38, `353edcb`.
 
 ## Help surfaces
 

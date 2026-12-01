@@ -6,6 +6,9 @@ from `main` `353edcb` (the D17 merge commit). **GitHub: none.** The paste that s
 in order") gives no GitHub go-ahead, and PD30 covered D16's branch only, so everything is committed locally, not
 pushed, no PR: **waiting for Phi's go-ahead**.
 
+**Update (D22, 2026-12-01):** pushed with Phi's go-ahead (PD36); PR #39 merged on 8/8 green, merge commit `2f88619`.
+D19 then merged `main` and resolved the conflicts (`run-report-merge-d18-d20-2026-12-01.md`).
+
 **Result:** a release owner (or an admin) can set and remove a square cover through D16's pipeline, now shared. Covers
 show on the release, track and creator pages, on every track row (charts, home, `/discover`, genre pages, the creator's
 lists), in the embed card, and as og:image and JSON-LD image. A hidden release never exposes its cover. Profile
@@ -150,7 +153,8 @@ warnings (the same 7 as the baseline).
 
 ## Open items (for Phi)
 
-1. **GitHub**: push `feat/release-covers-cropper`, open the PR and merge on green, only with Phi's go-ahead. D19 and
+1. **Done in D22 (PR #39, `2f88619`).** ~~**GitHub**: push `feat/release-covers-cropper`, open the PR and merge on
+   green, only with Phi's go-ahead.~~ D19 and
    D20 branch from `main` without D18, so the second of these to merge will need conflict resolution (expected:
    `CreatorCatalogEndpoints`, `ModerationServices` / the shared invalidation helper, `architecture.md`, Help files).
 2. Cover content rules (no URLs or third-party logos on art) remain a moderation and Legal policy; covers are

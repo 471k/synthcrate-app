@@ -5,6 +5,10 @@ Prompt: `docs/claude/overnight-prompt-csp-report-only-2026-12-01.md` (Desktop's 
 are local branches, not on `main`, so the sweep couldn't include covers or the crop dialog. **GitHub: none.** There is
 no go-ahead for D18–D20, so this is committed locally, not pushed, with no PR, and **waiting for Phi's go-ahead**.
 
+**Update (D22, 2026-12-01):** with Phi's go-ahead (PD36) this branch merged `main` (D18 and D19; only
+`architecture.md` conflicted) and was pushed as the PR after #40 (number and merge commit in the claude-shared D22
+report and `run-report-merge-d18-d20-2026-12-01.md`). The sweep above predates covers and the crop dialog.
+
 **Result:** every SPA response now carries the target CSP as `Content-Security-Policy-Report-Only`, next to the
 enforced `frame-ancestors 'none'`. Browsers can post violations to a new anonymous endpoint, which stores nothing and
 logs four reduced fields. A local sweep through the real nginx found two violations on every page (sonner's injected
@@ -160,7 +164,8 @@ warnings (the same 7 as the baseline).
 
 ## Open items (for Phi)
 
-1. **GitHub**: push `feat/csp-report-only`, open the PR and merge on green, only with Phi's go-ahead. Conflicts with
+1. **Done in D22.** ~~**GitHub**: push `feat/csp-report-only`, open the PR and merge on green, only with Phi's
+   go-ahead.~~ Conflicts with
    D18 and D19 are limited to `architecture.md` (Decisions Log rows, Module Map) and `RateLimitingExtensions.cs` (D18
    adds image policies next to it). The rest is independent.
 2. Enforcement date and the production image domain (already open in the spec).
