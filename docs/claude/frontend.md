@@ -317,8 +317,9 @@ or test name. Check width and spacing too, not height alone.
 `/charts/*`, `/genre/*`, `/track/*`, `/release/*`, `/artist/*` and `/discover`. It renders `PublicPageHeader`,
 `<main id="main-content">` and `SiteFooter`; the palette comes from the app-wide scope below. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
 creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width and, since D24, `/discover`'s
-(a dense table from `page-lg`). **Every new public catalog page uses it** rather than building its own
-header/main/footer.
+(a dense table from `page-lg`). `density="compact"` trims the top padding to `pt-6` (default `py-10`); only Discover
+uses it, to fit 11 rows on a 1280×900 screen (D26 DP14). **Every new public catalog page uses it** rather than building
+its own header/main/footer.
 
 **Track lists (D24, 2026-12-02).** Every catalog list of tracks renders `TrackList` + `TrackRow`
 (`features/tracks/components/catalog/`): Discover, the charts, the genre, creator and release pages, and the home
@@ -326,7 +327,10 @@ page's lists. Never hand-build a track `<li>` again.
 - `TrackList` sets `variant` (`table`: genre, released and length cells from `page-lg`, under an `aria-hidden`
   column header; `compact`: none, those values move into the row's actions menu) and `columns` (a page drops a
   column every row would repeat: the genre page has no genre column, the release page only length). `ordered`
-  renders an `<ol>`. No outer border; hairlines use `divide-rule`.
+  renders an `<ol>`. No outer border; hairlines use `divide-rule`. `headerStart` replaces "Title" as the header row's
+  first cell and is read by screen readers (the column labels stay `aria-hidden`): Discover puts its result count there
+  when no filter is set, and hides its standalone count line from `page-lg` (D26 DP13). With filters, the line with the
+  chips stays and the header says "Title".
 - `TrackRow`: optional `leading` (rank and movement, a track number), `showCover`, `showCreator`. The row is
   56 px. **Stretched link:** the title link's `::after` covers the row, so the whole row opens the track and the
   link's name is the title alone; every other control in the row (creator, genre, provenance, actions) is

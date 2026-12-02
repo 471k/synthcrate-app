@@ -164,13 +164,33 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
     expect(screen.getAllByTestId("track-row-skeleton-row")).toHaveLength(8);
   });
 
+  it("puts the count in the list's header row when unfiltered, hiding the line from page-lg; filtered, the line stays (D26 DP13)", async () => {
+    const { container } = renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const header = screen.getByTestId("track-list-header");
+    expect(within(header).getByText("45 tracks")).toBeInTheDocument();
+    expect(within(header).queryByText("Title")).not.toBeInTheDocument();
+    const line = screen.getAllByText("45 tracks").find((el) => !header.contains(el))?.parentElement;
+    expect(line).toHaveClass("page-lg:hidden");
+    expect(container.querySelector("main")).toHaveClass("pt-6");
+    cleanup();
+
+    renderAt("/discover?vocals=Instrumental");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const filteredHeader = screen.getByTestId("track-list-header");
+    expect(within(filteredHeader).getByText("Title")).toBeInTheDocument();
+    expect(within(filteredHeader).queryByText(/tracks/)).not.toBeInTheDocument();
+    expect(screen.getByText("45 tracks match").parentElement).not.toHaveClass("page-lg:hidden");
+  });
+
   it("counts the tracks: n tracks, 1 track, and n tracks match when filtered", async () => {
     renderAt();
-    expect(await screen.findByText("45 tracks")).toBeInTheDocument();
+    // Unfiltered, the count is in the header row and in the line shown below page-lg (D26 DP13).
+    expect(await screen.findAllByText("45 tracks")).toHaveLength(2);
     cleanup();
     server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([track("t1", "Night Drive")]))));
     renderAt();
-    expect(await screen.findByText("1 track")).toBeInTheDocument();
+    expect(await screen.findAllByText("1 track")).toHaveLength(2);
     cleanup();
     server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([track("t1", "Night Drive"), track("t2", "Glass Rain")], 1, 1234))));
     renderAt("/discover?vocals=Instrumental");

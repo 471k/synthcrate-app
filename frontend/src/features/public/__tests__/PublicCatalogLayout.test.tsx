@@ -7,12 +7,12 @@ import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "@/features/auth/authSlice";
 import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 
-function renderLayout(width?: "narrow" | "wide") {
+function renderLayout(width?: "narrow" | "wide", density?: "default" | "compact") {
   const store = configureStore({ reducer: { auth: authReducer } });
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <PublicCatalogLayout width={width}>
+        <PublicCatalogLayout width={width} density={density}>
           <p>Catalog content</p>
         </PublicCatalogLayout>
       </MemoryRouter>
@@ -39,5 +39,15 @@ describe("PublicCatalogLayout (UX1, UX7)", () => {
     narrow.unmount();
     const wide = renderLayout("wide");
     expect(wide.container.querySelector("main")).toHaveClass("max-w-6xl");
+  });
+
+  it("uses py-10 by default and a 24 px top in the compact density (D26 DP14)", () => {
+    const normal = renderLayout("wide");
+    expect(normal.container.querySelector("main")).toHaveClass("py-10");
+    normal.unmount();
+    const compact = renderLayout("wide", "compact");
+    const main = compact.container.querySelector("main");
+    expect(main).toHaveClass("pt-6", "pb-10");
+    expect(main).not.toHaveClass("py-10");
   });
 });

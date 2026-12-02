@@ -184,9 +184,9 @@ export function DiscoverPage() {
   );
 
   return (
-    <PublicCatalogLayout width="wide">
+    <PublicCatalogLayout width="wide" density="compact">
       <div>
-        <header className="space-y-2">
+        <header className="space-y-1">
           <h1 className="text-2xl font-semibold">Discover</h1>
           <p className="text-sm text-muted-foreground">
             Every track on SynthCrate, newest first. Filter by genre, by the AI that made it, or by its vocals.
@@ -195,7 +195,7 @@ export function DiscoverPage() {
 
         {/* From page-md: one row of four, spanning the content width so its right edge meets the list's. */}
         <div role="group" aria-label="Filters"
-          className="mt-4 hidden items-start gap-3 page-md:grid page-md:grid-cols-[repeat(3,minmax(0,1fr))_minmax(10rem,auto)]">
+          className="mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-[repeat(3,minmax(0,1fr))_minmax(10rem,auto)]">
           {selects("discover")}
         </div>
 
@@ -220,7 +220,8 @@ export function DiscoverPage() {
           </Sheet>
         </div>
 
-        <div className={cn("mt-6 flex flex-wrap items-center gap-2", chips.length > 0 && "min-h-11")}>
+        {/* Unfiltered, from page-lg the count sits in the list's header row instead (D26 DP13); visibility class last. */}
+        <div className={cn("mt-6 flex flex-wrap items-center gap-2", chips.length > 0 && "min-h-11", !filtered && data && data.tracks.length > 0 && "page-lg:hidden")}>
           {data && <p className="text-sm text-muted-foreground">{countText}</p>}
           {chips.map((chip) => (
             <Button key={chip.key} variant="outline" className="min-h-11 rounded-full px-3 text-sm font-normal"
@@ -257,7 +258,8 @@ export function DiscoverPage() {
           ))}
           {data && data.tracks.length > 0 && (
             <>
-              <TrackList label="Tracks" variant="table">
+              <TrackList label="Tracks" variant="table"
+                headerStart={filtered ? undefined : <p className="text-xs font-medium text-foreground">{countText}</p>}>
                 {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
               </TrackList>
               <div className="flex flex-wrap items-end justify-between gap-3">

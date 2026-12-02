@@ -124,20 +124,32 @@ async function discoverDensity(page: Page) {
   }));
 }
 
-// D24 measured (run report, "Row density"): the list starts at y = 338 at 1280x900 (57 px site header, the page's
-// 40 px top padding, title and lede, labelled selects with the "Made with" hint, the count line, the column header),
-// so 9 rows fit whole. This guards that density: 56 px rows plus a 1 px hairline, nothing taller crept in.
-test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 9 of 20 sit above the fold", async ({ page }) => {
+// D26 (PD40, DP13, DP14) measured at 1280x900: the list started at y = 338 (D24, 9 rows). The count moved into the column
+// header row (294), the compact top padding (278), the title block's space-y-1 (274) and the filter row's mt-3 (270):
+// 11 rows fit whole. 56 px rows plus a 1 px hairline, nothing taller crept in.
+test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 11 of 20 sit above the fold", async ({ page }) => {
   const { pitch, above } = await discoverDensity(page);
   expect(pitch).toBe(57);
-  expect(above).toBeGreaterThanOrEqual(9);
+  expect(above).toBeGreaterThanOrEqual(11);
 });
 
-// The spec's target (D24 P3: "at least 11 rows above the fold") needs the list to start at y <= 274, 64 px higher than
-// the spec's own controls allow. Kept visible as fixme until Desktop decides (open decision in the D24 run report).
-test.fixme("Discover: at 1280x900 at least 11 of 20 rows sit above the fold (D24 target, open decision)", async ({ page }) => {
-  const { above } = await discoverDensity(page);
-  expect(above).toBeGreaterThanOrEqual(11);
+test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title", async ({ page }) => {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+  const header = page.getByTestId("track-list-header");
+  await expect(header.getByText("20 tracks", { exact: true })).toBeVisible();
+  await expect(header.getByText("Title", { exact: true })).toHaveCount(0);
+  // The standalone result line is hidden at this width, so the only visible "20 tracks" is the header's.
+  await expect(page.getByText("20 tracks", { exact: true }).filter({ visible: true })).toHaveCount(1);
+
+  await page.goto("/discover?genre=ambient");
+  await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove filter Genre: Ambient" })).toBeVisible();
+  await expect(page.getByText("20 tracks match", { exact: true })).toBeVisible();
+  await expect(header.getByText("Title", { exact: true })).toBeVisible();
 });
 
 const ROUTES = ["/artist/maria-silva", "/discover", "/release/long-release"] as const;
