@@ -1,0 +1,255 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Provider } from "react-redux";
+import { configureStore } from "@reduxjs/toolkit";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
+import { toast } from "sonner";
+import authReducer from "@/features/auth/authSlice";
+import { moderationApi } from "@/features/moderation/moderationApi";
+import { TrackList } from "@/features/tracks/components/catalog/TrackList";
+import { TrackRow, type TrackRowTrack } from "@/features/tracks/components/catalog/TrackRow";
+import { TrackRowSkeleton } from "@/features/tracks/components/catalog/TrackRowSkeleton";
+import type { TrackColumn, TrackListVariant } from "@/features/tracks/components/catalog/trackListContext";
+import { SITE_URL } from "@/shared/constants/legalEntity";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const FULL: TrackRowTrack = {
+  id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
+  coverUrl: null, durationMs: 245_000, publishedAt: "2026-11-27T10:00:00Z", genreName: "Synthwave", genreSlug: "synthwave",
+  vocalsMode: "SyntheticVocals",
+};
+
+function LocationProbe() {
+  return <div data-testid="path">{useLocation().pathname}</div>;
+}
+
+function renderRow(
+  row: React.ReactElement,
+  { variant = "table", columns }: { variant?: TrackListVariant; columns?: TrackColumn[] } = {},
+) {
+  const store = configureStore({
+    reducer: { auth: authReducer, [moderationApi.reducerPath]: moderationApi.reducer },
+    middleware: (gd) => gd().concat(moderationApi.middleware),
+  });
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={["/discover"]}>
+        <Routes>
+          <Route path="*" element={<><TrackList label="Tracks" variant={variant} columns={columns}>{row}</TrackList><LocationProbe /></>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+const originalShare = Object.getOwnPropertyDescriptor(navigator, "share");
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => {
+  cleanup();
+  if (originalShare) Object.defineProperty(navigator, "share", originalShare);
+  else delete (navigator as { share?: unknown }).share;
+});
+
+describe("TrackRow (D24 DP5)", () => {
+  it("names the row link by the title alone and stretches it over the row", () => {
+    renderRow(<TrackRow track={FULL} />);
+    const link = screen.getByRole("link", { name: "Night Drive" });
+    expect(link).toHaveAttribute("href", "/track/night-drive");
+    expect(link.className).toContain("after:absolute");
+    expect(link.className).toContain("after:inset-0");
+    expect(link.closest("li")?.className).toContain("relative");
+  });
+
+  it("opens the track when the row's stretched link is clicked, and the creator when the creator link is", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    fireEvent.click(screen.getByRole("link", { name: "Night Drive" }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/track/night-drive");
+    cleanup();
+    renderRow(<TrackRow track={FULL} />);
+    await userEvent.click(screen.getByRole("link", { name: "Ana Kola" }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/artist/ana");
+  });
+
+  it("keeps the secondary controls above the stretched link, as separate tab stops in visual order", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const provenance = screen.getByRole("button", { name: "How Night Drive was made" });
+    const creator = screen.getByRole("link", { name: "Ana Kola" });
+    const genre = screen.getByRole("link", { name: "Synthwave" });
+    const actions = screen.getByRole("button", { name: "More actions for Night Drive" });
+    for (const el of [creator, genre, actions]) expect(el.className).toContain("z-10");
+    expect(provenance.parentElement?.className).toContain("z-10");
+
+    const user = userEvent.setup();
+    await user.tab();
+    expect(provenance).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Night Drive" })).toHaveFocus();
+    await user.tab();
+    expect(creator).toHaveFocus();
+    await user.tab();
+    expect(genre).toHaveFocus();
+    await user.tab();
+    expect(actions).toHaveFocus();
+  });
+
+  it("shows the table cells with screen-reader prefixes, and only the list's columns", () => {
+    renderRow(<TrackRow track={FULL} />);
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent("Genre: Synthwave");
+    expect(row).toHaveTextContent("Released 27 Nov 2026");
+    expect(row).toHaveTextContent("Length 4:05");
+    cleanup();
+    renderRow(<TrackRow track={FULL} />, { columns: ["length"] });
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("Genre:");
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("Released");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Length 4:05");
+  });
+
+  it("renders no columns in a compact row, and an empty cell where a value is missing", () => {
+    renderRow(<TrackRow track={FULL} />, { variant: "compact" });
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("Length 4:05");
+    expect(screen.queryByTestId("track-list-header")).not.toBeInTheDocument();
+    cleanup();
+    renderRow(<TrackRow track={{ ...FULL, genreName: null, genreSlug: null }} />);
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("Genre:");
+    expect(screen.queryByRole("link", { name: "Synthwave" })).not.toBeInTheDocument();
+  });
+
+  it("supports leading content, and hiding the cover and the creator", () => {
+    renderRow(<TrackRow track={FULL} leading={<span data-testid="rank">7</span>} showCover={false} showCreator={false} />);
+    expect(screen.getByTestId("rank")).toHaveTextContent("7");
+    expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ana Kola" })).not.toBeInTheDocument();
+    cleanup();
+    renderRow(<TrackRow track={FULL} />);
+    expect(screen.getByTestId("cover-placeholder")).toBeInTheDocument();
+  });
+
+  it("uses the catalog type scale: a 16 px semibold title over a 12 px creator line (DP10)", () => {
+    renderRow(<TrackRow track={FULL} />);
+    expect(screen.getByRole("link", { name: "Night Drive" }).className).toMatch(/text-base font-semibold/);
+    expect(screen.getByRole("link", { name: "Ana Kola" }).parentElement?.className).toContain("text-xs");
+  });
+});
+
+describe("RowProvenance (D24 DP6)", () => {
+  it("opens on click with the generator, vocals, the source and a link; closes on a second click", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    const button = screen.getByRole("button", { name: "How Night Drive was made" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await user.click(button);
+    const panel = screen.getByRole("group", { name: "How this track was made" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAttribute("aria-controls", panel.id);
+    expect(within(panel).getByText("Made with Suno")).toBeInTheDocument();
+    expect(within(panel).getByText("AI-generated vocals")).toBeInTheDocument();
+    expect(within(panel).getByText("Declared by the creator")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "How this track was made" })).toHaveAttribute("href", "/track/night-drive");
+    await user.click(button);
+    expect(screen.queryByRole("group", { name: "How this track was made" })).not.toBeInTheDocument();
+  });
+
+  it("closes on Escape and returns focus to the button; Tab moves into the link", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    const button = screen.getByRole("button", { name: "How Night Drive was made" });
+    await user.click(button);
+    await user.tab();
+    expect(screen.getByRole("link", { name: "How this track was made" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("closes on an outside click and returns focus to the button", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    const button = screen.getByRole("button", { name: "How Night Drive was made" });
+    await user.click(button);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("leaves out the vocals line without a vocals mode, and renders nothing without a generator", async () => {
+    renderRow(<TrackRow track={{ ...FULL, vocalsMode: null }} />);
+    await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    expect(screen.queryByText("AI-generated vocals")).not.toBeInTheDocument();
+    cleanup();
+    renderRow(<TrackRow track={{ ...FULL, generatorName: null }} />);
+    expect(screen.queryByRole("button", { name: "How Night Drive was made" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TrackRowActions (D24 DP7)", () => {
+  it("offers Copy link and Report, and no Share where the browser can't share", async () => {
+    delete (navigator as { share?: unknown }).share;
+    renderRow(<TrackRow track={FULL} />);
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    expect(await screen.findByRole("menuitem", { name: "Copy link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Report…" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Share…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /play|queue|buy/i })).not.toBeInTheDocument();
+  });
+
+  it("shares the track's absolute link where the browser can, and ignores a cancelled share", async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    renderRow(<TrackRow track={FULL} />);
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Share…" }));
+    expect(share).toHaveBeenCalledWith({ title: "Night Drive", url: `${SITE_URL}/track/night-drive` });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("copies the absolute track URL and says so, or says it couldn't", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderRow(<TrackRow track={FULL} />);
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(`${SITE_URL}/track/night-drive`);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Link copied"));
+
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Copy link" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't copy the link"));
+  });
+
+  it("opens the report dialog for the track, and returns focus to the menu button when it closes", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "More actions for Night Drive" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "Report…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Report “Night Drive”" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("starts a compact row's menu with the genre, date and length", async () => {
+    renderRow(<TrackRow track={FULL} />, { variant: "compact" });
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent("Genre: Synthwave");
+    expect(menu).toHaveTextContent("Released 27 Nov 2026");
+    expect(menu).toHaveTextContent("Length 4:05");
+  });
+});
+
+describe("TrackRowSkeleton (D24 DP11)", () => {
+  it("is one status with hidden blocks, at the row's height", () => {
+    render(<TrackRowSkeleton rows={3} />);
+    const status = screen.getByRole("status", { name: "Loading tracks" });
+    expect(status).toHaveTextContent(/loading tracks/i);
+    const rows = screen.getAllByTestId("track-row-skeleton-row");
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.className).toContain("min-h-14");
+    expect(rows[0].parentElement).toHaveAttribute("aria-hidden", "true");
+  });
+});

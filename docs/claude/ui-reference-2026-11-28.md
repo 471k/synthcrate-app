@@ -73,6 +73,12 @@
 - Palette: done by that run (UX7). One `AppThemeScope` wrapper in `main.tsx` puts every SPA page on After Hours; embeds and the crawler shell stay neutral.
 - Brand mark: done by that run (UX6). The pen icon is replaced by a Bodoni "S" monogram, a placeholder pending a real logo.
 
+**Done since (run-report-discover-polish-2026-12-02, D24):**
+- Every catalog list (Discover, charts, genre, creator, release, home) renders the shared `TrackRow` (§3): release
+  cover (D18), length, release date, genre and the provenance icon are live in rows; whole-row link; actions menu.
+- `/discover`: wide layout, sort (newest / oldest / title), 20 or 50 per page, result count, filter chips, a mobile
+  filter sheet.
+
 Public payloads today (`frontend/src/features/tracks/tracks.types.ts`, `plays/plays.types.ts`):
 - `PublicTrack`: id, title, slug, creatorName, creatorSlug, releaseTitle, releaseSlug, genreName, durationMs, provenance.
 - `PublicRelease`: id, title, slug, creatorName, creatorSlug, publishedAt, tracks[{id, title, slug, durationMs, generatorName}].
@@ -103,6 +109,11 @@ Public payloads today (`frontend/src/features/tracks/tracks.types.ts`, `plays/pl
 
 One shared `TrackRow` (plus a `TrackTable` wrapper) serves charts, genre, release, search, artist, curator charts.
 Today each page renders its own `<li>`; that divergence is the first thing to fix when this section is built.
+
+**Status (D24, 2026-12-02): built.** `TrackRow` + `TrackList` (the `TrackTable` of this section) serve Discover,
+charts, genre, creator, release and home, with cover, length, release date, genre, the provenance icon toggletip and
+the Share / Copy link / Report menu (`frontend.md`, "Track lists"). Not built: the play slot (§13), BPM, key and
+version (§16).
 
 ### Columns
 
@@ -360,7 +371,7 @@ it. None may be faked, defaulted or shown empty.
 
 | Field / capability | Used by | Status |
 |---|---|---|
-| Release cover in public payloads | §3, §6, §7, §10 | Entity has `CoverObjectKey`; payload and URL signing/CDN path missing |
+| Release cover in public payloads | §3, §6, §7, §10 | **Done (D18):** every row and release payload carries `coverUrl` |
 | BPM, musical key | §3, §11, §13 | Absent. Detection (worker) vs creator-declared is open |
 | Version / mix name, remixer, featured artists | §3 | Absent |
 | Preview rendition, waveform peaks | §6, §13 | Absent (F12) |

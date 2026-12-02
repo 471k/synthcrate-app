@@ -71,7 +71,8 @@ describe("HomePage (UX2: the catalog front page)", () => {
     expect(await screen.findByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
     const top = section("Top 10 this week");
     expect(within(top).getByRole("link", { name: "Ana Kola" })).toHaveAttribute("href", "/artist/ana");
-    expect(within(top).getByText(/Made with Suno/)).toBeInTheDocument();
+    // D24: the generator is behind each row's provenance icon.
+    expect(within(top).getByRole("button", { name: "How Night Drive was made" })).toBeInTheDocument();
     expect(within(top).getByRole("link", { name: "View the Top 100" })).toHaveAttribute("href", "/charts/top-100");
     expect(within(section("Hype 10")).getByRole("link", { name: "View Hype" })).toHaveAttribute("href", "/charts/hype");
     const picks = section("Staff picks");

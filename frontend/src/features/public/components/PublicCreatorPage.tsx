@@ -5,6 +5,8 @@ import { SeoHead } from "@/features/seo/SeoHead";
 import { useGetPublicCreatorQuery } from "@/features/tracks/tracksApi";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
 import { CoverArt } from "@/shared/components/CoverArt";
+import { TrackList } from "@/features/tracks/components/catalog/TrackList";
+import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
 import { ShowMoreText } from "@/shared/components/ShowMoreText";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { VerifiedSocialBadge } from "@/shared/components/VerifiedSocialBadge";
@@ -99,17 +101,9 @@ export function PublicCreatorPage() {
             {data.tracks.length === 0 ? (
               <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body={`${data.name} hasn't published any tracks yet.`} />
             ) : (
-              <ul className="divide-y rounded-md border" aria-label={`Tracks by ${data.name}`}>
-                {data.tracks.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                    <CoverArt url={t.coverUrl} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
-                      {t.generatorName && <span className="block text-xs text-muted-foreground">Made with {t.generatorName}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <TrackList label={`Tracks by ${data.name}`} variant="table">
+                {data.tracks.map((t) => <TrackRow key={t.id} track={t} showCreator={false} />)}
+              </TrackList>
             )}
           </section>
 

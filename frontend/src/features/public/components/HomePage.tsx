@@ -6,12 +6,13 @@ import { SITE_TAGLINE, SITE_META_DESCRIPTION, SITE_URL } from "@/shared/constant
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
-import { CoverArt } from "@/shared/components/CoverArt";
+import { TrackList } from "@/features/tracks/components/catalog/TrackList";
+import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
+import { TrackRowSkeleton } from "@/features/tracks/components/catalog/TrackRowSkeleton";
 import { Button } from "@/shared/components/ui/button";
 import { useGetChartQuery } from "@/features/plays/playsApi";
 import type { ChartEntry } from "@/features/plays/plays.types";
 import { useGetPublicGenreListQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
-import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
 
 interface SectionState {
   isLoading: boolean;
@@ -21,7 +22,7 @@ interface SectionState {
 
 /** One home-page list: its own heading, loading, error (with retry) and empty states, so one failing read never
  *  blanks the page. */
-function HomeSection({ id, heading, state, isEmpty, emptyText, viewAll, className, children }: {
+function HomeSection({ id, heading, state, isEmpty, emptyText, viewAll, className, skeletonRows, children }: {
   id: string;
   heading: string;
   state: SectionState;
@@ -29,12 +30,16 @@ function HomeSection({ id, heading, state, isEmpty, emptyText, viewAll, classNam
   emptyText: string;
   viewAll?: { to: string; label: string };
   className?: string;
+  /** Track lists load as skeleton rows (D24 DP11); others keep the loading line. */
+  skeletonRows?: number;
   children: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className={`space-y-3 ${className ?? ""}`}>
       <h2 id={id} className="text-lg font-semibold">{heading}</h2>
-      {state.isLoading && <p className="text-sm text-muted-foreground" role="status">Loading {heading}…</p>}
+      {state.isLoading && (skeletonRows
+        ? <TrackRowSkeleton rows={skeletonRows} variant="compact" leading={id !== "home-new-tracks"} label={`Loading ${heading}`} />
+        : <p className="text-sm text-muted-foreground" role="status">Loading {heading}…</p>)}
       {state.isError && (
         <div role="alert" className="space-y-2 text-sm">
           <p className="text-destructive-text">This list could not be loaded.</p>
@@ -51,34 +56,15 @@ function HomeSection({ id, heading, state, isEmpty, emptyText, viewAll, classNam
   );
 }
 
-/** A track's cover, title (to its page), its creator (to their page, when public) and the generator that made it. */
-function TrackLine({ track }: { track: PublicCatalogTrack }) {
-  return (
-    <>
-      <CoverArt url={track.coverUrl} size="sm" />
-      <span className="min-w-0 flex-1">
-        <Link to={`/track/${track.slug}`} className="block truncate text-sm font-medium underline-offset-2 hover:underline">
-          {track.title}
-        </Link>
-        <span className="block truncate text-xs text-muted-foreground">
-          {track.creatorSlug ? <Link to={`/artist/${track.creatorSlug}`} className="hover:underline">{track.creatorName}</Link> : track.creatorName}
-          {track.generatorName && <> · Made with {track.generatorName}</>}
-        </span>
-      </span>
-    </>
-  );
-}
-
+/** A home-page Top 10 (compact rows: the genre, date and length are in each row's actions menu). */
 function ChartList({ label, entries }: { label: string; entries: ChartEntry[] }) {
   return (
-    <ol className="divide-y rounded-md border" aria-label={label}>
+    <TrackList label={label} variant="compact" ordered>
       {entries.map((entry) => (
-        <li key={entry.track.id} className="flex items-center gap-3 px-3 py-2">
-          <span className="w-6 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
-          <TrackLine track={entry.track} />
-        </li>
+        <TrackRow key={entry.track.id} track={entry.track}
+          leading={<span className="w-6 shrink-0 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>} />
       ))}
-    </ol>
+    </TrackList>
   );
 }
 
@@ -132,28 +118,24 @@ export function HomePage() {
         <>
           <div className="grid gap-10 page-lg:grid-cols-3">
             <HomeSection id="home-top-10" heading="Top 10 this week" state={top} isEmpty={topEntries.length === 0}
-              emptyText="No tracks have charted yet this week." viewAll={{ to: "/charts/top-100", label: "View the Top 100" }}>
+              emptyText="No tracks have charted yet this week." viewAll={{ to: "/charts/top-100", label: "View the Top 100" }} skeletonRows={5}>
               <ChartList label="Top 10 this week" entries={topEntries} />
             </HomeSection>
             <HomeSection id="home-hype-10" heading="Hype 10" state={hype} isEmpty={hypeEntries.length === 0}
-              emptyText="No tracks have charted yet this week." viewAll={{ to: "/charts/hype", label: "View Hype" }}>
+              emptyText="No tracks have charted yet this week." viewAll={{ to: "/charts/hype", label: "View Hype" }} skeletonRows={5}>
               <ChartList label="Hype 10" entries={hypeEntries} />
             </HomeSection>
             <HomeSection id="home-staff-picks" heading="Staff picks" state={picks} isEmpty={pickEntries.length === 0}
-              emptyText="No staff picks yet." viewAll={{ to: "/charts/staff-picks", label: "View all staff picks" }}>
+              emptyText="No staff picks yet." viewAll={{ to: "/charts/staff-picks", label: "View all staff picks" }} skeletonRows={5}>
               <ChartList label="Staff picks" entries={pickEntries} />
             </HomeSection>
           </div>
 
           <HomeSection id="home-new-tracks" heading="New tracks" state={latest} isEmpty={latestTracks.length === 0}
-            emptyText="No tracks have been published yet.">
-            <ul className="grid divide-y rounded-md border page-md:grid-cols-2 page-md:divide-y-0" aria-label="New tracks">
-              {latestTracks.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-3 py-2 page-md:border-b">
-                  <TrackLine track={t} />
-                </li>
-              ))}
-            </ul>
+            emptyText="No tracks have been published yet." skeletonRows={6}>
+            <TrackList label="New tracks" variant="compact" listClassName="grid page-md:grid-cols-2 page-md:gap-x-6 page-md:divide-y-0">
+              {latestTracks.map((t) => <TrackRow key={t.id} track={t} className="page-md:border-b page-md:border-rule" />)}
+            </TrackList>
           </HomeSection>
 
           {/* Hidden, not empty, when no genre has enough visible tracks to be indexed. */}

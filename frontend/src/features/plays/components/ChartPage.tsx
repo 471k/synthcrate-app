@@ -5,7 +5,9 @@ import { useMemo } from "react";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
-import { CoverArt } from "@/shared/components/CoverArt";
+import { TrackList } from "@/features/tracks/components/catalog/TrackList";
+import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
+import { TrackRowSkeleton } from "@/features/tracks/components/catalog/TrackRowSkeleton";
 import { useSeoHead } from "@/features/seo/useSeoHead";
 import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
 import type { SeoPayload } from "@/features/seo/seoApi";
@@ -96,7 +98,7 @@ export function ChartPage() {
         </header>
 
         {needsGenre && <p className="text-sm text-muted-foreground">Open a genre's chart from that genre's page.</p>}
-        {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the chart…</p>}
+        {isLoading && <TrackRowSkeleton rows={10} leading label="Loading the chart" />}
         {isError && (
           <div role="alert" className="space-y-2 text-sm">
             <p className="text-destructive-text">This chart could not be loaded.</p>
@@ -116,28 +118,16 @@ export function ChartPage() {
                 {type === "staff-picks" ? "No staff picks yet." : "No tracks have charted yet this week. Check back soon."}
               </p>
             ) : (
-              <ol className="divide-y rounded-md border">
+              <TrackList label={`${title} entries`} variant="table" ordered>
                 {data.entries.map((entry) => (
-                  <li key={entry.track.id} className="flex items-center gap-3 px-3 py-2">
-                    <span className="w-8 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
-                    {type !== "staff-picks" && <span className="w-10"><Movement entry={entry} /></span>}
-                    <CoverArt url={entry.track.coverUrl} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <Link to={`/track/${entry.track.slug}`} className="block truncate text-sm font-medium underline-offset-2 hover:underline">
-                        {entry.track.title}
-                      </Link>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {entry.track.creatorSlug ? (
-                          <Link to={`/artist/${entry.track.creatorSlug}`} className="hover:underline">{entry.track.creatorName}</Link>
-                        ) : (
-                          entry.track.creatorName
-                        )}
-                        {entry.track.generatorName && <> · Made with {entry.track.generatorName}</>}
-                      </span>
-                    </span>
-                  </li>
+                  <TrackRow key={entry.track.id} track={entry.track} leading={
+                    <>
+                      <span className="w-8 shrink-0 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
+                      {type !== "staff-picks" && <span className="w-10 shrink-0"><Movement entry={entry} /></span>}
+                    </>
+                  } />
                 ))}
-              </ol>
+              </TrackList>
             )}
             {type !== "staff-picks" && (
               <p className="text-xs text-muted-foreground">

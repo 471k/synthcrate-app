@@ -150,6 +150,95 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
         (await client.GetAsync("/api/v1/tracks?page=0")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
 
+    /// <summary>
+    /// D24 DP4: four tracks in a fresh genre. Charlie (oldest, human vocals), Alpha and Bravo published at the same moment
+    /// (instrumental and human vocals), and a second Bravo (newest, instrumental), so both the date and the title sorts
+    /// need the id tie-break.
+    /// </summary>
+    private async Task<(Genre Genre, Track Charlie, Track Alpha, Track Bravo, Track Bravo2)> SeedSortAsync()
+    {
+        string tag = Guid.NewGuid().ToString("N")[..8];
+        Genre genre = new($"Sort {tag}", $"sort-{tag}");
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            db.Genres.Add(genre);
+            await db.SaveChangesAsync();
+        }
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Track charlie = await TrackAsync(artist, genre.Id, Far.AddMinutes(1), null, VocalsMode.HumanVocals);
+        Track alpha = await TrackAsync(artist, genre.Id, Far.AddMinutes(2), null, VocalsMode.Instrumental);
+        Track bravo = await TrackAsync(artist, genre.Id, Far.AddMinutes(2), null, VocalsMode.HumanVocals);
+        Track bravo2 = await TrackAsync(artist, genre.Id, Far.AddMinutes(3), null, VocalsMode.Instrumental);
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            foreach ((Track t, string title) in new[] { (charlie, "Charlie"), (alpha, "Alpha"), (bravo, "Bravo"), (bravo2, "Bravo") })
+            {
+                Track row = await db.Tracks.SingleAsync(x => x.Id == t.Id);
+                row.Edit(title, genre.Id, DateTime.UtcNow);
+            }
+            await db.SaveChangesAsync();
+        }
+        return (genre, charlie, alpha, bravo, bravo2);
+    }
+
+    /// <summary>Ids are stored as <c>char(36)</c>, so the database's tie-break is the ordinal order of the string form.</summary>
+    private static Guid[] ById(bool descending, params Track[] tied) =>
+        (descending ? tied.OrderByDescending(t => t.Id.ToString(), StringComparer.Ordinal) : tied.OrderBy(t => t.Id.ToString(), StringComparer.Ordinal))
+            .Select(t => t.Id).ToArray();
+
+    [Fact]
+    public async Task EachSort_OrdersTheList_WithTheIdBreakingTies()
+    {
+        (Genre g, Track charlie, Track alpha, Track bravo, Track bravo2) = await SeedSortAsync();
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        Guid[] newest = [bravo2.Id, .. ById(true, alpha, bravo), charlie.Id];
+        (await ListAsync(client, $"genre={g.Slug}")).Tracks.Select(t => t.Id).Should().Equal(newest);
+        (await ListAsync(client, $"genre={g.Slug}&sort=newest")).Tracks.Select(t => t.Id).Should().Equal(newest);
+        (await ListAsync(client, $"genre={g.Slug}&sort=oldest")).Tracks.Select(t => t.Id).Should().Equal([charlie.Id, .. ById(false, alpha, bravo), bravo2.Id]);
+        (await ListAsync(client, $"genre={g.Slug}&sort=title")).Tracks.Select(t => t.Id).Should().Equal([alpha.Id, .. ById(false, bravo, bravo2), charlie.Id]);
+
+        // Paging follows the chosen order.
+        PublicTrackListResponse page2 = await ListAsync(client, $"genre={g.Slug}&sort=title&pageSize=2&page=2");
+        page2.Tracks.Select(t => t.Id).Should().Equal(ById(false, bravo, bravo2)[1], charlie.Id);
+        page2.TotalCount.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task Sort_CombinesWithFilters_AndAHiddenTrackStaysOutUnderEverySort()
+    {
+        (Genre g, Track charlie, Track alpha, Track bravo, Track bravo2) = await SeedSortAsync();
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            Track hidden = await db.Tracks.SingleAsync(t => t.Id == bravo2.Id);
+            hidden.Hide("seed", DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ListAsync(client, $"genre={g.Slug}&vocals=HumanVocals&sort=title")).Tracks.Select(t => t.Id).Should().Equal(bravo.Id, charlie.Id);
+        (await ListAsync(client, $"genre={g.Slug}&vocals=HumanVocals&sort=oldest")).Tracks.Select(t => t.Id).Should().Equal(charlie.Id, bravo.Id);
+        foreach (string sort in new[] { "newest", "oldest", "title" })
+        {
+            PublicTrackListResponse list = await ListAsync(client, $"genre={g.Slug}&sort={sort}");
+            list.Tracks.Select(t => t.Id).Should().NotContain(bravo2.Id).And.Contain([alpha.Id, bravo.Id, charlie.Id]);
+            list.TotalCount.Should().Be(3);
+        }
+    }
+
+    [Fact]
+    public async Task AnUnknownSort_Is422()
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        // Validation failures are 422 across the app (the D24 spec said 400; the app's convention wins).
+        (await client.GetAsync("/api/v1/tracks?sort=bogus")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await client.GetAsync("/api/v1/tracks?sort=Newest")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await client.GetAsync("/api/v1/tracks?sort=plays")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
     [Fact]
     public async Task AnInactiveGenerator_StillFilters()
     {

@@ -291,6 +291,18 @@ public class PublicCatalogValidatorTests
         new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(page, 12, null, null, vocals)).IsValid.Should().Be(valid);
 
     [Theory]
+    [InlineData(null, true)]
+    [InlineData("newest", true)]
+    [InlineData("oldest", true)]
+    [InlineData("title", true)]
+    [InlineData("Newest", false)]
+    [InlineData("plays", false)]
+    [InlineData("x", false)]
+    [InlineData("", false)]
+    public void PublicTrackList_AcceptsOnlyTheThreeLowerCaseSorts(string? sort, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(1, 12, null, null, null, sort)).IsValid.Should().Be(valid);
+
+    [Theory]
     [InlineData("ana-kola", true)]
     [InlineData("", false)]
     public void PublicCreator_RequiresASlug(string slug, bool valid) =>

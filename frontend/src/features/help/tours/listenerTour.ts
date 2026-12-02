@@ -7,7 +7,7 @@ export const listenerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="listener-discover-nav"]',
     title: "Discover",
-    body: "Browse every track here, newest first, and filter by genre, the AI that made it, or vocals.",
+    body: "Browse every track here. Filter by genre, the AI that made it or vocals, and sort by newest, oldest or title.",
   },
   {
     targetSelector: '[data-tour="listener-charts-nav"]',

@@ -126,7 +126,9 @@ public class GetPublicGenreHandler(IAppDbContext db, IR2Service r2) : IRequestHa
         List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.GenreId == genre.Id)
             .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
             .OrderByDescending(t => t.PublishedAt).Take(50).ToListAsync(ct);
-        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(t => ChartTracks.Map(t, r2)).ToList());
+        // Every row is in this genre: its name comes from the row already loaded, no lookup query (D24 DP3).
+        Dictionary<Guid, (string Name, string Slug)> genres = new() { [genre.Id] = (genre.Name, genre.Slug) };
+        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(t => ChartTracks.Map(t, r2, genres)).ToList());
     }
 }
 
@@ -168,7 +170,7 @@ public class GetPublicCreatorHandler(IAppDbContext db, SeoPayloadBuilder seo, IR
             .ToList();
         List<PublicSocialLinkResponse> socialLinks = await PublicSocialLinks.ForArtistAsync(db, a.Id, ct);
         // Distinct by track id (ui-reference §8: a benchmark listed one track twice).
-        List<ChartTrackResponse> trackRows = tracks.DistinctBy(t => t.Id).Select(t => ChartTracks.Map(t, r2)).ToList();
+        List<ChartTrackResponse> trackRows = await ChartTracks.MapAllAsync(db, r2, tracks.DistinctBy(t => t.Id).ToList(), ct);
         return new PublicCreatorResponse(a.Id, PublicTrackMapping.CreatorName(a), a.Slug!, a.Bio, a.ProfileImageUrl, a.HeaderImageUrl, socialLinks, trackRows, releases);
     }
 }
@@ -184,10 +186,11 @@ public class GetPublicCreatorValidator : AbstractValidator<GetPublicCreatorQuery
 /// Every publicly visible track, newest first, paged and filterable (UX2's home page list, extended by UX4 for
 /// `/discover`). Filters: <c>Genre</c> (a genre slug; its tracks and its direct children's), <c>Generator</c> (an AI
 /// generator slug, inactive ones included) and <c>Vocals</c> (a <see cref="VocalsMode"/> name). An unknown genre or
-/// generator slug is 404; a track without provenance is left out whenever generator or vocals is set. Ordered by
-/// publish date then id, so paging is stable.
+/// generator slug is 404; a track without provenance is left out whenever generator or vocals is set. <c>Sort</c>
+/// (D24 DP4): <c>newest</c> (default, publish date descending), <c>oldest</c> (ascending) or <c>title</c> (A–Z), each
+/// with the id as the tie-break, so paging is stable.
 /// </summary>
-public record GetPublicTrackListQuery(int Page, int PageSize, string? Genre, string? Generator, string? Vocals)
+public record GetPublicTrackListQuery(int Page, int PageSize, string? Genre, string? Generator, string? Vocals, string? Sort = null)
     : IRequest<PublicTrackListResponse>;
 
 public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
@@ -217,19 +220,29 @@ public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IReque
         }
 
         int total = await tracks.CountAsync(ct);
-        List<Track> page = await tracks
-            .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
-            .OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id)
-            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
-            .ToListAsync(ct);
-        return new PublicTrackListResponse(page.Select(t => ChartTracks.Map(t, r2)).ToList(), q.Page, q.PageSize, total);
+        IQueryable<Track> withRows = tracks
+            .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator);
+        IOrderedQueryable<Track> ordered = q.Sort switch
+        {
+            GetPublicTrackListValidator.SortOldest => withRows.OrderBy(t => t.PublishedAt).ThenBy(t => t.Id),
+            GetPublicTrackListValidator.SortTitle => withRows.OrderBy(t => t.Title).ThenBy(t => t.Id),
+            _ => withRows.OrderByDescending(t => t.PublishedAt).ThenByDescending(t => t.Id),
+        };
+        List<Track> page = await ordered.Skip((q.Page - 1) * q.PageSize).Take(q.PageSize).ToListAsync(ct);
+        return new PublicTrackListResponse(await ChartTracks.MapAllAsync(db, r2, page, ct), q.Page, q.PageSize, total);
     }
 }
 
 public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQuery>
 {
+    public const string SortNewest = "newest";
+    public const string SortOldest = "oldest";
+    public const string SortTitle = "title";
+
     public GetPublicTrackListValidator()
     {
+        // Case-sensitive, lower case (D24 DP4); null means newest.
+        RuleFor(x => x.Sort).Must(s => s is null or SortNewest or SortOldest or SortTitle).WithMessage("Unknown sort.");
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
         RuleFor(x => x.Genre).MaximumLength(120);

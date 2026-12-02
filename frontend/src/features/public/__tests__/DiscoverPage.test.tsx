@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { Provider } from "react-redux";
@@ -54,7 +54,8 @@ describe("DiscoverPage (UX4: the music browse page)", () => {
   it("shows loading first", () => {
     server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
     renderAt();
-    expect(screen.getByRole("status")).toHaveTextContent(/loading tracks/i);
+    // D24: the skeleton is the loading status; the result-count announcer is a second, empty status.
+    expect(screen.getByRole("status", { name: "Loading tracks" })).toHaveTextContent(/loading tracks/i);
   });
 
   it("lists tracks with links to the track and the creator, and the placeholder lede", async () => {
@@ -63,7 +64,8 @@ describe("DiscoverPage (UX4: the music browse page)", () => {
     expect(screen.getByText("Every track on SynthCrate, newest first. Filter by genre, by the AI that made it, or by its vocals.")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
     expect(screen.getAllByRole("link", { name: "Ana Kola" })[0]).toHaveAttribute("href", "/artist/ana");
-    expect(screen.getAllByText(/Made with Suno/)[0]).toBeInTheDocument();
+    // D24 DP5: the generator moved behind each row's provenance icon.
+    expect(screen.getByRole("button", { name: "How Night Drive was made" })).toBeInTheDocument();
     expect(lastQuery).toContain("pageSize=20");
   });
 
@@ -144,5 +146,147 @@ describe("DiscoverPage (UX4: the music browse page)", () => {
     expect(container.textContent ?? "").not.toMatch(/tattoo|portfolio|studio|review/i);
     expect(container.querySelector("main#main-content")).not.toBeNull();
     expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
+  });
+});
+
+describe("DiscoverPage (D24: wide browse listing)", () => {
+  it("uses the wide layout and a table list without the old boxed border", async () => {
+    const { container } = renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(container.querySelector("main#main-content")?.className).toContain("max-w-6xl");
+    expect(screen.getByRole("list", { name: "Tracks" }).className).not.toMatch(/\bborder\b/);
+  });
+
+  it("shows skeleton rows while the tracks load", () => {
+    server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
+    renderAt();
+    expect(screen.getByRole("status", { name: "Loading tracks" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("track-row-skeleton-row")).toHaveLength(8);
+  });
+
+  it("counts the tracks: n tracks, 1 track, and n tracks match when filtered", async () => {
+    renderAt();
+    expect(await screen.findByText("45 tracks")).toBeInTheDocument();
+    cleanup();
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([track("t1", "Night Drive")]))));
+    renderAt();
+    expect(await screen.findByText("1 track")).toBeInTheDocument();
+    cleanup();
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([track("t1", "Night Drive"), track("t2", "Glass Rain")], 1, 1234))));
+    renderAt("/discover?vocals=Instrumental");
+    expect(await screen.findByText("1,234 tracks match")).toBeInTheDocument();
+  });
+
+  it("shows one removable chip per filter; removing one updates the URL and resets the page", async () => {
+    renderAt("/discover?genre=synthwave&generator=suno&vocals=Instrumental&page=2");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(await screen.findByRole("button", { name: "Remove filter Genre: Synthwave" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove filter Made with: Suno" })).toBeInTheDocument();
+    const vocalsChip = screen.getByRole("button", { name: "Remove filter Vocals: Instrumental (no vocals)" });
+    await userEvent.click(vocalsChip);
+    const search = screen.getByTestId("search").textContent ?? "";
+    expect(search).toContain("genre=synthwave");
+    expect(search).toContain("generator=suno");
+    expect(search).not.toContain("vocals=");
+    expect(search).not.toContain("page=");
+  });
+
+  it("offers Clear all from two chips, which clears every filter but keeps the sort", async () => {
+    renderAt("/discover?genre=synthwave&vocals=Instrumental&sort=title");
+    await screen.findByRole("link", { name: "Night Drive" });
+    await userEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^\?sort=title$/);
+    cleanup();
+    renderAt("/discover?genre=synthwave");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
+  });
+
+  it("writes the sort to the URL, resets the page, and passes it to the API", async () => {
+    renderAt("/discover?page=3");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Sort" }));
+    await user.click(await screen.findByRole("option", { name: "Title A–Z" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^\?sort=title$/);
+    await waitFor(() => expect(lastQuery).toContain("sort=title"));
+    await user.click(screen.getByRole("combobox", { name: "Sort" }));
+    await user.click(await screen.findByRole("option", { name: "Newest first" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^$/);
+  });
+
+  it("writes the page size to the URL, resets the page, and asks the API for 50", async () => {
+    renderAt("/discover?page=2");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Per page" }));
+    await user.click(await screen.findByRole("option", { name: "50" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^\?perPage=50$/);
+    await waitFor(() => expect(lastQuery).toContain("pageSize=50"));
+  });
+
+  it("sets noindex for a sort or a page size, with the canonical unchanged", async () => {
+    for (const query of ["sort=oldest", "perPage=50"]) {
+      renderAt(`/discover?${query}&page=2`);
+      await screen.findByRole("link", { name: "Night Drive" });
+      expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+      expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toMatch(/\/discover\?page=2$/);
+      cleanup();
+    }
+  });
+
+  it("falls back to the defaults for an unknown sort or page size, and never sends them", async () => {
+    renderAt("/discover?sort=plays&perPage=1000");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(lastQuery).not.toContain("sort=");
+    expect(lastQuery).toContain("pageSize=20");
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveTextContent("Newest first");
+  });
+
+  it("disables a filter whose options failed to load, says so and retries; the tracks still load", async () => {
+    let genreCalls = 0;
+    server.use(
+      http.get(`${API}/genres`, () => {
+        genreCalls += 1;
+        return genreCalls === 1 ? HttpResponse.json({ message: "boom" }, { status: 500 }) : HttpResponse.json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] });
+      }),
+      http.get(`${API}/ai-generators`, () => HttpResponse.json({ message: "boom" }, { status: 500 })),
+    );
+    renderAt();
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load genres.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load generators.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Genre" })).toBeDisabled();
+    const retry = screen.getAllByRole("button", { name: "Try again" })[0];
+    await userEvent.click(retry);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Genre" })).toBeEnabled());
+    expect(screen.queryByText("Couldn't load genres.")).not.toBeInTheDocument();
+  });
+
+  it("describes Made with by its hint", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.getByRole("combobox", { name: "Made with" })).toHaveAccessibleDescription("The AI tool the creator used.");
+  });
+
+  it("marks a set filter as active", async () => {
+    renderAt("/discover?vocals=Instrumental");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.getByRole("combobox", { name: "Vocals" })).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("combobox", { name: "Genre" })).not.toHaveAttribute("data-active");
+  });
+
+  it("on a phone, opens the filter sheet, applies a filter and shows the count", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filter tracks" });
+    await user.click(within(sheet).getByRole("combobox", { name: "Vocals" }));
+    await user.click(await screen.findByRole("option", { name: "Instrumental (no vocals)" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?vocals=Instrumental");
+    expect(await within(sheet).findByRole("button", { name: "Show 45 tracks" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters (1)", hidden: true })).toBeInTheDocument();
   });
 });
