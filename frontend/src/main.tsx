@@ -10,6 +10,7 @@ import { AppThemeScope } from "./shared/components/AppThemeScope";
 import { TrafficBeacon } from "./shared/hooks/useTrafficBeacon";
 import { store } from "./app/store";
 import { router } from "./app/router";
+import { setUpServiceWorker } from "./app/serviceWorker";
 import "./index.css";
 
 // Local dev auto sign-in (2026-11-29): a dev server started with VITE_DEV_AUTO_SIGNIN=true (the run skill's start.sh)
@@ -46,12 +47,8 @@ async function start() {
 
 void start();
 
-// Installable PWA (backlog item 7) — registered after the initial render so it never blocks
-// first paint. Caches only the static app shell (see sw.js); never intercepts /api/ or /hubs/.
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch((err) => {
-      console.error("Service worker registration failed:", err);
-    });
-  });
-}
+// Installable PWA, in production builds only (D24 DP1): registered on load so it never blocks first paint. The dev
+// server's module URLs aren't content-hashed, so a worker there served a tab whatever code it cached first; in
+// development this call instead removes any worker and cache an earlier build left behind. See app/serviceWorker.ts
+// and public/sw.js.
+void setUpServiceWorker({ prod: import.meta.env.PROD });
