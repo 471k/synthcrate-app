@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate }           from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { logout }                        from "@/features/auth/authSlice";
 import type { Role }                     from "@/shared/types/roles";
 import { Wordmark } from "@/shared/components/Wordmark";
+import { cn } from "@/shared/utils/cn";
 
 // ── Brand mark ─────────────────────────────────────────────────────────────────
 
@@ -78,18 +79,24 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
 
   return (
     <div className="relative" ref={menuRef}>
+      {/* D24 DP9: a 44 px button (project target) around the unchanged 32 px initials circle. */}
       <button
         type="button"
         aria-label="Account menu"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
-        className="h-8 w-8 rounded-full bg-violet-600/20 border border-violet-500/40
-                   text-violet-800 dark:text-violet-300 text-xs font-semibold flex items-center justify-center
-                   hover:bg-violet-600/30 transition-colors
+        className="group flex h-11 w-11 items-center justify-center rounded-full
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {initials}
+        <span
+          aria-hidden="true"
+          className="h-8 w-8 rounded-full bg-violet-600/20 border border-violet-500/40
+                     text-violet-800 dark:text-violet-300 text-xs font-semibold flex items-center justify-center
+                     group-hover:bg-violet-600/30 transition-colors"
+        >
+          {initials}
+        </span>
       </button>
 
       {open && (
@@ -132,6 +139,20 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
 }
 
 // ── PublicPageHeader ────────────────────────────────────────────────────────────
+
+/**
+ * D24 DP9: every header link is a 44 px target (project target) with the focus ring. Text is 14 px from 400 px and 12 px
+ * below (the wordmark's break): at 390 px with 200 % text, 14 px made the signed-out header overflow 218 px against
+ * 169 px before D24 (12 px: 171 px). That remaining overflow predates D24; recorded in the D24 run report.
+ */
+const HEADER_LINK =
+  "inline-flex min-h-11 items-center rounded-md px-3 text-xs min-[400px]:text-sm transition-colors " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const QUIET_LINK = "text-muted-foreground hover:text-foreground hover:bg-muted/40";
+
+function navClass({ isActive }: { isActive: boolean }) {
+  return cn(HEADER_LINK, isActive ? "font-medium text-foreground" : QUIET_LINK);
+}
 // Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
 // Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
 
@@ -145,54 +166,30 @@ export function PublicPageHeader() {
       className="sticky top-0 z-[100] border-b bg-background/95 backdrop-blur-sm"
       aria-label="Site header"
     >
-      <div className="flex items-center justify-between px-4 py-2.5">
+      {/* py-1.5 around the 44 px links keeps the header at its old height (57 px with the border). */}
+      <div className="flex items-center justify-between px-4 py-1.5">
         <BrandMark />
 
         <nav className="flex items-center gap-1" aria-label="Site navigation">
-          <Link
-            to="/discover"
-            className="text-xs text-muted-foreground hover:text-foreground
-                       transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
-          >
+          {/* NavLink sets aria-current="page" on the current section. */}
+          <NavLink to="/discover" end className={navClass}>
             Discover
-          </Link>
+          </NavLink>
           {/* Risk-areas P8: hidden below the sm breakpoint, where it pushed the header past the screen edge; listeners still
               reach Charts from their menu, and the chart pages link to each other. */}
-          <Link
-            to="/charts/top-100"
-            className="hidden sm:inline-flex text-xs text-muted-foreground hover:text-foreground
-                       transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
-          >
-            Charts
-          </Link>
+          <ChartsNavLink />
 
           {token ? (
             <AuthenticatedNav user={user} role={role} />
           ) : (
             <>
-              <Link
-                to="/login"
-                className="text-xs text-muted-foreground hover:text-foreground
-                           transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
-              >
+              <Link to="/login" className={cn(HEADER_LINK, QUIET_LINK)}>
                 Sign in
               </Link>
-              <Link
-                to="/register"
-                className="text-xs text-muted-foreground hover:text-foreground
-                           transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
-              >
+              <Link to="/register" className={cn(HEADER_LINK, QUIET_LINK)}>
                 Sign up
               </Link>
-              <Link
-                to="/creator-register"
-                className="text-xs font-medium px-3 py-2 rounded-md
-                           border-2 border-primary text-link
-                           hover:bg-accent
-                           transition-colors
-                           focus-visible:outline-none focus-visible:ring-2
-                           focus-visible:ring-ring"
-              >
+              <Link to="/creator-register" className={cn(HEADER_LINK, "border-2 border-primary font-medium text-link hover:bg-accent")}>
                 For creators
               </Link>
             </>
@@ -200,5 +197,20 @@ export function PublicPageHeader() {
         </nav>
       </div>
     </header>
+  );
+}
+
+/** Charts links to the Top 100 but is the current section on every `/charts/*` page (D24 DP9). */
+function ChartsNavLink() {
+  const { pathname } = useLocation();
+  const active = pathname.startsWith("/charts/");
+  return (
+    <Link
+      to="/charts/top-100"
+      aria-current={active ? "page" : undefined}
+      className={cn(navClass({ isActive: active }), "hidden sm:inline-flex")}
+    >
+      Charts
+    </Link>
   );
 }

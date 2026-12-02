@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -26,10 +26,10 @@ function makeStore(token: string | null, role: Role | null = null) {
   });
 }
 
-function renderHeader(token: string | null = null, role: Role | null = null) {
+function renderHeader(token: string | null = null, role: Role | null = null, path = "/") {
   render(
     <Provider store={makeStore(token, role)}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <PublicPageHeader />
       </MemoryRouter>
     </Provider>,
@@ -165,6 +165,60 @@ describe("PublicPageHeader", () => {
       renderHeader("fake-token");
       fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
       expect(screen.getByRole("menu", { name: /account options/i })).toBeInTheDocument();
+    });
+  });
+
+  describe("current section and targets (D24 DP9)", () => {
+    const nav = () => screen.getByRole("navigation", { name: "Site navigation" });
+
+    it("marks Discover as the current page on /discover, and nothing else", () => {
+      renderHeader(null, null, "/discover");
+      expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Discover" })).toHaveClass("font-medium", "text-foreground");
+      expect(screen.getByRole("link", { name: "Charts" })).not.toHaveAttribute("aria-current");
+    });
+
+    it("marks Charts as the current page on any chart, though it links to the Top 100", () => {
+      for (const path of ["/charts/hype", "/charts/top-100", "/charts/genre-top-100?genre=house"]) {
+        renderHeader(null, null, path);
+        const charts = screen.getByRole("link", { name: "Charts" });
+        expect(charts, path).toHaveAttribute("aria-current", "page");
+        expect(charts).toHaveAttribute("href", "/charts/top-100");
+        expect(screen.getByRole("link", { name: "Discover" })).not.toHaveAttribute("aria-current");
+        cleanup();
+      }
+    });
+
+    it("marks no link on other pages", () => {
+      for (const path of ["/", "/track/night-drive", "/genre/house", "/chartsx"]) {
+        renderHeader(null, null, path);
+        expect(nav().querySelectorAll("[aria-current]"), path).toHaveLength(0);
+        cleanup();
+      }
+    });
+
+    it("gives every header link a 44 px target, 14 px text from 400 px (12 px below) and the focus ring", () => {
+      renderHeader(null, null, "/discover");
+      const links = Array.from(nav().querySelectorAll("a"));
+      expect(links.map((a) => a.textContent)).toEqual(["Discover", "Charts", "Sign in", "Sign up", "For creators"]);
+      for (const a of links) {
+        expect(a, a.textContent ?? "").toHaveClass("min-h-11", "text-xs", "min-[400px]:text-sm", "focus-visible:ring-2", "focus-visible:ring-ring", "focus-visible:outline-none");
+      }
+      expect(screen.getByRole("link", { name: "SynthCrate home" })).toHaveClass("focus-visible:ring-2");
+    });
+
+    it("keeps Charts hidden below sm (risk-areas P8, unchanged)", () => {
+      renderHeader(null, null, "/discover");
+      expect(screen.getByRole("link", { name: "Charts" })).toHaveClass("hidden", "sm:inline-flex");
+    });
+
+    it("makes the account button 44 px around the 32 px initials circle", () => {
+      renderHeader("fake-token", null, "/discover");
+      const button = screen.getByRole("button", { name: "Account menu" });
+      expect(button).toHaveClass("h-11", "w-11", "focus-visible:ring-2");
+      const circle = button.querySelector("span");
+      expect(circle).toHaveClass("h-8", "w-8", "rounded-full");
+      expect(circle).toHaveTextContent(/^T$/);
     });
   });
 });
