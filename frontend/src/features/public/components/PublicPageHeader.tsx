@@ -4,7 +4,13 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { logout }                        from "@/features/auth/authSlice";
 import type { Role }                     from "@/shared/types/roles";
+import { Menu } from "lucide-react";
 import { Wordmark } from "@/shared/components/Wordmark";
+import { Button } from "@/shared/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import { HEADER_FOLD_BELOW_REM, useHeaderFold } from "@/shared/hooks/useHeaderFold";
 import { cn } from "@/shared/utils/cn";
 
 // ── Brand mark ─────────────────────────────────────────────────────────────────
@@ -155,11 +161,17 @@ function navClass({ isActive }: { isActive: boolean }) {
 }
 // Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
 // Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
+//
+// D26 DP15: signed out, when the links don't fit (useHeaderFold, measured in rem so 200 % text folds too), Charts, Sign in,
+// Sign up and For creators fold into one "Menu"; the brand and Discover stay. Signed in it never folds: only Charts could
+// move, and a one-item menu saves nothing (the HeaderActions rule), so the avatar menu always stays.
 
 export function PublicPageHeader() {
   const token = useAppSelector((s) => s.auth.token);
   const user  = useAppSelector((s) => s.auth.user);
   const role  = useAppSelector((s) => s.auth.role);
+  const { ref, folded: narrow } = useHeaderFold<HTMLDivElement>(HEADER_FOLD_BELOW_REM.public);
+  const folded = narrow && !token;
 
   return (
     <header
@@ -167,7 +179,7 @@ export function PublicPageHeader() {
       aria-label="Site header"
     >
       {/* py-1.5 around the 44 px links keeps the header at its old height (57 px with the border). */}
-      <div className="flex items-center justify-between px-4 py-1.5">
+      <div ref={ref} className="flex items-center justify-between px-4 py-1.5">
         <BrandMark />
 
         <nav className="flex items-center gap-1" aria-label="Site navigation">
@@ -177,11 +189,15 @@ export function PublicPageHeader() {
           </NavLink>
           {/* Risk-areas P8: hidden below the sm breakpoint, where it pushed the header past the screen edge; listeners still
               reach Charts from their menu, and the chart pages link to each other. */}
-          <ChartsNavLink />
+          {folded ? (
+            <SiteMenu />
+          ) : (
+            <ChartsNavLink />
+          )}
 
           {token ? (
             <AuthenticatedNav user={user} role={role} />
-          ) : (
+          ) : folded ? null : (
             <>
               <Link to="/login" className={cn(HEADER_LINK, QUIET_LINK)}>
                 Sign in
@@ -197,6 +213,38 @@ export function PublicPageHeader() {
         </nav>
       </div>
     </header>
+  );
+}
+
+/** The folded header's one menu (D26 DP15): Charts, Sign in, Sign up and For creators. */
+function SiteMenu() {
+  const { pathname } = useLocation();
+  const chartsActive = pathname.startsWith("/charts/");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" aria-label="Site menu"
+          className="min-h-11 min-w-11 gap-1.5 px-2 text-muted-foreground hover:text-foreground focus-visible:ring-offset-0">
+          <Menu className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden min-[400px]:inline">Menu</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuItem asChild className="min-h-11">
+          <Link to="/charts/top-100" aria-current={chartsActive ? "page" : undefined}
+            className={cn(chartsActive && "font-medium text-foreground")}>Charts</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="min-h-11">
+          <Link to="/login">Sign in</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="min-h-11">
+          <Link to="/register">Sign up</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="min-h-11">
+          <Link to="/creator-register" className="font-medium text-link">For creators</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -7,6 +8,14 @@ import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "@/features/auth/authSlice";
 import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
 import type { Role } from "@/shared/types/roles";
+
+// D26: the fold is measured layout (jsdom has none), so the hook is mocked to folded or not.
+const fold = vi.hoisted(() => ({ folded: false }));
+vi.mock("@/shared/hooks/useHeaderFold", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/hooks/useHeaderFold")>();
+  return { ...actual, useHeaderFold: () => ({ ref: { current: null }, folded: fold.folded }) };
+});
+afterEach(() => { fold.folded = false; });
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -220,5 +229,48 @@ describe("PublicPageHeader", () => {
       expect(circle).toHaveClass("h-8", "w-8", "rounded-full");
       expect(circle).toHaveTextContent(/^T$/);
     });
+  });
+});
+
+describe("PublicPageHeader fold (D26 DP15)", () => {
+  const nav = () => screen.getByRole("navigation", { name: "Site navigation" });
+
+  it("unfolded, keeps every link inline and shows no menu", () => {
+    renderHeader(null, null, "/discover");
+    expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
+    expect(Array.from(nav().querySelectorAll("a")).map((a) => a.textContent)).toEqual(["Discover", "Charts", "Sign in", "Sign up", "For creators"]);
+  });
+
+  it("folded and signed out, keeps the brand and Discover, and moves Charts, Sign in, Sign up and For creators into Menu", async () => {
+    fold.folded = true;
+    renderHeader(null, null, "/discover");
+    expect(screen.getByRole("link", { name: "SynthCrate home" })).toBeInTheDocument();
+    expect(Array.from(nav().querySelectorAll("a")).map((a) => a.textContent)).toEqual(["Discover"]);
+    const trigger = screen.getByRole("button", { name: "Site menu" });
+    expect(trigger).toHaveClass("min-h-11", "min-w-11");
+    expect(trigger).toHaveTextContent("Menu");
+    await userEvent.setup().click(trigger);
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Charts", "Sign in", "Sign up", "For creators"]);
+    expect(within(menu).getByRole("menuitem", { name: "Sign up" })).toHaveAttribute("href", "/register");
+    expect(within(menu).getByRole("menuitem", { name: "Charts" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("folded, marks Charts as the current page inside the menu on a chart", async () => {
+    fold.folded = true;
+    renderHeader(null, null, "/charts/hype");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Site menu" }));
+    const charts = within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Charts" });
+    expect(charts).toHaveAttribute("aria-current", "page");
+    expect(charts).toHaveAttribute("href", "/charts/top-100");
+  });
+
+  it("folded but signed in, never shows the menu and keeps Charts and the account menu", () => {
+    fold.folded = true;
+    renderHeader("fake-token", null, "/discover");
+    expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Charts" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
   });
 });

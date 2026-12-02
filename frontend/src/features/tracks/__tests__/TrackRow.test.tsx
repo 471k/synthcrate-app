@@ -134,6 +134,42 @@ describe("TrackRow (D24 DP5)", () => {
   });
 });
 
+describe("TrackList header (D26 DP13)", () => {
+  function renderList(headerStart?: React.ReactNode) {
+    const store = configureStore({
+      reducer: { auth: authReducer, [moderationApi.reducerPath]: moderationApi.reducer },
+      middleware: (gd) => gd().concat(moderationApi.middleware),
+    });
+    return render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <TrackList label="Tracks" variant="table" headerStart={headerStart}><TrackRow track={FULL} /></TrackList>
+        </MemoryRouter>
+      </Provider>,
+    );
+  }
+
+  it("shows Title and the column labels, all hidden from screen readers, without headerStart", () => {
+    renderList();
+    const header = screen.getByTestId("track-list-header");
+    expect(header).not.toHaveAttribute("aria-hidden");
+    const cells = Array.from(header.children);
+    expect(cells.map((c) => c.textContent)).toEqual(["Title", "Genre", "Released", "Length", ""]);
+    for (const c of cells) expect(c).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("puts headerStart in place of Title, readable by screen readers, and keeps the labels hidden", () => {
+    renderList(<p>24 tracks</p>);
+    const header = screen.getByTestId("track-list-header");
+    expect(within(header).queryByText("Title")).not.toBeInTheDocument();
+    const count = within(header).getByText("24 tracks");
+    expect(count.closest("[aria-hidden]")).toBeNull();
+    for (const label of ["Genre", "Released", "Length"]) {
+      expect(within(header).getByText(label)).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+});
+
 describe("RowProvenance (D24 DP6)", () => {
   it("opens on click with the generator, vocals, the source and a link; closes on a second click", async () => {
     renderRow(<TrackRow track={FULL} />);
