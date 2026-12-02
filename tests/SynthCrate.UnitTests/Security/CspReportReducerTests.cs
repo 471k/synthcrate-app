@@ -5,9 +5,33 @@ using SynthCrate.UnitTests.Helpers;
 
 namespace SynthCrate.UnitTests.Security;
 
-/// <summary>D20 P2 (CSP5): the reduction rules for CSP violation reports and the validator.</summary>
+/// <summary>
+/// D20 P2 (CSP5): the reduction rules for CSP violation reports and the validator.
+/// Relative values parse as file:// URIs on Linux; every case here must hold on both OSes.
+/// </summary>
 public class CspReportReducerTests
 {
+    [Fact]
+    public void DocumentPath_RelativeValue_IsCutAtQueryOnAnyOs() =>
+        CspReportReducer.DocumentPath("/creator/tracks?x=1#f").Should().Be("/creator/tracks");
+
+    [Fact]
+    public void DocumentPath_NonWebScheme_FallsBackToRawValue()
+    {
+        string path = CspReportReducer.DocumentPath("file:///etc/passwd?x");
+
+        path.Should().Be("file:///etc/passwd");
+        path.Should().NotContain("?").And.NotContain("%");
+    }
+
+    [Fact]
+    public void BlockedOrigin_RelativeValue_IsOther() =>
+        CspReportReducer.BlockedOrigin("/static/x.js").Should().Be("other");
+
+    [Fact]
+    public void BlockedOrigin_FileUrl_IsFile() =>
+        CspReportReducer.BlockedOrigin("file:///x").Should().Be("file");
+
     [Theory]
     [InlineData("https://cdn.example.com/img/a.png?sig=secret", "https://cdn.example.com")]
     [InlineData("https://cdn.example.com:8443/x", "https://cdn.example.com:8443")]

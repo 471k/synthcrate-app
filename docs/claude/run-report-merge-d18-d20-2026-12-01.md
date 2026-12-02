@@ -55,6 +55,9 @@ one-line fix: accept the parsed URI only when its scheme is `http` or `https`
 change beyond the D19 conflict resolution and the cover purge, and a red check is a STOP, so the fix wasn't pushed and
 #41 stays open for Phi's decision. Everything else on #41 is green (7 of 8 checks).
 
+**Update (D23, 2026-12-02):** Phi decided PD37 (guard both `DocumentPath` and `BlockedOrigin`). D23 applied the fix and
+merges #41 on green; see `run-report-d20-reducer-fix-2026-12-02.md`.
+
 ### D20 ↔ main merge
 
 Only `architecture.md` conflicted: D20's Security row is kept next to the merged Catalog row, and the Decisions Log has

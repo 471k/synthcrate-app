@@ -126,6 +126,8 @@ public static partial class CspReportReducer
         if (Keywords.Contains(value)) return value.ToLowerInvariant();
         if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
+            // On Linux a relative value ("/static/x.js") parses as an absolute file:// URI (PD37).
+            if (uri.Scheme == Uri.UriSchemeFile && !value.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return "other";
             if (uri.Scheme is "data" or "blob" or "about" or "filesystem") return uri.Scheme;
             if (uri.Scheme is "http" or "https" or "ws" or "wss")
                 return Clean(uri.IsDefaultPort ? $"{uri.Scheme}://{uri.Host}" : $"{uri.Scheme}://{uri.Host}:{uri.Port}", 200, "none");
@@ -138,7 +140,12 @@ public static partial class CspReportReducer
     public static string DocumentPath(string? document)
     {
         if (string.IsNullOrWhiteSpace(document)) return "/";
-        string path = Uri.TryCreate(document.Trim(), UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : document.Trim();
+        string raw = document.Trim();
+        // Only a web URL's parsed path is trusted: on Linux a relative value parses as file:// and AbsolutePath
+        // would keep the query percent-escaped (PD37). Anything else falls back to the raw value.
+        string path = Uri.TryCreate(raw, UriKind.Absolute, out Uri? uri) && uri.Scheme is "http" or "https"
+            ? uri.AbsolutePath
+            : raw;
         int cut = path.IndexOfAny(['?', '#']);
         if (cut >= 0) path = path[..cut];
         return Clean(path, 200, "/");

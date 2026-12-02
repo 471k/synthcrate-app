@@ -10,6 +10,10 @@ no go-ahead for D18–D20, so this is committed locally, not pushed, with no PR,
 `CspReportReducerTests` failing on Linux only (see `run-report-merge-d18-d20-2026-12-01.md`, "D20: STOP"). The sweep
 above predates covers and the crop dialog.
 
+**Update (D23, 2026-12-02):** Phi decided PD37. `DocumentPath` now trusts a parsed path only from an http/https URL,
+and `BlockedOrigin` answers `other` for a relative value that Linux parses as `file://`. Four tests were added
+(`run-report-d20-reducer-fix-2026-12-02.md`). PR #41 merges once all 8 checks are green.
+
 **Result:** every SPA response now carries the target CSP as `Content-Security-Policy-Report-Only`, next to the
 enforced `frame-ancestors 'none'`. Browsers can post violations to a new anonymous endpoint, which stores nothing and
 logs four reduced fields. A local sweep through the real nginx found two violations on every page (sonner's injected
@@ -165,8 +169,8 @@ warnings (the same 7 as the baseline).
 
 ## Open items (for Phi)
 
-1. **GitHub**: pushed and PR #41 opened in D22; **not merged** until the Linux `DocumentPath` fix is decided (see the
-   D22 run report). Conflicts with
+1. **GitHub**: pushed and PR #41 opened in D22. The Linux `DocumentPath` fix was decided (PD37) and applied in D23,
+   and #41 merges on green (see `run-report-d20-reducer-fix-2026-12-02.md`). Conflicts with
    D18 and D19 are limited to `architecture.md` (Decisions Log rows, Module Map) and `RateLimitingExtensions.cs` (D18
    adds image policies next to it). The rest is independent.
 2. Enforcement date and the production image domain (already open in the spec).
