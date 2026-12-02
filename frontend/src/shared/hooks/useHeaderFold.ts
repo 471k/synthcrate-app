@@ -73,5 +73,8 @@ export function useHeaderFold<T extends HTMLElement>(belowRem: number): { ref: R
 }
 
 /** The width in rem each layout's header needs for every control inline (measured at 390px, 100% text, 23 Nov:
- * owner and artist 383px, client 347px). Below it the secondary controls fold into "More". */
-export const HEADER_FOLD_BELOW_REM = { owner: 24, artist: 24, client: 22, admin: 22.5 } as const;
+ * owner and artist 383px, client 347px). Below it the secondary controls fold into "More".
+ * `public` (D26 DP15, measured 2026-12-02, signed out): the inline links take 350px at their full padding, and still fit on
+ * one line, 44px tall, down to a 320px header (20rem), where flexbox trims their padding. Below that it folds into
+ * "Menu"; at 200% text a 390px phone is a 12.2rem header and folds. */
+export const HEADER_FOLD_BELOW_REM = { owner: 24, artist: 24, client: 22, admin: 22.5, public: 20 } as const;

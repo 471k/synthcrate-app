@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockApiFallback } from "./helpers";
+import { LANDING, LISTENER_TOKEN, loginAs, mockApiFallback } from "./helpers";
 
 // The public product pages (the creator page, Discover and, since D18, the release page) sit on the package's page breakpoints. These pin the bands
 // that visibly change and run the overflow pass. Measured from computed styles and box positions, not pixels, so
@@ -176,31 +176,76 @@ test("public product pages: no sideways scroll at ten widths", async ({ page }) 
   expect(errors, "page errors").toEqual([]);
 });
 
-// D24 P5 (DP9): the public header's links are 44 px targets (project target) with 14 px text. Signed out, it has the
-// most links. Checked at the reflow widths and at 390 px with 200 % text (set before the app loads, as a browser setting
-// would be); no link may sit past the edge and nothing may scroll sideways. (mobile-header.spec.ts covers the signed-in
-// app header; this is the public one.)
-// 390 px at 200 % text overflowed before D24 too (169 px on main; 171 px now, with 12 px text below 400 px): the public
-// header has no fold like the app header's useHeaderFold. Kept visible as fixme (known gap in the D24 run report).
-for (const [width, textSize] of [[320, "100%"], [360, "100%"], [390, "200%"], [1280, "100%"]] as const) {
-  const check = width === 390 ? test.fixme : test;
-  check(`public header at ${width}px and ${textSize} text: 44 px links, nothing past the edge, no sideways scroll`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.addInitScript((size) => {
-      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = size; });
-    }, textSize);
-    await mocks(page);
+// D24 P5 (DP9): the public header's links are 44 px targets (project target). Signed out, it has the most links. Checked
+// at the reflow widths, and at 390 px with 200 % text (set before the app loads, as a browser setting would be); no
+// control may sit past the edge and nothing may scroll sideways. (mobile-header.spec.ts covers the signed-in app header;
+// this is the public one.) D26 DP15: below 20rem (a 390 px phone at 200 % text is 12.2rem) the signed-out header folds
+// Charts, Sign in, Sign up and For creators into "Menu"; at 100 % text 320, 360 and 1280 px stay inline.
+async function openAt(page: Page, width: number, textSize: string) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.addInitScript((size) => {
+    document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = size; });
+  }, textSize);
+  await mocks(page);
+}
+
+async function headerControls(page: Page) {
+  return page.getByRole("banner").locator("a, button").evaluateAll((els) => els
+    .filter((el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0)
+    .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent, height: el.getBoundingClientRect().height, right: el.getBoundingClientRect().right })));
+}
+
+for (const [width, textSize, folded] of [[320, "100%", false], [360, "100%", false], [390, "200%", true], [1280, "100%", false]] as const) {
+  test(`public header at ${width}px and ${textSize} text: ${folded ? "folded into Menu" : "inline"}, 44 px controls, nothing past the edge, no sideways scroll`, async ({ page }) => {
+    await openAt(page, width, textSize);
     await page.goto("/discover");
     const nav = page.getByRole("navigation", { name: "Site navigation" });
     await expect(nav.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
-    const boxes = await nav.locator("a").evaluateAll((links) => links
-      .filter((a) => getComputedStyle(a).display !== "none")
-      .map((a) => ({ name: a.textContent, height: a.getBoundingClientRect().height, right: a.getBoundingClientRect().right })));
-    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    const menu = page.getByRole("button", { name: "Site menu" });
+    if (folded) {
+      await expect(menu).toBeVisible();
+      await expect(nav.getByRole("link", { name: "Sign up" })).toHaveCount(0);
+    } else {
+      await expect(menu).toHaveCount(0);
+      await expect(nav.getByRole("link", { name: "For creators" })).toBeVisible();
+    }
+    const boxes = await headerControls(page);
+    expect(boxes.length).toBeGreaterThanOrEqual(folded ? 3 : 5);
     for (const b of boxes) {
-      expect(b.height, `${b.name} height`).toBeGreaterThanOrEqual(44);
+      if (b.name !== "SynthCrate home") expect(b.height, `${b.name} height`).toBeGreaterThanOrEqual(44);
       expect(b.right, `${b.name} past the edge`).toBeLessThanOrEqual(width);
     }
     expect(await overflow(page), "no sideways scroll").toBeLessThanOrEqual(0);
   });
 }
+
+test("public header at 390px and 200% text: the Menu holds Charts, Sign in, Sign up and For creators, and Sign up navigates", async ({ page }) => {
+  await openAt(page, 390, "200%");
+  await page.goto("/discover");
+  await page.getByRole("button", { name: "Site menu" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText(["Charts", "Sign in", "Sign up", "For creators"]);
+  for (const item of await menu.getByRole("menuitem").all()) {
+    expect((await item.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await menu.getByRole("menuitem", { name: "Sign up" }).click();
+  await expect(page).toHaveURL(/\/register$/);
+});
+
+test("public header signed in at 390px and 200% text: no fold, the account menu shows, nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await mockApiFallback(page);
+  await loginAs(page, LISTENER_TOKEN, "lena@example.com", LANDING.listener);
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+  });
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: CREATOR.tracks, page: 1, pageSize: 20, totalCount: CREATOR.tracks.length })));
+  await page.goto("/discover");
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Site menu" })).toHaveCount(0);
+  for (const b of await headerControls(page)) {
+    expect(b.right, `${b.name} past the edge`).toBeLessThanOrEqual(390);
+  }
+  expect(await overflow(page), "no sideways scroll").toBeLessThanOrEqual(0);
+});

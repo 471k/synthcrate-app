@@ -353,6 +353,13 @@ shell are API-rendered and stay neutral. The palette still follows `prefers-colo
 The header's brand mark is `Wordmark variant="monogram"` (a Bodoni "S", `aria-hidden`; the link carries the name),
 shown only where the full wordmark is hidden. It is a **placeholder pending a real logo**.
 
+**The public header folds (D26 DP15).** `PublicPageHeader` measures its inner row with `useHeaderFold`
+(`HEADER_FOLD_BELOW_REM.public` = 20rem: the signed-out links fit on one line, 44 px tall, down to a 320 px header at 100 %
+text; the hook also folds on real overflow). Folded and signed out: the brand and Discover stay, and Charts, Sign in,
+Sign up and For creators move into one "Menu" (`aria-label="Site menu"`, icon only below 400 px). Signed in it never
+folds: only Charts could move, and the account menu always stays (the `HeaderActions` "save at least two controls"
+rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
+
 ---
 
 ## Images: covers, cropping and uploads (D16, D18)
