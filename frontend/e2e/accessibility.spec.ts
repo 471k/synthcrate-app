@@ -261,6 +261,8 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
 
 const catalogTrack = (id: string, title: string) => ({
   id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
+  // D24 DP3: every catalog row carries its length, date, genre and vocals.
+  coverUrl: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Synthwave", genreSlug: "synthwave", vocalsMode: "SyntheticVocals",
 });
 const CATALOG_CHART = {
   chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23", periodEnd: "2026-11-29", version: 3,
@@ -391,4 +393,52 @@ test.describe("After Hours palette — public catalog layout (UX1)", () => {
     await assertNoViolations(new AxeBuilder({ page }).include('[role="dialog"]'), page);
   });
 
+});
+
+// D24 P3: the shared track row. axe on each catalog list with a row's provenance panel open, then its actions menu
+// open (portalled to <body>), and the 360 px check: no sideways scroll, both row buttons at least 44×44 (project target).
+test.describe("Shared track row (D24)", () => {
+  const ROW_PAGES = THEMED_CATALOG_PAGES.filter((p) => ["chart", "genre", "creator", "release"].includes(p.name));
+
+  for (const p of ROW_PAGES) {
+    test(`${p.name} page: axe passes with a row's provenance panel open, then its actions menu open`, async ({ page }) => {
+      await mockApiFallback(page);
+      await p.mock(page);
+      await page.goto(p.path);
+      await p.ready(page);
+
+      await page.getByRole("button", { name: "How Night Drive was made" }).click();
+      await expect(page.getByRole("group", { name: "How this track was made" })).toBeVisible();
+      await assertNoViolations(new AxeBuilder({ page }), page);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("group", { name: "How this track was made" })).toBeHidden();
+
+      await page.getByRole("button", { name: "More actions for Night Drive" }).click();
+      const menu = page.getByRole("menu");
+      await expect(menu).toBeVisible();
+      await expect.poll(() => menu.evaluate((el) => el.getAnimations().length)).toBe(0);
+      await expect(menu.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+      await assertNoViolations(new AxeBuilder({ page }), page);
+    });
+  }
+
+  test("at 360 px a chart has no sideways scroll, and each row's two buttons measure at least 44×44", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockApiFallback(page);
+    await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(CATALOG_CHART)));
+    await page.goto("/charts/top-100");
+    await expect(page.getByRole("link", { name: "Night Drive" })).toBeVisible();
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, "document scrolls sideways").toBeLessThanOrEqual(0);
+    for (const name of ["How Night Drive was made", "More actions for Night Drive"]) {
+      const box = await page.getByRole("button", { name }).boundingBox();
+      expect(box, name).not.toBeNull();
+      expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
+      expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+    }
+    // The table cells are hidden below page-lg; the row keeps the 56 px height.
+    const rowHeight = await page.getByRole("list", { name: "Top 100 entries" }).locator("li").first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(rowHeight).toBeGreaterThanOrEqual(56);
+  });
 });

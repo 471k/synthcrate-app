@@ -5,12 +5,9 @@ import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { CoverArt } from "@/shared/components/CoverArt";
+import { TrackList } from "./catalog/TrackList";
+import { TrackRow } from "./catalog/TrackRow";
 import { apiErrorMessage, useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
-
-function formatDuration(ms: number): string {
-  const total = Math.round(ms / 1000);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
 
 function errorStatus(error: unknown): number | undefined {
   return typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
@@ -54,18 +51,13 @@ export function PublicReleasePage() {
           {data.tracks.length === 0 ? (
             <ResourceEmptyState icon={<Disc3 className="h-10 w-10" />} heading="No tracks available" body="None of this release's tracks are public right now." />
           ) : (
-            <ol className="divide-y rounded-md border" aria-label="Tracks">
+            // The release's tracks have no cover, creator, date or genre of their own: number, title and length only.
+            <TrackList label="Tracks" variant="table" columns={["length"]} ordered>
               {data.tracks.map((t, i) => (
-                <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="w-6 text-right tabular-nums text-muted-foreground">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
-                    {t.generatorName && <span className="block text-xs text-muted-foreground">Made with {t.generatorName}</span>}
-                  </span>
-                  {t.durationMs !== null && <span className="tabular-nums text-muted-foreground">{formatDuration(t.durationMs)}</span>}
-                </li>
+                <TrackRow key={t.id} track={t} showCover={false} showCreator={false}
+                  leading={<span className="w-6 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{i + 1}</span>} />
               ))}
-            </ol>
+            </TrackList>
           )}
         </article>
       )}
@@ -101,20 +93,10 @@ export function GenrePage() {
           {data.tracks.length === 0 ? (
             <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body={`Nothing has been published in ${data.name} yet.`} />
           ) : (
-            <ul className="divide-y rounded-md border" aria-label={`Latest ${data.name} tracks`}>
-              {data.tracks.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <CoverArt url={t.coverUrl} size="sm" />
-                  <span className="min-w-0 flex-1">
-                    <Link to={`/track/${t.slug}`} className="font-medium underline-offset-2 hover:underline">{t.title}</Link>
-                    <span className="block text-xs text-muted-foreground">
-                      {t.creatorSlug ? <Link to={`/artist/${t.creatorSlug}`} className="hover:underline">{t.creatorName}</Link> : t.creatorName}
-                      {t.generatorName && <> · Made with {t.generatorName}</>}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            // Every row is in this genre, so there is no genre column (D24, Code).
+            <TrackList label={`Latest ${data.name} tracks`} variant="table" columns={["released", "length"]}>
+              {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
+            </TrackList>
           )}
         </section>
       )}

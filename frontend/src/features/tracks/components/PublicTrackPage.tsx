@@ -6,11 +6,8 @@ import { apiErrorMessage, useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
 import { AiDetectionPanel } from "./AiDetectionPanel";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
+import { formatDuration } from "@/shared/utils/catalogFormat";
 
-function formatDuration(ms: number): string {
-  const total = Math.round(ms / 1000);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
 
 /** A public track page (risk-areas P2.4): details and the declared AI provenance. No player in this run. */
 export function PublicTrackPage() {

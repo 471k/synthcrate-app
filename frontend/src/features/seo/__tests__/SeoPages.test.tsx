@@ -79,7 +79,7 @@ describe("PublicReleasePage", () => {
     renderAt("/release/night-drive-ep", "/release/:slug", <PublicReleasePage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Night Drive EP" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
-    expect(screen.getByText("Made with Suno")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How Night Drive was made" })).toBeInTheDocument();
     expect(screen.getByText("3:05")).toBeInTheDocument();
   });
 
@@ -120,6 +120,20 @@ describe("GenrePage", () => {
     // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
     expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(document.querySelector("main#main-content")).not.toBeNull();
+  });
+
+  it("lists the genre's tracks in shared rows without a genre column (D24)", async () => {
+    server.use(http.get(`${API}/genres/synthwave`, () => HttpResponse.json({
+      id: "g1", name: "Synthwave", slug: "synthwave",
+      tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
+        coverUrl: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Synthwave", genreSlug: "synthwave", vocalsMode: null }],
+    })));
+    renderAt("/genre/synthwave", "/genre/:slug", <GenrePage />);
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
+    expect(screen.getByTestId("track-list-header")).not.toHaveTextContent("Genre");
+    expect(screen.getByTestId("track-list-header")).toHaveTextContent("Released");
+    expect(screen.queryByText("Genre:")).not.toBeInTheDocument();
+    expect(screen.getByText("3:05")).toBeInTheDocument();
   });
 
   it("says not found for an unknown genre", async () => {

@@ -97,6 +97,16 @@ describe("ChartPage", () => {
     expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
+  it("uses the shared rows: an ordered list with the column header, and skeleton rows while loading (D24)", async () => {
+    renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
+    expect(screen.getByRole("status", { name: "Loading the chart" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("track-row-skeleton-row")).toHaveLength(10);
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.getByRole("list", { name: "Top 100 entries" }).tagName).toBe("OL");
+    expect(screen.getByTestId("track-list-header")).toHaveTextContent(/Genre.*Released.*Length/);
+    expect(screen.getByRole("button", { name: "More actions for Night Drive" })).toBeInTheDocument();
+  });
+
   it("says so when nothing has charted yet", async () => {
     renderAt("/charts/hype", "/charts/:type", <ChartPage />);
     expect(await screen.findByText(/No tracks have charted yet this week/)).toBeInTheDocument();

@@ -93,7 +93,9 @@ describe("PublicCreatorPage (UX3: the music creator page)", () => {
     const trackLinks = within(tracks).getAllByRole("link");
     expect(trackLinks.map((a) => a.textContent)).toEqual(["Glass Rain", "Night Drive"]);
     expect(trackLinks[1]).toHaveAttribute("href", "/track/night-drive");
-    expect(within(tracks).getByText("Made with Suno")).toBeInTheDocument();
+    expect(within(tracks).getByRole("button", { name: "How Night Drive was made" })).toBeInTheDocument();
+    // The creator's own page doesn't repeat their name on every row (D24).
+    expect(within(tracks).queryByRole("link", { name: "Ana Kola" })).not.toBeInTheDocument();
 
     const releases = screen.getByRole("list", { name: "Releases by Ana Kola" });
     expect(within(releases).getByRole("link", { name: "Night Drive EP" })).toHaveAttribute("href", "/release/night-drive-ep");
