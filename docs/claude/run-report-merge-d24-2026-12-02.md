@@ -95,7 +95,7 @@ Full local suite on that tree (`4c43c4b`), all green:
 - **Merged 19:30 with `gh pr merge 43 --merge`**: merge commit `dc502d3`.
 - `tmp/d25-verify` was deleted locally.
 
-**Post-merge CI on `main`:** `274ac23` (#42): CI and CodeQL green. `dc502d3` (#43): no run had started by 19:50, the end of the 20-minute wait (the Actions outage delayed every webhook this run). Its PR checks were green on the same tree; the next session checks `gh run list --branch main`.
+**Post-merge CI on `main`:** `274ac23` (#42): CI and CodeQL green. `dc502d3` (#43): no run had started by 19:50, the end of the 20-minute wait (the Actions outage delayed every webhook this run); checked again later, CI and CodeQL green.
 
 ## Records
 
