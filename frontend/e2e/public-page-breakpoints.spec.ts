@@ -249,3 +249,14 @@ test("public header signed in at 390px and 200% text: no fold, the account menu 
   }
   expect(await overflow(page), "no sideways scroll").toBeLessThanOrEqual(0);
 });
+
+// D24 DP1: the dev server (which these specs run against) never registers the service worker: its module URLs aren't
+// content-hashed, so a worker there kept serving a tab the code it cached first.
+test("Discover on the dev server: no service worker is registered", async ({ page }) => {
+  await mocks(page);
+  await page.goto("/discover");
+  await expect(page.getByRole("heading", { level: 1, name: "Discover" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const registrations = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+  expect(registrations).toBe(0);
+});
