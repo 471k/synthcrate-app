@@ -25,10 +25,15 @@ public record TrackPlayExclusionsResponse(Guid TrackId, int QualifiedPlays, int 
 
 public record PlayExclusionCountResponse(string Reason, int Count);
 
-/// <summary>A track as it appears on a chart.</summary>
-/// <summary>A track row (charts, discover, genre and creator pages). <c>CoverUrl</c> is its release's cover (D18 CV6).</summary>
+/// <summary>
+/// A track row (charts, discover, genre, creator and home pages). <c>CoverUrl</c> is its release's cover (D18 CV6).
+/// D24 (DP3): <c>DurationMs</c> is the track's length (null until known), <c>PublishedAt</c> its publish date,
+/// <c>GenreName</c> and <c>GenreSlug</c> its own genre (null without one), and <c>VocalsMode</c> the declared vocals
+/// (Instrumental, SyntheticVocals, HumanVocals or MixedVocals; null without provenance).
+/// </summary>
 public record ChartTrackResponse(
-    Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName, string? CoverUrl = null);
+    Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName, string? CoverUrl = null,
+    int? DurationMs = null, DateTime? PublishedAt = null, string? GenreName = null, string? GenreSlug = null, string? VocalsMode = null);
 
 public record ChartEntryResponse(int Rank, int? PreviousRank, ChartTrackResponse Track);
 

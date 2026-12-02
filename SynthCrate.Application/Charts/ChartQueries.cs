@@ -10,6 +10,7 @@ using SynthCrate.Domain.Charts;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Domain.Provenance;
 
 namespace SynthCrate.Application.Charts;
 
@@ -64,13 +65,24 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                 GeneratorName = x.Track.Provenance != null && x.Track.Provenance.Generator != null ? x.Track.Provenance.Generator.Name : null,
                 // Chart-eligible tracks are publicly visible, so their release is too (D18 CV6).
                 CoverKey = x.Track.Release.CoverObjectKey,
+                x.Track.GenreId,
+                x.Track.DurationMs,
+                x.Track.PublishedAt,
+                Vocals = x.Track.Provenance != null ? (VocalsMode?)x.Track.Provenance.VocalsMode : null,
             })
             .ToListAsync(ct);
 
+        // D24 DP3: one genre query for the page, after the rows.
+        IReadOnlyDictionary<Guid, (string Name, string Slug)> genres = await GenreLookup.ForAsync(db, rows.Select(r => r.GenreId), ct);
         List<ChartEntryResponse> entries = rows.Take(query.Limit)
             .Select(r => new ChartEntryResponse(r.Rank, r.PreviousRank,
                 new ChartTrackResponse(r.Id, r.Title, r.Slug, $"{r.FirstName} {r.LastName}".Trim(), r.ArtistSlug, r.OtherName ?? r.GeneratorName,
-                    ReleaseCoverUrls.Of(r2, r.CoverKey))))
+                    CoverUrl: ReleaseCoverUrls.Of(r2, r.CoverKey),
+                    DurationMs: r.DurationMs,
+                    PublishedAt: r.PublishedAt,
+                    GenreName: ChartTracks.GenreOf(genres, r.GenreId)?.Name,
+                    GenreSlug: ChartTracks.GenreOf(genres, r.GenreId)?.Slug,
+                    VocalsMode: r.Vocals?.ToString())))
             .ToList();
         int? next = rows.Count > query.Limit ? entries[^1].Rank : null;
         return new ChartResponse(query.ChartType.ToString(), query.GenreSlug, snapshot.PeriodStart, snapshot.PeriodEnd,
@@ -100,11 +112,32 @@ public class GetChartValidator : AbstractValidator<GetChartQuery>
 
 internal static class ChartTracks
 {
-    /// <summary>A track row. The track's <c>Artist</c> and <c>Release</c> must be loaded (the cover is the release's, CV6).</summary>
-    public static ChartTrackResponse Map(Track t, IR2Service r2) =>
-        new(t.Id, t.Title, t.Slug, PublicTrackMapping.CreatorName(t.Artist), t.Artist.Slug,
+    /// <summary>
+    /// A track row. The track's <c>Artist</c>, <c>Release</c> and <c>Provenance</c> (with its generator) must be loaded
+    /// (the cover is the release's, CV6); <paramref name="genres"/> comes from <see cref="GenreLookup.ForAsync"/> (D24 DP3).
+    /// </summary>
+    public static ChartTrackResponse Map(Track t, IR2Service r2, IReadOnlyDictionary<Guid, (string Name, string Slug)> genres)
+    {
+        (string Name, string Slug)? genre = GenreOf(genres, t.GenreId);
+        return new ChartTrackResponse(t.Id, t.Title, t.Slug, PublicTrackMapping.CreatorName(t.Artist), t.Artist.Slug,
             t.Provenance is null ? null : t.Provenance.OtherGeneratorName ?? t.Provenance.Generator?.Name,
-            ReleaseCoverUrls.ForPublicTrack(r2, t));
+            CoverUrl: ReleaseCoverUrls.ForPublicTrack(r2, t),
+            DurationMs: t.DurationMs,
+            PublishedAt: t.PublishedAt,
+            GenreName: genre?.Name,
+            GenreSlug: genre?.Slug,
+            VocalsMode: t.Provenance?.VocalsMode.ToString());
+    }
+
+    /// <summary>Maps a page of tracks with one genre query for the whole page (D24 DP3).</summary>
+    public static async Task<List<ChartTrackResponse>> MapAllAsync(IAppDbContext db, IR2Service r2, IReadOnlyList<Track> tracks, CancellationToken ct)
+    {
+        IReadOnlyDictionary<Guid, (string Name, string Slug)> genres = await GenreLookup.ForAsync(db, tracks.Select(t => t.GenreId), ct);
+        return tracks.Select(t => Map(t, r2, genres)).ToList();
+    }
+
+    public static (string Name, string Slug)? GenreOf(IReadOnlyDictionary<Guid, (string Name, string Slug)> genres, Guid? genreId) =>
+        genreId is Guid id && genres.TryGetValue(id, out (string Name, string Slug) genre) ? genre : null;
 
     public static async Task<List<ChartTrackResponse>> VisibleStaffPicksAsync(IAppDbContext db, IR2Service r2, CancellationToken ct)
     {
@@ -115,7 +148,8 @@ internal static class ChartTracks
             .Include(t => t.Provenance).ThenInclude(p => p!.Generator)
             .ToListAsync(ct);
         Dictionary<Guid, Track> byId = tracks.ToDictionary(t => t.Id);
-        return ids.Where(byId.ContainsKey).Select(id => Map(byId[id], r2)).ToList();
+        IReadOnlyDictionary<Guid, (string Name, string Slug)> genres = await GenreLookup.ForAsync(db, tracks.Select(t => t.GenreId), ct);
+        return ids.Where(byId.ContainsKey).Select(id => Map(byId[id], r2, genres)).ToList();
     }
 }
 
@@ -136,8 +170,9 @@ public class GetStaffPicksHandler(IAppDbContext db, IR2Service r2) : IRequestHan
             .Include(t => t.Provenance).ThenInclude(p => p!.Generator)
             .ToListAsync(ct);
         Dictionary<Guid, Track> byId = tracks.ToDictionary(t => t.Id);
+        IReadOnlyDictionary<Guid, (string Name, string Slug)> genres = await GenreLookup.ForAsync(db, tracks.Select(t => t.GenreId), ct);
         return picks.Where(p => byId.ContainsKey(p.TrackId))
-            .Select(p => new StaffPickResponse(p.Id, p.SortOrder, p.AddedAt, ChartTracks.Map(byId[p.TrackId], r2),
+            .Select(p => new StaffPickResponse(p.Id, p.SortOrder, p.AddedAt, ChartTracks.Map(byId[p.TrackId], r2, genres),
                 CatalogVisibility.IsPubliclyVisible(byId[p.TrackId])))
             .ToList();
     }
@@ -171,7 +206,8 @@ public class AddStaffPickHandler(IAppDbContext db, ICurrentUser currentUser, Tim
         StaffPick pick = new(track.Id, currentUser.UserId, sortOrder, clock.GetUtcNow().UtcDateTime);
         db.StaffPicks.Add(pick);
         await db.SaveChangesAsync(ct);
-        return new StaffPickResponse(pick.Id, pick.SortOrder, pick.AddedAt, ChartTracks.Map(track, r2), true);
+        IReadOnlyDictionary<Guid, (string Name, string Slug)> genres = await GenreLookup.ForAsync(db, [track.GenreId], ct);
+        return new StaffPickResponse(pick.Id, pick.SortOrder, pick.AddedAt, ChartTracks.Map(track, r2, genres), true);
     }
 }
 
