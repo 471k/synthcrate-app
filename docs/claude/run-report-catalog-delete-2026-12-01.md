@@ -6,6 +6,10 @@ Prompt: `docs/claude/overnight-prompt-catalog-delete-2026-12-01.md` (Desktop's D
 as the prompt says, and the second of the two to merge will resolve conflicts (see Open items). **GitHub: none.** No
 go-ahead for D18–D20 in the paste or on the form: committed locally, not pushed, no PR, **waiting for Phi's go-ahead**.
 
+**Update (D22, 2026-12-01):** with Phi's go-ahead (PD36) this branch merged `main` (D18) and resolved the conflicts
+(`CatalogChangeEffects` kept), gained the release-cover purge (DL3b) and a semantic-conflict fix, and PR #40 merged on
+8/8 green, merge commit `12acbb0` (`run-report-merge-d18-d20-2026-12-01.md`).
+
 **Result:** creators and admins can delete a draft or published track, or a whole release with its tracks, in one
 confirmed action. Published work leaves every public page, chart and search result at once, its URL answers 410
 "deleted by its creator", and its history (plays, charts, scans, provenance, moderation, audit) stays. Creators can't
@@ -123,7 +127,8 @@ Also: build 0 warnings / 0 errors; `dotnet format --verify-no-changes` clean; `t
 
 ## Open items (for Phi)
 
-1. **GitHub**: push `feat/catalog-delete`, PR, merge on green, only with Phi's go-ahead. Expected conflicts with D18
+1. **Done in D22 (PR #40, `12acbb0`), covers purge included.** ~~**GitHub**: push `feat/catalog-delete`,
+   PR, merge on green, only with Phi's go-ahead.~~ Expected conflicts with D18
    (`feat/release-covers-cropper`): `CreatorCatalogEndpoints`, `ModerationServices.cs` (both rewrote the propagation),
    `CreatorCatalogResponses.cs`, `CreatorCatalogQueries.cs`, `CatalogSlugs.cs` mapping, `tracksApi.ts`, `tracks.types.ts`,
    `CreatorCatalogPage.tsx`, `architecture.md` (count note, rows, Module Map), `helpContent.ts`, the user manual,

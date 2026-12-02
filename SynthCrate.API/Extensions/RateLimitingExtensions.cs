@@ -79,6 +79,11 @@ public static class RateLimitingExtensions
                     AddRedisPolicy(opt, db, logger, "report-create", reports.GetValue("PermitLimit", 10),
                         TimeSpan.FromSeconds(reports.GetValue("WindowSeconds", 3600)), partitionKeySelector: HashedClientPartitionKey);
 
+                    // D20 (CSP5): anonymous CSP violation reports, per hashed client. RateLimits:csp-report overrides.
+                    IConfigurationSection cspReports = configuration.GetSection("RateLimits:csp-report");
+                    AddRedisPolicy(opt, db, logger, "csp-report", cspReports.GetValue("PermitLimit", 60),
+                        TimeSpan.FromSeconds(cspReports.GetValue("WindowSeconds", 3600)), partitionKeySelector: HashedClientPartitionKey);
+
                     IConfigurationSection plays = configuration.GetSection("RateLimits:plays");
                     AddRedisPolicy(opt, db, logger, "plays", plays.GetValue("PermitLimit", 120),
                         TimeSpan.FromSeconds(plays.GetValue("WindowSeconds", 60)), partitionKeySelector: HashedClientPartitionKey);

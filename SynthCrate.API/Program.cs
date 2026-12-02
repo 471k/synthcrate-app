@@ -298,6 +298,7 @@ try
     app.MapSeoEndpoints();
     app.MapAudioCostEndpoints();
     app.MapAccountEndpoints();
+    app.MapSecurityEndpoints();
 
     // Local dev sign-in (2026-11-29): Development environment AND DevAuth:Enabled only; never mapped anywhere else.
     if (DevAuthEndpoints.IsAllowed(app.Environment, app.Configuration))

@@ -39,6 +39,13 @@ spec:
               value: synthcrate-api
             - name: BACKEND_PORT
               value: "8080"
+            # D20 (CSP4): the report-only CSP's origins. Placeholders until the production image domain is decided:
+            # set CSP_IMAGE_ORIGINS to the public image domain (https://...), and keep the upload origin as the R2 S3
+            # endpoint wildcard. Empty values only cause report-only violations, never a block.
+            - name: CSP_IMAGE_ORIGINS
+              value: ""
+            - name: CSP_UPLOAD_ORIGINS
+              value: "https://*.r2.cloudflarestorage.com"
           livenessProbe:
             httpGet:
               path: /

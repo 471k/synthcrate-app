@@ -15,3 +15,6 @@ spec:
           env:
             - name: IS_STAGING
               value: "noindex, nofollow"
+            # D20 (CSP4): set to the staging public image domain once it exists (placeholder: empty).
+            - name: CSP_IMAGE_ORIGINS
+              value: ""
