@@ -168,13 +168,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Browse all music on Discover",
     route: "/discover",
-    keywords: ["discover", "browse", "all tracks", "new music", "filter", "genre", "generator", "made with", "vocals", "instrumental"],
-    summary: "Discover lists every track on SynthCrate, newest first. Filter it by genre, by the AI that made it, or by its vocals.",
+    keywords: ["discover", "browse", "all tracks", "new music", "filter", "genre", "generator", "made with", "vocals", "instrumental", "sort", "oldest", "a-z", "per page", "share", "copy link"],
+    summary: "Discover lists every track on SynthCrate. Filter it by genre, by the AI that made it or by its vocals, and sort it by newest, oldest or title.",
     steps: [
       "Open Discover. You don't need an account.",
-      "Use Genre, Made with and Vocals to narrow the list. Clear filters to see everything again.",
-      "Open a track to see how it was made, or a creator to hear more of their music.",
-      "Use the page numbers at the bottom for older tracks.",
+      "Use Genre, Made with and Vocals to narrow the list, and Sort to change the order. On a phone, choose \"Filters\". Each filter you set shows above the list; select it to remove it, or choose \"Clear all\".",
+      "Select anywhere on a track's row to open its page. The creator's name opens their page.",
+      "The small AI icon before a title shows how the track was made. \"More actions\" (…) lets you share the track, copy its link or report it.",
+      "Use the page numbers at the bottom for more tracks, and \"Per page\" to show 20 or 50 at a time.",
     ],
     relatedArticleIds: ["catalog-home", "listener-charts", "listener-ai-labels"],
   },
@@ -369,6 +370,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["ai", "ai label", "made with ai", "provenance", "generator", "suno", "udio", "vocals", "human", "badge", "how was this made", "ai generated"],
     summary: "Every track on SynthCrate is made with AI. The \"Made with AI\" label says which tool the creator used, how the vocals were made and what a person did to the audio.",
     steps: [
+      "In any list of tracks, the small AI icon before a title opens a short summary: the AI generator, the vocals, and that the creator declared it.",
       "Open a track page. The \"Made with AI\" label under the title names the AI generator the creator used.",
       "Read \"How this track was made\" below it: the generator and its version, the vocals (instrumental, AI-generated, human, or a mix) and whether a person edited or arranged the audio.",
       "Any extra note from the creator appears under the details.",
@@ -511,7 +513,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open \"Charts\" in the menu, or in the site header on wider screens, to see this week's Top 100.",
       "Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre's chart opens from that genre's page.",
-      "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator. Select a track to open its page.",
+      "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator, and on wide screens its genre, release date and length. Select anywhere on a row to open the track's page.",
     ],
     tips: [
       "A week runs Monday to Sunday (UTC). Charts are updated once a day; on Mondays the chart shows the week that just ended, complete.",
@@ -577,6 +579,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Choose \"Send report\". You see a confirmation when it has been sent.",
     ],
     tips: [
+      "You can also report from any list: choose \"More actions\" (…) on the track's row, then \"Report\".",
       "Our team reviews every report. Nothing changes on the track until we decide to act.",
       "If you gave your email, we tell you when we've reviewed the report.",
       "Your name and email are shared only with the SynthCrate team, never with the creator.",
