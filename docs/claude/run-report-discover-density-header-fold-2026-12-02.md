@@ -9,7 +9,7 @@ Run by Claude Code on 2026-12-02 from about 17:55 (Europe/Paris), after D25 in t
 - D25 P3 had not merged when D26 started (GitHub Actions outage; see `run-report-merge-d24-2026-12-02.md`).
 - So, as the prompt allows, the branch was cut from `feat/discover-polish` (`f5713fc`).
 - Its first commit, `3666279`, holds D25's records (that report so far, plus the D25 prompt copy).
-- Once #42 merged, `main` was merged into the branch (`8e48c5c`).
+- Once #42 merged, `main` was merged into the branch (`8e48c5c`). After #43, `main` was merged again (`0a56015`). That second merge changed no content: its only conflict was the same spec file, and the branch's side was kept.
 - **One conflict:** `frontend/e2e/public-page-breakpoints.spec.ts`, where both sides appended tests. Both were kept: D26's header tests, then the service-worker test.
 - No baseline was re-run before P1: the code equalled `f5713fc`, whose D24 closing suite was green.
 
@@ -138,7 +138,7 @@ No new packages.
 ## Open items
 
 - **The threshold (20rem against the rule's 22rem)**, above: Desktop to confirm.
-- The branch waits for Phi's go-ahead to push and open a PR. Once D25's #43 is on `main`, merge `main` again first; that adds no content changes, since the branch already holds `feat/discover-polish` and #42.
+- The branch waits for Phi's go-ahead to push and open a PR. It already holds `main` after #43 (`0a56015`, no content change).
 
 ## Local verify
 

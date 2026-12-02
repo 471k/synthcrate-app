@@ -4,10 +4,13 @@ Prompt: `docs/claude/overnight-prompt-merge-d24-2026-12-02.md` (Desktop's D25; P
 2026-12-02 from 17:35 (Europe/Paris), autonomously, followed by D26 in the same session. GitHub go-ahead (PD39) for
 `fix/dev-service-worker` and `feat/discover-polish` only.
 
-**Status at the time of this commit:** P1 passed. P2: PR #42 is open, but **GitHub Actions has been in an outage since
-about 17:45** ("Incident with Webhooks and Actions", Actions `major_outage`), so no check has run and nothing has merged.
-P3's merge was verified locally in advance (below). D26 started on its fallback base meanwhile. A follow-up commit
-records the merges once Actions is back.
+**Status: done.** P1 passed. Both branches merged, each on green required checks, with merge commits:
+- **#42** at 18:49, `274ac23`;
+- **#43** at 19:30, `dc502d3`.
+
+`main` = `origin/main` = `dc502d3`.
+
+GitHub had an Actions outage ("Incident with Webhooks and Actions") through the run, so each PR's checks started late. Nothing was forced. (This section and P2/P3 were updated by a follow-up commit on D26's branch.)
 
 ## 0.1 Live state (17:35)
 
@@ -42,7 +45,7 @@ network-first rule for it. A page `fetch("/manifest.json")` showed it instead:
 
 The preview server was stopped afterwards.
 
-## P2. Push and merge `fix/dev-service-worker`: waiting on GitHub Actions
+## P2. Push and merge `fix/dev-service-worker`: merged (#42)
 
 - 17:42 pushed. **PR #42** opened: "fix(app): service worker only in production, hashed assets cache-first", with the P1
   results in the body.
@@ -51,12 +54,20 @@ The preview server was stopped afterwards.
 - githubstatus.com: Webhooks `degraded_performance` and Actions `partial_outage` at 17:50, then `major_outage` from
   about 18:00 ("Incident with Webhooks and Actions", investigating).
 - The PR is `MERGEABLE` but `BLOCKED` (its required checks never reported).
-- Not done: no merge without green checks, no `--admin`, no empty commit (that remedy is only for the help-sync check,
-  which hasn't run either).
+- No `--admin` and no empty commit. The PR was left alone until the webhook arrived late and the checks ran.
+- **All 7 required checks passed:**
+  - Backend;
+  - Frontend;
+  - Docker;
+  - Help sync;
+  - guardrails;
+  - CodeQL `Analyze (csharp)` and `Analyze (javascript-typescript)`.
+- The separate "CodeQL" summary check stayed pending (the outage). It is **not** a required check: branch protection lists seven, and the PR showed `UNSTABLE`, not `BLOCKED`.
+- **Merged 18:49 with `gh pr merge 42 --merge`**: merge commit `274ac23`, and the remote branch was auto-deleted.
 
-## P3. `feat/discover-polish`: merge verified locally, waiting for P2
+## P3. `feat/discover-polish`: merged (#43)
 
-P3 can't start until #42 merges. Meanwhile, the merge was rehearsed on a local throwaway branch `tmp/d25-verify`
+While #42 waited, the merge was rehearsed on a local throwaway branch `tmp/d25-verify`
 (`feat/discover-polish` + `--no-ff fix/dev-service-worker`). Its tree equals what merging `origin/main` will give after
 #42.
 
@@ -76,6 +87,15 @@ Full local suite on that tree (`4c43c4b`), all green:
 | Lint | 0 errors (7 existing warnings) |
 | Vitest | 1566 (152 files) |
 | Playwright (both projects) | **212 passed, 4 skipped** (D24's two `fixme` checks × 2) |
+
+**The real merge:** `git merge --no-ff origin/main` on `feat/discover-polish` gave `dd8f700`.
+- `rerere` replayed the resolution, and the staged tree was **`4c43c4b`, identical to the rehearsal tree**, so the suites above stand for it and weren't re-run.
+- Pushed at 18:50, then **PR #43** "feat(public): Discover polish and the shared track row". The body has the P2–P6 summary, the two `fixme` gaps that D26 addresses (PD40, PD41), Help and the test counts.
+- All 7 required checks passed, again after a late start.
+- **Merged 19:30 with `gh pr merge 43 --merge`**: merge commit `dc502d3`.
+- `tmp/d25-verify` was deleted locally.
+
+**Post-merge CI on `main`:** `274ac23` (#42): CI and CodeQL green. `dc502d3` (#43): no run had started by 19:50, the end of the 20-minute wait (the Actions outage delayed every webhook this run). Its PR checks were green on the same tree; the next session checks `gh run list --branch main`.
 
 ## Records
 
