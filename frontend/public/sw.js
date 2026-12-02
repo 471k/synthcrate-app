@@ -1,8 +1,9 @@
 // Hand-rolled, Cache-API-based service worker — no Workbox (a new dependency, even as a CDN
-// script this app has no precedent of loading a third-party runtime script). Bump CACHE_NAME
-// on any future change to this file so returning visitors pick up the new shell rather than
-// serving a stale cached one indefinitely.
-const CACHE_NAME = "synthcrate-shell-v5";
+// script this app has no precedent of loading a third-party runtime script). Registered in
+// production builds only (src/app/serviceWorker.ts, D24 DP1). Bump CACHE_NAME on ANY change
+// to this file: the byte change makes browsers install the new worker, and its `activate`
+// deletes every older cache, so returning visitors never keep a stale shell.
+const CACHE_NAME = "synthcrate-shell-v6";
 const SHELL_ASSETS = ["/", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -21,21 +22,29 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Stores a copy of a successful response; never blocks the response itself.
+function remember(request, response) {
+  if (response.ok) {
+    const clone = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+  }
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
-  // Never intercept cross-origin requests (third-party APIs like Nominatim geocoding, R2
-  // asset URLs, etc.) — this shell cache only ever has same-origin app-shell assets to serve,
-  // and re-issuing a cross-origin fetch from the service worker's own execution context is
-  // unnecessary and, in at least Playwright's test harness, breaks route-level mocking of that
-  // request entirely (the mock never sees a request that originates from the SW, not the page).
+  // Never intercept cross-origin requests (R2 cover and profile images, Google sign-in, ...):
+  // this cache only ever has same-origin files to serve, and re-issuing a cross-origin fetch
+  // from the worker's own context is unnecessary and, in Playwright's harness, breaks
+  // route-level mocking of that request (the mock never sees a request that comes from the
+  // worker rather than the page).
   if (url.origin !== self.location.origin) {
     return;
   }
 
-  // Never intercept API calls or the SignalR hub — always hit the network. This app's data is
-  // real-time/multi-tenant-sensitive; a stale cached appointment list or client roster is worse
-  // than a network-error state.
+  // Never intercept API calls or the SignalR hub: always hit the network. API data is per-user
+  // and changes constantly; a stale catalog or account response is worse than an error.
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/hubs/")) {
     return;
   }
@@ -46,53 +55,48 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for the HTML shell itself (page navigations + manifest.json) — the shell's
-  // own content changes on every deploy (its <script> tags point at the CURRENT build's
-  // content-hashed JS/CSS filenames), so caching it cache-first pins a returning visitor to
-  // whichever build they first loaded, indefinitely, with no way to pick up a new deploy short
-  // of manually clearing the service worker's cache — a real bug that hid multiple real fixes
-  // from a real user's browser across several deploys before being caught (2026-09-17). Falls
-  // back to the cached shell only when the network is genuinely unavailable (offline), which is
-  // this cache's actual purpose per SHELL_ASSETS being pre-populated on install.
+  // Network-first for the HTML shell itself (page navigations + manifest.json): the shell
+  // changes on every deploy (its <script> tags point at the CURRENT build's content-hashed
+  // JS/CSS), so caching it cache-first would pin a returning visitor to the build they first
+  // loaded (a real bug in the template this app came from, 2026-09-17). Falls back to the
+  // cached shell only when the network is unavailable (offline).
   const isNavigation = event.request.mode === "navigate";
   const isShellRequest = isNavigation || url.pathname === "/manifest.json";
   if (isShellRequest) {
     event.respondWith(
       fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
+        .then((response) => remember(event.request, response))
         .catch(() =>
-          // A navigation request's own exact URL (e.g. "/platform/studios/abc") is never
-          // individually cached — only "/" and "/manifest.json" are precached. Falling back to
-          // caches.match(event.request) for a route like that misses, resolves to undefined,
-          // and respondWith(undefined) throws ("ServiceWorker intercepted the request and
-          // encountered an unexpected error") instead of failing gracefully. Client-side routing
-          // (React Router) re-derives the right page from the URL once the cached root shell
-          // itself loads, so falling back to "/" is correct for every navigation, not just "/".
-          isNavigation ? caches.match("/") : caches.match(event.request)
+          // A navigation's own URL (e.g. "/track/some-slug") is never cached individually:
+          // only "/" and "/manifest.json" are precached, and respondWith(undefined) throws.
+          // React Router re-derives the page from the URL once the cached root shell loads,
+          // so "/" is the right fallback for every navigation.
+          (isNavigation ? caches.match("/") : caches.match(event.request)).then(
+            (cached) => cached || Response.error()
+          )
         )
     );
     return;
   }
 
-  // Cache-first for everything else — Vite's built JS/CSS/asset filenames are content-hashed,
-  // so a cached entry can never go stale: the same URL always means the same bytes, and a new
-  // deploy always means a new URL (referenced by the freshly network-fetched shell above).
+  // Cache-first ONLY for Vite's build output under /assets/: those filenames are
+  // content-hashed (nginx serves them `immutable`), so the same URL always means the same
+  // bytes and a cached copy can never go stale.
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(
+      caches.match(event.request).then(
+        (cached) => cached || fetch(event.request).then((response) => remember(event.request, response))
+      )
+    );
+    return;
+  }
+
+  // Everything else keeps its URL across deploys (public/ files such as /fonts/*, /icons/*,
+  // /og-image.png and the user manual; in a dev server, every un-hashed module), so it goes
+  // network-first, with the cached copy only as the offline fallback (D24 DP2).
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      });
-    })
+    fetch(event.request)
+      .then((response) => remember(event.request, response))
+      .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
   );
 });

@@ -345,6 +345,27 @@ shown only where the full wordmark is hidden. It is a **placeholder pending a re
   `ProfileImageEditor` and `ReleaseCoverEditor` follow the same states (preparing, uploading with progress and Cancel,
   saving, error, toast, remove with a confirm dialog).
 
+## Service worker (D24, 2026-12-02)
+
+`public/sw.js` makes the production build an installable PWA with an offline shell. `src/app/serviceWorker.ts`
+(`setUpServiceWorker`, called once from `main.tsx`) decides where it runs:
+
+- **Production builds only** (DP1). In development the call unregisters every worker for the origin, deletes every
+  `synthcrate-shell-*` cache and, if a worker still controlled the tab, reloads once (`sessionStorage`
+  `sc-sw-dev-cleanup`). The dev server's module URLs (`/src/**`, `/@vite/client`, `/node_modules/.vite/**`) aren't
+  content-hashed, so a worker there kept serving a tab the code it cached first. Playwright runs against the dev
+  server, so the e2e suite never has a worker either.
+- **Which request gets which strategy** (DP2): cross-origin, `/api/`, `/hubs/` and non-GET requests are never
+  intercepted. Navigations and `/manifest.json`: network-first, falling back to the cached `/` shell offline.
+  `/assets/*` (Vite's hashed output, which nginx serves `immutable`): cache-first. Everything else (`public/` files such
+  as `/fonts/*`, `/icons/*`, `/og-image.png`, the user manual): network-first, the cached copy only offline. An
+  offline miss answers `Response.error()`, never `respondWith(undefined)`.
+- **Bump `CACHE_NAME`** (`synthcrate-shell-v<N>`) on any change to `sw.js`: the byte change installs the new worker and
+  its `activate` deletes the older caches.
+- **Clearing it by hand:** DevTools → Application → Service workers → Unregister, then Storage → Clear site data.
+- Tests: `src/app/__tests__/serviceWorker.test.ts` (registration and dev cleanup) and `swRouting.test.ts` (runs the real
+  `sw.js` in a `node:vm` sandbox).
+
 ## Component Rules
 
 - One component per file. File name matches component name.
