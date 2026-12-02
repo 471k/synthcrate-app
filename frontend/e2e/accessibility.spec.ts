@@ -398,7 +398,12 @@ test.describe("After Hours palette — public catalog layout (UX1)", () => {
 // D24 P3: the shared track row. axe on each catalog list with a row's provenance panel open, then its actions menu
 // open (portalled to <body>), and the 360 px check: no sideways scroll, both row buttons at least 44×44 (project target).
 test.describe("Shared track row (D24)", () => {
-  const ROW_PAGES = THEMED_CATALOG_PAGES.filter((p) => ["chart", "genre", "creator", "release"].includes(p.name));
+  const DISCOVER: ThemedCatalogPage = {
+    name: "discover", path: "/discover?genre=synthwave&page=2",
+    mock: (page) => mockDiscover(page),
+    ready: (page) => expect(page.getByRole("link", { name: "Night Drive" })).toBeVisible(),
+  };
+  const ROW_PAGES = [DISCOVER, ...THEMED_CATALOG_PAGES.filter((p) => ["chart", "genre", "creator", "release"].includes(p.name))];
 
   for (const p of ROW_PAGES) {
     test(`${p.name} page: axe passes with a row's provenance panel open, then its actions menu open`, async ({ page }) => {

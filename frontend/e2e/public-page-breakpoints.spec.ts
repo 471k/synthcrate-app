@@ -73,18 +73,71 @@ test("release page: the cover sits above the title below 800 and beside it from 
   }
 });
 
-test("Discover: the filter bar wraps below 800 and nothing scrolls sideways at 320", async ({ page }) => {
+// D24 P4 replaced "the filter bar wraps below 800": below page-md the filters now live in a bottom sheet behind a
+// "Filters" button; from 800 the four selects (Genre, Made with, Vocals, Sort) share one row.
+test("Discover: a Filters button below 800, one row of four selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
-  for (const [width, stacked] of [[320, true], [799, true], [800, false]] as const) {
+  for (const [width, sheet] of [[320, true], [360, true], [799, true], [800, false]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/discover");
     await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
-    const genre = await page.getByRole("combobox", { name: "Genre" }).boundingBox();
-    const vocals = await page.getByRole("combobox", { name: "Vocals" }).boundingBox();
-    // Below page-md each filter takes the full row (stacked); from 800 they sit side by side.
-    expect((vocals?.y ?? 0) > (genre?.y ?? 0), `filters stacked at ${width}`).toBe(stacked);
+    if (sheet) {
+      await expect(page.getByRole("button", { name: "Filters" }), `Filters button at ${width}`).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Genre" }), `no inline select at ${width}`).toBeHidden();
+    } else {
+      await expect(page.getByRole("button", { name: "Filters" })).toBeHidden();
+      const tops = await Promise.all(["Genre", "Made with", "Vocals", "Sort"].map(async (name) =>
+        (await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1));
+      expect(new Set(tops.map(Math.round)).size, `one row at ${width}`).toBe(1);
+    }
     expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
   }
+});
+
+const TWENTY = Array.from({ length: 20 }, (_, i) => ({
+  ...TRACK(i), durationMs: 200000 + i * 1000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Ambient", genreSlug: "ambient", vocalsMode: null,
+}));
+
+test("Discover: the filter row's right edge meets the list's at 1280 and 1920", async ({ page }) => {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+    const filters = await page.getByRole("group", { name: "Filters" }).boundingBox();
+    const list = await page.getByRole("list", { name: "Tracks" }).boundingBox();
+    expect(filters && list, "both measured").toBeTruthy();
+    expect(Math.abs((filters!.x + filters!.width) - (list!.x + list!.width)), `right edges at ${width}`).toBeLessThanOrEqual(1);
+  }
+});
+
+async function discoverDensity(page: Page) {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+  return page.getByRole("list", { name: "Tracks" }).locator(":scope > li").evaluateAll((rows) => ({
+    pitch: Math.round(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top),
+    above: rows.filter((r) => r.getBoundingClientRect().bottom <= window.innerHeight).length,
+  }));
+}
+
+// D24 measured (run report, "Row density"): the list starts at y = 338 at 1280x900 (57 px site header, the page's
+// 40 px top padding, title and lede, labelled selects with the "Made with" hint, the count line, the column header),
+// so 9 rows fit whole. This guards that density: 56 px rows plus a 1 px hairline, nothing taller crept in.
+test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 9 of 20 sit above the fold", async ({ page }) => {
+  const { pitch, above } = await discoverDensity(page);
+  expect(pitch).toBe(57);
+  expect(above).toBeGreaterThanOrEqual(9);
+});
+
+// The spec's target (D24 P3: "at least 11 rows above the fold") needs the list to start at y <= 274, 64 px higher than
+// the spec's own controls allow. Kept visible as fixme until Desktop decides (open decision in the D24 run report).
+test.fixme("Discover: at 1280x900 at least 11 of 20 rows sit above the fold (D24 target, open decision)", async ({ page }) => {
+  const { above } = await discoverDensity(page);
+  expect(above).toBeGreaterThanOrEqual(11);
 });
 
 const ROUTES = ["/artist/maria-silva", "/discover", "/release/long-release"] as const;
