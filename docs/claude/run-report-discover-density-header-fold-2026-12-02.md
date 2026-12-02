@@ -64,7 +64,7 @@ Commit `fc1ab62`.
 - Links at full padding: Discover 73, Sign in 60, Sign up 65 and For creators 97 px. Charts is hidden below `sm`.
 - At 320 px the same links fit in 320 px: flexbox trims their padding to 53, 57 and 83 px, they stay 44 px tall, and nothing goes past the edge.
 
-**Code decision: the threshold is 20rem, not 22rem.**
+**Code decision: the threshold is 20rem, not 22rem** (confirmed by Phi (PD44), 2026-12-02 20:47).
 - The prompt's rule (round 350 px up to 0.5 rem) gives 22rem.
 - But at 22rem a 320 px phone (20rem) folds at 100 % text, against the prompt's own test that 320, 360 and 1280 px stay inline.
 - `HEADER_FOLD_BELOW_REM.public = 20` keeps that test true, and the hook's overflow check still folds anything that really overflows.
@@ -137,8 +137,8 @@ No new packages.
 
 ## Open items
 
-- **The threshold (20rem against the rule's 22rem)**, above: Desktop to confirm.
-- The branch waits for Phi's go-ahead to push and open a PR. It already holds `main` after #43 (`0a56015`, no content change).
+- **The threshold (20rem against the rule's 22rem)**, above: confirmed by Phi (PD44).
+- The branch waits for Phi's go-ahead to push and open a PR (given: PD43, D27). It already holds `main` after #43 (`0a56015`, no content change).
 
 ## Local verify
 
