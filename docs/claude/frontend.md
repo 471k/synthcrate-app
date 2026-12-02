@@ -316,8 +316,28 @@ or test name. Check width and spacing too, not height alone.
 `features/public/components/PublicCatalogLayout.tsx` is the one shell of the public catalog: `/` (signed out),
 `/charts/*`, `/genre/*`, `/track/*`, `/release/*`, `/artist/*` and `/discover`. It renders `PublicPageHeader`,
 `<main id="main-content">` and `SiteFooter`; the palette comes from the app-wide scope below. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
-creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width. **Every new public catalog page
-uses it** rather than building its own header/main/footer.
+creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width and, since D24, `/discover`'s
+(a dense table from `page-lg`). **Every new public catalog page uses it** rather than building its own
+header/main/footer.
+
+**Track lists (D24, 2026-12-02).** Every catalog list of tracks renders `TrackList` + `TrackRow`
+(`features/tracks/components/catalog/`): Discover, the charts, the genre, creator and release pages, and the home
+page's lists. Never hand-build a track `<li>` again.
+- `TrackList` sets `variant` (`table`: genre, released and length cells from `page-lg`, under an `aria-hidden`
+  column header; `compact`: none, those values move into the row's actions menu) and `columns` (a page drops a
+  column every row would repeat: the genre page has no genre column, the release page only length). `ordered`
+  renders an `<ol>`. No outer border; hairlines use `divide-rule`.
+- `TrackRow`: optional `leading` (rank and movement, a track number), `showCover`, `showCreator`. The row is
+  56 px. **Stretched link:** the title link's `::after` covers the row, so the whole row opens the track and the
+  link's name is the title alone; every other control in the row (creator, genre, provenance, actions) is
+  `relative z-10` so it stays its own target and tab stop, in visual order.
+- **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
+- `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package); the track page keeps
+  `ProvenanceBadge` + `ProvenancePanel`. `TrackRowActions`: Share (only with `navigator.share`), Copy link,
+  Report (`ReportDialog`, controllable, mounted only while open).
+- **Skeletons (DP11):** a list that loads on its own shows `TrackRowSkeleton` at the row's final height (Discover,
+  charts, the home page's lists); a page that waits on one read (genre, creator, release) keeps its page-level
+  loading line.
 
 ## Theme scope and brand mark (UX6, UX7, 2026-11-28)
 
