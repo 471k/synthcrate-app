@@ -323,6 +323,12 @@ export interface PublicCatalogTrack {
   generatorName: string | null;
   /** The track's release cover (D18); null when it has none. */
   coverUrl: string | null;
+  /** D24 DP3: length (null until known), publish date, the track's own genre and its declared vocals. */
+  durationMs: number | null;
+  publishedAt: string | null;
+  genreName: string | null;
+  genreSlug: string | null;
+  vocalsMode: VocalsMode | null;
 }
 
 /** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */
@@ -347,13 +353,17 @@ export interface PublicTrackList {
   totalCount: number;
 }
 
-/** The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals. */
+/** `/discover`'s non-default orders (D24 DP4); no value means newest first. */
+export type PublicTrackSort = "oldest" | "title";
+
+/** The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals; and the sort (D24). */
 export interface PublicTrackListArgs {
   page?: number;
   pageSize?: number;
   genre?: string;
   generator?: string;
   vocals?: VocalsMode;
+  sort?: PublicTrackSort;
 }
 
 /** `GET /api/v1/genres`: the genres with enough visible tracks to be indexed (UX2). */

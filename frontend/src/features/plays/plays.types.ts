@@ -1,4 +1,5 @@
 /** Play counts, charts and staff picks (risk-areas P4). Mirrors SynthCrate.Contracts PlayResponses. */
+import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
 
 export interface TrackStats {
   trackId: string;
@@ -26,16 +27,8 @@ export interface TrackPlayExclusions {
   exclusions: PlayExclusionCount[];
 }
 
-export interface ChartTrack {
-  id: string;
-  title: string;
-  slug: string;
-  creatorName: string;
-  creatorSlug: string | null;
-  generatorName: string | null;
-  /** The track's release cover (D18); null when it has none. */
-  coverUrl: string | null;
-}
+/** A chart row's track: the same contract as every catalog row (`ChartTrackResponse`, D24 DP3). */
+export type ChartTrack = PublicCatalogTrack;
 
 export interface ChartEntry {
   rank: number;

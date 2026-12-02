@@ -176,7 +176,7 @@ export const tracksApi = createApi({
     }),
     /** Every visible track, newest first, paged and filtered (UX2 home page's "New tracks"; UX4 `/discover`). */
     getPublicTrackList: builder.query<PublicTrackList, PublicTrackListArgs>({
-      query: ({ page, pageSize, genre, generator, vocals }) => ({
+      query: ({ page, pageSize, genre, generator, vocals, sort }) => ({
         url: "tracks",
         params: {
           page: page ?? 1,
@@ -184,6 +184,7 @@ export const tracksApi = createApi({
           ...(genre ? { genre } : {}),
           ...(generator ? { generator } : {}),
           ...(vocals ? { vocals } : {}),
+          ...(sort ? { sort } : {}),
         },
       }),
     }),

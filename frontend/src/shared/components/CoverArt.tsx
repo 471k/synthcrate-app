@@ -37,7 +37,9 @@ export function CoverArt({ url, size, releaseTitle, className, loading = "lazy" 
   if (!url || failed) {
     return (
       <div
-        className={cn("flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground/60", box, className)}
+        // D24 DP12: a decorative-rule edge and a full-strength icon (measured: edge 1.95 light / 2.04 dark on the canvas,
+        // icon 5.18 / 7.07 on the tile; the old borderless tile was 1.11 / 1.25 and its /60 icon 2.42 / 3.52).
+        className={cn("flex shrink-0 items-center justify-center rounded-md border border-rule bg-muted text-muted-foreground", box, className)}
         {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}
         data-testid="cover-placeholder"
       >

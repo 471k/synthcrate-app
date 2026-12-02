@@ -62,8 +62,19 @@ const DEFAULTS: FormValues = {
  * asks for a name, an email and a good-faith statement. The hidden "website" field is a honeypot for bots: it is
  * invisible, out of the tab order and hidden from assistive technology.
  */
-export function ReportDialog({ targetType, targetId, targetTitle }: { targetType: TargetType; targetId: string; targetTitle: string }) {
-  const [open, setOpen] = useState(false);
+export function ReportDialog({ targetType, targetId, targetTitle, open: openProp, onOpenChange: onOpenChangeProp, showTrigger = true, onCloseAutoFocus }: {
+  targetType: TargetType;
+  targetId: string;
+  targetTitle: string;
+  /** D24: controlled when given (a track row's actions menu opens it); otherwise the dialog keeps its own state. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** False when something else opens the dialog; the track page keeps its "Report" button and tour anchor. */
+  showTrigger?: boolean;
+  onCloseAutoFocus?: (event: Event) => void;
+}) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
   const [sent, setSent] = useState(false);
   const [fileReport, state] = useFileReportMutation();
   const {
@@ -93,7 +104,8 @@ export function ReportDialog({ targetType, targetId, targetTitle }: { targetType
   }
 
   function onOpenChange(next: boolean) {
-    setOpen(next);
+    if (openProp === undefined) setOwnOpen(next);
+    onOpenChangeProp?.(next);
     if (!next) {
       setSent(false);
       reset(DEFAULTS);
@@ -103,12 +115,14 @@ export function ReportDialog({ targetType, targetId, targetTitle }: { targetType
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" className="min-h-11 text-muted-foreground" data-tour="listener-report-button">
-          <Flag className="mr-2 h-4 w-4" aria-hidden="true" /> Report
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      {showTrigger && (
+        <DialogTrigger asChild>
+          <Button variant="ghost" className="min-h-11 text-muted-foreground" data-tour="listener-report-button">
+            <Flag className="mr-2 h-4 w-4" aria-hidden="true" /> Report
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Report &ldquo;{targetTitle}&rdquo;</DialogTitle>
           <DialogDescription>Our team reviews every report. The creator never sees who reported them.</DialogDescription>
