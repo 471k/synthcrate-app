@@ -361,6 +361,19 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  /* SF8 (D29): while the fixed cookie banner shows, it publishes its height here, so the end of every page can be
+     scrolled clear of it and a focused control is never hidden under it (WCAG 2.4.11). */
+  padding-bottom: var(--cookie-banner-h, 0px);
+}
+
+html {
+  scroll-padding-bottom: var(--cookie-banner-h, 0px);
+}
+
+/* SF8 (D29): a full-height layout (`min-h-screen`, every app shell) gives up the banner's height while the banner shows,
+   so the body padding above doesn't add a phantom scroll to short pages. Without the banner it is plain 100vh. */
+@utility min-h-screen {
+  min-height: calc(100vh - var(--cookie-banner-h, 0px));
 }
 
 /* ── Fade-in animation (used by tab transitions in DiscoverPage) ─────────── */

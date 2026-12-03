@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Disc3, Loader2, Plus } from "lucide-react";
+import { Disc3, Loader2, Plus, Settings2, Upload } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
@@ -11,6 +11,9 @@ import { apiErrorMessage, useCreateReleaseMutation, useCreateTrackMutation, useG
 import { STATUS_LABELS, type CreatorReleaseWithTracks } from "../tracks.types";
 import { ReleaseDeleteButton } from "./CatalogDeleteControls";
 import { ReleaseCoverEditor } from "./ReleaseCoverEditor";
+import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedCreatorBanner";
+import { suspendedButtonProps, suspendedFieldProps } from "@/features/artists/suspendedCreator";
+import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
 
 /**
  * The creator's releases and tracks (risk-areas P2): create a release, give it a cover (D18), add tracks, open a track to
@@ -21,6 +24,7 @@ export function CreatorCatalogPage() {
   const [createRelease, createState] = useCreateReleaseMutation();
   const [title, setTitle] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const suspended = useCreatorSuspended();
 
   async function onCreateRelease(e: React.FormEvent) {
     e.preventDefault();
@@ -36,6 +40,7 @@ export function CreatorCatalogPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <h1 className="text-xl font-semibold">My tracks</h1>
+      {suspended && <SuspendedCreatorBanner />}
 
       <Card>
         <CardHeader><CardTitle className="text-base">New release</CardTitle></CardHeader>
@@ -43,9 +48,9 @@ export function CreatorCatalogPage() {
           <form onSubmit={onCreateRelease} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
             <div className="flex-1 space-y-1.5">
               <Label htmlFor="new-release-title">Release title</Label>
-              <Input id="new-release-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+              <Input id="new-release-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...suspendedFieldProps(suspended)} />
             </div>
-            <Button type="submit" className="min-h-11" disabled={createState.isLoading || !title.trim()}>
+            <Button type="submit" className="min-h-11" disabled={createState.isLoading || !title.trim()} {...suspendedButtonProps(suspended)}>
               {createState.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus className="mr-2 h-4 w-4" aria-hidden="true" />}
               Create release
             </Button>
@@ -74,12 +79,12 @@ export function CreatorCatalogPage() {
           body="Create a release above, then add your first track to it."
         />
       )}
-      {data?.items.map((item) => <ReleaseCard key={item.release.id} item={item} />)}
+      {data?.items.map((item) => <ReleaseCard key={item.release.id} item={item} suspended={suspended} />)}
     </div>
   );
 }
 
-function ReleaseCard({ item }: { item: CreatorReleaseWithTracks }) {
+function ReleaseCard({ item, suspended }: { item: CreatorReleaseWithTracks; suspended: boolean }) {
   const [createTrack, state] = useCreateTrackMutation();
   const [title, setTitle] = useState("");
   const inputId = `new-track-${item.release.id}`;
@@ -97,31 +102,41 @@ function ReleaseCard({ item }: { item: CreatorReleaseWithTracks }) {
         <CardTitle className="text-base">{item.release.title}</CardTitle>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs text-muted-foreground">{STATUS_LABELS[item.release.status]}</span>
-          <ReleaseDeleteButton release={item.release} tracks={item.tracks} />
+          <ReleaseDeleteButton release={item.release} tracks={item.tracks} suspended={suspended} />
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ReleaseCoverEditor releaseId={item.release.id} releaseTitle={item.release.title} coverUrl={item.release.coverUrl} />
+        <ReleaseCoverEditor releaseId={item.release.id} releaseTitle={item.release.title} coverUrl={item.release.coverUrl} suspended={suspended} />
         {item.tracks.length === 0 ? (
           <p className="text-sm text-muted-foreground">No tracks on this release yet.</p>
         ) : (
           <ul className="divide-y">
-            {item.tracks.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2 py-2">
-                <Link to={`/creator/tracks/${t.id}`} className="min-h-11 flex items-center text-sm font-medium underline-offset-4 hover:underline">
-                  {t.title}
-                </Link>
-                <span className="text-xs text-muted-foreground">{STATUS_LABELS[t.status]}</span>
-              </li>
-            ))}
+            {item.tracks.map((t) => {
+              // SF2 (D29): a visible next step on every row, not only the title link. "Upload audio" until the audio is in.
+              const needsAudio = t.status === "Uploaded";
+              return (
+                <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                  <Link to={`/creator/tracks/${t.id}`} className="min-h-11 min-w-0 flex-1 truncate leading-[2.75rem] text-sm font-medium underline-offset-4 hover:underline">
+                    {t.title}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">{STATUS_LABELS[t.status]}</span>
+                  <Button asChild variant="outline" className="min-h-11">
+                    <Link to={`/creator/tracks/${t.id}`} aria-label={needsAudio ? `Upload audio for ${t.title}` : `Manage ${t.title}`}>
+                      {needsAudio ? <Upload className="mr-2 h-4 w-4" aria-hidden="true" /> : <Settings2 className="mr-2 h-4 w-4" aria-hidden="true" />}
+                      {needsAudio ? "Upload audio" : "Manage"}
+                    </Link>
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
         <form onSubmit={onAddTrack} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
           <div className="flex-1 space-y-1.5">
             <Label htmlFor={inputId}>New track title</Label>
-            <Input id={inputId} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+            <Input id={inputId} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...suspendedFieldProps(suspended)} />
           </div>
-          <Button type="submit" variant="outline" className="min-h-11" disabled={state.isLoading || !title.trim()}>
+          <Button type="submit" variant="outline" className="min-h-11" disabled={state.isLoading || !title.trim()} {...suspendedButtonProps(suspended)}>
             Add track
           </Button>
         </form>

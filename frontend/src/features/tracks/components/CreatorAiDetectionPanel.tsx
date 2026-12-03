@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog";
 import { Button } from "@/shared/components/ui/button";
+import { SUSPENDED_NOTICE_ID, SUSPENDED_REASON } from "@/features/artists/suspendedCreator";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { apiErrorMessage, useGetCreatorAiDetectionQuery, useRequestAiReviewMutation } from "../tracksApi";
 import { VOCALS_LABELS, type AiScanStatus, type CreatorAiDetection } from "../tracks.types";
@@ -49,7 +50,8 @@ function reviewDisabledReason(d: CreatorAiDetection): string | null {
  * hides it), declared vs detected side by side, the raw detector figures, the latest scan's status, the next automatic
  * rescan, and "Ask for a review".
  */
-export function CreatorAiDetectionPanel({ trackId }: { trackId: string }) {
+/** `suspended` (SF4, D29): "Ask for a review" is disabled and described by the suspended notice. */
+export function CreatorAiDetectionPanel({ trackId, suspended = false }: { trackId: string; suspended?: boolean }) {
   const { data, isLoading, isError, refetch } = useGetCreatorAiDetectionQuery(trackId);
   const [requestReview, reviewState] = useRequestAiReviewMutation();
   const [confirming, setConfirming] = useState(false);
@@ -133,7 +135,8 @@ export function CreatorAiDetectionPanel({ trackId }: { trackId: string }) {
             variant="outline"
             className="min-h-11"
             loading={reviewState.isLoading}
-            disabledReason={reviewDisabledReason(data)}
+            disabledReason={suspended ? SUSPENDED_REASON : reviewDisabledReason(data)}
+            aria-describedby={suspended ? SUSPENDED_NOTICE_ID : undefined}
             onClick={(e) => { openerRef.current = e.currentTarget; setConfirming(true); }}
           >
             Ask for a review

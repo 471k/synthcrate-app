@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
+import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,7 +24,7 @@ const DESTRUCTIVE = "bg-destructive text-destructive-foreground hover:bg-destruc
  * depends on whether the track is published. When the server would refuse (DL2: under review or removed by
  * moderation) the button is replaced by the reason. After a delete: a toast and back to My Tracks.
  */
-export function TrackDeleteSection({ track }: { track: CreatorTrack }) {
+export function TrackDeleteSection({ track, suspended = false }: { track: CreatorTrack; suspended?: boolean }) {
   const navigate = useNavigate();
   const [deleteTrack, { isLoading, error }] = useDeleteTrackMutation();
   const [open, setOpen] = useState(false);
@@ -50,7 +51,7 @@ export function TrackDeleteSection({ track }: { track: CreatorTrack }) {
               : "Deleting removes it from your catalog."}
           </p>
           <Button type="button" variant="outline" className="min-h-11 gap-1.5 border-destructive/60 text-destructive-text"
-            disabled={isLoading} onClick={() => setOpen(true)}>
+            disabled={isLoading} {...suspendedButtonProps(suspended)} onClick={() => setOpen(true)}>
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
             Delete track
           </Button>
@@ -82,7 +83,7 @@ export function TrackDeleteSection({ track }: { track: CreatorTrack }) {
  * "Delete release" on a release card of My Tracks (D19 P4): the confirmation states how many tracks go with it, and
  * uses the published wording when any of them is published. Replaced by the reason when the server would refuse.
  */
-export function ReleaseDeleteButton({ release, tracks }: { release: CreatorRelease; tracks: CreatorTrack[] }) {
+export function ReleaseDeleteButton({ release, tracks, suspended = false }: { release: CreatorRelease; tracks: CreatorTrack[]; suspended?: boolean }) {
   const [deleteRelease, { isLoading, error }] = useDeleteReleaseMutation();
   const [open, setOpen] = useState(false);
   const anyPublished = release.status === "Published" || tracks.some((t) => t.status === "Published");
@@ -101,7 +102,7 @@ export function ReleaseDeleteButton({ release, tracks }: { release: CreatorRelea
   return (
     <>
       <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5 text-destructive-text" disabled={isLoading}
-        aria-label={`Delete release ${release.title}`} onClick={() => setOpen(true)}>
+        aria-label={`Delete release ${release.title}`} {...suspendedButtonProps(suspended)} onClick={() => setOpen(true)}>
         <Trash2 className="h-4 w-4" aria-hidden="true" />
         Delete release
       </Button>

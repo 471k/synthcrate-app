@@ -30,7 +30,7 @@ bash .claude/skills/run-synthcrate-app/stop.sh               # stops the API and
 ```
 
 `start.sh` does the following and is idempotent (anything already up is reused):
-1. Creates `.env` from `.env.example` if it's missing, with random local secrets (never printed), `MYSQL_HOST_PORT=3307` and `REDIS_HOST_PORT=6380`.
+1. Creates `.env` from `.env.example` if it's missing, with random local secrets (never printed), `MYSQL_HOST_PORT=13306` and `REDIS_HOST_PORT=6380`.
 2. Runs `docker compose up -d mysql redis`.
 3. Runs the API with `dotnet run --no-launch-profile`, with the environment variables set from `.env`. The API applies EF migrations on startup, which creates `synthcrate_dev` on a fresh volume.
 4. Starts Vite on `$WEB_PORT` (default 5099) and checks that `/api` is proxied through it.
@@ -71,7 +71,7 @@ curl -s -X POST http://localhost:5099/api/v1/dev/sign-in -H 'Content-Type: appli
 ```bash
 dotnet build SynthCrate.slnx -c Release
 dotnet test tests/SynthCrate.UnitTests -c Release --no-build          # ~1.5 min
-dotnet test tests/SynthCrate.IntegrationTests -c Release --no-build   # uses MySQL on 127.0.0.1:3306 (the native service here), not the 3307 container
+dotnet test tests/SynthCrate.IntegrationTests -c Release --no-build   # uses MySQL on 127.0.0.1:3306 (the native service here), not the 13306 container
 cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm exec vitest run
 ```
 
@@ -85,8 +85,9 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
 
   - 5174–5273 have been in a Windows/WinNAT excluded range since 2026-11-29 (`netsh interface ipv4 show
     excludedportrange protocol=tcp`), so Vite on any of them fails with `EACCES`. That is why the default is 5099 (it was 5199).
+  - 3307–3406 joined the excluded range on 2026-12-02 (MySQL on 3307 lost its host port); hence 13306.
 
-  Hence MySQL on 3307, Redis on 6380 and Vite on 5099 (or `WEB_PORT`). For Playwright e2e, see the next item.
+  Hence MySQL on 13306, Redis on 6380 and Vite on 5099 (or `WEB_PORT`). For Playwright e2e, see the next item.
 - **Playwright e2e must not run against the auto-signed-in dev server:** the specs expect to start signed out, and
   a bare run would reuse whatever serves 5173 (another app here). Two ways, both without `VITE_DEV_AUTO_SIGNIN`:
   - a second Vite: `cd frontend && corepack pnpm exec vite --port 5098 --strictPort`, then
@@ -109,4 +110,4 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
 
 - **`ports are not available ... 0.0.0.0:8081 ... access permissions`**: 8081 is in a Windows reserved range. Publish on another port, e.g. `-p 18081:8080`.
 - **`page.goto: Cannot navigate to invalid URL "http://localhost:5099C:/Program Files/Git/..."`**: Git Bash rewrote the path argument (see Gotchas). Pass it without the leading slash.
-- **The API never becomes ready**: read `.claude/skills/run-synthcrate-app/.run/api.log`. If it failed on the database, check that `synthcrate_mysql` is up and that `.env` has `MYSQL_HOST_PORT=3307`.
+- **The API never becomes ready**: read `.claude/skills/run-synthcrate-app/.run/api.log`. If it failed on the database, check that `synthcrate_mysql` is up and that `.env` has `MYSQL_HOST_PORT=13306`.

@@ -37,6 +37,9 @@ import {
 } from "../artistsApi";
 import { ArtistSocialTab } from "./ArtistSocialTab";
 import { ProfileImageEditor } from "./ProfileImageEditor";
+import { SuspendedCreatorBanner } from "./SuspendedCreatorBanner";
+import { suspendedButtonProps } from "../suspendedCreator";
+import { useCreatorSuspended } from "../hooks/useCreatorSuspended";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 
 const BIO_MAX_LENGTH = 2000;
@@ -92,6 +95,8 @@ export function ArtistDetailPage() {
   const { data: artist, isLoading, isError } = useGetArtistByIdQuery(id!);
 
   const isOwnProfile = isArtistRole && artist?.userId != null && artist.userId === currentUserId;
+  // SF4 (D29): the owner's own profile turns read-only while they are suspended; an admin acting on it isn't affected.
+  const suspended = useCreatorSuspended({ skip: !isOwnProfile }) && isOwnProfile;
 
   useDocumentMeta({
     title: artist
@@ -241,13 +246,15 @@ export function ArtistDetailPage() {
             </Button>
           ) : (isAdmin || isOwnProfile) && (
             <div className="flex items-center gap-2 shrink-0">
-              <SubscriptionGatedButton variant="outline" size="sm" onClick={startEdit} className="gap-1.5">
+              <SubscriptionGatedButton variant="outline" size="sm" onClick={startEdit} className="gap-1.5" {...suspendedButtonProps(suspended)}>
                 <Pencil className="h-3.5 w-3.5" />
                 Edit
               </SubscriptionGatedButton>
             </div>
           )}
         </div>
+
+        {suspended && <SuspendedCreatorBanner />}
 
         {isEditing ? (
           <form onSubmit={handleSubmit(onSave)} className="space-y-5">
@@ -353,8 +360,8 @@ export function ArtistDetailPage() {
               {(isAdmin || isOwnProfile) && (
                 <Card>
                   <CardContent className="p-4 space-y-6">
-                    <ProfileImageEditor artistId={artist.id} kind="photo" imageUrl={artist.profileImageUrl} />
-                    <ProfileImageEditor artistId={artist.id} kind="header" imageUrl={artist.headerImageUrl} />
+                    <ProfileImageEditor artistId={artist.id} kind="photo" imageUrl={artist.profileImageUrl} suspended={suspended} />
+                    <ProfileImageEditor artistId={artist.id} kind="header" imageUrl={artist.headerImageUrl} suspended={suspended} />
                   </CardContent>
                 </Card>
               )}

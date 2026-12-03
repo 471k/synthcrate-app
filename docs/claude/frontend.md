@@ -421,6 +421,17 @@ success) live in the shared primitives, so use them rather than re-creating them
   once, politely; never announce a ticking value on every tick (pass a message that changes only at thresholds).
   For a list's result count after a search or filter, use `useResultCountAnnouncement`.
 - Selected state (`aria-pressed`/`aria-selected`) stays the caller's styling: several toggles switch variant on it.
+- **A suspended creator's pages are read-only (D29-SF4):** `useCreatorSuspended()` (`features/artists/hooks/`) reads the
+  owner-only `isSuspended` from the cached `GET /artists/me`. A page shows `<SuspendedCreatorBanner />` at the top and passes
+  `suspended` to its write components; inside, spread `suspendedButtonProps(suspended)` on a `Button` (a `disabledReason`
+  plus `aria-describedby` on the banner) and `suspendedFieldProps(suspended)` on a native field, file input or `<fieldset>`
+  (`features/artists/suspendedCreator.ts`). A new creator write control on those pages takes the same prop.
+- **Crop-and-upload images through `useCroppedImageUpload` (D29-SF6):** pass `prepare`, `start`, `complete`, `remove` and
+  the messages; the hook owns the phases, progress, errors, announcements and the crop/confirm state. Don't copy the flow
+  into a third editor.
+- **Fixed bottom UI must not hide content (D29-SF8):** the cookie banner sets `--cookie-banner-h`; `body` padding, `html`
+  `scroll-padding-bottom`, `min-h-screen` and the sticky sidebar subtract it. Anything else sized to the viewport height
+  (`100vh`) should subtract `var(--cookie-banner-h, 0px)` too, or short pages scroll by the banner's height.
 
 ---
 

@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
+import { artistsApi } from "@/features/artists/artistsApi";
 import { seoApi } from "@/features/seo/seoApi";
 import { PublicTrackPage } from "@/features/tracks/components/PublicTrackPage";
 import { CreatorCatalogPage } from "@/features/tracks/components/CreatorCatalogPage";
@@ -32,6 +33,8 @@ const server = setupServer(
   http.get(`${API}/tracks/removed`, () => HttpResponse.json({ status: 410, message: "Gone" }, { status: 410 })),
   http.get(`${API}/tracks/deleted`, () => HttpResponse.json({ status: 410, message: "This track was deleted by its creator." }, { status: 410 })),
   http.get(`${API}/creator/releases`, () => HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 })),
+  // SF4 (D29): My Tracks asks whether the creator is suspended (the suspended state has its own tests).
+  http.get(`${API}/artists/me`, () => HttpResponse.json({ id: "a1", isSuspended: false })),
   http.get(`${API}/platform/ai-generators`, () => HttpResponse.json([
     { id: "g1", name: "Suno", slug: "suno", isOther: false, isActive: true, sortOrder: 10 },
     { id: "g2", name: "Other", slug: "other", isOther: true, isActive: true, sortOrder: 1000 },
@@ -55,8 +58,8 @@ afterAll(() => server.close());
 
 function renderAt(path: string, routePath: string, element: React.ReactElement) {
   const store = configureStore({
-    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer },
-    middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware),
+    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer, [artistsApi.reducerPath]: artistsApi.reducer },
+    middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware, artistsApi.middleware),
   });
   render(
     <Provider store={store}>
@@ -112,6 +115,35 @@ describe("CreatorCatalogPage", () => {
     server.use(http.get(`${API}/creator/releases`, () => new HttpResponse(null, { status: 500 })));
     renderAt("/creator/tracks", "/creator/tracks", <CreatorCatalogPage />);
     expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
+  });
+
+  // SF2 (D29): every row has a visible next step, named by what's left to do.
+  it("gives each track row an Upload audio or Manage action that opens the track", async () => {
+    const NOW = "2026-12-03T10:00:00Z";
+    const track = (id: string, title: string, status: string) => ({
+      id, releaseId: "r1", title, slug: id, status, genreId: null, publishedAt: null, createdAt: NOW, updatedAt: NOW,
+      originalBytes: null, originalContentType: null, failureReason: null, inspectionPending: false, publishBlockedReason: null, deleteBlockedReason: null,
+    });
+    server.use(http.get(`${API}/creator/releases`, () => HttpResponse.json({
+      items: [{
+        release: { id: "r1", title: "Night Drive EP", slug: "night-drive-ep", status: "Draft", publishedAt: null, createdAt: NOW, updatedAt: NOW, coverUrl: null, deleteBlockedReason: null },
+        tracks: [track("t1", "Night Drive", "Uploaded"), track("t2", "Glass Rain", "Processed"), track("t3", "Dust", "Published")],
+      }],
+      totalCount: 1, page: 1, pageSize: 20,
+    })));
+    renderAt("/creator/tracks", "/creator/tracks", <CreatorCatalogPage />);
+
+    const upload = await screen.findByRole("link", { name: "Upload audio for Night Drive" });
+    expect(upload).toHaveTextContent("Upload audio");
+    expect(upload).toHaveAttribute("href", "/creator/tracks/t1");
+    expect(upload).toHaveClass("min-h-11");
+    const manage = screen.getByRole("link", { name: "Manage Glass Rain" });
+    expect(manage).toHaveTextContent("Manage");
+    expect(manage).toHaveAttribute("href", "/creator/tracks/t2");
+    expect(screen.getByRole("link", { name: "Manage Dust" })).toHaveAttribute("href", "/creator/tracks/t3");
+    expect(screen.queryByRole("link", { name: /Upload audio for (Glass Rain|Dust)/ })).not.toBeInTheDocument();
+    // The title stays a link too.
+    expect(screen.getByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/creator/tracks/t1");
   });
 });
 

@@ -22,7 +22,7 @@ if [ ! -f .env ]; then
 import re, secrets
 src = open(".env.example", encoding="utf-8").read()
 vals = {
-    "MYSQL_HOST_PORT": "3307", "REDIS_HOST_PORT": "6380",
+    "MYSQL_HOST_PORT": "13306", "REDIS_HOST_PORT": "6380",
     "JWT_SECRET_KEY": secrets.token_urlsafe(48),
     "HANGFIRE_DASHBOARD_USERNAME": "sc-dev-" + secrets.token_hex(3),
     "HANGFIRE_DASHBOARD_PASSWORD": secrets.token_urlsafe(24),

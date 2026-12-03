@@ -287,10 +287,13 @@ export const routes = [
 // going back lost the list position. ScrollRestoration starts each new page at the top and puts a page you
 // return to (browser back) where you left it. It needs a data router, so it wraps the real router only;
 // tests mount `routes` and AppRoot directly.
+// SF7 (D29): every full document load has the location key "default", so with the default key a hard navigation
+// (a typed URL, a reload, page.goto) restored whatever page last saved under "default" in this tab and could open
+// scrolled down. Fresh loads are keyed by their path instead; in-app navigations keep their own keys.
 function ScrollRestorationRoot() {
   return (
     <>
-      <ScrollRestoration />
+      <ScrollRestoration getKey={(location) => (location.key === "default" ? location.pathname : location.key)} />
       <Outlet />
     </>
   );

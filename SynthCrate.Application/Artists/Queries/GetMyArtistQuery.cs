@@ -22,6 +22,7 @@ public class GetMyArtistHandler(IAppDbContext db, ICurrentUser currentUser)
         if (artist is null)
             throw new NotFoundException(nameof(Artist), currentUser.UserId);
 
-        return ArtistMapping.Map(artist);
+        // SF3 (D29): only the owner's own read carries the suspension (the creator UI turns read-only).
+        return ArtistMapping.Map(artist) with { IsSuspended = artist.IsSuspended };
     }
 }

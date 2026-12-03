@@ -24,6 +24,44 @@ public class ArtistProfileAuthorizationTests(DatabaseFixture fixture)
 {
     private Task<IHost> StartAsync() => ApiTestHost.StartAsync(fixture, e => e.MapArtistEndpoints());
 
+    // SF3 (D29): GET /artists/me tells the owner whether they are suspended; no other read carries it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetMyArtist_TellsTheOwnerWhetherTheyAreSuspended(bool suspended)
+    {
+        Guid userId = Guid.NewGuid();
+        await CatalogSeed.ArtistAsync(fixture, userId, suspended);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Get, "/api/v1/artists/me", ApiTestHost.Token(userId, "creator"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<ArtistResponse>())!.IsSuspended.Should().Be(suspended);
+    }
+
+    [Fact]
+    public async Task GetArtistById_NeverCarriesTheSuspension_AndAListenerStillGets404()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist suspended = await CatalogSeed.ArtistAsync(fixture, userId, suspended: true);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string url = $"/api/v1/artists/{suspended.Id}";
+
+        HttpResponseMessage listener = await ApiTestHost.SendAsync(client, HttpMethod.Get, url, ApiTestHost.Token(Guid.NewGuid(), "listener"));
+        listener.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await listener.Content.ReadAsStringAsync()).Should().NotContainEquivalentOf("isSuspended");
+
+        foreach (string token in new[] { ApiTestHost.Token(Guid.NewGuid(), "admin"), ApiTestHost.Token(userId, "creator") })
+        {
+            HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Get, url, token);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await response.Content.ReadFromJsonAsync<ArtistResponse>())!.IsSuspended.Should().BeNull();
+        }
+    }
+
     [Fact]
     public async Task GetArtist_AnotherCreator_Gets404()
     {
