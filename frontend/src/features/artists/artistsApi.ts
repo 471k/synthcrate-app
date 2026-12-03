@@ -16,6 +16,8 @@ export interface ArtistResponse {
   bio:             string | null;
   profileImageUrl: string | null;
   headerImageUrl:  string | null;
+  /** SF3 (D29): set only by GET /artists/me (the owner's own read); null on every other read. */
+  isSuspended?:    boolean | null;
 }
 
 export interface CreateArtistRequest {

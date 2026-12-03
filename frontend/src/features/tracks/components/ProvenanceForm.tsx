@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/shared/components/ui/button";
+import { suspendedButtonProps, suspendedFieldProps } from "@/features/artists/suspendedCreator";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
@@ -66,7 +67,8 @@ function defaultsFrom(data: CreatorTrackProvenance | undefined): Partial<FormVal
 }
 
 /** Loads what the form needs, then renders it once (so the defaults are the saved values). */
-export function ProvenanceForm({ trackId }: { trackId: string }) {
+/** `suspended` (SF4, D29): every field and the save button are disabled and described by the suspended notice. */
+export function ProvenanceForm({ trackId, suspended = false }: { trackId: string; suspended?: boolean }) {
   const provenance = useGetTrackProvenanceQuery(trackId);
   const generators = useGetAiGeneratorsQuery();
 
@@ -90,17 +92,19 @@ export function ProvenanceForm({ trackId }: { trackId: string }) {
       </p>
     );
   }
-  return <ProvenanceFormFields trackId={trackId} data={provenance.data} generators={generators.data} />;
+  return <ProvenanceFormFields trackId={trackId} data={provenance.data} generators={generators.data} suspended={suspended} />;
 }
 
 function ProvenanceFormFields({
   trackId,
   data,
   generators,
+  suspended,
 }: {
   trackId: string;
   data: CreatorTrackProvenance;
   generators: { id: string; name: string; isOther: boolean }[];
+  suspended: boolean;
 }) {
   const otherIds = new Set(generators.filter((g) => g.isOther).map((g) => g.id));
   const [save, { isLoading, error }] = useSaveTrackProvenanceMutation();
@@ -160,6 +164,9 @@ function ProvenanceFormFields({
         </p>
       )}
       <FormErrorSummary items={errorItems} attempt={attempt} />
+
+      {/* SF4: a disabled fieldset disables every field inside it at once; it is described by the suspended notice. */}
+      <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" {...suspendedFieldProps(suspended)}>
 
       <div className="space-y-1.5">
         <Label htmlFor="prov-generator">AI generator</Label>
@@ -221,10 +228,11 @@ function ProvenanceFormFields({
         </label>
         {errors.attested && <p className="text-xs text-destructive-text">{errors.attested.message}</p>}
       </div>
+      </fieldset>
 
       {error && <p className="text-sm text-destructive-text" role="alert">{apiErrorMessage(error, "Your AI provenance could not be saved. Please try again.")}</p>}
 
-      <Button type="submit" className="min-h-11" disabled={isLoading}>
+      <Button type="submit" className="min-h-11" disabled={isLoading} {...suspendedButtonProps(suspended)}>
         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
         Save provenance
       </Button>

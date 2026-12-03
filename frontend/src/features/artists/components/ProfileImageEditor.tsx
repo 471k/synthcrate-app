@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
+import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,7 +72,8 @@ const FALLBACK_ERROR = "Upload failed. Try again.";
  * PUT with progress → complete.
  * Remove asks first. Shown to the profile's owner and to admins; the server's OwnershipGuard enforces the same.
  */
-export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: string; kind: ProfileImageKind; imageUrl: string | null }) {
+/** `suspended` (SF4, D29): the owner is suspended, so upload and remove are disabled and described by the suspended notice. */
+export function ProfileImageEditor({ artistId, kind, imageUrl, suspended = false }: { artistId: string; kind: ProfileImageKind; imageUrl: string | null; suspended?: boolean }) {
   const copy = COPY[kind];
   const [startUpload] = useStartProfileImageUploadMutation();
   const [completeUpload] = useCompleteProfileImageUploadMutation();
@@ -208,11 +210,11 @@ export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: str
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"
-          disabled={busy}
+          disabled={busy || suspended}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
         />
         <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5" disabled={busy || cropFile !== null}
-          onClick={() => inputRef.current?.click()}>
+          onClick={() => inputRef.current?.click()} {...suspendedButtonProps(suspended)}>
           {phase === "idle"
             ? <ImagePlus className="h-4 w-4" aria-hidden="true" />
             : <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
@@ -220,7 +222,7 @@ export function ProfileImageEditor({ artistId, kind, imageUrl }: { artistId: str
         </Button>
         {imageUrl && (
           <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" disabled={busy}
-            onClick={() => setConfirmOpen(true)}>
+            onClick={() => setConfirmOpen(true)} {...suspendedButtonProps(suspended)}>
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             Remove
           </Button>

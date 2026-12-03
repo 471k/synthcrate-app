@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
+import { artistsApi } from "@/features/artists/artistsApi";
 import { seoApi } from "@/features/seo/seoApi";
 import { PublicTrackPage } from "@/features/tracks/components/PublicTrackPage";
 import { CreatorCatalogPage } from "@/features/tracks/components/CreatorCatalogPage";
@@ -32,6 +33,8 @@ const server = setupServer(
   http.get(`${API}/tracks/removed`, () => HttpResponse.json({ status: 410, message: "Gone" }, { status: 410 })),
   http.get(`${API}/tracks/deleted`, () => HttpResponse.json({ status: 410, message: "This track was deleted by its creator." }, { status: 410 })),
   http.get(`${API}/creator/releases`, () => HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 20 })),
+  // SF4 (D29): My Tracks asks whether the creator is suspended (the suspended state has its own tests).
+  http.get(`${API}/artists/me`, () => HttpResponse.json({ id: "a1", isSuspended: false })),
   http.get(`${API}/platform/ai-generators`, () => HttpResponse.json([
     { id: "g1", name: "Suno", slug: "suno", isOther: false, isActive: true, sortOrder: 10 },
     { id: "g2", name: "Other", slug: "other", isOther: true, isActive: true, sortOrder: 1000 },
@@ -55,8 +58,8 @@ afterAll(() => server.close());
 
 function renderAt(path: string, routePath: string, element: React.ReactElement) {
   const store = configureStore({
-    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer },
-    middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware),
+    reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer, [artistsApi.reducerPath]: artistsApi.reducer },
+    middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware, artistsApi.middleware),
   });
   render(
     <Provider store={store}>

@@ -13,4 +13,7 @@ public record ArtistResponse(
     DateTime UpdatedAt,
     string? Bio,
     string? ProfileImageUrl,
-    string? HeaderImageUrl);
+    string? HeaderImageUrl,
+    // SF3 (D29): set only on GET /artists/me, so a creator's UI knows it is read-only; every other read leaves it null
+    // and listeners never learn a creator's suspension.
+    bool? IsSuspended = null);

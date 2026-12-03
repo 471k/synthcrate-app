@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { FileAudio, Loader2, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { SUSPENDED_NOTICE_ID } from "@/features/artists/suspendedCreator";
 import { Label } from "@/shared/components/ui/label";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
@@ -24,7 +25,8 @@ function formatMb(bytes: number): string {
  * The track's original audio (risk-areas P3.5): pick a file, see progress, cancel, and read a plain message for
  * every refusal (type, size, quotas, duplicates). The server decides the type from the file itself.
  */
-export function TrackAudioUpload({ track }: { track: CreatorTrack }) {
+/** `suspended` (SF4, D29): the owner is suspended, so the file input is disabled and described by the suspended notice. */
+export function TrackAudioUpload({ track, suspended = false }: { track: CreatorTrack; suspended?: boolean }) {
   const [startUpload] = useStartOriginalUploadMutation();
   const [completeUpload] = useCompleteOriginalUploadMutation();
   // Same cached read as the limits summary: a file over the size cap is refused before a start uses a daily upload.
@@ -99,7 +101,8 @@ export function TrackAudioUpload({ track }: { track: CreatorTrack }) {
             ref={inputRef}
             type="file"
             accept={ACCEPT}
-            disabled={uploading}
+            disabled={uploading || suspended}
+            aria-describedby={suspended ? SUSPENDED_NOTICE_ID : undefined}
             className="block w-full min-h-11 text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:px-3"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }}
           />

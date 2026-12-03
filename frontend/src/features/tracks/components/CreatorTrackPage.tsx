@@ -11,6 +11,9 @@ import { TrackAudioUpload } from "./TrackAudioUpload";
 import { CreatorAiDetectionPanel } from "./CreatorAiDetectionPanel";
 import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
 import { TrackDeleteSection } from "./CatalogDeleteControls";
+import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedCreatorBanner";
+import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
+import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
@@ -21,6 +24,7 @@ export function CreatorTrackPage() {
   const { data: track, isLoading, isError, refetch } = useGetCreatorTrackQuery(id);
   const [publish, publishState] = usePublishTrackMutation();
   const [announcement, setAnnouncement] = useState("");
+  const suspended = useCreatorSuspended();
 
   if (isLoading) return <p className="px-4 py-8 text-sm text-muted-foreground" role="status">Loading the track…</p>;
   if (isError || !track) {
@@ -52,6 +56,8 @@ export function CreatorTrackPage() {
         )}
       </header>
 
+      {suspended && <SuspendedCreatorBanner />}
+
       {(track.status === "Published" || track.status === "Hidden" || track.status === "TakenDown") && (
         <Card>
           <CardContent className="pt-6">
@@ -63,19 +69,19 @@ export function CreatorTrackPage() {
       {/* AI detection P5.3: the scan result (also public) and the review request. */}
       <Card>
         <CardContent className="pt-6">
-          <CreatorAiDetectionPanel trackId={id} />
+          <CreatorAiDetectionPanel trackId={id} suspended={suspended} />
         </CardContent>
       </Card>
 
       <Card>
         <CardContent className="pt-6">
-          <TrackAudioUpload track={track} />
+          <TrackAudioUpload track={track} suspended={suspended} />
         </CardContent>
       </Card>
 
       <Card>
         <CardContent className="pt-6">
-          <ProvenanceForm trackId={id} />
+          <ProvenanceForm trackId={id} suspended={suspended} />
         </CardContent>
       </Card>
 
@@ -91,7 +97,8 @@ export function CreatorTrackPage() {
               {apiErrorMessage(publishState.error, "The track could not be published.")}
             </p>
           )}
-          <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}>
+          <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}
+            {...suspendedButtonProps(suspended)}>
             {publishState.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
             Publish track
           </Button>
@@ -102,7 +109,7 @@ export function CreatorTrackPage() {
         </CardContent>
       </Card>
 
-      <TrackDeleteSection track={track} />
+      <TrackDeleteSection track={track} suspended={suspended} />
     </div>
   );
 }

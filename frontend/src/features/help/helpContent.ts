@@ -619,7 +619,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "You can appeal each decision once, within the appeal window shown on the notice (30 days for now).",
       "You also get each notice by email and in your notifications.",
-      "A suspended account can still read its notices and appeal.",
+      "While your account is suspended, My Tracks and your profile are read-only: a notice at the top says so. You can still read your notices and appeal.",
       "Some wording on notices is placeholder text marked [PLACEHOLDER] until Legal provides the final text.",
     ],
     relatedArticleIds: ["creator-ai-provenance"],

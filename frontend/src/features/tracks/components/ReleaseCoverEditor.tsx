@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
+import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,10 +41,11 @@ type Phase = "idle" | "preparing" | "uploading" | "saving";
  * A release's cover on the creator's catalog card (PD33, D18 P5): the current cover or "No cover yet"; "Upload cover" →
  * crop dialog (square) → the browser crops, resizes and re-encodes it (dropping location and camera data) → start →
  * PUT with progress → complete. Remove asks first. The server's CatalogOwnershipGuard and suspension check apply as
- * for every catalog write; like the card's other controls, this one isn't hidden for a suspended creator and shows
- * the server's refusal instead.
+ * for every catalog write; for a suspended creator the controls stay visible but disabled, described by the suspended
+ * notice (SF4, D29).
  */
-export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl }: { releaseId: string; releaseTitle: string; coverUrl: string | null }) {
+/** `suspended` (SF4, D29): the owner is suspended, so upload and remove are disabled and described by the suspended notice. */
+export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl, suspended = false }: { releaseId: string; releaseTitle: string; coverUrl: string | null; suspended?: boolean }) {
   const [startUpload] = useStartReleaseCoverUploadMutation();
   const [completeUpload] = useCompleteReleaseCoverUploadMutation();
   const [removeCover, { isLoading: isRemoving }] = useRemoveReleaseCoverMutation();
@@ -159,11 +161,11 @@ export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl }: { rele
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"
-            disabled={busy}
+            disabled={busy || suspended}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
           />
           <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5" disabled={busy}
-            aria-label={`Upload cover for ${releaseTitle}`} onClick={() => inputRef.current?.click()}>
+            aria-label={`Upload cover for ${releaseTitle}`} onClick={() => inputRef.current?.click()} {...suspendedButtonProps(suspended)}>
             {phase === "idle"
               ? <ImagePlus className="h-4 w-4" aria-hidden="true" />
               : <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
@@ -171,7 +173,7 @@ export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl }: { rele
           </Button>
           {coverUrl && (
             <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" disabled={busy}
-              aria-label={`Remove cover of ${releaseTitle}`} onClick={() => setConfirmOpen(true)}>
+              aria-label={`Remove cover of ${releaseTitle}`} onClick={() => setConfirmOpen(true)} {...suspendedButtonProps(suspended)}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               Remove
             </Button>
