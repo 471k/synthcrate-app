@@ -209,9 +209,8 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
     };
 
     // ── A profile save the mocked API rejects fires a real toast.error. ──
-    // Since D16 the edit form (with the bio) is taller than the viewport, and the fixed cookie banner would cover Save
-    // Changes at the bottom of the page; consent is given up front, as in the other flows that click low on a page.
-    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    // The edit form is taller than the viewport; since SF8 (D29) the page scrolls clear of the cookie banner, so the
+    // banner stays up here (D16 accepted cookies first only to get Save Changes out from under it).
     await openOwnProfile(page);
     const mode = await colourScheme(page);
     await page.route(`**/api/v1/artists/${ARTIST_ID}`, async (route) => {

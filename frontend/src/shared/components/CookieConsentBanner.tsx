@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Cookie } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 
 const STORAGE_KEY = "cookie-consent";
+/** SF8 (D29): the banner's height while it shows; index.css pads the page and its scroll target by it. */
+export const COOKIE_BANNER_HEIGHT_VAR = "--cookie-banner-h";
 
 function hasConsented(): boolean {
   try {
@@ -14,6 +16,23 @@ function hasConsented(): boolean {
 
 export function CookieConsentBanner() {
   const [visible, setVisible] = useState(() => !hasConsented());
+  const ref = useRef<HTMLDivElement>(null);
+
+  // SF8 (D29): a DOM measurement, not data fetching. The fixed banner covered the bottom of tall pages (the profile
+  // form's "Save Changes" at 720 px); publishing its height lets the page scroll clear of it. Cleared on accept.
+  useLayoutEffect(() => {
+    const banner = ref.current;
+    if (!visible || !banner) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty(COOKIE_BANNER_HEIGHT_VAR, `${banner.offsetHeight}px`);
+    publish();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
+    observer?.observe(banner);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(COOKIE_BANNER_HEIGHT_VAR);
+    };
+  }, [visible]);
 
   function accept() {
     try {
@@ -28,6 +47,7 @@ export function CookieConsentBanner() {
 
   return (
     <div
+      ref={ref}
       role="region"
       aria-label="Cookie consent"
       className="fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur px-4 py-3
@@ -53,7 +73,7 @@ export function CookieConsentBanner() {
               analytics vs. marketing) at that point — do not add categories before then. */}
         </p>
       </div>
-      <Button size="sm" onClick={accept} className="shrink-0 self-end sm:self-auto">
+      <Button size="sm" onClick={accept} className="min-h-11 shrink-0 self-end sm:self-auto">
         Got it
       </Button>
     </div>

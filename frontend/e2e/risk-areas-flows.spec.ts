@@ -16,11 +16,8 @@ async function signOut(page: Page) {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
 }
 
-// The cookie notice is already acknowledged, as for a returning visitor; at 360 px it would otherwise cover the
-// buttons at the bottom of the screen. (signOut clears it; the init script sets it again on every navigation.)
-async function acknowledgeCookies(page: Page) {
-  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
-}
+// The cookie notice stays up through these flows: since SF8 (D29) the page scrolls clear of it, so the buttons at the
+// bottom of a 360 px screen are reachable without acknowledging it first (these flows used to, to avoid the overlap).
 
 for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } }, { name: "360 px", size: { width: 360, height: 780 } }]) {
   test.describe(`risk-areas flows at ${viewport.name}`, () => {
@@ -28,7 +25,6 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
 
     test("creator: create, upload (invalid then valid), declare provenance, attest, publish, see the public page and the chart", async ({ page }) => {
       await mockApiFallback(page);
-      await acknowledgeCookies(page);
       const release = { id: "r1", title: "Night Drive EP", slug: "night-drive-ep", status: "Draft", publishedAt: null, createdAt: NOW, updatedAt: NOW };
       let track: Record<string, unknown> | null = null;
       let provenance: Record<string, unknown> | null = null;
@@ -115,7 +111,6 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
 
     test("moderation: report, take down with confirmation (410), creator notice and appeal, admin upholds, content restored", async ({ page }) => {
       await mockApiFallback(page);
-      await acknowledgeCookies(page);
       let status: "Published" | "TakenDown" = "Published";
       let reported = false;
       let appealed = false;
@@ -214,7 +209,6 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
 
     test("quota: past the daily upload limit the creator reads a plain-language message", async ({ page }) => {
       await mockApiFallback(page);
-      await acknowledgeCookies(page);
       const track = { id: "t2", releaseId: "r1", title: "Low Tide", slug: "low-tide", status: "Uploaded", genreId: null, publishedAt: null,
         createdAt: NOW, updatedAt: NOW, originalBytes: null, originalContentType: null, failureReason: null, inspectionPending: false, publishBlockedReason: null };
       await page.route("**/api/v1/creator/tracks/t2", (r) => r.fulfill(json(track)));

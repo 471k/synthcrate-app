@@ -57,6 +57,9 @@ for (const layout of LAYOUTS) {
     });
 
     test("short content does not create a phantom vertical scrollbar", async ({ page }) => {
+      // About the layout shell, not the cookie banner: while the banner shows, SF8 (D29) pads the page by its height on
+      // purpose, so content within that height of the bottom can be scrolled clear of it.
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
       await page.setViewportSize({ width: 1280, height: 1000 });
       await layout.open(page);
 
@@ -102,3 +105,26 @@ for (const layout of LAYOUTS) {
     });
   });
 }
+
+// SF8 (D29): with the cookie banner up (no consent yet), the bottom of the tall edit form can be scrolled clear of it
+// and a control focused by keyboard isn't hidden under it (WCAG 2.4.11). D16 found Save Changes covered at 720 px.
+test("the cookie banner never covers the profile form's Save Changes at 720 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openAsCreator(page);
+  const banner = page.getByRole("region", { name: "Cookie consent" });
+  await expect(banner).toBeVisible();
+  await page.getByRole("button", { name: "Edit" }).click();
+  const save = page.getByRole("button", { name: /save changes/i });
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const bannerTop = (await banner.boundingBox())!.y;
+  expect((await save.boundingBox())!.y + (await save.boundingBox())!.height).toBeLessThanOrEqual(bannerTop);
+
+  // Keyboard: back to the top, then Tab from the bio field to Save Changes; the browser scrolls it into view above the banner.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByLabel("Bio").focus();
+  await page.keyboard.press("Tab");
+  await expect(save).toBeFocused();
+  const box = (await save.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual((await banner.boundingBox())!.y);
+});
