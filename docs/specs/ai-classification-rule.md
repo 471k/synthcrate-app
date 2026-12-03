@@ -2,6 +2,8 @@
 
 **Owner:** Phi / Legal · **Status:** column exists, nullable, never computed (D11d, risk-areas P2, 2026-11-28)
 
+**Decided: AS1 (2026-12-03), implemented in D31** (`ProvenanceClassification.Classify`, PV4; the rest of this spec is kept as written).
+
 ## Question
 Should SynthCrate label tracks as fully AI-generated or AI-assisted, and by what rule from the declared provenance?
 
