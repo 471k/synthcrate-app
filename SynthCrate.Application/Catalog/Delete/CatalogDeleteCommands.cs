@@ -61,6 +61,55 @@ public static class CatalogDeleteRules
                 || (releaseId != null && f.TargetType == ModerationTargetType.Release && f.TargetId == releaseId)), ct);
     }
 
+    /// <summary>
+    /// SF5 (D29): the same rule as <see cref="IsUnderModerationAsync"/> for a whole page of releases in three queries
+    /// (taken down, open or triaged reports, open flags) instead of up to four per release. Each key is a release id;
+    /// its value is the ids of that release's live tracks. Returns the releases that can't be deleted right now.
+    /// </summary>
+    public static async Task<IReadOnlySet<Guid>> BlockedReleaseIdsAsync(
+        IAppDbContext db, IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>> trackIdsByRelease, CancellationToken ct)
+    {
+        HashSet<Guid> blocked = [];
+        if (trackIdsByRelease.Count == 0) return blocked;
+        List<Guid> releaseIds = trackIdsByRelease.Keys.ToList();
+        List<Guid> trackIds = trackIdsByRelease.Values.SelectMany(ids => ids).Distinct().ToList();
+
+        List<ModerationHit> hits = [];
+        List<Guid> takenDownIds = await db.Tracks
+            .Where(t => trackIds.Contains(t.Id) && t.Status == TrackStatus.TakenDown)
+            .Select(t => t.Id)
+            .Concat(db.Releases.Where(r => releaseIds.Contains(r.Id) && r.Status == ReleaseStatus.TakenDown).Select(r => r.Id))
+            .ToListAsync(ct);
+        // Track and release ids share one column here; the lookup below types each id by where it was asked for
+        // (release key or track value), so a hit counts only for the release that holds it.
+        HashSet<Guid> takenDown = [.. takenDownIds];
+
+        hits.AddRange(await db.ContentReports
+            .Where(r => (r.Status == ContentReportStatus.Open || r.Status == ContentReportStatus.Triaged)
+                && ((r.TargetType == ModerationTargetType.Track && trackIds.Contains(r.TargetId))
+                    || (r.TargetType == ModerationTargetType.Release && releaseIds.Contains(r.TargetId))))
+            .Select(r => new ModerationHit(r.TargetType, r.TargetId))
+            .ToListAsync(ct));
+        hits.AddRange(await db.ModerationFlags
+            .Where(f => f.Status == ModerationFlagStatus.Open
+                && ((f.TargetType == ModerationTargetType.Track && trackIds.Contains(f.TargetId))
+                    || (f.TargetType == ModerationTargetType.Release && releaseIds.Contains(f.TargetId))))
+            .Select(f => new ModerationHit(f.TargetType, f.TargetId))
+            .ToListAsync(ct));
+
+        HashSet<Guid> flaggedTracks = [.. hits.Where(h => h.Type == ModerationTargetType.Track).Select(h => h.Id)];
+        HashSet<Guid> flaggedReleases = [.. hits.Where(h => h.Type == ModerationTargetType.Release).Select(h => h.Id)];
+        foreach ((Guid releaseId, IReadOnlyCollection<Guid> tracks) in trackIdsByRelease)
+        {
+            if (takenDown.Contains(releaseId) || flaggedReleases.Contains(releaseId)
+                || tracks.Any(id => takenDown.Contains(id) || flaggedTracks.Contains(id)))
+                blocked.Add(releaseId);
+        }
+        return blocked;
+    }
+
+    private sealed record ModerationHit(ModerationTargetType Type, Guid Id);
+
     /// <summary>The reason the owner's Delete button is replaced by a note (null when they may delete).</summary>
     public static async Task<string?> TrackBlockedReasonAsync(IAppDbContext db, Guid trackId, CancellationToken ct) =>
         await IsUnderModerationAsync(db, null, [trackId], ct) ? CatalogDeleteMessages.TrackBlocked : null;

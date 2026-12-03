@@ -36,15 +36,16 @@ public class GetMyReleasesHandler(IAppDbContext db, ICurrentUser currentUser, IR
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .ToListAsync(ct);
 
-        // D19 DL2: which releases on this page can't be deleted right now (one query per release on the page, at most 100).
-        Dictionary<Guid, bool> blocked = [];
-        if (!OwnershipGuard.IsAdmin(currentUser))
-            foreach (Release r in page)
-                blocked[r.Id] = await CatalogDeleteRules.IsUnderModerationAsync(
-                    db, r.Id, r.Tracks.Where(t => t.DeletedAt == null).Select(t => t.Id).ToList(), ct);
+        // D19 DL2: which releases on this page can't be deleted right now. SF5 (D29): one batched check for the page
+        // (three queries) instead of up to four queries per release. Admins aren't refused, so they never see a block.
+        IReadOnlySet<Guid> blocked = OwnershipGuard.IsAdmin(currentUser)
+            ? new HashSet<Guid>()
+            : await CatalogDeleteRules.BlockedReleaseIdsAsync(db, page.ToDictionary(
+                r => r.Id,
+                r => (IReadOnlyCollection<Guid>)r.Tracks.Where(t => t.DeletedAt == null).Select(t => t.Id).ToList()), ct);
 
         List<CreatorReleaseWithTracksResponse> items = page.Select(r => new CreatorReleaseWithTracksResponse(
-            CreatorCatalogMapping.Map(r, r2) with { DeleteBlockedReason = blocked.GetValueOrDefault(r.Id) ? CatalogDeleteMessages.ReleaseBlocked : null },
+            CreatorCatalogMapping.Map(r, r2) with { DeleteBlockedReason = blocked.Contains(r.Id) ? CatalogDeleteMessages.ReleaseBlocked : null },
             r.Tracks.Where(t => t.DeletedAt == null).OrderBy(t => t.CreatedAt).Select(CreatorCatalogMapping.Map).ToList()))
             .ToList();
         return new CreatorReleasePageResponse(items, total, query.Page, query.PageSize);
