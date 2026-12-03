@@ -163,6 +163,92 @@ public class ProvenanceEndpointTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task Save_WithoutAnAiGeneratedPart_IsRefused_WithThePd38Message()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, userId);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist, publishRelease: false, publishTrack: false);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        SaveTrackProvenanceRequest assistedOnly = Request() with
+        {
+            Parts = Request().Parts.Select(p => p with { Origin = p.Origin == "AiGenerated" ? "AiAssisted" : p.Origin }).ToList(),
+        };
+
+        HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Put,
+            $"/api/v1/creator/tracks/{track.Id}/provenance", ApiTestHost.Token(userId, "creator"), assistedOnly);
+
+        ((int)response.StatusCode).Should().Be(422);
+        (await ApiTestHost.ReadMessageAsync(response)).Should().Contain(ProvenanceRules.AiOnlyMessage);
+        await using AppDbContext db = fixture.CreateDbContext();
+        (await db.TrackProvenanceHistory.CountAsync(h => h.TrackId == track.Id)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Save_StoresTheParts_TheDerivedV1Fields_AndTheLabel()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, userId);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist, publishRelease: false, publishTrack: false);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}/provenance",
+            ApiTestHost.Token(userId, "creator"), Request())).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await using AppDbContext db = fixture.CreateDbContext();
+        TrackProvenance p = await db.TrackProvenances.SingleAsync(x => x.TrackId == track.Id);
+        p.CompositionOrigin.Should().Be(PartOrigin.AiAssisted);
+        p.VocalsMode.Should().Be(VocalsMode.Instrumental);
+        p.HumanEditing.Should().Be(HumanEditing.Arranged);
+        p.AiClassification.Should().Be(AiClassification.AiAssisted, "a person helped compose it");
+        p.GeneratorPlan.Should().Be("Pro");
+        p.DownloadChannel.Should().Be(DownloadChannel.GeneratorWebsite);
+        TrackProvenanceHistory h = await db.TrackProvenanceHistory.SingleAsync(x => x.TrackId == track.Id);
+        h.CompositionOrigin.Should().Be(PartOrigin.AiAssisted);
+        h.GeneratorPlan.Should().Be("Pro");
+    }
+
+    [Fact]
+    public async Task Publish_IsRefused_ForASavedRowWithNoAiGeneratedPart()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, userId);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist, publishRelease: false, publishTrack: false);
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            // A row from before PD38 (or edited outside the app) with no AI-generated part.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE track_provenances SET CompositionOrigin = 'AiAssisted', LyricsOrigin = 'Human', VocalsOrigin = 'Human',
+                    InstrumentationOrigin = 'AiAssisted', PostProductionOrigin = 'Human' WHERE TrackId = {track.Id}
+                """);
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{track.Id}/publish",
+            ApiTestHost.Token(userId, "creator"));
+
+        ((int)response.StatusCode).Should().Be(422);
+        (await ApiTestHost.ReadMessageAsync(response)).Should().Be(ProvenanceRules.AiOnlyMessage);
+        await using AppDbContext check = fixture.CreateDbContext();
+        (await check.Tracks.SingleAsync(t => t.Id == track.Id)).Status.Should().Be(TrackStatus.Processed);
+    }
+
+    [Fact]
+    public async Task SuspendedOwner_Gets403_OnSave()
+    {
+        Guid userId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, userId, suspended: true);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist, publishRelease: false, publishTrack: false);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}/provenance",
+            ApiTestHost.Token(userId, "creator"), Request())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Publish_WithoutProvenance_IsRefusedWithAPlainMessage()
     {
         Guid userId = Guid.NewGuid();

@@ -67,6 +67,7 @@ public class TrackProvenance
     public int AttestationVersion { get; private set; }
     public DateTime? AttestedAt { get; private set; }
     public Guid? AttestedByUserId { get; private set; }
+    /// <summary>The AS1 label (PV4), set by every <see cref="Declare"/>; backfilled by the migration on older rows.</summary>
     public AiClassification? AiClassification { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
@@ -78,6 +79,9 @@ public class TrackProvenance
         new PartDeclaration(VocalsOrigin, VocalsToolName),
         new PartDeclaration(InstrumentationOrigin, InstrumentationToolName),
         new PartDeclaration(PostProductionOrigin, PostProductionToolName));
+
+    /// <summary>PD38: at least one part is AI-generated. Checked again at publish, for rows saved before the rule.</summary>
+    public bool MeetsAiOnlyRule => ProvenanceRules.MeetsAiOnlyRule(Parts);
 
     /// <summary>
     /// Complete: a generator, its version and an attestation. <see cref="Declare"/> already refuses "Other" without
@@ -141,6 +145,7 @@ public class TrackProvenance
         (PostProductionOrigin, PostProductionToolName) = (parts.PostProduction.Origin, parts.PostProduction.ToolName);
         VocalsMode = parts.DerivedVocalsMode;
         HumanEditing = parts.DerivedHumanEditing;
+        AiClassification = ProvenanceClassification.Classify(parts);
     }
 }
 

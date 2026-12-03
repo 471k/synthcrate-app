@@ -98,6 +98,14 @@ public static class ProvenanceRules
         "Enter the plan you had when you made it, for example Free or Pro, or \"unknown\".";
     public const string DownloadChannelRequiredMessage = "Choose where you downloaded the track.";
 
+    /// <summary>PD38: SynthCrate is an AI-only store.</summary>
+    public const string AiOnlyMessage =
+        "SynthCrate only accepts music made with generative AI. Mark at least one part as made by AI.";
+
+    /// <summary>PD38: at least one part is AI-generated (AI-assisted alone is not enough).</summary>
+    public static bool MeetsAiOnlyRule(ProvenanceParts parts) =>
+        parts.All.Any(p => p.Declaration.Origin == PartOrigin.AiGenerated);
+
     /// <summary>Every rule the parts break, in a stable order; empty when the declaration is valid.</summary>
     public static IReadOnlyList<string> Problems(ProvenanceParts parts)
     {
@@ -110,6 +118,25 @@ public static class ProvenanceRules
             problems.Add(InstrumentsOrVocalsMessage);
         if (parts.All.Any(p => !p.Declaration.IsAi && !string.IsNullOrWhiteSpace(p.Declaration.ToolName)))
             problems.Add(ToolNameOnlyForAiMessage);
+        if (!MeetsAiOnlyRule(parts))
+            problems.Add(AiOnlyMessage);
         return problems;
     }
+}
+
+/// <summary>
+/// The Fully AI / AI-assisted label (decision AS1, D31 PV4). Fully AI when the composition is AI-generated and the
+/// instruments and any vocals are AI-generated or absent; otherwise AI-assisted. Human mixing, trimming or mastering
+/// (PostProduction) doesn't change it. Lyrics don't either: AS1 names composition, instrumentation and vocals, so
+/// human-written lyrics sung by AI stay Fully AI (Desktop's reading, flagged for Phi). A filter facet, not a quality
+/// badge; detection results are not combined into it.
+/// </summary>
+public static class ProvenanceClassification
+{
+    public static AiClassification Classify(ProvenanceParts parts) =>
+        parts.Composition.Origin == PartOrigin.AiGenerated
+        && parts.Instrumentation.Origin is PartOrigin.AiGenerated or PartOrigin.NotApplicable
+        && parts.Vocals.Origin is PartOrigin.AiGenerated or PartOrigin.NotApplicable
+            ? AiClassification.FullyAi
+            : AiClassification.AiAssisted;
 }
