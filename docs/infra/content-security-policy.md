@@ -13,7 +13,6 @@ clean.
 ```
 Content-Security-Policy: frame-ancestors 'none'                       # enforced (unchanged)
 Content-Security-Policy-Report-Only: <the policy below>
-Reporting-Endpoints: csp="/api/v1/csp-reports"
 ```
 
 The enforced `frame-ancestors 'none'` header stays because browsers ignore `frame-ancestors` in a report-only policy,
@@ -34,7 +33,7 @@ connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/;
 frame-src https://accounts.google.com/gsi/ https://appleid.apple.com;
 media-src 'self'; object-src 'none'; base-uri 'self';
 form-action 'self' https://appleid.apple.com;
-report-uri /api/v1/csp-reports; report-to csp
+report-uri /api/v1/csp-reports
 ```
 
 `scripts/__tests__/nginxCsp.test.ts` pins every directive on both locations.
@@ -63,7 +62,8 @@ only means more report-only reports, never a block.
 `POST /api/v1/csp-reports` (`SecurityEndpoints`, `Application/Security/CspReports`). It is anonymous, which browsers
 require; the AllowAnonymous Exceptions row in `docs/claude/architecture.md` lists the mitigations. It:
 
-- accepts `application/csp-report` (the `report-uri` format) and `application/reports+json` (the Reporting API);
+- accepts `application/csp-report` (the `report-uri` format) and `application/reports+json` (the Reporting API, kept
+  for when `report-to` comes back; see the delivery note);
 - caps the body at 16 KB (413 past it), rejects other types with 422 and malformed JSON with 400;
 - has the `csp-report` rate limit: 60 per hour per user, else per hashed client address (`RateLimits:csp-report`);
 - **stores nothing**, and logs one Information line per violation (at most 20 per request):
@@ -81,10 +81,19 @@ In Loki or the API logs, group `CSP violation` lines by `Directive` + `BlockedOr
 happen. One line per (directive, origin) pair is one change for the enforcement run: allow the origin, move the
 inline code, or add a nonce or hash.
 
-**Delivery caveat (found in the D20 sweep):** with both `report-uri` and `report-to` in the policy, Chromium uses only
-the Reporting API (`report-to`), which batches. In headless Chromium no report arrived within 75 seconds, while the
-same policy without `report-to` delivered each report at once. Firefox and Safari use `report-uri`. Check headed
-Chrome delivery on staging before relying on Chrome's numbers; if it's missing, drop `report-to` until it's verified.
+**Delivery: `report-uri` only (CE4, D21).** With both `report-uri` and `report-to` in a policy, Chromium uses only the
+Reporting API (`report-to`), which batches. D20 saw no report in headless Chromium within 75 seconds. D21 checked
+headed Chrome 158 against the production build behind nginx (port 18081, one injected `img-src` violation):
+
+| Policy | Report at the endpoint |
+|---|---|
+| `report-uri` + `report-to`, `Reporting-Endpoints: csp="/api/v1/csp-reports"` | none in 121 s |
+| the same with an absolute `Reporting-Endpoints` URL | none in 121 s |
+| `report-uri` only | after 2 s |
+
+So `report-to csp` and the `Reporting-Endpoints` header were removed from both locations; every browser now reports
+through `report-uri`. To bring the Reporting API back, verify delivery on staging over HTTPS first (a secure,
+non-localhost origin may behave differently), then re-add both and update the guard test.
 
 ## Steps to enforce (the later run)
 

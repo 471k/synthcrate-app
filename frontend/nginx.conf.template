@@ -191,8 +191,8 @@ server {
         # would break. Nothing is blocked yet. The enforced frame-ancestors header above stays: browsers ignore
         # frame-ancestors in a report-only policy. ${CSP_IMAGE_ORIGINS} / ${CSP_UPLOAD_ORIGINS} come from envsubst
         # (Dockerfile defaults: empty). docs/infra/content-security-policy.md.
-        add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; style-src 'self' https://accounts.google.com/gsi/style; style-src-elem 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org; font-src 'self'; connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://appleid.apple.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://appleid.apple.com; report-uri /api/v1/csp-reports; report-to csp" always;
-        add_header Reporting-Endpoints 'csp="/api/v1/csp-reports"' always;
+        # CE4 (D21): reports go through report-uri only; headed Chrome delivered nothing through report-to in 120 s.
+        add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; style-src 'self' https://accounts.google.com/gsi/style; style-src-elem 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org; font-src 'self'; connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://appleid.apple.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://appleid.apple.com; report-uri /api/v1/csp-reports" always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         # A location with its own add_header does not inherit server-level ones, so every header
         # this template sets elsewhere (X-Frame-Options above included) is repeated here too.
@@ -233,8 +233,8 @@ server {
         # would break. Nothing is blocked yet. The enforced frame-ancestors header above stays: browsers ignore
         # frame-ancestors in a report-only policy. ${CSP_IMAGE_ORIGINS} / ${CSP_UPLOAD_ORIGINS} come from envsubst
         # (Dockerfile defaults: empty). docs/infra/content-security-policy.md.
-        add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; style-src 'self' https://accounts.google.com/gsi/style; style-src-elem 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org; font-src 'self'; connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://appleid.apple.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://appleid.apple.com; report-uri /api/v1/csp-reports; report-to csp" always;
-        add_header Reporting-Endpoints 'csp="/api/v1/csp-reports"' always;
+        # CE4 (D21): reports go through report-uri only; headed Chrome delivered nothing through report-to in 120 s.
+        add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; style-src 'self' https://accounts.google.com/gsi/style; style-src-elem 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org; font-src 'self'; connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://appleid.apple.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://appleid.apple.com; report-uri /api/v1/csp-reports" always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
         # $robots_tag is an nginx variable (see the map above): "" (header omitted) for public routes

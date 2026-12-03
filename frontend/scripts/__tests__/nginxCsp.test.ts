@@ -49,7 +49,6 @@ const EXPECTED: Record<string, string[]> = {
   "base-uri": ["'self'"],
   "form-action": ["'self'", "https://appleid.apple.com"],
   "report-uri": ["/api/v1/csp-reports"],
-  "report-to": ["csp"],
 };
 
 describe("nginx report-only Content-Security-Policy", () => {
@@ -67,8 +66,13 @@ describe("nginx report-only Content-Security-Policy", () => {
     for (const source of policy.get("style-src-elem") ?? []) expect(source).not.toMatch(/^'(sha256|sha384|sha512|nonce)-/);
   });
 
-  it.each(SPA)("%s names the Reporting API endpoint", (selector) => {
-    expect(block(selector)).toContain(`add_header Reporting-Endpoints 'csp="/api/v1/csp-reports"' always;`);
+  // CE4 (D21): in headed Chrome, a policy with report-to delivered no report in 120 s (relative or absolute endpoint),
+  // and Chrome ignores report-uri when report-to is present; report-uri alone delivered at once. Reports go through
+  // report-uri only until Reporting API delivery is verified.
+  it.each(SPA)("%s reports through report-uri only, with no report-to or Reporting-Endpoints (CE4)", (selector) => {
+    const b = block(selector);
+    expect(reportOnlyPolicy(b).has("report-to")).toBe(false);
+    expect(b).not.toContain("Reporting-Endpoints");
   });
 
   it.each(SPA)("%s still enforces frame-ancestors 'none' and X-Frame-Options DENY (CSP3)", (selector) => {
