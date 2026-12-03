@@ -36,9 +36,11 @@ function countryFlag(countryCode: string | null): string {
   return String.fromCodePoint(...codePoints);
 }
 
+// D21: the pin's look lives in index.css (.live-visitor-pin). A style="" attribute in this HTML is refused by the
+// enforced Content-Security-Policy (style-src has no 'unsafe-inline'); the enforced-CSP guard caught it.
 const visitorPin = divIcon({
   className: "",
-  html: `<span style="display:block;width:10px;height:10px;border-radius:9999px;background:#0f172a;border:2px solid white;box-shadow:0 0 0 1px rgba(15,23,42,0.4)"></span>`,
+  html: `<span class="live-visitor-pin"></span>`,
   iconSize: [10, 10],
   iconAnchor: [5, 5],
   popupAnchor: [0, -6],
