@@ -84,7 +84,8 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
       await page.getByRole("button", { name: "Create release" }).click();
       await page.getByLabel("New track title").fill("Night Drive");
       await page.getByRole("button", { name: "Add track" }).click();
-      await page.getByRole("link", { name: "Night Drive", exact: true }).click();
+      // SF2 (D29): the row's visible "Upload audio" action is the way in (the title still links too).
+      await page.getByRole("link", { name: "Upload audio for Night Drive" }).click();
       await expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible();
 
       // An invalid file is refused with a plain message; a valid one is accepted.

@@ -410,7 +410,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Before a track can be published you declare the AI generator you used, how the vocals were made and what you did to the audio, and you accept the no-impersonation attestation. Listeners see this on the track page.",
     steps: [
       "Open \"My Tracks\" in the menu. Create a release (a single is a release with one track), then add a track to it.",
-      "Open the track and upload its audio file (WAV, FLAC, AIFF or MP3; see the upload limits).",
+      "Choose \"Upload audio\" on the track's row and upload its audio file (WAV, FLAC, AIFF or MP3; see the upload limits).",
       "Open the track. Under \"How this track was made\", choose the AI generator. If yours isn't listed, choose \"Other\" and type its name.",
       "Enter the generator's version (or \"unknown\"), choose how the vocals were made, and tick Edited or Arranged if you did either.",
       "Read the attestation, tick it, and choose \"Save provenance\".",
@@ -424,6 +424,22 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "After upload, an automated detector scans the audio and shows an AI involvement percentage on your public page. See \"Your track's AI detection result\".",
     ],
     relatedArticleIds: ["listener-ai-labels", "creator-upload-limits", "creator-ai-detection"],
+  },
+  {
+    id: "creator-upload-track",
+    roles: CREATORS,
+    title: "Add a track and upload its audio",
+    route: "/creator/tracks",
+    keywords: ["upload", "audio", "add track", "new track", "wav", "flac", "aiff", "mp3", "my tracks", "where do i upload"],
+    summary: "Create a release on My Tracks, add a track to it, then choose \"Upload audio\" on the track's row.",
+    steps: [
+      "Open \"My Tracks\" in the menu. Create a release (a single is a release with one track).",
+      "Under the release, type the track's title in \"New track title\" and choose \"Add track\".",
+      "Choose \"Upload audio\" on the track's row, then pick the file (WAV, FLAC, AIFF or MP3, within your upload limits).",
+      "When the upload finishes, declare how the track was made and publish it. See \"Declaring how your track was made\".",
+    ],
+    tips: ["After the audio is in, the row's button says \"Manage\": it opens the same page."],
+    relatedArticleIds: ["creator-ai-provenance", "creator-upload-limits", "creator-release-cover"],
   },
   {
     id: "creator-ai-detection",

@@ -58,9 +58,26 @@ test("a creator deletes a draft track from its page and lands back on My Tracks 
   await dialog.getByRole("button", { name: "Delete track" }).click();
 
   await expect(page).toHaveURL(/\/creator\/tracks$/);
-  await expect(page.getByRole("link", { name: "Glass Rain" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Glass Rain", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Night Drive", exact: true })).toHaveCount(0);
   expect(deletes).toEqual(["track t1"]);
+});
+
+// SF2 (D29): on a small phone every track row still shows its next step, at least 44 px tall (project target).
+test("My Tracks rows show a visible Manage action at 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await creatorCatalog(page);
+  await page.goto("/creator/tracks");
+  for (const title of ["Night Drive", "Glass Rain"]) {
+    const action = page.getByRole("link", { name: `Manage ${title}` });
+    await expect(action).toBeVisible();
+    await expect(action).toHaveText("Manage");
+    await expect(action).toHaveAttribute("href", /\/creator\/tracks\/t[12]$/);
+    const box = await action.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
 test("a creator deletes a release with its tracks from My Tracks", async ({ page }) => {
