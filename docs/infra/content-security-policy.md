@@ -30,13 +30,14 @@ style-src-elem 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;
 img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org;
 font-src 'self';
 connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/;
-frame-src https://accounts.google.com/gsi/ https://appleid.apple.com;
+frame-src 'self' https://accounts.google.com/gsi/ https://appleid.apple.com;
 media-src 'self'; object-src 'none'; base-uri 'self';
 form-action 'self' https://appleid.apple.com;
 report-uri /api/v1/csp-reports
 ```
 
-`scripts/__tests__/nginxCsp.test.ts` pins every directive on both locations.
+`scripts/__tests__/nginxCsp.test.ts` pins every directive on both locations. `frame-src 'self'` (D32-C2) lets the app
+frame its own email preview, which the API serves with its own narrower policy.
 
 **Inline stylesheets (PD47 (a), D21):** `style-src-elem` allows `<style>` elements, which sonner (no option to turn its
 injection off), Google sign-in (`googleidentityservice_button_styles`, which a nonce doesn't cover) and Radix's dialog
@@ -108,17 +109,19 @@ template so each SPA location's report-only policy becomes one enforced `Content
 (`CSP_E2E_PORT`), and fails any test that raises a violation it didn't allow. Every API and third-party request is
 answered by `page.route` after the policy has been applied. It covers home, Discover, a creator, release and track page,
 the Top 100, sign-up, sign-in (Google and Apple buttons), the user manual, a profile photo through the crop dialog with
-its storage PUT, an audio upload PUT, admin Live Traffic (tiles and pin) and an email preview.
+its storage PUT, an audio upload PUT, admin Live Traffic (tiles and pin), an email preview loaded through its signed link (D32), and the simplified preview
+fallback.
 
-The allowlist (`e2e-csp/enforced.spec.ts`, `ALLOWED`) has one entry: the email preview's inline styles, until the
-modal loads the preview endpoint (PD49). Local only for now; it is not a CI job.
+The allowlist (`e2e-csp/enforced.spec.ts`, `ALLOWED`) has one entry: the simplified email preview's inline styles,
+raised only by the fallback when no preview link can be made (no signing key). The link path raises nothing. Local only for now; it is not a CI job.
 
 ## The email preview endpoint (PD48)
 
 `GET /api/v1/notifications/{id}/preview` serves an email's stored HTML as its own document with
 `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
-`X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The modal doesn't use it yet: an iframe `src` can't
-carry the Bearer token the API expects (PD49, open).
+`X-Content-Type-Options: nosniff`, `Cache-Control: no-store` and (D32) `Referrer-Policy: no-referrer`. Since D32 (PD49)
+the modal loads it through a single-use, 60-second link from `POST /api/v1/notifications/{id}/preview-link`, because an
+iframe `src` can't carry the Bearer token. nginx logs that path without its query (`log_format preview_no_query`).
 
 ## Enforcement checklist
 
@@ -128,7 +131,7 @@ carry the Bearer token the API expects (PD49, open).
 | 2 | Inline stylesheets allowed by `style-src-elem` (PD47 (a)) | done |
 | 3 | Reports reach the endpoint in Chrome: `report-uri` only (CE4) | done |
 | 4 | No inline code in the app: Live Traffic pin, user manual script (D21-C1) | done |
-| 5 | Email previews outside the app's policy: endpoint built (PD48); modal switch waits for PD49 | open |
+| 5 | Email previews outside the app's policy: endpoint built (PD48); modal loads it through a signed link (PD49, D32) | done (D32, local branch) |
 | 6 | Set `CSP_IMAGE_ORIGINS` for staging and production (blocked on the image-domain decision) | open |
 | 7 | Deploy report-only to staging and watch `CSP violation` lines for at least 7 days of real traffic; every (directive, origin) pair resolved or allowed | open (needs staging) |
 | 8 | Run the guard (`test:csp`) on the release candidate: green | green locally on D21 |
