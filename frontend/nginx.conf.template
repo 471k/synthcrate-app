@@ -27,6 +27,11 @@ map $http_user_agent $seo_bot {
     ~*(facebookexternalhit|facebot|twitterbot|linkedinbot|whatsapp|slackbot|telegrambot|discordbot|pinterest|applebot|skypeuripreview|redditbot|googlebot|bingbot|duckduckbot|yandex|baiduspider) 1;
 }
 
+# D32 (PD49, EP6): the email preview URL can carry a single-use link token in its query string (?t=). This format
+# records the path ($uri) and never the query ($args, $query_string, $request_uri, $request), and no client address
+# (CLAUDE.md: no IP in clear in logs). Used only by the preview location below.
+log_format preview_no_query '[$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent $request_time';
+
 server {
     listen 8080;
     server_name _;
@@ -68,6 +73,22 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        add_header X-Robots-Tag "${IS_STAGING}" always;
+    }
+
+    # D32 (PD49, EP6): the email preview, loaded by the app's preview frame through /preview?t=<single-use token>.
+    # Same proxy as /api/ below (a regex location outranks that prefix), but its access log leaves out the query
+    # string, and its error log keeps only crit (nginx's error-level lines, such as an upstream failure, quote the
+    # request line with its query). The API logs its own failures, without the query.
+    location ~ ^/api/v1/notifications/[0-9a-fA-F-]+/preview$ {
+        access_log /var/log/nginx/access.log preview_no_query;
+        error_log /var/log/nginx/error.log crit;
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
         add_header X-Robots-Tag "${IS_STAGING}" always;
     }
 

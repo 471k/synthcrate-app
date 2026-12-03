@@ -84,7 +84,7 @@ describe("nginx report-only Content-Security-Policy", () => {
   });
 
   it("puts the report-only policy on the SPA locations only", () => {
-    for (const selector of ["/assets/", "/api/", "/hubs/", "/hangfire", "~ ^/embed/(track|release)/([^/]+)/?$", "/embed/",
+    for (const selector of ["/assets/", "/api/", "~ ^/api/v1/notifications/[0-9a-fA-F-]+/preview$", "/hubs/", "/hangfire", "~ ^/embed/(track|release)/([^/]+)/?$", "/embed/",
       "= /robots.txt", "^~ /sitemaps/", "= /sitemap.xml", "@seo_shell"]) {
       expect(block(selector), selector).not.toContain("Content-Security-Policy-Report-Only");
     }
