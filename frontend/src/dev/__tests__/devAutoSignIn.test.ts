@@ -3,13 +3,17 @@ import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "@/features/auth/authSlice";
 import { DEV_MODE_KEY, devAutoSignIn, readDevMode, switchDevMode } from "../devAutoSignIn";
 
+// One expiry for the whole file: computed per call, the expected token and the one the fetch returned could straddle
+// a second boundary and differ (a flake seen in D29's full run).
+const EXP = Math.floor(Date.now() / 1000) + 900;
+
 function fakeJwt(role: string): string {
   const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
   return `${b64({ alg: "HS256" })}.${b64({
     sub: "dddd0000-0000-0000-0000-000000000002",
     email: "creator@synthcrate.test",
     "http://schemas.microsoft.com/ws/2008/06/identity/claims/role": role,
-    exp: Math.floor(Date.now() / 1000) + 900,
+    exp: EXP,
   })}.sig`;
 }
 
