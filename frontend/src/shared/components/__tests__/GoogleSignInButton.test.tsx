@@ -2,6 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 
 import { GoogleSignInButton } from "@/shared/components/GoogleSignInButton";
+import { GSI_SRC, resetGoogleIdentityLoader } from "@/shared/utils/loadGoogleIdentity";
+
+const gsiScripts = () => document.head.querySelectorAll(`script[src="${GSI_SRC}"]`);
+
+/** Lets the loader's promise settle (and React apply what follows). */
+const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
 describe("GoogleSignInButton", () => {
   const originalGoogle = window.google;
@@ -13,22 +19,43 @@ describe("GoogleSignInButton", () => {
   afterEach(() => {
     window.google = originalGoogle;
     vi.useRealTimers();
+    gsiScripts().forEach((s) => s.remove());
+    resetGoogleIdentityLoader();
   });
 
-  it("shows a fallback message when the Google SDK isn't loaded", () => {
+  // CE3 (D21): index.html no longer loads Google's script; the button does, once per page.
+  it("loads Google's script once, however many buttons mount", () => {
     delete window.google;
 
+    render(<><GoogleSignInButton onCredential={vi.fn()} /><GoogleSignInButton onCredential={vi.fn()} /></>);
+
+    expect(gsiScripts()).toHaveLength(1);
+    expect((gsiScripts()[0] as HTMLScriptElement).async).toBe(true);
+  });
+
+  it("shows a fallback message and hides the container when Google's script fails to load", async () => {
+    delete window.google;
     render(<GoogleSignInButton onCredential={vi.fn()} />);
+
+    gsiScripts()[0].dispatchEvent(new Event("error"));
+    await settle();
 
     expect(screen.getByRole("alert")).toHaveTextContent(/unavailable right now/i);
+    expect(screen.getByTestId("google-signin-button")).toHaveClass("hidden");
+    // A later mount may try again.
+    expect(gsiScripts()).toHaveLength(0);
   });
 
-  it("hides the button container when the SDK isn't loaded", () => {
+  it("renders the button once the script has loaded", async () => {
     delete window.google;
-
+    const renderButton = vi.fn();
     render(<GoogleSignInButton onCredential={vi.fn()} />);
 
-    expect(screen.getByTestId("google-signin-button")).toHaveClass("hidden");
+    window.google = { accounts: { id: { initialize: vi.fn(), renderButton, prompt: vi.fn(), disableAutoSelect: vi.fn(), cancel: vi.fn() } } };
+    gsiScripts()[0].dispatchEvent(new Event("load"));
+    await settle();
+
+    expect(renderButton).toHaveBeenCalledTimes(1);
   });
 
   describe("when the SDK is loaded", () => {
@@ -81,9 +108,11 @@ describe("GoogleSignInButton", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(/unavailable right now/i);
     });
 
-    it("initializes with the credential callback wired to onCredential", () => {
+    it("initializes with the credential callback wired to onCredential", async () => {
       const onCredential = vi.fn();
       render(<GoogleSignInButton onCredential={onCredential} />);
+      await settle();
+      expect(gsiScripts()).toHaveLength(0); // already loaded: nothing appended
 
       const config = initialize.mock.calls[0][0] as { callback: (r: { credential: string }) => void };
       config.callback({ credential: "test-credential" });
