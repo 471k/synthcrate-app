@@ -48,7 +48,8 @@ export default defineConfig({
         /sonner[\\/]dist[\\/]styles\.css(\?|$)/,
       ],
     },
-    exclude: ["**/node_modules/**", "**/dist/**", "e2e/**"],
+    // e2e-csp/ holds the enforced-CSP Playwright specs (CE5, D21), dist-csp/ their build.
+    exclude: ["**/node_modules/**", "**/dist/**", "e2e/**", "e2e-csp/**", "dist-csp/**"],
     // Default per-test timeout (5000ms) can be exceeded under full-suite parallel
     // worker load even when nothing is broken — see src/test/setup.ts's
     // asyncUtilTimeout comment for the same root cause. A test doing several

@@ -1,0 +1,229 @@
+import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { ADMIN_TOKEN, ARTIST_ID, CREATOR_TOKEN, LANDING, artistFixture, loginAs, mockApiFallback } from "../e2e/helpers";
+
+// CE5 (D21): the app under the ENFORCED policy (playwright.csp.config.ts serves the production build behind nginx with
+// the committed report-only policy switched to enforcing). Every test fails on a Content-Security-Policy violation that
+// isn't on ALLOWED below. API and third-party hosts are answered by page.route; the policy is still applied first, so a
+// request the policy refuses never reaches its route.
+
+interface Violation { source: "event" | "console"; text: string }
+
+/** Violations the enforced policy may still raise, each with its reason. Keep it short; every entry is a known gap. */
+const ALLOWED: { pattern: RegExp; reason: string }[] = [
+  {
+    // NotificationDetailModal renders the email in an iframe srcDoc, which inherits the app's policy; email templates
+    // use style="" attributes, which style-src (no 'unsafe-inline', PD47) refuses. PD48's preview endpoint serves the
+    // email with its own policy, but the modal can't load it with a Bearer token: open decision PD49.
+    // Chrome words it "Refused to apply inline style because it violates ..." or "Applying inline style violates ...".
+    pattern: /(Refused to apply|Applying) inline style .*violates the following Content Security Policy directive/,
+    reason: "email preview (PD49 open)",
+  },
+];
+
+interface Csp {
+  /** Lets this test raise one ALLOWED entry (an entry never applies to every page). */
+  allow: (pattern: RegExp) => void;
+}
+
+// Automatic for every test: collects violations while the test runs and fails it, after the test body, on any that
+// this test didn't allow.
+const test = base.extend<{ csp: Csp }>({
+  csp: [async ({ page }, use) => {
+    const found: Violation[] = [];
+    const allowed: RegExp[] = [];
+    await page.exposeFunction("__cspViolation", (text: string) => found.push({ source: "event", text }));
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (e) => {
+        (window as unknown as { __cspViolation: (t: string) => void }).__cspViolation(
+          `${e.effectiveDirective} ${e.blockedURI || "inline"} ${e.disposition} at ${location.pathname}`);
+      });
+    });
+    // The console also carries violations from frames that run no script (the sandboxed email preview).
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && /Content Security Policy/.test(msg.text())) found.push({ source: "console", text: msg.text() });
+    });
+    await use({ allow: (pattern) => { allowed.push(pattern); } });
+    const unexpected = found.filter((v) => !allowed.some((p) => p.test(v.text)));
+    expect(unexpected.map((v) => `${v.source}: ${v.text}`), "CSP violations not on the allowlist").toEqual([]);
+  }, { auto: true }],
+});
+
+const NOW = "2026-12-03T10:00:00Z";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const json = (b: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(b) });
+// CSP_IMAGE_ORIGINS and CSP_UPLOAD_ORIGINS in serve.mjs: the image host and the presigned-upload wildcard.
+const COVER = "https://cdn.example.com/images/releases/r1/cover/c.jpg";
+const UPLOAD = "https://acct.r2.cloudflarestorage.com/bucket/put";
+
+const TRACKS = Array.from({ length: 4 }, (_, i) => ({
+  id: `t-${i}`, title: `Piece ${i}`, slug: `piece-${i}`, creatorName: "Maria Silva", creatorSlug: "maria-silva", generatorName: "Suno",
+  coverUrl: i % 2 === 0 ? COVER : null,
+}));
+const CREATOR = {
+  id: "artist-001", name: "Maria Silva", slug: "maria-silva", bio: "Ambient pieces made with AI.", profileImageUrl: COVER,
+  socialLinks: [], tracks: TRACKS,
+  releases: [{ id: "r1", title: "Tidal", slug: "tidal", publishedAt: NOW, trackCount: 4, coverUrl: COVER }],
+};
+const RELEASE = {
+  id: "r1", title: "Tidal", slug: "tidal", creatorName: "Maria Silva", creatorSlug: "maria-silva", publishedAt: NOW, coverUrl: COVER,
+  tracks: TRACKS.map((t) => ({ id: t.id, title: t.title, slug: t.slug, durationMs: 200000, generatorName: "Suno" })),
+};
+const TRACK = {
+  id: "t-0", title: "Piece 0", slug: "piece-0", creatorName: "Maria Silva", creatorSlug: "maria-silva", releaseTitle: "Tidal", releaseSlug: "tidal",
+  genreName: null, durationMs: 200000, publishedAt: NOW, coverUrl: COVER,
+  provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null,
+    summary: "Made with AI: Suno (v5). Instrumental. Not edited by a person." },
+  aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null,
+    instrumentalAiPercent: null, partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null },
+};
+const GSI_STUB = `window.google = { accounts: { id: {
+  initialize: function () {},
+  renderButton: function (el) { var f = document.createElement("iframe"); f.title = "Sign in with Google"; f.width = "300"; f.height = "40"; el.appendChild(f); },
+  prompt: function () {}, disableAutoSelect: function () {}, cancel: function () {}
+} } };`;
+
+async function publicMocks(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockApiFallback(page);
+  await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page.route("https://accounts.google.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: GSI_STUB }));
+  // SignalR hubs: answered here (no messages), so nothing reaches nginx's unreachable upstream.
+  await page.routeWebSocket(/\/hubs\//, () => {});
+  await page.route("https://appleid.cdn-apple.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "window.AppleID = { auth: { init: function () {}, signIn: function () { return Promise.reject(new Error('stub')); } } };" }));
+  await page.route("**/api/v1/creators/maria-silva", (r) => r.fulfill(json(CREATOR)));
+  await page.route("**/api/v1/releases/tidal", (r) => r.fulfill(json(RELEASE)));
+  await page.route("**/api/v1/tracks/piece-0", (r) => r.fulfill(json(TRACK)));
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TRACKS, page: 1, pageSize: 20, totalCount: TRACKS.length })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+  await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({ chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23",
+    periodEnd: "2026-11-29", version: 1, computedAt: NOW, nextCursor: null,
+    entries: [{ rank: 1, previousRank: null, track: { id: "t-0", title: "Piece 0", slug: "piece-0", creatorName: "Maria Silva", creatorSlug: "maria-silva", generatorName: "Suno" } }] })));
+}
+
+const PUBLIC_PAGES: [string, string, RegExp][] = [
+  ["home", "/", /./],
+  ["Discover", "/discover", /./],
+  ["a creator page", "/artist/maria-silva", /Maria Silva/],
+  ["a release page", "/release/tidal", /Tidal/],
+  ["a track page", "/track/piece-0", /Piece 0/],
+  ["the Top 100 chart", "/charts/top-100", /./],
+];
+
+for (const [name, path, heading] of PUBLIC_PAGES) {
+  test(`${name} (${path}) runs under the enforced policy`, async ({ page }) => {
+    await publicMocks(page);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: heading }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  });
+}
+
+test("sign-up (/register) runs under the enforced policy", async ({ page }) => {
+  await publicMocks(page);
+  await page.goto("/register");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+});
+
+// The manual is a static page under the same location and policy; its script is a file since D21 (an inline one is
+// refused). The theme toggle only works when that script ran.
+test("the user manual's script runs under the enforced policy", async ({ page }) => {
+  await page.goto("/user-manual/index.html");
+  const before = await page.locator("html").getAttribute("data-theme");
+  await page.locator("#theme-toggle").click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", before ?? "");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", /^(light|dark)$/);
+});
+
+test("sign-in renders the Google and Apple buttons under the enforced policy", async ({ page }) => {
+  await publicMocks(page);
+  await page.goto("/login");
+  await expect(page.getByTestId("google-signin-button").locator("iframe")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Apple/ })).toBeVisible();
+  await expect(page.getByText(/Google Sign-In is unavailable/)).toHaveCount(0);
+});
+
+test("a creator frames and uploads a profile photo: crop dialog, presigned PUT, image shown", async ({ page }) => {
+  let artist = artistFixture();
+  let put = false;
+  await publicMocks(page);
+  await page.route(`**/api/v1/artists/${ARTIST_ID}`, (r) => r.fulfill(json(artist)));
+  await page.route("**/api/v1/artists/me", (r) => r.fulfill(json(artist)));
+  await page.route(`**/api/v1/artists/${ARTIST_ID}/images/photo/upload`, (r) => r.fulfill(json({
+    uploadUrl: UPLOAD, uploadId: "0123456789abcdef0123456789abcdef.jpg", contentType: "image/jpeg", expiresAt: NOW, maxBytes: 5 * 1024 * 1024,
+  })));
+  await page.route(UPLOAD, (r) => { put = true; return r.fulfill({ status: 200, body: "", headers: { "Access-Control-Allow-Origin": "*" } }); });
+  await page.route(`**/api/v1/artists/${ARTIST_ID}/images/photo/complete`, (r) => {
+    artist = { ...artist, profileImageUrl: COVER };
+    return r.fulfill(json(artist));
+  });
+  await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
+  await page.goto(`/artists/${ARTIST_ID}`);
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Upload photo" }).click();
+  await (await chooser).setFiles({ name: "me.png", mimeType: "image/png", buffer: PNG });
+  const dialog = page.getByRole("dialog", { name: "Frame your profile photo" });
+  await expect(dialog.getByRole("img", { name: "The image you picked" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Use this crop" }).click();
+
+  await expect(page.getByRole("img", { name: "Your profile photo" })).toHaveAttribute("src", COVER);
+  expect(put, "the PUT to the storage wildcard went out").toBe(true);
+});
+
+test("a creator uploads an audio file to the presigned storage URL", async ({ page }) => {
+  let put = false;
+  const track = { id: "t2", releaseId: "r1", title: "Low Tide", slug: "low-tide", status: "Uploaded", genreId: null, publishedAt: null,
+    createdAt: NOW, updatedAt: NOW, originalBytes: null, originalContentType: null, failureReason: null, inspectionPending: false, publishBlockedReason: null };
+  await publicMocks(page);
+  await page.route("**/api/v1/artists/me", (r) => r.fulfill(json(artistFixture())));
+  await page.route("**/api/v1/creator/tracks/t2", (r) => r.fulfill(json(track)));
+  await page.route("**/api/v1/creator/upload-quota", (r) => r.fulfill(json({ tier: "New", items: [], uploadsPerDayResetsAt: null })));
+  await page.route("**/api/v1/creator/tracks/t2/provenance", (r) => r.fulfill(json({ trackId: "t2", provenance: null,
+    currentAttestation: { version: 0, text: "Placeholder attestation.", isPlaceholder: true, effectiveFrom: NOW }, attestationIsCurrent: false })));
+  await page.route("**/api/v1/creator/tracks/t2/original-upload", (r) => r.fulfill(json({
+    uploadUrl: UPLOAD, signedContentType: "application/octet-stream", expiresAt: NOW, maxBytes: 10_000_000, acceptedFormats: ["WAV", "FLAC", "AIFF", "MP3"] })));
+  await page.route(UPLOAD, (r: Route) => { put = true; return r.fulfill({ status: 200, body: "", headers: { "Access-Control-Allow-Origin": "*" } }); });
+  await page.route("**/api/v1/creator/tracks/t2/original-upload/complete", (r) => r.fulfill(json({ ...track, status: "Processed",
+    originalBytes: 12, originalContentType: "audio/wav" })));
+
+  await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
+  await page.goto("/creator/tracks/t2");
+  await page.getByLabel("Choose an audio file").setInputFiles({ name: "low-tide.wav", mimeType: "audio/wav", buffer: Buffer.from("RIFF....WAVE") });
+  await expect.poll(() => put, { message: "the PUT to the storage wildcard went out" }).toBe(true);
+});
+
+test("admin Live Traffic draws its map tiles", async ({ page }) => {
+  let tiles = 0;
+  await publicMocks(page);
+  await page.route("https://*.tile.openstreetmap.org/**", (r) => { tiles++; return r.fulfill({ status: 200, contentType: "image/png", body: PNG }); });
+  // One located visitor, so the map draws its pin (a Leaflet divIcon) as well as the tiles.
+  await page.route("**/api/v1/platform/traffic/live", (r) => r.fulfill(json({ totalActive: 1, guestCount: 1, roleCounts: {}, visitors: [{
+    visitorId: "v1", role: null, countryCode: "FR", city: "Paris", latitude: 48.85, longitude: 2.35, deviceType: "Desktop", browser: "Chrome",
+    path: "/discover", connectedAt: NOW }] })));
+  await page.route("**/api/v1/platform/traffic/history*", (r) => r.fulfill(json({ days: 7, dataPoints: [] })));
+  await page.route("**/api/v1/platform/traffic/breakdown*", (r) => r.fulfill(json({ days: 7, topCountries: [], deviceBreakdown: [],
+    browserBreakdown: [], topPages: [], topNetworks: [] })));
+  await loginAs(page, ADMIN_TOKEN, "admin@synthcrate.test", LANDING.admin);
+  await page.goto("/platform/traffic");
+  await expect.poll(() => tiles, { message: "map tiles requested" }).toBeGreaterThan(0);
+  await expect(page.locator(".leaflet-marker-icon")).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+});
+
+test("opening an email notification shows its preview", async ({ page, csp }) => {
+  csp.allow(ALLOWED[0].pattern);
+  await publicMocks(page);
+  await page.route("**/api/v1/artists/me", (r) => r.fulfill(json(artistFixture())));
+  await page.route("**/api/v1/notifications*", (r) => r.fulfill(json([{
+    id: "n1", recipientId: ARTIST_ID, recipientName: "Rafaela Costa", channel: "Email", subject: "Your track is live",
+    body: "<html><head><style>p{margin:0}</style></head><body><p style=\"color:#0a0\">Night Drive is published.</p></body></html>",
+    sentAt: NOW, isSuccess: true, createdAt: NOW,
+  }])));
+  await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
+  await page.goto("/notifications");
+  await page.getByRole("button", { name: "Open notification: Your track is live" }).click();
+  await expect(page.getByTestId("email-body-iframe")).toBeVisible();
+  await expect(page.frameLocator('[data-testid="email-body-iframe"]').getByText("Night Drive is published.")).toBeVisible();
+});
