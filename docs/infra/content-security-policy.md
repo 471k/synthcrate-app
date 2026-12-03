@@ -27,6 +27,7 @@ the crawler shell) has no CSP yet; that's left for the enforcement run.
 default-src 'self';
 script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com;
 style-src 'self' https://accounts.google.com/gsi/style;
+style-src-elem 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;
 img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org;
 font-src 'self';
 connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/;
@@ -37,6 +38,12 @@ report-uri /api/v1/csp-reports; report-to csp
 ```
 
 `scripts/__tests__/nginxCsp.test.ts` pins every directive on both locations.
+
+**Inline stylesheets (PD47 (a), D21):** `style-src-elem` allows `<style>` elements, which sonner (no option to turn its
+injection off), Google sign-in (`googleidentityservice_button_styles`, which a nonce doesn't cover) and Radix's dialog
+scroll lock (react-remove-scroll) inject at runtime. `style-src` keeps no `'unsafe-inline'`, so `style=""` attributes in
+markup stay blocked. Never add a hash or nonce to `style-src-elem`: browsers then ignore its `'unsafe-inline'` and the
+injected stylesheets are blocked again. The guard test checks both rules.
 
 ## The two environment variables
 
