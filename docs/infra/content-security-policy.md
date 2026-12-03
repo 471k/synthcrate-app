@@ -95,13 +95,43 @@ So `report-to csp` and the `Reporting-Endpoints` header were removed from both l
 through `report-uri`. To bring the Reporting API back, verify delivery on staging over HTTPS first (a secure,
 non-localhost origin may behave differently), then re-add both and update the guard test.
 
-## Steps to enforce (the later run)
+## The enforced-CSP guard (CE5, D21)
 
-1. Resolve the sweep list in `docs/claude/run-report-csp-report-only-2026-12-01.md` (P5) and wait for clean reports
-   from real traffic.
-2. Rename the header `Content-Security-Policy-Report-Only` to `Content-Security-Policy`, merging in
-   `frame-ancestors 'none'`, so there is one enforced header.
-3. Add `upgrade-insecure-requests`.
-4. Set `CSP_IMAGE_ORIGINS` for every environment.
-5. Consider a CSP for API-rendered HTML (embed card, crawler shell).
-6. Keep a report-only copy of the next, stricter policy running alongside, to catch regressions.
+```bash
+cd frontend
+node node_modules/@playwright/test/cli.js test --config playwright.csp.config.ts    # or: corepack pnpm test:csp
+```
+
+Needs Docker and `nginxinc/nginx-unprivileged:1.27-alpine`. It builds the app into `dist-csp/`, rewrites this
+template so each SPA location's report-only policy becomes one enforced `Content-Security-Policy` with
+`frame-ancestors 'none'` merged in (a test copy; the committed template stays report-only), serves it on port 18082
+(`CSP_E2E_PORT`), and fails any test that raises a violation it didn't allow. Every API and third-party request is
+answered by `page.route` after the policy has been applied. It covers home, Discover, a creator, release and track page,
+the Top 100, sign-up, sign-in (Google and Apple buttons), the user manual, a profile photo through the crop dialog with
+its storage PUT, an audio upload PUT, admin Live Traffic (tiles and pin) and an email preview.
+
+The allowlist (`e2e-csp/enforced.spec.ts`, `ALLOWED`) has one entry: the email preview's inline styles, until the
+modal loads the preview endpoint (PD49). Local only for now; it is not a CI job.
+
+## The email preview endpoint (PD48)
+
+`GET /api/v1/notifications/{id}/preview` serves an email's stored HTML as its own document with
+`default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+`X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The modal doesn't use it yet: an iframe `src` can't
+carry the Bearer token the API expects (PD49, open).
+
+## Enforcement checklist
+
+| # | Step | State (2026-12-03, D21) |
+|---|---|---|
+| 1 | Decision-free app fixes: Zod jitless (CE1), crop CSS file (CE2), GSI only on `/login` (CE3) | done |
+| 2 | Inline stylesheets allowed by `style-src-elem` (PD47 (a)) | done |
+| 3 | Reports reach the endpoint in Chrome: `report-uri` only (CE4) | done |
+| 4 | No inline code in the app: Live Traffic pin, user manual script (D21-C1) | done |
+| 5 | Email previews outside the app's policy: endpoint built (PD48); modal switch waits for PD49 | open |
+| 6 | Set `CSP_IMAGE_ORIGINS` for staging and production (blocked on the image-domain decision) | open |
+| 7 | Deploy report-only to staging and watch `CSP violation` lines for at least 7 days of real traffic; every (directive, origin) pair resolved or allowed | open (needs staging) |
+| 8 | Run the guard (`test:csp`) on the release candidate: green | green locally on D21 |
+| 9 | Flip: rename `Content-Security-Policy-Report-Only` to `Content-Security-Policy` on both SPA locations, merge `frame-ancestors 'none'` into it (one enforced header), add `upgrade-insecure-requests`, update `nginxCsp.test.ts` | open |
+| 10 | Keep a report-only copy of the next, stricter policy running alongside, to catch regressions | open |
+| 11 | CSP for API-rendered HTML: embed card and crawler shell (CSP6) | later |
