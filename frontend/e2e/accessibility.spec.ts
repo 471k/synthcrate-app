@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
   ARTIST_ID, ADMIN_TOKEN, CREATOR_TOKEN, LANDING,
-  artistFixture, mockApiFallback, loginAs,
+  artistFixture, mockApiFallback, loginAs, v1Parts,
 } from "./helpers";
 
 // WCAG 2.1 AA automated coverage (CLAUDE.md rule 6) on the extracted shell's highest-traffic pages: sign-in and both
@@ -276,7 +276,8 @@ const CATALOG_TRACK = {
   releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: "Synthwave", durationMs: 185000,
   publishedAt: "2026-11-27T00:00:00Z",
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"],
-    disclosureText: null, summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+    disclosureText: null, summary: "Made with AI: Suno (v5). Fully AI. AI-generated vocals. Edited by a person.",
+    parts: v1Parts("SyntheticVocals", ["Edited"]), classification: "FullyAi" },
   // AI detection P5: the scored panel, so the meter and its text are scanned by axe in both colour schemes.
   aiDetection: { state: "Scored", aiInvolvementPercent: 75, verdict: "Fully AI-generated", likelyGenerator: "Suno", vocalsAiPercent: 92, instrumentalAiPercent: null, partialAnalysis: true, analyzedSeconds: 300, scannedAt: "2026-11-27T00:00:00Z", detectorVersion: "v4.3" },
 };

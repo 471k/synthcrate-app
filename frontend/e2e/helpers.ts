@@ -98,3 +98,18 @@ export function artistFixture(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+/**
+ * Provenance v2 (D31): the parts a v1 declaration maps to, as the API's migration maps them (PV6), so a public track
+ * fixture's `vocalsMode` / `humanEditing` and its `parts` agree.
+ */
+export function v1Parts(vocals: "Instrumental" | "SyntheticVocals" | "HumanVocals" | "MixedVocals", editing: ("Edited" | "Arranged")[] = []) {
+  const vocalsOrigin = { Instrumental: "NotApplicable", SyntheticVocals: "AiGenerated", HumanVocals: "Human", MixedVocals: "AiAssisted" }[vocals];
+  return [
+    { part: "Composition", origin: editing.includes("Arranged") ? "AiAssisted" : "AiGenerated", toolName: null },
+    { part: "Lyrics", origin: vocals === "Instrumental" ? "NotApplicable" : "AiGenerated", toolName: null },
+    { part: "Vocals", origin: vocalsOrigin, toolName: null },
+    { part: "Instrumentation", origin: "AiGenerated", toolName: null },
+    { part: "PostProduction", origin: editing.includes("Edited") ? "Human" : "AiGenerated", toolName: null },
+  ];
+}
