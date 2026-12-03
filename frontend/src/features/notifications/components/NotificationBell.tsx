@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
@@ -7,9 +7,9 @@ import { useGetNotificationsQuery } from "../notificationsApi";
 import { ChannelBadge } from "./ChannelBadge";
 import { formatDate, stripHtml } from "../notification.utils";
 import { NotificationDetailModal } from "./NotificationDetailModal";
+import { useEmailPreview } from "../useEmailPreview";
 import { useClickOutside } from "@/shared/hooks/useClickOutside";
 import { useEscapeKey }    from "@/shared/hooks/useEscapeKey";
-import type { NotificationLogResponse } from "../notification.types";
 
 const MAX_RECENT = 5;
 
@@ -18,7 +18,8 @@ export function NotificationBell() {
   const unreadCount  = useAppSelector((s) => s.notifications.unreadCount);
   const isOpen       = useAppSelector((s) => s.notifications.isInboxOpen);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [selectedLog, setSelectedLog] = useState<NotificationLogResponse | null>(null);
+  // D32 (EP5): an opened email loads through a fresh single-use preview link.
+  const { selectedLog, preview, open: openLog, close: closeLog } = useEmailPreview();
 
   // Only fetch once the panel is actually opened — no point polling this on every page.
   const { data: logs, isLoading, isError } = useGetNotificationsQuery({}, { skip: !isOpen });
@@ -83,7 +84,7 @@ export function NotificationBell() {
                 className="w-full text-left px-3 py-2 border-b last:border-b-0 space-y-1 hover:bg-muted/50 transition-colors"
                 onClick={() => {
                   dispatch(toggleInbox());
-                  setSelectedLog(log);
+                  openLog(log);
                 }}
                 aria-label={`View notification: ${log.subject ?? log.channel}`}
               >
@@ -114,7 +115,8 @@ export function NotificationBell() {
       )}
       <NotificationDetailModal
         log={selectedLog}
-        onClose={() => setSelectedLog(null)}
+        preview={preview}
+        onClose={closeLog}
       />
     </div>
   );

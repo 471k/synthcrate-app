@@ -9,13 +9,66 @@ import {
 import { ChannelBadge } from "./ChannelBadge";
 import { formatDate } from "../notification.utils";
 import type { NotificationLogResponse } from "../notification.types";
+import type { EmailPreviewState } from "../emailPreview";
+
+// allow-top-navigation-by-user-activation: SynthCrate's emails carry real links (verify your email, reset your
+// password). Without it, clicking one tries to navigate *inside* the sandboxed frame, which the app's own
+// anti-clickjacking headers then refuse to render, surfacing as a confusing "can't open this page" error instead of
+// just opening the link. A real click is a user gesture, so this token only permits navigation the user asked for,
+// like clicking a link in a real email client's preview pane.
+const LINK_FRAME_SANDBOX = "allow-top-navigation-by-user-activation";
 
 interface Props {
   log: NotificationLogResponse | null;
+  /** Only read for an email. */
+  preview?: EmailPreviewState;
   onClose: () => void;
 }
 
-export function NotificationDetailModal({ log, onClose }: Props) {
+function EmailBody({ log, preview }: { log: NotificationLogResponse; preview: EmailPreviewState }) {
+  if (preview.kind === "loading") {
+    return (
+      <p role="status" className="flex h-[480px] items-center justify-center rounded border text-sm text-muted-foreground">
+        Loading the email…
+      </p>
+    );
+  }
+  if (preview.kind === "notFound") {
+    return (
+      <p className="rounded border p-4 text-sm text-muted-foreground">This email is no longer available.</p>
+    );
+  }
+  if (preview.kind === "link") {
+    // The link frame: no scripts, no same origin (EP5). Its document comes with its own policy and no referrer.
+    return (
+      <iframe
+        src={preview.url}
+        title="Email preview"
+        data-testid="email-body-iframe"
+        tabIndex={-1}
+        className="w-full rounded border bg-white"
+        style={{ height: "480px" }}
+        sandbox={LINK_FRAME_SANDBOX}
+      />
+    );
+  }
+  return (
+    <>
+      <p className="mb-2 text-xs text-muted-foreground">Showing a simplified preview.</p>
+      <iframe
+        srcDoc={log.body}
+        title="Email body"
+        data-testid="email-body-iframe"
+        tabIndex={-1}
+        className="w-full rounded border bg-white"
+        style={{ height: "480px" }}
+        sandbox="allow-same-origin allow-top-navigation-by-user-activation"
+      />
+    </>
+  );
+}
+
+export function NotificationDetailModal({ log, preview = { kind: "fallback" }, onClose }: Props) {
   if (!log) return null;
 
   const date = log.sentAt ? formatDate(log.sentAt) : formatDate(log.createdAt);
@@ -55,23 +108,7 @@ export function NotificationDetailModal({ log, onClose }: Props) {
 
         <div className="flex-1 overflow-auto min-h-0 mt-2">
           {log.channel === "Email" ? (
-            <iframe
-              srcDoc={log.body}
-              title="Email body"
-              data-testid="email-body-iframe"
-              tabIndex={-1}
-              className="w-full rounded border bg-white"
-              style={{ height: "480px" }}
-              // allow-top-navigation-by-user-activation: several email templates (e.g.
-              // AppointmentConfirmation, StudioRegisteredAdmin) include a real link. Without
-              // this, clicking one tries to navigate *inside* this sandboxed iframe, which
-              // this app's own anti-clickjacking headers then correctly refuse to render —
-              // surfacing as a confusing "can't open this page" browser security error
-              // instead of just opening the link. A real click is a user gesture, so this
-              // token only permits navigation the user actually asked for, same as clicking
-              // a link in a real email client's preview pane would.
-              sandbox="allow-same-origin allow-top-navigation-by-user-activation"
-            />
+            <EmailBody log={log} preview={preview} />
           ) : (
             <pre className="whitespace-pre-wrap text-sm text-foreground bg-muted/30 rounded p-4 min-h-[200px]">
               {log.body}

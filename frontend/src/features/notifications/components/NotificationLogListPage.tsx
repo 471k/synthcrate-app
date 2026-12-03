@@ -6,6 +6,7 @@ import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useAppDispatch } from "@/app/hooks";
 import { clearUnread } from "../notificationsSlice";
 import { useGetNotificationsQuery } from "../notificationsApi";
+import { useEmailPreview } from "../useEmailPreview";
 import { ChannelBadge } from "./ChannelBadge";
 import { formatDate, stripHtml } from "../notification.utils";
 import { NotificationDetailModal } from "./NotificationDetailModal";
@@ -79,7 +80,8 @@ export function NotificationLogListPage() {
   const [channel, setChannel]       = useState<"Email" | "Sms" | "InApp" | "">("");
   const [from, setFrom]             = useState("");
   const [to, setTo]                 = useState("");
-  const [selectedLog, setSelectedLog] = useState<NotificationLogResponse | null>(null);
+  // D32 (EP5): opening an email asks for a new single-use link to its preview.
+  const { selectedLog, preview, open: openLog, close: closeLog } = useEmailPreview();
 
   // Viewing the log marks all previously-received notifications as read.
   useEffect(() => {
@@ -184,13 +186,14 @@ export function NotificationLogListPage() {
         )}
 
         {!isLoading && !isError && logs && logs.length > 0 && logs.map((log) => (
-          <NotificationRow key={log.id} log={log} onClick={() => setSelectedLog(log)} />
+          <NotificationRow key={log.id} log={log} onClick={() => openLog(log)} />
         ))}
       </main>
 
       <NotificationDetailModal
         log={selectedLog}
-        onClose={() => setSelectedLog(null)}
+        preview={preview}
+        onClose={closeLog}
       />
     </div>
   );

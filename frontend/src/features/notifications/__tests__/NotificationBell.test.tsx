@@ -30,6 +30,9 @@ const LOGS: NotificationLogResponse[] = Array.from({ length: 7 }, (_, i) => ({
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
+  // D32: opening an email asks for a preview link; these tests keep the inline fallback (no signing key).
+  http.post("http://localhost/api/v1/notifications/:id/preview-link", () =>
+    HttpResponse.json({ status: 503, message: "Email previews aren't available right now." }, { status: 503 })),
   http.get("http://localhost/api/v1/notifications", () => HttpResponse.json(LOGS)),
 );
 
