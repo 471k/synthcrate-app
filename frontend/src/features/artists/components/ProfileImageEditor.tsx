@@ -1,6 +1,5 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
 import {
@@ -15,8 +14,7 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
-import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
-import { putWithProgress } from "@/shared/utils/putWithProgress";
+import { useCroppedImageUpload } from "@/shared/hooks/useCroppedImageUpload";
 import { cn } from "@/shared/utils/cn";
 import {
   useCompleteProfileImageUploadMutation,
@@ -24,7 +22,7 @@ import {
   useStartProfileImageUploadMutation,
   type ProfileImageKind,
 } from "../artistsApi";
-import { ACCEPTED_IMAGE_TYPES, ImageRejected, checkImageFile, prepareImage, type PixelArea } from "@/shared/utils/prepareImage";
+import { ACCEPTED_IMAGE_TYPES, prepareImage } from "@/shared/utils/prepareImage";
 
 // CV9: the crop dialog (and react-easy-crop) loads only when a file is picked.
 const ImageCropDialog = lazy(() => import("@/shared/components/ImageCropDialog"));
@@ -34,8 +32,6 @@ const PROFILE_IMAGE_OUTPUT: Record<ProfileImageKind, { width: number; height: nu
   photo:  { width: 800,  height: 800 },
   header: { width: 2400, height: 600 },
 };
-
-type Phase = "idle" | "preparing" | "uploading" | "saving";
 
 const COPY: Record<ProfileImageKind, {
   heading: string; empty: string; upload: string; alt: string; removeTitle: string; removeBody: string; saved: string; removed: string; cropTitle: string;
@@ -64,8 +60,6 @@ const COPY: Record<ProfileImageKind, {
   },
 };
 
-const FALLBACK_ERROR = "Upload failed. Try again.";
-
 /**
  * One profile image (D16 P4): the photo (square, shown round) or the header (a 4:1 strip). Pick a file → frame it in the
  * crop dialog (D18 P5) → the browser crops, resizes and re-encodes it (which drops location and camera data) → start →
@@ -78,104 +72,19 @@ export function ProfileImageEditor({ artistId, kind, imageUrl, suspended = false
   const [startUpload] = useStartProfileImageUploadMutation();
   const [completeUpload] = useCompleteProfileImageUploadMutation();
   const [removeImage, { isLoading: isRemoving }] = useRemoveProfileImageMutation();
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [progress, setProgress] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [cropFile, setCropFile] = useState<File | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  // SF6 (D29): the shared crop-and-upload flow; this editor keeps its markup, copy and endpoints.
+  const {
+    phase, progress, error, announcement, cropFile, confirmOpen, setConfirmOpen, inputRef,
+    openPicker, onFile, onCropCancel, onCropConfirm, cancelUpload, onRemove,
+  } = useCroppedImageUpload({
+    prepare: (file, area) => prepareImage(file, { area, output: PROFILE_IMAGE_OUTPUT[kind] }),
+    start: () => startUpload({ id: artistId, kind, contentType: "image/jpeg" }),
+    complete: (uploadId) => completeUpload({ id: artistId, kind, uploadId }),
+    remove: () => removeImage({ id: artistId, kind }),
+    messages: { saved: copy.saved, removed: copy.removed, removeFailed: "The image couldn't be removed. Try again." },
+  });
   const busy = phase !== "idle" || isRemoving;
   const inputId = `profile-image-${kind}`;
-
-  function finish(message: string | null) {
-    setPhase("idle");
-    setProgress(0);
-    abortRef.current = null;
-    if (inputRef.current) inputRef.current.value = "";
-    if (message) setError(message);
-  }
-
-  /** A picked file: checked for type and size, then framed in the crop dialog. */
-  function onFile(file: File) {
-    setError(null);
-    setAnnouncement("");
-    try {
-      checkImageFile(file);
-    } catch (e) {
-      finish(e instanceof ImageRejected ? e.message : FALLBACK_ERROR);
-      return;
-    }
-    setCropFile(file);
-  }
-
-  function onCropCancel() {
-    setCropFile(null);
-    finish(null);
-  }
-
-  async function onCropConfirm(area: PixelArea) {
-    const file = cropFile;
-    setCropFile(null);
-    if (!file) return;
-    setPhase("preparing");
-    let prepared: Blob;
-    try {
-      prepared = await prepareImage(file, { area, output: PROFILE_IMAGE_OUTPUT[kind] });
-    } catch (e) {
-      finish(e instanceof ImageRejected ? e.message : FALLBACK_ERROR);
-      return;
-    }
-
-    const started = await startUpload({ id: artistId, kind, contentType: "image/jpeg" });
-    if ("error" in started) {
-      finish(extractErrorMessage(started.error, FALLBACK_ERROR));
-      return;
-    }
-    if (prepared.size > started.data.maxBytes) {
-      finish("That image is still too large after resizing. Try a smaller one.");
-      return;
-    }
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setPhase("uploading");
-    try {
-      const sent = await putWithProgress(started.data.uploadUrl, prepared, started.data.contentType, setProgress, controller.signal);
-      if (!sent) {
-        finish(null);
-        setAnnouncement("Upload cancelled.");
-        return;
-      }
-    } catch {
-      finish(FALLBACK_ERROR);
-      return;
-    }
-
-    setPhase("saving");
-    const completed = await completeUpload({ id: artistId, kind, uploadId: started.data.uploadId });
-    if ("error" in completed) {
-      finish(extractErrorMessage(completed.error, FALLBACK_ERROR));
-      return;
-    }
-    finish(null);
-    setAnnouncement(copy.saved);
-    toast.success(copy.saved);
-  }
-
-  async function onRemove() {
-    setConfirmOpen(false);
-    setError(null);
-    setAnnouncement("");
-    const result = await removeImage({ id: artistId, kind });
-    if ("error" in result) {
-      setError(extractErrorMessage(result.error, "The image couldn't be removed. Try again."));
-      return;
-    }
-    setAnnouncement(copy.removed);
-    toast.success(copy.removed);
-  }
 
   return (
     <section aria-labelledby={`${inputId}-heading`} className="space-y-3">
@@ -214,7 +123,7 @@ export function ProfileImageEditor({ artistId, kind, imageUrl, suspended = false
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
         />
         <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5" disabled={busy || cropFile !== null}
-          onClick={() => inputRef.current?.click()} {...suspendedButtonProps(suspended)}>
+          onClick={openPicker} {...suspendedButtonProps(suspended)}>
           {phase === "idle"
             ? <ImagePlus className="h-4 w-4" aria-hidden="true" />
             : <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
@@ -228,7 +137,7 @@ export function ProfileImageEditor({ artistId, kind, imageUrl, suspended = false
           </Button>
         )}
         {phase === "uploading" && (
-          <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => abortRef.current?.abort()}>
+          <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={cancelUpload}>
             Cancel upload
           </Button>
         )}
