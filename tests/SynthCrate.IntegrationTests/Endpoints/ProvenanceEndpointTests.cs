@@ -80,6 +80,15 @@ public class ProvenanceEndpointTests(DatabaseFixture fixture)
         CreatorTrackProvenanceResponse body = (await saved.Content.ReadFromJsonAsync<CreatorTrackProvenanceResponse>())!;
         body.CurrentAttestation.IsPlaceholder.Should().BeTrue();
         body.AttestationIsCurrent.Should().BeTrue();
+        body.Provenance!.Classification.Should().Be("AiAssisted");
+        body.Provenance.Parts.Should().HaveCount(5).And.Contain(new ProvenancePartResponse("Composition", "AiAssisted", null));
+        body.Provenance.GeneratorPlan.Should().Be("Pro");
+        body.Provenance.DownloadChannel.Should().Be("GeneratorWebsite");
+
+        CreatorTrackProvenanceResponse read = (await (await ApiTestHost.SendAsync(client, HttpMethod.Get,
+            $"/api/v1/creator/tracks/{track.Id}/provenance", token)).Content.ReadFromJsonAsync<CreatorTrackProvenanceResponse>())!;
+        read.Provenance!.Classification.Should().Be("AiAssisted");
+        read.Provenance.Parts.Should().Equal(body.Provenance.Parts);
 
         (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/tracks/{track.Slug}", null))
             .StatusCode.Should().Be(HttpStatusCode.NotFound, "an unpublished track is not public");
@@ -90,6 +99,11 @@ public class ProvenanceEndpointTests(DatabaseFixture fixture)
         PublicTrackResponse page = (await client.GetFromJsonAsync<PublicTrackResponse>($"/api/v1/tracks/{track.Slug}"))!;
         page.Provenance!.GeneratorName.Should().Be("Udio");
         page.Provenance.Summary.Should().Contain("Instrumental").And.Contain("Arranged by a person");
+        page.Provenance.Summary.Should().StartWith("Made with AI: Udio (1.5). AI-assisted. ");
+        page.Provenance.Classification.Should().Be("AiAssisted");
+        page.Provenance.Parts.Should().Equal(body.Provenance.Parts);
+        string raw = await client.GetStringAsync($"/api/v1/tracks/{track.Slug}");
+        raw.Should().NotContain("generatorPlan").And.NotContain("downloadChannel", "plans and channels are not public (PV7)");
 
         await using AppDbContext db = fixture.CreateDbContext();
         (await db.TrackProvenanceHistory.CountAsync(h => h.TrackId == track.Id)).Should().Be(1);

@@ -5,7 +5,8 @@ namespace SynthCrate.Application.Tracks;
 
 /// <summary>
 /// Maps provenance rows to responses and writes the plain-language sentence shown on public pages and used as the
-/// JSON-LD <c>description</c> (risk-areas P2.5, P6.3). The sentence states only what the creator declared.
+/// JSON-LD <c>description</c> (risk-areas P2.5, P6.3). The sentence states only what the creator declared, and, since
+/// D31, the AS1 label that follows from it.
 /// </summary>
 public static class ProvenanceText
 {
@@ -35,16 +36,28 @@ public static class ProvenanceText
             HumanEditing.Arranged => "Arranged by a person.",
             _ => "Edited and arranged by a person.",
         };
-        return $"Made with AI: {GeneratorLabel(p, generatorName)} ({p.GeneratorVersion}). {vocals} {editing}";
+        string label = p.AiClassification switch
+        {
+            AiClassification.FullyAi => " Fully AI.",
+            AiClassification.AiAssisted => " AI-assisted.",
+            _ => string.Empty,
+        };
+        return $"Made with AI: {GeneratorLabel(p, generatorName)} ({p.GeneratorVersion}).{label} {vocals} {editing}";
     }
+
+    public static IReadOnlyList<ProvenancePartResponse> PartResponses(TrackProvenance p) =>
+        p.Parts.All.Select(x => new ProvenancePartResponse(x.Part.ToString(), x.Declaration.Origin.ToString(), x.Declaration.ToolName))
+            .ToList();
 
     public static TrackProvenanceResponse ToResponse(TrackProvenance p, string generatorName) =>
         new(p.GeneratorId, generatorName, p.GeneratorVersion, p.OtherGeneratorName, p.VocalsMode.ToString(),
-            EditingNames(p.HumanEditing), p.DisclosureText, p.AttestationVersion, p.AttestedAt, p.IsComplete);
+            EditingNames(p.HumanEditing), p.DisclosureText, p.AttestationVersion, p.AttestedAt, p.IsComplete,
+            PartResponses(p), p.AiClassification?.ToString(), p.GeneratorPlan, p.DownloadChannel?.ToString());
 
     public static PublicProvenanceResponse ToPublic(TrackProvenance p, string generatorName) =>
         new(GeneratorLabel(p, generatorName), p.GeneratorVersion, p.VocalsMode.ToString(),
-            EditingNames(p.HumanEditing), p.DisclosureText, Summary(p, generatorName));
+            EditingNames(p.HumanEditing), p.DisclosureText, Summary(p, generatorName),
+            PartResponses(p), p.AiClassification?.ToString());
 
     public static AttestationWordingResponse ToResponse(AttestationWording w) =>
         new(w.Version, w.Text, w.IsPlaceholder, w.EffectiveFrom);

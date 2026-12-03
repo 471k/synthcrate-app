@@ -34,16 +34,16 @@ public class ProvenanceClassificationTests
         PartOrigin[] origins = Enum.GetValues<PartOrigin>();
         int checkedCount = 0;
         foreach (PartOrigin composition in origins)
-        foreach (PartOrigin vocals in origins)
-        foreach (PartOrigin instrumentation in origins)
-        foreach (PartOrigin lyrics in origins)
-        foreach (PartOrigin postProduction in origins)
-        {
-            ProvenanceClassification.Classify(Parts(composition, lyrics, vocals, instrumentation, postProduction))
-                .Should().Be(Expected(composition, vocals, instrumentation),
-                    $"composition {composition}, vocals {vocals}, instruments {instrumentation}, lyrics {lyrics}, post {postProduction}");
-            checkedCount++;
-        }
+            foreach (PartOrigin vocals in origins)
+                foreach (PartOrigin instrumentation in origins)
+                    foreach (PartOrigin lyrics in origins)
+                        foreach (PartOrigin postProduction in origins)
+                        {
+                            ProvenanceClassification.Classify(Parts(composition, lyrics, vocals, instrumentation, postProduction))
+                                .Should().Be(Expected(composition, vocals, instrumentation),
+                                    $"composition {composition}, vocals {vocals}, instruments {instrumentation}, lyrics {lyrics}, post {postProduction}");
+                            checkedCount++;
+                        }
         checkedCount.Should().Be(1024);
     }
 

@@ -90,8 +90,44 @@ public class ProvenanceDomainTests
             HumanEditing.Edited | HumanEditing.Arranged)) with
         { GeneratorVersion = "v5" }, Now);
         ProvenanceText.Summary(p, "Suno")
-            .Should().Be("Made with AI: Suno (v5). AI-generated vocals. Edited and arranged by a person.");
+            .Should().Be("Made with AI: Suno (v5). AI-assisted. AI-generated vocals. Edited and arranged by a person.");
         ProvenanceText.EditingNames(p.HumanEditing).Should().Equal("Edited", "Arranged");
+    }
+
+    [Fact]
+    public void Summary_NamesTheLabel_AfterTheGenerator()
+    {
+        TrackProvenance p = new(Guid.NewGuid(), Now);
+        p.Declare(Details(Guid.NewGuid(), parts: ProvenanceParts.FromV1(VocalsMode.Instrumental, HumanEditing.Edited)) with
+        {
+            GeneratorVersion = "v5",
+        }, Now);
+        ProvenanceText.Summary(p, "Suno").Should().Be("Made with AI: Suno (v5). Fully AI. Instrumental. Edited by a person.");
+    }
+
+    [Fact]
+    public void Responses_CarryTheParts_AndTheLabel_AndOnlyTheCreatorsCarryPlanAndChannel()
+    {
+        TrackProvenance p = new(Guid.NewGuid(), Now);
+        p.Declare(Details(Guid.NewGuid(), parts: ProvenanceParts.FromV1(VocalsMode.HumanVocals, HumanEditing.None) with
+        {
+            Instrumentation = new PartDeclaration(PartOrigin.AiGenerated, "Stem tool"),
+        }), Now);
+
+        TrackProvenanceResponse creator = ProvenanceText.ToResponse(p, "Suno");
+        creator.Parts.Select(x => x.Part).Should().Equal("Composition", "Lyrics", "Vocals", "Instrumentation", "PostProduction");
+        creator.Parts.Should().Contain(new ProvenancePartResponse("Instrumentation", "AiGenerated", "Stem tool"));
+        creator.Parts.Should().Contain(new ProvenancePartResponse("Vocals", "Human", null));
+        creator.Classification.Should().Be("AiAssisted");
+        creator.VocalsMode.Should().Be("HumanVocals");
+        creator.GeneratorPlan.Should().Be("Free");
+        creator.DownloadChannel.Should().Be("GeneratorWebsite");
+
+        PublicProvenanceResponse listener = ProvenanceText.ToPublic(p, "Suno");
+        listener.Parts.Should().Equal(creator.Parts);
+        listener.Classification.Should().Be("AiAssisted");
+        typeof(PublicProvenanceResponse).GetProperty("GeneratorPlan").Should().BeNull("plans are not public (PV7)");
+        typeof(PublicProvenanceResponse).GetProperty("DownloadChannel").Should().BeNull("channels are not public (PV7)");
     }
 }
 
