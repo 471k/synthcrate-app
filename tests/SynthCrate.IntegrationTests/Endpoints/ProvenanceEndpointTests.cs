@@ -30,8 +30,16 @@ public class ProvenanceEndpointTests(DatabaseFixture fixture)
         e.MapCatalogEndpoints();
     });
 
-    private static SaveTrackProvenanceRequest Request() =>
-        new(AiGeneratorSeed.Udio, "1.5", null, "Instrumental", ["Arranged"], null, 0, true);
+    /// <summary>An instrumental arranged by a person (v1: Instrumental + Arranged), declared per part (D31).</summary>
+    internal static SaveTrackProvenanceRequest Request() =>
+        new(AiGeneratorSeed.Udio, "1.5", null,
+        [
+            new("Composition", "AiAssisted", null),
+            new("Lyrics", "NotApplicable", null),
+            new("Vocals", "NotApplicable", null),
+            new("Instrumentation", "AiGenerated", null),
+            new("PostProduction", "AiGenerated", null),
+        ], "Pro", "GeneratorWebsite", null, 0, true);
 
     [Fact]
     public async Task AnotherCreator_Gets404_OnProvenanceReadAndWrite()

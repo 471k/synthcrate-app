@@ -2681,6 +2681,15 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Property<Guid?>("AttestedByUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("CompositionOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("CompositionToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -2688,8 +2697,16 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
+                    b.Property<string>("DownloadChannel")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<Guid>("GeneratorId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("GeneratorPlan")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("GeneratorVersion")
                         .IsRequired()
@@ -2699,7 +2716,34 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Property<int>("HumanEditing")
                         .HasColumnType("int");
 
+                    b.Property<string>("InstrumentationOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("InstrumentationToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("LyricsOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("LyricsToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<string>("OtherGeneratorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("PostProductionOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("PostProductionToolName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
@@ -2710,6 +2754,15 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("VocalsOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("VocalsToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
 
                     b.HasKey("TrackId");
 
@@ -2737,12 +2790,29 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Property<Guid?>("AttestedByUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("CompositionOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("CompositionToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<string>("DisclosureText")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
+                    b.Property<string>("DownloadChannel")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<Guid>("GeneratorId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("GeneratorPlan")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("GeneratorVersion")
                         .IsRequired()
@@ -2752,7 +2822,34 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Property<int>("HumanEditing")
                         .HasColumnType("int");
 
+                    b.Property<string>("InstrumentationOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("InstrumentationToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("LyricsOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("LyricsToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<string>("OtherGeneratorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("PostProductionOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("PostProductionToolName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
@@ -2766,6 +2863,15 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("VocalsOrigin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("VocalsToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
 
                     b.HasKey("Id");
 

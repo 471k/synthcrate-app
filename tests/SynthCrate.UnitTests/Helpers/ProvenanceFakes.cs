@@ -12,7 +12,8 @@ public static class ProvenanceFakes
     {
         TrackProvenance p = track.EnsureProvenance(now);
         p.Declare(new ProvenanceDetails(generatorId ?? Guid.NewGuid(), false, "v5", null,
-            VocalsMode.SyntheticVocals, HumanEditing.Edited, null), now);
+            ProvenanceParts.FromV1(VocalsMode.SyntheticVocals, HumanEditing.Edited), "Pro", DownloadChannel.GeneratorWebsite,
+            null), now);
         p.Attest(0, Guid.NewGuid(), now);
         return track;
     }

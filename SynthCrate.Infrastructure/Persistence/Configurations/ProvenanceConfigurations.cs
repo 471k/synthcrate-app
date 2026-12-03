@@ -76,6 +76,8 @@ public class TrackProvenanceConfiguration : IEntityTypeConfiguration<TrackProven
         builder.Property(p => p.HumanEditing).IsRequired();
         builder.Property(p => p.DisclosureText).HasMaxLength(1000);
         builder.Property(p => p.AiClassification).HasConversion<string>().HasMaxLength(20);
+        ProvenancePartColumns.Configure(builder);
+        builder.Ignore(p => p.Parts);
 
         builder.HasOne<Track>()
                .WithOne(t => t.Provenance)
@@ -105,11 +107,31 @@ public class TrackProvenanceHistoryConfiguration : IEntityTypeConfiguration<Trac
         builder.Property(h => h.OtherGeneratorName).HasMaxLength(100);
         builder.Property(h => h.VocalsMode).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(h => h.DisclosureText).HasMaxLength(1000);
+        ProvenancePartColumns.Configure(builder);
 
         builder.HasOne<Track>()
                .WithMany()
                .HasForeignKey(h => h.TrackId)
                .OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(h => new { h.TrackId, h.RecordedAt }).HasDatabaseName("ix_track_provenance_history_track_id_recorded_at");
+    }
+}
+
+/// <summary>
+/// The provenance v2 columns (D31, PV1, PV5), shared by <c>track_provenances</c> and <c>track_provenance_history</c>:
+/// five non-null origins and five nullable tool names (explicit columns, so later filters can query them), the
+/// generator plan and the download channel (nullable: rows declared before D31 have neither). Enums as strings.
+/// </summary>
+internal static class ProvenancePartColumns
+{
+    public static void Configure<T>(EntityTypeBuilder<T> builder) where T : class
+    {
+        foreach (string part in Enum.GetNames<ProvenancePart>())
+        {
+            builder.Property<PartOrigin>($"{part}Origin").HasConversion<string>().HasMaxLength(20).IsRequired();
+            builder.Property<string?>($"{part}ToolName").HasMaxLength(ProvenanceRules.ToolNameMaxLength);
+        }
+        builder.Property<string?>("GeneratorPlan").HasMaxLength(ProvenanceRules.GeneratorPlanMaxLength);
+        builder.Property<DownloadChannel?>("DownloadChannel").HasConversion<string>().HasMaxLength(20);
     }
 }

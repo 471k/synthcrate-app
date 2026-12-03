@@ -16,6 +16,11 @@ public class ProvenanceDomainTests
 {
     private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
 
+    internal static ProvenanceDetails Details(Guid generatorId, bool isOther = false, string? otherName = null,
+        ProvenanceParts? parts = null) =>
+        new(generatorId, isOther, "1", otherName, parts ?? ProvenanceParts.FromV1(VocalsMode.Instrumental, HumanEditing.None),
+            "Free", DownloadChannel.GeneratorWebsite, null);
+
     private static Track Processed()
     {
         Track t = new(Guid.NewGuid(), Guid.NewGuid(), "T", "t", null);
@@ -37,8 +42,7 @@ public class ProvenanceDomainTests
     public void Publish_WithoutAttestation_IsBlocked()
     {
         Track t = Processed();
-        t.EnsureProvenance(Now).Declare(new ProvenanceDetails(Guid.NewGuid(), false, "v5", null,
-            VocalsMode.Instrumental, HumanEditing.None, null), Now);
+        t.EnsureProvenance(Now).Declare(Details(Guid.NewGuid()), Now);
         t.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions))
             .Should().Throw<BusinessRuleViolationException>().WithMessage("*accept the attestation*");
     }
@@ -63,10 +67,10 @@ public class ProvenanceDomainTests
     public void Other_RequiresTheToolsName()
     {
         TrackProvenance p = new(Guid.NewGuid(), Now);
-        p.Invoking(x => x.Declare(new ProvenanceDetails(Guid.NewGuid(), true, "1", "  ", VocalsMode.Instrumental, HumanEditing.None, null), Now))
+        p.Invoking(x => x.Declare(Details(Guid.NewGuid(), isOther: true, otherName: "  "), Now))
             .Should().Throw<BusinessRuleViolationException>().WithMessage("*Other*");
 
-        p.Declare(new ProvenanceDetails(Guid.NewGuid(), true, "1", " MyTool ", VocalsMode.Instrumental, HumanEditing.None, null), Now);
+        p.Declare(Details(Guid.NewGuid(), isOther: true, otherName: " MyTool "), Now);
         p.OtherGeneratorName.Should().Be("MyTool");
     }
 
@@ -74,7 +78,7 @@ public class ProvenanceDomainTests
     public void ANamedGenerator_DropsTheOtherName()
     {
         TrackProvenance p = new(Guid.NewGuid(), Now);
-        p.Declare(new ProvenanceDetails(Guid.NewGuid(), false, "1", "ignored", VocalsMode.Instrumental, HumanEditing.None, null), Now);
+        p.Declare(Details(Guid.NewGuid(), otherName: "ignored"), Now);
         p.OtherGeneratorName.Should().BeNull();
     }
 
@@ -82,8 +86,9 @@ public class ProvenanceDomainTests
     public void Summary_StatesOnlyWhatWasDeclared()
     {
         TrackProvenance p = new(Guid.NewGuid(), Now);
-        p.Declare(new ProvenanceDetails(Guid.NewGuid(), false, "v5", null, VocalsMode.SyntheticVocals,
-            HumanEditing.Edited | HumanEditing.Arranged, null), Now);
+        p.Declare(Details(Guid.NewGuid(), parts: ProvenanceParts.FromV1(VocalsMode.SyntheticVocals,
+            HumanEditing.Edited | HumanEditing.Arranged)) with
+        { GeneratorVersion = "v5" }, Now);
         ProvenanceText.Summary(p, "Suno")
             .Should().Be("Made with AI: Suno (v5). AI-generated vocals. Edited and arranged by a person.");
         ProvenanceText.EditingNames(p.HumanEditing).Should().Equal("Edited", "Arranged");
@@ -113,8 +118,18 @@ public class SaveTrackProvenanceHandlerTests
         return track;
     }
 
+    internal static IReadOnlyList<ProvenancePartRequest> Parts(string vocals = "AiGenerated", string lyrics = "AiGenerated",
+        string composition = "AiGenerated", string instrumentation = "AiGenerated", string postProduction = "Human") =>
+    [
+        new("Composition", composition, null),
+        new("Lyrics", lyrics, null),
+        new("Vocals", vocals, null),
+        new("Instrumentation", instrumentation, null),
+        new("PostProduction", postProduction, null),
+    ];
+
     private static SaveTrackProvenanceRequest Request(Guid generatorId, int version = 0, string? other = null) =>
-        new(generatorId, "v5", other, "SyntheticVocals", ["Edited"], "Mastered by hand.", version, true);
+        new(generatorId, "v5", other, Parts(), "Pro", "GeneratorWebsite", "Mastered by hand.", version, true);
 
     private SaveTrackProvenanceHandler Sut(FakeCurrentUser user) => new(_db, user, TimeProvider.System);
 
@@ -204,9 +219,13 @@ public class SaveTrackProvenanceHandlerTests
     {
         SaveTrackProvenanceValidator validator = new();
         validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { Attested = false }), "Request.Attested");
-        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { VocalsMode = "Robot" }), "Request.VocalsMode");
-        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { VocalsMode = "1" }), "Request.VocalsMode");
-        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { HumanEditing = ["None"] }), "Request.HumanEditing[0]");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { Parts = Parts(vocals: "Robot") }), "Request.Parts");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { Parts = Parts(vocals: "1") }), "Request.Parts");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { Parts = Parts().Take(4).ToList() }), "Request.Parts");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { GeneratorPlan = " " }), "Request.GeneratorPlan");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { GeneratorPlan = new string('x', 65) }), "Request.GeneratorPlan");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { DownloadChannel = "Torrent" }), "Request.DownloadChannel");
+        validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { DownloadChannel = "0" }), "Request.DownloadChannel");
         validator.ShouldFailOn(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid()) with { GeneratorVersion = new string('x', 65) }), "Request.GeneratorVersion");
         validator.ShouldBeValid(new SaveTrackProvenanceCommand(Guid.NewGuid(), Request(Guid.NewGuid())));
     }
