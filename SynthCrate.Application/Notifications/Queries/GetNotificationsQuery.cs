@@ -22,43 +22,12 @@ public class GetNotificationsHandler(IAppDbContext db, ICurrentUser currentUser)
     public async Task<List<NotificationLogResponse>> Handle(
         GetNotificationsQuery query, CancellationToken ct)
     {
-        IQueryable<NotificationLog> q;
+        IQueryable<NotificationLog> q = await NotificationReadRule.VisibleAsync(db, currentUser, ct);
 
-        if (currentUser.Role == "admin")
-        {
-            // The admin reads platform notices (RecipientType.Admin). IgnoreQueryFilters() is kept (extraction 2.1
-            // item 6); it drops the soft-delete filter, so DeletedAt == null is reapplied explicitly.
-            q = db.NotificationLogs.IgnoreQueryFilters().AsNoTracking()
-                .Where(n => n.DeletedAt == null && n.RecipientType == NotificationRecipientType.Admin);
-
-            // The recipient filter is the admin's only (the template's studio owner used it; that branch is gone).
-            // A creator's read ignores it and always returns their own rows.
-            if (query.RecipientId.HasValue)
-                q = q.Where(n => n.RecipientId == query.RecipientId.Value);
-        }
-        else
-        {
-            q = db.NotificationLogs.AsNoTracking();
-
-            if (currentUser.Role == "creator")
-            {
-                // A creator only ever sees notifications addressed to their own Artist row.
-                Guid? myArtistId = await db.Artists
-                    .Where(a => a.UserId == currentUser.UserId)
-                    .Select(a => (Guid?)a.Id)
-                    .FirstOrDefaultAsync(ct);
-
-                q = q.Where(n => n.RecipientType == NotificationRecipientType.Artist
-                               && n.RecipientId == myArtistId);
-            }
-            else
-            {
-                // Everyone else sees none. In the template a studio owner saw the whole log of their studio, scoped by the
-                // tenant filter; with that filter gone (P2) the same branch would have returned every row in the table.
-                // Listener-addressed notifications were keyed to the per-studio Client row, removed in P1.
-                q = q.Where(n => false);
-            }
-        }
+        // The recipient filter is the admin's only (the template's studio owner used it; that branch is gone).
+        // A creator's read ignores it and always returns their own rows.
+        if (currentUser.Role == "admin" && query.RecipientId.HasValue)
+            q = q.Where(n => n.RecipientId == query.RecipientId.Value);
 
         if (query.Channel is not null)
             q = q.Where(n => n.Channel.ToString() == query.Channel);
@@ -133,6 +102,44 @@ public class GetNotificationsHandler(IAppDbContext db, ICurrentUser currentUser)
     internal static NotificationLogResponse Map(NotificationLog n, string? recipientName = null) => new(
         n.Id, n.RecipientId, recipientName, n.Channel.ToString(),
         n.Subject, n.Body, n.SentAt, n.IsSuccess, n.CreatedAt);
+}
+
+/// <summary>
+/// Which notification rows a caller may read: the admin reads platform notices (RecipientType.Admin), a creator the
+/// rows addressed to their own Artist row, everyone else none. The list (GET /notifications) and the email preview
+/// (D21, PD48) both start from it, so a preview is never readable when the row isn't in the caller's list.
+/// </summary>
+public static class NotificationReadRule
+{
+    public static async Task<IQueryable<NotificationLog>> VisibleAsync(IAppDbContext db, ICurrentUser currentUser, CancellationToken ct)
+    {
+        if (currentUser.Role == "admin")
+        {
+            // IgnoreQueryFilters() is kept (extraction 2.1 item 6, approved-usages row); it drops the soft-delete
+            // filter, so DeletedAt == null is reapplied explicitly.
+            return db.NotificationLogs.IgnoreQueryFilters().AsNoTracking()
+                .Where(n => n.DeletedAt == null && n.RecipientType == NotificationRecipientType.Admin);
+        }
+
+        IQueryable<NotificationLog> q = db.NotificationLogs.AsNoTracking();
+
+        if (currentUser.Role == "creator")
+        {
+            // A creator only ever sees notifications addressed to their own Artist row.
+            Guid? myArtistId = await db.Artists
+                .Where(a => a.UserId == currentUser.UserId)
+                .Select(a => (Guid?)a.Id)
+                .FirstOrDefaultAsync(ct);
+
+            return q.Where(n => n.RecipientType == NotificationRecipientType.Artist
+                             && n.RecipientId == myArtistId);
+        }
+
+        // Everyone else sees none. In the template a studio owner saw the whole log of their studio, scoped by the
+        // tenant filter; with that filter gone (P2) the same branch would have returned every row in the table.
+        // Listener-addressed notifications were keyed to the per-studio Client row, removed in P1.
+        return q.Where(n => false);
+    }
 }
 
 public class GetNotificationsValidator : AbstractValidator<GetNotificationsQuery>
