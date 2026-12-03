@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useId, useState, type KeyboardEvent } from "react";
 import Cropper, { type Area, type MediaSize, type Point, type Size } from "react-easy-crop";
+// CE2 (D21): the library's stylesheet as a file, instead of the <style> tag it injects at runtime (an inline style the
+// enforced CSP refuses); `disableAutomaticStylesInjection` below turns the injection off.
+import "react-easy-crop/react-easy-crop.css";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
@@ -135,6 +138,7 @@ export default function ImageCropDialog({
               // One keyboard stop: the labelled "Crop area" group above takes the keys, so the library's own frame
               // (a role-less div, where a label isn't allowed) is taken out of the tab order.
               cropperProps={{ tabIndex: -1 }}
+              disableAutomaticStylesInjection
               mediaProps={{ alt: "The image you picked" }}
             />
           )}

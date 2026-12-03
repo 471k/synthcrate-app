@@ -37,6 +37,9 @@ const EXPECTED: Record<string, string[]> = {
   "default-src": ["'self'"],
   "script-src": ["'self'", "https://accounts.google.com/gsi/client", "https://appleid.cdn-apple.com"],
   "style-src": ["'self'", "https://accounts.google.com/gsi/style"],
+  // PD47 (a), D21: injected <style> elements (sonner, Google sign-in, Radix's scroll lock) are allowed; style="" attributes
+  // stay blocked because style-src itself has no 'unsafe-inline'.
+  "style-src-elem": ["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"],
   "img-src": ["'self'", "data:", "blob:", "${CSP_IMAGE_ORIGINS}", "https://*.tile.openstreetmap.org"],
   "font-src": ["'self'"],
   "connect-src": ["'self'", "${CSP_UPLOAD_ORIGINS}", "https://accounts.google.com/gsi/"],
@@ -46,7 +49,6 @@ const EXPECTED: Record<string, string[]> = {
   "base-uri": ["'self'"],
   "form-action": ["'self'", "https://appleid.apple.com"],
   "report-uri": ["/api/v1/csp-reports"],
-  "report-to": ["csp"],
 };
 
 describe("nginx report-only Content-Security-Policy", () => {
@@ -56,8 +58,21 @@ describe("nginx report-only Content-Security-Policy", () => {
     for (const [directive, sources] of Object.entries(EXPECTED)) expect(policy.get(directive), directive).toEqual(sources);
   });
 
-  it.each(SPA)("%s names the Reporting API endpoint", (selector) => {
-    expect(block(selector)).toContain(`add_header Reporting-Endpoints 'csp="/api/v1/csp-reports"' always;`);
+  // PD47 (a): a hash or nonce in style-src-elem would make browsers ignore its 'unsafe-inline', silently re-blocking
+  // the injected stylesheets; and style-src must never gain 'unsafe-inline' (that would allow style attributes).
+  it.each(SPA)("%s allows inline <style> elements only, never style attributes (PD47)", (selector) => {
+    const policy = reportOnlyPolicy(block(selector));
+    expect(policy.get("style-src")).not.toContain("'unsafe-inline'");
+    for (const source of policy.get("style-src-elem") ?? []) expect(source).not.toMatch(/^'(sha256|sha384|sha512|nonce)-/);
+  });
+
+  // CE4 (D21): in headed Chrome, a policy with report-to delivered no report in 120 s (relative or absolute endpoint),
+  // and Chrome ignores report-uri when report-to is present; report-uri alone delivered at once. Reports go through
+  // report-uri only until Reporting API delivery is verified.
+  it.each(SPA)("%s reports through report-uri only, with no report-to or Reporting-Endpoints (CE4)", (selector) => {
+    const b = block(selector);
+    expect(reportOnlyPolicy(b).has("report-to")).toBe(false);
+    expect(b).not.toContain("Reporting-Endpoints");
   });
 
   it.each(SPA)("%s still enforces frame-ancestors 'none' and X-Frame-Options DENY (CSP3)", (selector) => {

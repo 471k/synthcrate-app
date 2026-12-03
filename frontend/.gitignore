@@ -34,3 +34,4 @@ ds-bundle/
 *.njsproj
 *.sln
 *.sw?
+dist-csp

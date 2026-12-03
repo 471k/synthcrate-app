@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { loadGoogleIdentity } from "@/shared/utils/loadGoogleIdentity";
 
 interface GoogleSignInButtonProps {
   onCredential: (credential: string) => void;
@@ -19,6 +20,9 @@ const RENDER_CHECK_DELAY_MS = 2500;
  * the container empty with no visible sign that anything went wrong. We check
  * for a rendered iframe shortly after and surface a fallback message instead
  * of silently showing nothing.
+ *
+ * CE3 (D21): the button loads Google's script itself (`loadGoogleIdentity`, once per page), so pages without the button
+ * never load it. A failed load shows the same fallback message.
  */
 export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -34,36 +38,48 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
   }, [onCredential]);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!window.google?.accounts?.id || !container) {
-      setStatus("failed");
-      return;
+    let cancelled = false;
+    let checkTimer: number | undefined;
+
+    function render() {
+      const container = containerRef.current;
+      const gsi = window.google?.accounts?.id;
+      if (cancelled) return;
+      if (!gsi || !container) {
+        setStatus("failed");
+        return;
+      }
+
+      gsi.initialize({
+        client_id:             import.meta.env.VITE_GOOGLE_CLIENT_ID as string,
+        callback:              ({ credential }) => onCredentialRef.current(credential),
+        auto_select:           false,
+        cancel_on_tap_outside: true,
+      });
+
+      const width = Math.min(container.clientWidth || 300, 400);
+      gsi.renderButton(container, {
+        type:  "standard",
+        theme: "filled_black",
+        size:  "large",
+        text:  "continue_with",
+        shape: "rectangular",
+        width,
+      });
+
+      checkTimer = window.setTimeout(() => {
+        const iframe = container.querySelector("iframe");
+        const rendered = iframe !== null && iframe.clientWidth > 0 && iframe.clientHeight > 0;
+        setStatus(rendered ? "ready" : "failed");
+      }, RENDER_CHECK_DELAY_MS);
     }
 
-    window.google.accounts.id.initialize({
-      client_id:             import.meta.env.VITE_GOOGLE_CLIENT_ID as string,
-      callback:              ({ credential }) => onCredentialRef.current(credential),
-      auto_select:           false,
-      cancel_on_tap_outside: true,
-    });
+    loadGoogleIdentity().then(render, () => { if (!cancelled) setStatus("failed"); });
 
-    const width = Math.min(container.clientWidth || 300, 400);
-    window.google.accounts.id.renderButton(container, {
-      type:  "standard",
-      theme: "filled_black",
-      size:  "large",
-      text:  "continue_with",
-      shape: "rectangular",
-      width,
-    });
-
-    const checkTimer = window.setTimeout(() => {
-      const iframe = container.querySelector("iframe");
-      const rendered = iframe !== null && iframe.clientWidth > 0 && iframe.clientHeight > 0;
-      setStatus(rendered ? "ready" : "failed");
-    }, RENDER_CHECK_DELAY_MS);
-
-    return () => window.clearTimeout(checkTimer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(checkTimer);
+    };
   }, []);
 
   return (

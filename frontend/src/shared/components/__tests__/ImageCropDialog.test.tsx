@@ -141,4 +141,13 @@ describe("ImageCropDialog", () => {
     renderDialog();
     expect((await screen.findByAltText("The image you picked")).getAttribute("src")).toMatch(/^data:image\/png;base64,/);
   });
+  // CE2 (D21): react-easy-crop's stylesheet comes from its CSS file; the runtime <style> injection (an inline style the
+  // enforced CSP refuses) is turned off.
+  it("injects no <style> element of its own", async () => {
+    renderDialog();
+    await screen.findByAltText("The image you picked");
+    // (The dialog's scroll lock adds a <style> of its own: Radix's react-remove-scroll, allowed by PD47's style-src-elem.)
+    const styles = [...document.querySelectorAll("style")];
+    expect(styles.some((s) => s.textContent?.includes("reactEasyCrop"))).toBe(false);
+  });
 });

@@ -336,6 +336,17 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
   border-color: var(--color-border);
 }
 
+/* Live Traffic map pin (D21): a class, not a style="" attribute, which the enforced CSP refuses. */
+.live-visitor-pin {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #0f172a;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.4);
+}
+
 /* ── Leaflet dark mode ───────────────────────────────────────────────────── */
 /* Invert map tiles in dark theme to avoid the jarring light-mode island.    */
 /* The pin icon is re-inverted so it stays visible against dark tiles.       */

@@ -1,3 +1,5 @@
+// CE1 (D21): first, so Zod is jitless before any module that defines or parses a schema runs.
+import "./app/zodConfig";
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
