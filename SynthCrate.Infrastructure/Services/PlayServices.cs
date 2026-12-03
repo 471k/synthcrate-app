@@ -48,6 +48,13 @@ public class DistributedCatalogCache(IDistributedCache cache) : SynthCrate.Appli
     }
 }
 
+/// <summary>Single use for email preview links (D32, EP3): <c>SET NX</c> with the link's TTL, in Redis, never in memory.</summary>
+public class RedisNotificationPreviewReplayStore(IConnectionMultiplexer redis) : INotificationPreviewReplayStore
+{
+    public async Task<bool> TryConsumeAsync(Guid tokenId, TimeSpan ttl, CancellationToken ct) =>
+        await redis.GetDatabase().StringSetAsync($"notifications:preview:{tokenId:N}", "1", ttl, When.NotExists);
+}
+
 /// <summary>Single use for play tokens (risk-areas P4.1): <c>SET NX</c> with the token's TTL, in Redis, never in memory.</summary>
 public class RedisPlayTokenReplayStore(IConnectionMultiplexer redis) : IPlayTokenReplayStore
 {

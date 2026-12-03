@@ -1,8 +1,12 @@
 using System.Net;
 using FluentAssertions;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using SynthCrate.API.Endpoints;
+using SynthCrate.Application.Notifications;
+using SynthCrate.Domain.Interfaces;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Infrastructure.Persistence;
@@ -12,14 +16,19 @@ namespace SynthCrate.IntegrationTests.Endpoints;
 
 /// <summary>
 /// D21 (PD48 (a)): GET /notifications/{id}/preview serves an email's stored HTML as its own document with a narrow
-/// policy. The owner (and the admin, for platform notices) gets it; anyone else gets 404; nobody signed out gets in.
+/// policy. The owner (and the admin, for platform notices) gets it; anyone else gets 404; nobody signed out gets in
+/// without a preview link (D32's link tests are in <see cref="NotificationPreviewLinkTests"/>).
 /// </summary>
 [Collection("Database")]
 public class NotificationPreviewTests(DatabaseFixture fixture)
 {
     private const string Html = "<html><body><p style=\"color:#0a0\">Your track is live.</p></body></html>";
 
-    private Task<IHost> StartAsync() => ApiTestHost.StartAsync(fixture, e => e.MapNotificationEndpoints());
+    private Task<IHost> StartAsync() => ApiTestHost.StartAsync(fixture, e => e.MapNotificationEndpoints(), services =>
+    {
+        services.AddSingleton(Options.Create(new NotificationPreviewOptions()));
+        services.AddSingleton<INotificationPreviewReplayStore>(new InMemoryNotificationPreviewReplayStore());
+    });
 
     private async Task<NotificationLog> SeedAsync(NotificationRecipientType type, Guid? recipientId,
         NotificationChannel channel = NotificationChannel.Email)
@@ -60,6 +69,20 @@ public class NotificationPreviewTests(DatabaseFixture fixture)
             "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
         response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
         response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        response.Headers.GetValues("Referrer-Policy").Should().Equal("no-referrer");
+    }
+
+    [Fact]
+    public async Task ASignedInCallerWithNoListenerRole_Gets403_AsBeforeTheLinkExisted()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        NotificationLog log = await SeedAsync(NotificationRecipientType.Artist, artist.Id);
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Get, Url(log.Id), ApiTestHost.Token(Guid.NewGuid(), "guest"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Theory]
@@ -108,7 +131,7 @@ public class NotificationPreviewTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task Unauthenticated_Gets401()
+    public async Task NoHeaderAndNoLink_Gets401()
     {
         Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
         NotificationLog log = await SeedAsync(NotificationRecipientType.Artist, artist.Id);

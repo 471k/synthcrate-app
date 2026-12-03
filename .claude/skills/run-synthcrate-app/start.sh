@@ -19,11 +19,12 @@ DEV_AUTO_SIGNIN="${DEV_AUTO_SIGNIN:-true}"
 # 1. .env: create from .env.example with random local secrets when missing (values are never echoed).
 if [ ! -f .env ]; then
   python - <<'PY'
-import re, secrets
+import base64, re, secrets
 src = open(".env.example", encoding="utf-8").read()
 vals = {
     "MYSQL_HOST_PORT": "13306", "REDIS_HOST_PORT": "6380",
     "JWT_SECRET_KEY": secrets.token_urlsafe(48),
+    "NOTIFICATION_PREVIEW_LINK_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
     "HANGFIRE_DASHBOARD_USERNAME": "sc-dev-" + secrets.token_hex(3),
     "HANGFIRE_DASHBOARD_PASSWORD": secrets.token_urlsafe(24),
     "GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
@@ -67,6 +68,8 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)"
     export CloudflareR2__AudioBucketName="${R2_AUDIO_BUCKET_NAME:-}" CloudflareR2__AudioAccessKeyId="${R2_AUDIO_ACCESS_KEY_ID:-}"
     export CloudflareR2__AudioSecretAccessKey="${R2_AUDIO_SECRET_ACCESS_KEY:-}"
     export AiDetection__ShLabs__ApiKey="${SHLABS_API_KEY:-}"
+    # Email preview links (D32); empty in an older .env, which keeps the simplified preview.
+    export NotificationPreview__LinkKey="${NOTIFICATION_PREVIEW_LINK_KEY:-}"
     # Dev auto sign-in: demo accounts (Password123, local only) and the dev sign-in endpoint (Development only).
     export Seeding__Enabled="$DEV_AUTO_SIGNIN" DevAuth__Enabled="$DEV_AUTO_SIGNIN"
     # SignalR connects from the page straight to the API with credentials (hubBaseUrl.ts), which CORS's

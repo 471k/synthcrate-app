@@ -38,7 +38,8 @@ public static class ApiTestHost
     public static async Task<IHost> StartAsync(
         DatabaseFixture fixture,
         Action<IEndpointRouteBuilder> mapEndpoints,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        Action<IApplicationBuilder>? configurePipeline = null)
     {
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>
@@ -95,6 +96,7 @@ public static class ApiTestHost
                 });
                 webBuilder.Configure(app =>
                 {
+                    configurePipeline?.Invoke(app);
                     app.UseMiddleware<ExceptionMiddleware>();
                     app.UseRouting();
                     app.UseAuthentication();
