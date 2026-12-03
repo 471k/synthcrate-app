@@ -161,8 +161,8 @@ notification, `no-referrer` and query-free logs limit what a leaked URL is worth
 ## Known gaps
 
 - The link path depends on Redis (single use). If Redis is down, the GET fails like any other Redis-backed path.
-- With the frame unsandboxed for same origin, a link inside an email opens in the top window. That's intended
-  (D32-C1).
+- A link inside an email opens in the app's own tab (top-level navigation on a click), not in a new tab. That's
+  today's behaviour, kept on purpose (D32-C1).
 - The key isn't wired in k8s (D32-C5).
 
 ## Local verify
