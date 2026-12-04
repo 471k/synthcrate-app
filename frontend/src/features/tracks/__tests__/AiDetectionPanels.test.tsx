@@ -10,7 +10,7 @@ import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
 import { AiDetectionPanel, AI_DETECTION_HELP_HREF } from "@/features/tracks/components/AiDetectionPanel";
 import { CreatorAiDetectionPanel } from "@/features/tracks/components/CreatorAiDetectionPanel";
-import { ProvenancePanel } from "@/features/tracks/components/ProvenanceBadge";
+import { DeclaredPart } from "@/features/tracks/components/ProvenanceBadge";
 import type { CreatorAiDetection, PublicAiDetection } from "@/features/tracks/tracks.types";
 import { v1Parts } from "./provenanceFixtures";
 
@@ -94,10 +94,10 @@ describe("AiDetectionPanel (public, AI detection P5.1)", () => {
   });
 });
 
-describe("ProvenancePanel (AI detection P5.2)", () => {
+describe("DeclaredPart (AI detection P5.2)", () => {
   it("no longer disclaims AI detection (the old sentence is gone)", () => {
-    render(<ProvenancePanel provenance={{ generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null, summary: "s", parts: v1Parts("Instrumental"), classification: "FullyAi" }} />);
-    expect(screen.getByText("Declared by the creator.")).toBeInTheDocument();
+    render(<DeclaredPart headingId="d" provenance={{ generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null, summary: "s", parts: v1Parts("Instrumental"), classification: "FullyAi" }} />);
+    expect(screen.getByRole("heading", { name: "Declared by the creator" })).toBeInTheDocument();
     expect(screen.queryByText(/does not run AI\s+detection/)).not.toBeInTheDocument();
   });
 });
