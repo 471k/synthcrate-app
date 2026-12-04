@@ -74,8 +74,9 @@ test("release page: the cover sits above the title below 800 and beside it from 
 });
 
 // D24 P4 replaced "the filter bar wraps below 800": below page-md the filters now live in a bottom sheet behind a
-// "Filters" button; from 800 the four selects (Genre, Made with, Vocals, Sort) share one row.
-test("Discover: a Filters button below 800, one row of four selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
+// "Filters" button. D37 (AI4) added "AI involvement": from 800 to 1099 the five selects sit in three columns (Genre, Made
+// with and Vocals, then AI involvement and Sort); from 1100 they share one row (e2e/discover-ai-involvement.spec.ts).
+test("Discover: a Filters button below 800, three columns of selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
   for (const [width, sheet] of [[320, true], [360, true], [799, true], [800, false]] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -86,9 +87,12 @@ test("Discover: a Filters button below 800, one row of four selects from 800, no
       await expect(page.getByRole("combobox", { name: "Genre" }), `no inline select at ${width}`).toBeHidden();
     } else {
       await expect(page.getByRole("button", { name: "Filters" })).toBeHidden();
-      const tops = await Promise.all(["Genre", "Made with", "Vocals", "Sort"].map(async (name) =>
-        (await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1));
-      expect(new Set(tops.map(Math.round)).size, `one row at ${width}`).toBe(1);
+      const top = async (name: string) => Math.round((await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1);
+      const first = await Promise.all(["Genre", "Made with", "Vocals"].map(top));
+      const second = await Promise.all(["AI involvement", "Sort"].map(top));
+      expect(new Set(first).size, `Genre, Made with and Vocals in one row at ${width}`).toBe(1);
+      expect(new Set(second).size, `AI involvement and Sort in one row at ${width}`).toBe(1);
+      expect(second[0], `the second row sits below the first at ${width}`).toBeGreaterThan(first[0]);
     }
     expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
   }

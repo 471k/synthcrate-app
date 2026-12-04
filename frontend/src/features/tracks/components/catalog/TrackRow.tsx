@@ -68,7 +68,8 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
     )}>
       {leading}
       {showCover && <CoverArt url={track.coverUrl} size="sm" />}
-      <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode} />
+      <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
+        aiClassification={track.aiClassification} />
       <div className="min-w-0 flex-1">
         <Link to={`/track/${track.slug}`} data-row-link=""
           className="block truncate text-base font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">

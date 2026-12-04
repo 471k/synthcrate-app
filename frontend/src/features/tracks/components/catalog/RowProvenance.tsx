@@ -2,21 +2,24 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
-import { VOCALS_LABELS, type VocalsMode } from "@/features/tracks/tracks.types";
+import { VOCALS_LABELS, type AiClassification, type VocalsMode } from "@/features/tracks/tracks.types";
+import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
 
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
 
 /**
  * The compact provenance toggletip in a track row (D24 DP6, ui-reference §3 and §15): a 44 px icon button before the
- * title that opens a short panel saying which AI made the track, its vocals, that the creator declared it, and a link
+ * title that opens a short panel saying whether the track is Fully AI or AI-assisted (D37 AI2, first when known), which AI
+ * made it, its vocals, that the creator declared it, and a link
  * to the track page's full account. Built from a button and a panel (no popover package). Escape and an outside click
  * close it and return focus to the button; Tab moves into the link. Renders nothing when the track has no generator.
  */
-export function RowProvenance({ title, slug, generatorName, vocalsMode }: {
+export function RowProvenance({ title, slug, generatorName, vocalsMode, aiClassification }: {
   title: string;
   slug: string;
   generatorName: string | null;
   vocalsMode?: VocalsMode | null;
+  aiClassification?: AiClassification | null;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -69,6 +72,7 @@ export function RowProvenance({ title, slug, generatorName, vocalsMode }: {
           aria-label="How this track was made"
           className="absolute left-0 top-full mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-1 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-md"
         >
+          {aiClassification && <p className="font-medium">{CLASSIFICATION_LABELS[aiClassification]}</p>}
           <p className="font-medium">Made with {generatorName}</p>
           {vocalsMode && <p>{VOCALS_LABELS[vocalsMode]}</p>}
           <p className="text-xs text-muted-foreground">Declared by the creator</p>

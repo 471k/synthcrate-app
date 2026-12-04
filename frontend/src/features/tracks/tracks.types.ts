@@ -354,6 +354,8 @@ export interface PublicCatalogTrack {
   genreName: string | null;
   genreSlug: string | null;
   vocalsMode: VocalsMode | null;
+  /** D37 (AI2): the AS1 label, "FullyAi" or "AiAssisted"; null without provenance. */
+  aiClassification?: AiClassification | null;
 }
 
 /** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */
@@ -381,13 +383,17 @@ export interface PublicTrackList {
 /** `/discover`'s non-default orders (D24 DP4); no value means newest first. */
 export type PublicTrackSort = "oldest" | "title";
 
-/** The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals; and the sort (D24). */
+/**
+ * The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals, an `AiClassification`
+ * name for AI involvement (D37); and the sort (D24).
+ */
 export interface PublicTrackListArgs {
   page?: number;
   pageSize?: number;
   genre?: string;
   generator?: string;
   vocals?: VocalsMode;
+  classification?: AiClassification;
   sort?: PublicTrackSort;
 }
 
