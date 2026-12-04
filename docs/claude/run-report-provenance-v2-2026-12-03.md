@@ -97,7 +97,7 @@ Run by Claude Code from 2026-12-03 23:03 to 2026-12-04 00:10 (Europe/Paris), fir
 
 1. **PV4's lyrics reading.** Lyrics, like mixing and mastering, don't change the label, so human-written lyrics sung
    by AI stay Fully AI. This is Desktop's reading of AS1. It's built that way, and one line in
-   `ProvenanceClassification` changes it.
+   `ProvenanceClassification` changes it. Confirmed by Phi (PD54).
 2. **The Discover "AI involvement" filter facet.** AS1 calls the label a facet. It's not built (§3), and it changes
    D26's filter grid.
 3. **Combining detection with the label** (Inconclusive / Not scanned). Not built (§3).
