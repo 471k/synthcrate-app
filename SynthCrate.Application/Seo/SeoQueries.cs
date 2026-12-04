@@ -259,7 +259,7 @@ public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQ
             .WithMessage("Unknown vocals filter.");
         // D37 AI1: enum names, ignore-case, like vocals.
         RuleFor(x => x.Classification).Must(c => string.IsNullOrWhiteSpace(c) || Enum.TryParse(c, ignoreCase: true, out AiClassification _))
-            .WithMessage("Unknown AI involvement filter.");
+            .WithMessage("Unknown AI label filter.");
     }
 }
 

@@ -210,7 +210,7 @@ describe("RowProvenance (D24 DP6)", () => {
     await waitFor(() => expect(button).toHaveFocus());
   });
 
-  it("starts with the AI involvement label when known (D37 AI2), and leaves it out when null", async () => {
+  it("starts with the AI label when known (D37 AI2), and leaves it out when null", async () => {
     renderRow(<TrackRow track={{ ...FULL, aiClassification: "FullyAi" }} />);
     await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
     const lines = within(screen.getByRole("group", { name: "How this track was made" })).getAllByText(/./, { selector: "p" });

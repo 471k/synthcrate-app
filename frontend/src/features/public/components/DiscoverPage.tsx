@@ -103,7 +103,7 @@ function FilterSelect({ id, label, value, onChange, options, allLabel = "All", s
 
 /**
  * `/discover`, the music browse page (UX4, 2026-11-28; widened and sortable in D24): every visible track, filtered by
- * genre, by the AI that made it, by its vocals or by its AI involvement (D37: Fully AI or AI-assisted), sorted newest
+ * genre, by the AI that made it, by its vocals or by its AI label (D37, renamed PD63: Fully AI or AI-assisted), sorted newest
  * first (default), oldest first or by title, with numbered pages of 20 or 50. All state lives in the URL
  * (`?genre=&generator=&vocals=&classification=&sort=&perPage=&page=`; an unknown value counts as none); changing
  * a filter, the sort or the page size resets the page. Filtered, re-sorted or resized views are `noindex,follow`;
@@ -176,7 +176,7 @@ export function DiscoverPage() {
     ...(genre ? [{ key: "genre" as const, label: `Genre: ${genreOptions.find(([s]) => s === genre)?.[1] ?? genre}` }] : []),
     ...(generator ? [{ key: "generator" as const, label: `Made with: ${generatorOptions.find(([s]) => s === generator)?.[1] ?? generator}` }] : []),
     ...(vocals ? [{ key: "vocals" as const, label: `Vocals: ${VOCALS_LABELS[vocals]}` }] : []),
-    ...(classification ? [{ key: "classification" as const, label: `AI involvement: ${CLASSIFICATION_LABELS[classification]}` }] : []),
+    ...(classification ? [{ key: "classification" as const, label: `AI label: ${CLASSIFICATION_LABELS[classification]}` }] : []),
   ];
   const countText = total === 1 ? (filtered ? "1 track matches" : "1 track") : `${COUNT.format(total)} tracks${filtered ? " match" : ""}`;
   // Only a change the visitor made (filters, sort, page size) is announced; the first load is not (frontend.md).
@@ -196,7 +196,7 @@ export function DiscoverPage() {
         hint="The AI tool the creator used." />
       <FilterSelect id={`${prefix}-vocals`} label="Vocals" value={vocals ?? ""} onChange={(v) => update({ vocals: v })}
         options={VOCALS.map((v) => [v, VOCALS_LABELS[v]])} />
-      <FilterSelect id={`${prefix}-classification`} label="AI involvement" value={classification ?? ""}
+      <FilterSelect id={`${prefix}-classification`} label="AI label" value={classification ?? ""}
         onChange={(v) => update({ classification: v })}
         options={CLASSIFICATIONS.map((c) => [c, CLASSIFICATION_LABELS[c]])}
         hint={prefix === "discover-sheet" ? CLASSIFICATION_HINT : CLASSIFICATION_HINT_INLINE} />

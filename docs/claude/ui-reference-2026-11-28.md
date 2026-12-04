@@ -291,8 +291,8 @@ vocals mode, length. **Generator and vocals filters have no Beatport equivalent:
 BPM/Key browsing. BPM and Key filters wait for the data. Filter state lives in the URL query string (shareable,
 crawlable, back-button safe). Numbered pages with real `?page=N` links, not infinite scroll, for crawlability.
 
-**Status (D37, 2026-12-04): genre, generator ("Made with"), vocals and AI involvement (Fully AI / AI-assisted) are
-built on `/discover`, with sort and numbered pages.** AI involvement is a deliberate divergence: Traxsource labels
+**Status (D37, 2026-12-04): genre, generator ("Made with"), vocals and AI label (Fully AI / AI-assisted; PD63) are
+built on `/discover`, with sort and numbered pages.** The AI label filter is a deliberate divergence: Traxsource labels
 Human-Made / AI-Assisted per row but offers no filter, and Beatport has neither. On SynthCrate every track is
 AI-made, so the facet is how AI-made, not whether. Release date, length, BPM and key are not built.
 

@@ -319,7 +319,7 @@ or test name. Check width and spacing too, not height alone.
 creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width and, since D24, `/discover`'s
 (a dense table from `page-lg`). `density="compact"` trims the top padding to `pt-6` (default `py-10`); only Discover
 uses it, to fit 11 rows on a 1280×900 screen (D26 DP14). **Discover's filter row (D37, AI4):** five controls (Genre,
-Made with, Vocals, AI involvement, Sort) in one row from `page-lg`, three columns from `page-md`, the Filters sheet
+Made with, Vocals, AI label, Sort) in one row from `page-lg`, three columns from `page-md`, the Filters sheet
 below. The row's height is part of the 11-row budget (about 3 px spare): a hint under a select gets one line inline
 (D37-C1), longer text goes in the sheet or Help. **Every new public catalog page uses it** rather than building
 its own header/main/footer.

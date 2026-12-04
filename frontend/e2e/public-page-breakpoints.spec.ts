@@ -74,8 +74,8 @@ test("release page: the cover sits above the title below 800 and beside it from 
 });
 
 // D24 P4 replaced "the filter bar wraps below 800": below page-md the filters now live in a bottom sheet behind a
-// "Filters" button. D37 (AI4) added "AI involvement": from 800 to 1099 the five selects sit in three columns (Genre, Made
-// with and Vocals, then AI involvement and Sort); from 1100 they share one row (e2e/discover-ai-involvement.spec.ts).
+// "Filters" button. D37 (AI4) added "AI label" (PD63): from 800 to 1099 the five selects sit in three columns (Genre, Made
+// with and Vocals, then AI label and Sort); from 1100 they share one row (e2e/discover-ai-label.spec.ts).
 test("Discover: a Filters button below 800, three columns of selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
   for (const [width, sheet] of [[320, true], [360, true], [799, true], [800, false]] as const) {
@@ -89,9 +89,9 @@ test("Discover: a Filters button below 800, three columns of selects from 800, n
       await expect(page.getByRole("button", { name: "Filters" })).toBeHidden();
       const top = async (name: string) => Math.round((await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1);
       const first = await Promise.all(["Genre", "Made with", "Vocals"].map(top));
-      const second = await Promise.all(["AI involvement", "Sort"].map(top));
+      const second = await Promise.all(["AI label", "Sort"].map(top));
       expect(new Set(first).size, `Genre, Made with and Vocals in one row at ${width}`).toBe(1);
-      expect(new Set(second).size, `AI involvement and Sort in one row at ${width}`).toBe(1);
+      expect(new Set(second).size, `AI label and Sort in one row at ${width}`).toBe(1);
       expect(second[0], `the second row sits below the first at ${width}`).toBeGreaterThan(first[0]);
     }
     expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);

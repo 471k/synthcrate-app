@@ -385,7 +385,7 @@ export type PublicTrackSort = "oldest" | "title";
 
 /**
  * The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals, an `AiClassification`
- * name for AI involvement (D37); and the sort (D24).
+ * name for the AI label (D37, PD63); and the sort (D24).
  */
 export interface PublicTrackListArgs {
   page?: number;
