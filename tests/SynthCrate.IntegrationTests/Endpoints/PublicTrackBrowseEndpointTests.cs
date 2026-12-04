@@ -240,6 +240,68 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
         (await client.GetAsync("/api/v1/tracks?sort=plays")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
 
+    /// <summary>
+    /// D37 AI1. In the seeded world, SynthX (AI vocals) and InstrumentalChild are Fully AI, HumanX (human vocals) is
+    /// AI-assisted, and NoProvenance has no label.
+    /// </summary>
+    [Fact]
+    public async Task TheAiInvolvementFilter_KeepsOnlyThatLabel_AndLeavesOutTracksWithoutProvenance()
+    {
+        World w = await SeedAsync();
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ListAsync(client, $"genre={w.Parent.Slug}&classification=FullyAi")).Tracks.Select(t => t.Id)
+            .Should().Equal(w.SynthX.Id, w.InstrumentalChild.Id);
+        PublicTrackListResponse assisted = await ListAsync(client, $"genre={w.Parent.Slug}&classification=aiassisted");
+        assisted.Tracks.Select(t => t.Id).Should().Equal(w.HumanX.Id);
+        assisted.TotalCount.Should().Be(1);
+        assisted.Tracks.Single().AiClassification.Should().Be(nameof(AiClassification.AiAssisted));
+
+        foreach (string classification in new[] { "FullyAi", "AiAssisted" })
+            (await ListAsync(client, $"genre={w.Parent.Slug}&classification={classification}")).Tracks.Select(t => t.Id)
+                .Should().NotContain(w.NoProvenance.Id);
+
+        PublicTrackListResponse anywhere = await ListAsync(client, "classification=FULLYAI&pageSize=50");
+        anywhere.Tracks.Should().OnlyContain(t => t.AiClassification == nameof(AiClassification.FullyAi));
+    }
+
+    [Fact]
+    public async Task TheAiInvolvementFilter_CombinesWithGenreVocalsGeneratorAndSort()
+    {
+        World w = await SeedAsync();
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await ListAsync(client, $"genre={w.Child.Slug}&classification=FullyAi")).Tracks.Select(t => t.Id).Should().Equal(w.InstrumentalChild.Id);
+        (await ListAsync(client, $"genre={w.Parent.Slug}&vocals=SyntheticVocals&classification=FullyAi")).Tracks.Select(t => t.Id)
+            .Should().Equal(w.SynthX.Id);
+        (await ListAsync(client, $"genre={w.Parent.Slug}&vocals=HumanVocals&classification=FullyAi")).Tracks.Should().BeEmpty();
+        (await ListAsync(client, $"generator={w.Generator.Slug}&classification=AiAssisted")).Tracks.Select(t => t.Id).Should().Equal(w.HumanX.Id);
+        (await ListAsync(client, $"genre={w.Parent.Slug}&classification=FullyAi&sort=oldest")).Tracks.Select(t => t.Id)
+            .Should().Equal(w.InstrumentalChild.Id, w.SynthX.Id);
+    }
+
+    [Fact]
+    public async Task TheAiInvolvementFilter_Is422ForAnUnknownName_AndATakenDownTrackStaysOut()
+    {
+        World w = await SeedAsync();
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            Track down = await db.Tracks.SingleAsync(t => t.Id == w.SynthX.Id);
+            down.TakeDown(Guid.NewGuid(), DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await client.GetAsync("/api/v1/tracks?classification=Human")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await client.GetAsync("/api/v1/tracks?classification=x")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        PublicTrackListResponse fully = await ListAsync(client, $"genre={w.Parent.Slug}&classification=FullyAi");
+        fully.Tracks.Select(t => t.Id).Should().Equal(w.InstrumentalChild.Id);
+        fully.TotalCount.Should().Be(1);
+    }
+
     [Fact]
     public async Task AnInactiveGenerator_StillFilters()
     {

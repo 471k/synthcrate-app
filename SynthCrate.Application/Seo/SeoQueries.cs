@@ -185,12 +185,15 @@ public class GetPublicCreatorValidator : AbstractValidator<GetPublicCreatorQuery
 /// <summary>
 /// Every publicly visible track, newest first, paged and filterable (UX2's home page list, extended by UX4 for
 /// `/discover`). Filters: <c>Genre</c> (a genre slug; its tracks and its direct children's), <c>Generator</c> (an AI
-/// generator slug, inactive ones included) and <c>Vocals</c> (a <see cref="VocalsMode"/> name). An unknown genre or
-/// generator slug is 404; a track without provenance is left out whenever generator or vocals is set. <c>Sort</c>
+/// generator slug, inactive ones included), <c>Vocals</c> (a <see cref="VocalsMode"/> name) and <c>Classification</c>
+/// (D37 AI1: an <see cref="AiClassification"/> name, FullyAi or AiAssisted, the AS1 label as a filter facet). An unknown
+/// genre or generator slug is 404; a track without provenance is left out whenever generator, vocals or classification
+/// is set. <c>Sort</c>
 /// (D24 DP4): <c>newest</c> (default, publish date descending), <c>oldest</c> (ascending) or <c>title</c> (A–Z), each
 /// with the id as the tie-break, so paging is stable.
 /// </summary>
-public record GetPublicTrackListQuery(int Page, int PageSize, string? Genre, string? Generator, string? Vocals, string? Sort = null)
+public record GetPublicTrackListQuery(
+    int Page, int PageSize, string? Genre, string? Generator, string? Vocals, string? Sort = null, string? Classification = null)
     : IRequest<PublicTrackListResponse>;
 
 public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
@@ -217,6 +220,11 @@ public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IReque
         {
             VocalsMode vocals = Enum.Parse<VocalsMode>(q.Vocals, ignoreCase: true);
             tracks = tracks.Where(t => t.Provenance != null && t.Provenance.VocalsMode == vocals);
+        }
+        if (!string.IsNullOrWhiteSpace(q.Classification))
+        {
+            AiClassification classification = Enum.Parse<AiClassification>(q.Classification, ignoreCase: true);
+            tracks = tracks.Where(t => t.Provenance != null && t.Provenance.AiClassification == classification);
         }
 
         int total = await tracks.CountAsync(ct);
@@ -249,6 +257,9 @@ public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQ
         RuleFor(x => x.Generator).MaximumLength(120);
         RuleFor(x => x.Vocals).Must(v => string.IsNullOrWhiteSpace(v) || Enum.TryParse(v, ignoreCase: true, out VocalsMode _))
             .WithMessage("Unknown vocals filter.");
+        // D37 AI1: enum names, ignore-case, like vocals.
+        RuleFor(x => x.Classification).Must(c => string.IsNullOrWhiteSpace(c) || Enum.TryParse(c, ignoreCase: true, out AiClassification _))
+            .WithMessage("Unknown AI involvement filter.");
     }
 }
 

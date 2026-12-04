@@ -69,6 +69,7 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                 x.Track.DurationMs,
                 x.Track.PublishedAt,
                 Vocals = x.Track.Provenance != null ? (VocalsMode?)x.Track.Provenance.VocalsMode : null,
+                Classification = x.Track.Provenance != null ? x.Track.Provenance.AiClassification : null,
             })
             .ToListAsync(ct);
 
@@ -82,7 +83,8 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                     PublishedAt: r.PublishedAt,
                     GenreName: ChartTracks.GenreOf(genres, r.GenreId)?.Name,
                     GenreSlug: ChartTracks.GenreOf(genres, r.GenreId)?.Slug,
-                    VocalsMode: r.Vocals?.ToString())))
+                    VocalsMode: r.Vocals?.ToString(),
+                    AiClassification: r.Classification?.ToString())))
             .ToList();
         int? next = rows.Count > query.Limit ? entries[^1].Rank : null;
         return new ChartResponse(query.ChartType.ToString(), query.GenreSlug, snapshot.PeriodStart, snapshot.PeriodEnd,
@@ -126,7 +128,8 @@ internal static class ChartTracks
             PublishedAt: t.PublishedAt,
             GenreName: genre?.Name,
             GenreSlug: genre?.Slug,
-            VocalsMode: t.Provenance?.VocalsMode.ToString());
+            VocalsMode: t.Provenance?.VocalsMode.ToString(),
+            AiClassification: t.Provenance?.AiClassification?.ToString());
     }
 
     /// <summary>Maps a page of tracks with one genre query for the whole page (D24 DP3).</summary>
