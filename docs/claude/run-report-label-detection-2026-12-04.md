@@ -111,4 +111,24 @@ PLAYWRIGHT_PORT=5180 node node_modules/@playwright/test/cli.js test e2e/ai-detec
   `PLAYWRIGHT_PORT=5180` (supported by the config since SF3). CI is unaffected.
 - **Follow-up for Desktop (LD-C4).** The creator's AI detection view still says "This score is public on your track
   page." while listeners see "Detection under review." A one-line creator notice would fix it; §3 kept the creator view
-  out of this run.
+  out of this run. **Fixed in D40 (PD70), below.**
+
+## D40 (2026-12-04 late evening): the creator-view line (PD70), before the merge
+
+- Prompt: `docs/claude/overnight-prompt-merge-d39-2026-12-04.md` (PD69 go-ahead, PD70 (a)). §0 matched (`0be6453`;
+  branch at `21e98d6`, not pushed; no open PRs).
+- **Path taken: a small backend change.** The creator's `Public` was built with `ToPublic` (no PD67 states, admin hide
+  ignored), so it didn't carry what listeners see. Instead of rebuilding `Public` with the listener rule, which would
+  have hidden the creator's percentage, meter and verdict during a review and turned them `Hidden` when an admin hides a
+  score, `CreatorAiDetectionResponse` gains **`ListenerState`**, computed by the same `AiDetectionText.ForListener` as
+  the public read (D40-C1).
+- View (`CreatorAiDetectionPanel`): the line "This score is public on your track page." now depends on `ListenerState`:
+  `UnderReview` → "Listeners see "Detection under review." while an admin checks this scan."; `Reviewed` → "Listeners
+  see "Reviewed: the creator's declaration stands.""; `Hidden` → no line, the existing hidden-by-admin line says it
+  (D40-C2); otherwise unchanged.
+- Tests: integration `TheCreatorsListenerState_IsWhatListenersGet_DuringAndAfterAReview_AndWhenHidden` (equal to the
+  public `State` before a flag, during and after a review, and when hidden; raw figures kept; another creator 404);
+  Vitest: the line for UnderReview, Reviewed, Inconclusive, NotScanned, and none beside the hidden line.
+- Help: the `creator-ai-detection` tip now names both listener sentences; manual the same.
+- Decisions Log: PD69, PD70, D40-C1, D40-C2; LD-C4 "fixed by PD70".
+- Commit `37e497e`. Suites: build 0/0, format clean, unit 2067, integration **490** (+1), `tsc -b` clean, lint 0/7, Vitest 1648 + **1 failed**, Playwright **240**, `test:csp` 14. The failure, outside the change (no notifications file touched): `NotificationLogListPage.test.tsx` › "email body iframe allows top navigation…" read the iframe's `sandbox` before the iframe was in the DOM (the same one-off as D38's first run). PD65: Vitest rerun in full once → **1649/1649**, green; then pushed.
