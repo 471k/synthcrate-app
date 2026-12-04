@@ -509,7 +509,7 @@ ol.steps li { margin: 6px 0; }
 <li>Then it lists the generator and its version, and how each part was made: the composition, the lyrics, the vocals, the instruments, and the mixing and mastering. Each says &quot;Made by AI&quot;, &quot;AI-assisted&quot;, &quot;Made by a person&quot; or &quot;None&quot;, with the tool&#x27;s name when the creator used a different one for that part.</li>
 <li>Any extra note from the creator appears under the details.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see &quot;What the AI involvement percentage means&quot;.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The creator declares this information and confirms the track doesn&#x27;t impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see &quot;What the AI involvement percentage means&quot;. If the detector disagrees with the creator, the result is hidden while our team reviews it.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> &quot;Fully AI&quot; and &quot;AI-assisted&quot; describe how a track was made, not how good it is. Who wrote the lyrics and who mixed or mastered the track don&#x27;t change the label.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> On Discover, filter by &quot;AI label&quot; to see only Fully AI or AI-assisted tracks.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Think a track is labelled wrongly, or impersonates someone? Contact support with the track&#x27;s link.</div>
@@ -524,8 +524,9 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open a track page. The &quot;AI detection&quot; panel is below &quot;How this track was made&quot;.</li>
 <li>The percentage is the share of the track&#x27;s 10-second sections that the detector scored as AI. It isn&#x27;t a quality score, and it isn&#x27;t a certainty.</li>
-<li>&quot;Verdict&quot; is the detector&#x27;s overall call: human-made, fully AI-generated, or AI-generated and processed. &quot;Likely generator&quot; names the AI tool it thinks was used, when it can tell.</li>
+<li>&quot;Verdict&quot; is the detector&#x27;s overall call: fully AI-generated, or AI-generated and processed. &quot;Likely generator&quot; names the AI tool it thinks was used, when it can tell.</li>
 <li>&quot;Inconclusive&quot; means the detector wasn&#x27;t confident enough to give a number. &quot;Not scanned yet&quot; means the scan hasn&#x27;t run. &quot;Under review&quot; means our team is checking a disputed score.</li>
+<li>If the detector disagrees with the creator, the result is hidden while our team reviews it. Until then it says &quot;Detection under review.&quot;; once the team has checked it, &quot;Reviewed: the creator&#x27;s declaration stands.&quot; Neither shows a number.</li>
 <li>Tracks longer than five minutes are scored on their first five minutes.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Detectors can be wrong, especially on mastered or processed audio.</div>
@@ -720,7 +721,7 @@ ol.steps li { margin: 6px 0; }
 <li>The AI involvement percentage, the verdict, the likely generator and the vocals and instrumental scores are public on your track&#x27;s page. The raw certainty and confidence figures are shown only to you.</li>
 <li>Think the result is wrong? Choose &quot;Ask for a review&quot;. The track is scanned again and an admin looks at the result; your public page keeps the current score until then.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically. While a human-made score is reviewed, listeners see &quot;Detection under review.&quot; instead of the score; you still see the full result here.</div>
 <p><strong>Related:</strong> <a href="#creator-ai-provenance" data-nav-link>Declaring how your track was made</a> · <a href="#listener-ai-detection-score" data-nav-link>What the AI involvement percentage means</a></p>
 </section>
 

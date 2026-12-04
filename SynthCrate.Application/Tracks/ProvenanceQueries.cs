@@ -114,8 +114,10 @@ public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions
             : null;
 
         // AI detection P3.2: the latest completed scan only, so a pending rescan never blanks the result (AD2).
+        // PD67: a human-made scan shows as under review / reviewed, never as a "Human-made" verdict.
         TrackAiScan? scan = await AiScanReads.LatestCompletedAsync(db, track.Id, ct);
-        return PublicTrackMapping.Map(track, genreName, AiDetectionText.ToPublic(scan, track.AiScoreHiddenReason, aiOptions.Value),
+        HumanScanReview review = await AiScanReads.HumanScanReviewAsync(db, track.Id, ct);
+        return PublicTrackMapping.Map(track, genreName, AiDetectionText.ForListener(scan, track.AiScoreHiddenReason, review, aiOptions.Value),
             ReleaseCoverUrls.ForPublicTrack(r2, track));
     }
 }

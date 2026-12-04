@@ -377,7 +377,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Any extra note from the creator appears under the details.",
     ],
     tips: [
-      "The creator declares this information and confirms the track doesn't impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see \"What the AI involvement percentage means\".",
+      "The creator declares this information and confirms the track doesn't impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see \"What the AI involvement percentage means\". If the detector disagrees with the creator, the result is hidden while our team reviews it.",
       "\"Fully AI\" and \"AI-assisted\" describe how a track was made, not how good it is. Who wrote the lyrics and who mixed or mastered the track don't change the label.",
       "On Discover, filter by \"AI label\" to see only Fully AI or AI-assisted tracks.",
       "Think a track is labelled wrongly, or impersonates someone? Contact support with the track's link.",
@@ -388,13 +388,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "listener-ai-detection-score",
     roles: EVERYONE,
     title: "What the AI involvement percentage means",
-    keywords: ["ai detection", "ai involvement", "percentage", "score", "detector", "sh labs", "verdict", "inconclusive", "not scanned", "under review", "ai score"],
+    keywords: ["ai detection", "ai involvement", "percentage", "score", "detector", "sh labs", "verdict", "inconclusive", "not scanned", "under review", "reviewed", "disagrees", "ai score"],
     summary: "SynthCrate scans every track with an automated AI-music detector (SH Labs) and shows how much of the track sounded AI-generated.",
     steps: [
       "Open a track page. The \"AI detection\" panel is below \"How this track was made\".",
       "The percentage is the share of the track's 10-second sections that the detector scored as AI. It isn't a quality score, and it isn't a certainty.",
-      "\"Verdict\" is the detector's overall call: human-made, fully AI-generated, or AI-generated and processed. \"Likely generator\" names the AI tool it thinks was used, when it can tell.",
+      "\"Verdict\" is the detector's overall call: fully AI-generated, or AI-generated and processed. \"Likely generator\" names the AI tool it thinks was used, when it can tell.",
       "\"Inconclusive\" means the detector wasn't confident enough to give a number. \"Not scanned yet\" means the scan hasn't run. \"Under review\" means our team is checking a disputed score.",
+      "If the detector disagrees with the creator, the result is hidden while our team reviews it. Until then it says \"Detection under review.\"; once the team has checked it, \"Reviewed: the creator's declaration stands.\" Neither shows a number.",
       "Tracks longer than five minutes are scored on their first five minutes.",
     ],
     tips: [
@@ -462,7 +463,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Think the result is wrong? Choose \"Ask for a review\". The track is scanned again and an admin looks at the result; your public page keeps the current score until then.",
     ],
     tips: [
-      "A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically.",
+      "A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically. While a human-made score is reviewed, listeners see \"Detection under review.\" instead of the score; you still see the full result here.",
     ],
     relatedArticleIds: ["creator-ai-provenance", "listener-ai-detection-score"],
   },

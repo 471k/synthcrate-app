@@ -31,6 +31,17 @@ public static class AiScanReads
             .OrderByDescending(s => s.CompletedAt)
             .FirstOrDefaultAsync(ct);
 
+    /// <summary>PD67: whether the track has an open "scored human-made" flag, only resolved ones, or none (one query).</summary>
+    public static async Task<HumanScanReview> HumanScanReviewAsync(IAppDbContext db, Guid trackId, CancellationToken ct)
+    {
+        List<ModerationFlagStatus> statuses = await db.ModerationFlags.AsNoTracking()
+            .Where(f => f.TargetType == ModerationTargetType.Track && f.TargetId == trackId && f.Type == ModerationFlagType.AiScanScoresHuman)
+            .Select(f => f.Status).Distinct().ToListAsync(ct);
+        return statuses.Contains(ModerationFlagStatus.Open) ? HumanScanReview.Open
+            : statuses.Contains(ModerationFlagStatus.Resolved) ? HumanScanReview.Resolved
+            : HumanScanReview.None;
+    }
+
     public static Task<bool> ReviewOpenAsync(IAppDbContext db, Guid trackId, CancellationToken ct) =>
         db.ModerationFlags.AsNoTracking().AnyAsync(f => f.TargetType == ModerationTargetType.Track && f.TargetId == trackId
             && f.Type == ModerationFlagType.AiScanReviewRequested && f.Status == ModerationFlagStatus.Open, ct);

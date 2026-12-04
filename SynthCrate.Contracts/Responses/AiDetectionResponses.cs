@@ -2,7 +2,8 @@ namespace SynthCrate.Contracts.Responses;
 
 /// <summary>
 /// A track's AI detection result as everyone sees it (AI detection P3.1, AD2). <c>State</c> is "Scored",
-/// "Inconclusive", "NotScanned" or "Hidden"; the numbers are present only when "Scored". Always the latest
+/// "Inconclusive", "NotScanned", "Hidden", "UnderReview" or "Reviewed" (the last two: PD67, listeners only); the
+/// numbers are present only when "Scored". Listeners never get the verdict "Human-made" (PD67). Always the latest
 /// <b>completed</b> scan, so a pending rescan never blanks the current result.
 /// </summary>
 public record PublicAiDetectionResponse(

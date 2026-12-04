@@ -93,6 +93,9 @@ const STATE_LINES: Record<Exclude<PublicAiDetection["state"], "Scored">, string>
   Inconclusive: "Inconclusive. The detector wasn't confident enough to give a number.",
   NotScanned: "Not scanned yet.",
   Hidden: "The score for this track is under review.",
+  // PD67: the detector said human-made; never shown as a verdict, only as a moderation state.
+  UnderReview: "Detection under review.",
+  Reviewed: "Reviewed: the creator's declaration stands.",
 };
 
 /**

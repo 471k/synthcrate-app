@@ -53,6 +53,8 @@ describe("TrackOriginBlock (D39 LD1, LD2)", () => {
     ["Inconclusive", "Inconclusive. The detector wasn't confident enough to give a number."],
     ["NotScanned", "Not scanned yet."],
     ["Hidden", "The score for this track is under review."],
+    ["UnderReview", "Detection under review."],
+    ["Reviewed", "Reviewed: the creator's declaration stands."],
   ] as const)("shows the %s state as its line, with no number, still saying it is an estimate", (state, line) => {
     render(<TrackOriginBlock provenance={PROVENANCE} detection={{ ...EMPTY, state }} />);
     const part = detected();

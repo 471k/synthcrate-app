@@ -188,8 +188,12 @@ export interface PublicProvenance {
   classification: AiClassification | null;
 }
 
-/** AI detection (P3.1): the public state of a track's latest completed scan. Numbers only when "Scored". */
-export type AiDetectionState = "Scored" | "Inconclusive" | "NotScanned" | "Hidden";
+/**
+ * AI detection (P3.1): the public state of a track's latest completed scan. Numbers only when "Scored". "UnderReview"
+ * and "Reviewed" (PD67) reach listeners only: the detector said human-made and the team is reviewing it, or reviewed it.
+ * Listeners never get the verdict "Human-made"; the creator's own view still can.
+ */
+export type AiDetectionState = "Scored" | "Inconclusive" | "NotScanned" | "Hidden" | "UnderReview" | "Reviewed";
 export type AiDetectionVerdict = "Human-made" | "Fully AI-generated" | "AI-generated, processed";
 
 export interface PublicAiDetection {
