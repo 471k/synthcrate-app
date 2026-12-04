@@ -164,6 +164,35 @@ dotnet ef database update \
 
 ---
 
+## Provenance tables (provenance v2, D31)
+
+`track_provenances` (1:1 with `tracks`, key `TrackId`) and `track_provenance_history` (append-only, one row per save)
+hold what a creator declares about how a track was made. Migration `AddProvenanceParts` (2026-12-03) added the same
+columns to both:
+
+| Columns | Type | Values |
+|---|---|---|
+| `CompositionOrigin`, `LyricsOrigin`, `VocalsOrigin`, `InstrumentationOrigin`, `PostProductionOrigin` | `varchar(20)`, not null | `PartOrigin` as a string: `AiGenerated`, `AiAssisted`, `Human`, `NotApplicable` |
+| `CompositionToolName` … `PostProductionToolName` | `varchar(100)`, null | a tool other than the main generator, AI origins only |
+| `GeneratorPlan` | `varchar(64)`, null | the plan the creator had (AS3); "unknown" is accepted |
+| `DownloadChannel` | `varchar(20)`, null | `GeneratorWebsite`, `GeneratorApp`, `GeneratorApi`, `ThirdPartyTool`, `Other` (AS3) |
+
+Explicit columns, not JSON, so filters can query them later (PV1). Plan and channel are null on rows declared before
+D31 and required on every save from then on. `VocalsMode` and `HumanEditing` (flags int: Edited = 1, Arranged = 2)
+stay, but `TrackProvenance.Declare` derives them from the parts (PV3). `AiClassification` (`FullyAi` / `AiAssisted`,
+on `track_provenances` only) is set by every declaration (AS1, PV4).
+
+**Backfill (PV6, in the migration's SQL, both tables):** Composition = Arranged ? `AiAssisted` : `AiGenerated`;
+Instrumentation = `AiGenerated`; Vocals from `VocalsMode` (Instrumental → `NotApplicable`, SyntheticVocals →
+`AiGenerated`, HumanVocals → `Human`, MixedVocals → `AiAssisted`); Lyrics = Instrumental ? `NotApplicable` :
+`AiGenerated`; PostProduction = Edited ? `Human` : `AiGenerated`; tool names, plan and channel null; `AiClassification`
+computed by the AS1 rule on `track_provenances`. Deriving the v1 fields back from the parts gives the original values.
+The new non-null columns are added with an empty default and filled by the backfill in the same migration: there is
+no real catalog data (PD2), so the expand-and-backfill steps above weren't needed. `ProvenancePartsMigrationTests`
+migrates a database to the migration before, inserts every v1 combination, migrates forward and checks each row.
+
+---
+
 ## Soft Deletes
 
 Rows with `DeletedAt` are soft-deleted rather than removed. What deleting an **account** does is a product rule,

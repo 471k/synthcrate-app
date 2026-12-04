@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback } from "./helpers";
+import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback, v1Parts } from "./helpers";
 
 // Risk-areas P8: WCAG 2.1 AA scans (axe, already in the project) of the views added in P2–P7, in both colour schemes
 // (the playwright projects), plus the report dialog opened. API mocked as in the rest of the suite.
@@ -20,7 +20,8 @@ async function publicMocks(page: Page) {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json({ ...TRACK_REF, releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep",
     genreName: "Synthwave", durationMs: 185000, publishedAt: NOW, provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental",
-      humanEditing: [], disclosureText: null, summary: "Made with AI: Suno (v5). Instrumental. Not edited by a person." },
+      humanEditing: [], disclosureText: null, summary: "Made with AI: Suno (v5). Fully AI. Instrumental. Not edited or arranged by a person.",
+      parts: v1Parts("Instrumental"), classification: "FullyAi" },
     aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null, instrumentalAiPercent: null, partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null } })));
   await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({ chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23",
     periodEnd: "2026-11-29", version: 2, computedAt: NOW, nextCursor: null,

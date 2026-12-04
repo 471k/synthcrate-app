@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback } from "./helpers";
+import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback, v1Parts } from "./helpers";
 
 // Risk-areas P8: the end-to-end flows for upload and publishing, moderation, and quotas, at desktop width and at
 // 360 px. Like the rest of this suite they run against the Vite dev server with the API mocked by Playwright routes
@@ -54,7 +54,8 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
         if (r.request().method() === "PUT") {
           const body = r.request().postDataJSON() as Record<string, unknown>;
           provenance = { generatorId: "g1", generatorName: "Suno", generatorVersion: body.generatorVersion, otherGeneratorName: null,
-            vocalsMode: body.vocalsMode, humanEditing: [], disclosureText: null, attestationVersion: 0, attestedAt: NOW, isComplete: true };
+            vocalsMode: "Instrumental", humanEditing: [], disclosureText: null, attestationVersion: 0, attestedAt: NOW, isComplete: true,
+            parts: body.parts, classification: "FullyAi", generatorPlan: body.generatorPlan, downloadChannel: body.downloadChannel };
         }
         return r.fulfill(json({ trackId: "t1", provenance, currentAttestation: ATTESTATION, attestationIsCurrent: provenance !== null }));
       });
@@ -68,7 +69,8 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
       await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json({ id: "t1", title: "Night Drive", slug: "night-drive",
         creatorName: "Rafaela Costa", creatorSlug: "rafaela-costa", releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: null,
         durationMs: 185000, publishedAt: NOW, provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [],
-          disclosureText: null, summary: "Made with AI: Suno (v5). Instrumental. Not edited by a person." },
+          disclosureText: null, summary: "Made with AI: Suno (v5). Fully AI. Instrumental. Not edited or arranged by a person.",
+          parts: v1Parts("Instrumental"), classification: "FullyAi" },
         aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null, instrumentalAiPercent: null, partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null } })));
       await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({ chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23",
         periodEnd: "2026-11-29", version: 1, computedAt: NOW, nextCursor: null,
@@ -93,7 +95,14 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
       // Provenance and attestation, then publish.
       await page.getByLabel("AI generator").selectOption("g1");
       await page.getByLabel("Version").fill("v5");
-      await page.getByLabel("Vocals").selectOption("Instrumental");
+      await page.getByLabel("Plan").fill("Pro");
+      await page.getByLabel("Where you downloaded it").selectOption("GeneratorWebsite");
+      // D31: an instrumental, declared per part.
+      await page.getByLabel("Composition (melody, chords, structure)").selectOption("AiGenerated");
+      await page.getByLabel("Lyrics").selectOption("NotApplicable");
+      await page.getByLabel("Vocals", { exact: true }).selectOption("NotApplicable");
+      await page.getByLabel("Instruments", { exact: true }).selectOption("AiGenerated");
+      await page.getByLabel("Mixing and mastering").selectOption("AiGenerated");
       await page.locator("#prov-attest").check();
       await page.getByRole("button", { name: "Save provenance" }).click();
       await page.getByRole("button", { name: "Publish track" }).click();

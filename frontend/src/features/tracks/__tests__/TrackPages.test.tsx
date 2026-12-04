@@ -14,13 +14,15 @@ import { seoApi } from "@/features/seo/seoApi";
 import { PublicTrackPage } from "@/features/tracks/components/PublicTrackPage";
 import { CreatorCatalogPage } from "@/features/tracks/components/CreatorCatalogPage";
 import { AiGeneratorsAdminPage } from "@/features/tracks/components/AiGeneratorsAdminPage";
+import { v1Parts } from "./provenanceFixtures";
 
 const API = "http://localhost/api/v1";
 const TRACK = {
   id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana",
   releaseTitle: "Night Drive", releaseSlug: "night-drive", genreName: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z",
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"], disclosureText: null,
-    summary: "Made with AI: Suno (v5). AI-generated vocals. Edited by a person." },
+    summary: "Made with AI: Suno (v5). Fully AI. AI-generated vocals. Edited by a person.",
+    parts: v1Parts("SyntheticVocals", ["Edited"]), classification: "FullyAi" },
   aiDetection: { state: "Scored", aiInvolvementPercent: 75, verdict: "Fully AI-generated", likelyGenerator: "Suno", vocalsAiPercent: 92, instrumentalAiPercent: null, partialAnalysis: true, analyzedSeconds: 300, scannedAt: "2026-11-27T00:00:00Z", detectorVersion: "v4.3" },
 };
 
@@ -76,7 +78,9 @@ describe("PublicTrackPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
     expect(screen.getByText("Made with AI: Suno")).toBeInTheDocument();
     const panel = screen.getByRole("region", { name: /how this track was made/i });
-    expect(within(panel).getByText(TRACK.provenance.summary)).toBeInTheDocument();
+    expect(within(panel).getByText("Fully AI.")).toBeInTheDocument();
+    expect(within(panel).getByText("Mixing and mastering").nextElementSibling).toHaveTextContent("Made by a person");
+    expect(screen.getByText("Made with AI: Suno")).toHaveAttribute("title", TRACK.provenance.summary);
     expect(screen.getByText(/3:05/)).toBeInTheDocument();
   });
 

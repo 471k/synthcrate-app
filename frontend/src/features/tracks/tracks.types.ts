@@ -6,6 +6,21 @@ export type ReleaseStatus = "Draft" | "Published" | "Hidden" | "TakenDown";
 export type VocalsMode = "Instrumental" | "SyntheticVocals" | "HumanVocals" | "MixedVocals";
 export type HumanEditingFlag = "Edited" | "Arranged";
 
+/** Provenance v2 (D31, PV1): the five parts a creator declares, and how each was made. */
+export type ProvenancePart = "Composition" | "Lyrics" | "Vocals" | "Instrumentation" | "PostProduction";
+export type PartOrigin = "AiGenerated" | "AiAssisted" | "Human" | "NotApplicable";
+/** Where the creator downloaded the track (AS3; recorded, not enforced). */
+export type DownloadChannel = "GeneratorWebsite" | "GeneratorApp" | "GeneratorApi" | "ThirdPartyTool" | "Other";
+/** The AS1 label (PV4). */
+export type AiClassification = "FullyAi" | "AiAssisted";
+
+export interface ProvenancePartDeclaration {
+  part: ProvenancePart;
+  origin: PartOrigin;
+  /** A tool other than the main generator, for AI origins only. */
+  toolName: string | null;
+}
+
 export interface CreatorRelease {
   id: string;
   title: string;
@@ -134,6 +149,12 @@ export interface TrackProvenance {
   attestationVersion: number;
   attestedAt: string | null;
   isComplete: boolean;
+  /** The five parts, in order (D31). `vocalsMode` and `humanEditing` are derived from them. */
+  parts: ProvenancePartDeclaration[];
+  classification: AiClassification | null;
+  /** AS3; null on rows declared before D31. Never public. */
+  generatorPlan: string | null;
+  downloadChannel: DownloadChannel | null;
 }
 
 export interface CreatorTrackProvenance {
@@ -147,8 +168,10 @@ export interface SaveTrackProvenanceRequest {
   generatorId: string;
   generatorVersion: string;
   otherGeneratorName: string | null;
-  vocalsMode: VocalsMode;
-  humanEditing: HumanEditingFlag[];
+  /** Exactly the five parts, each once (D31, PV7). */
+  parts: ProvenancePartDeclaration[];
+  generatorPlan: string;
+  downloadChannel: DownloadChannel;
   disclosureText: string | null;
   attestationVersion: number;
   attested: boolean;
@@ -161,6 +184,8 @@ export interface PublicProvenance {
   humanEditing: HumanEditingFlag[];
   disclosureText: string | null;
   summary: string;
+  parts: ProvenancePartDeclaration[];
+  classification: AiClassification | null;
 }
 
 /** AI detection (P3.1): the public state of a track's latest completed scan. Numbers only when "Scored". */

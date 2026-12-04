@@ -57,8 +57,9 @@ public class SaveTrackProvenanceHandler(IAppDbContext db, ICurrentUser currentUs
         TrackProvenance provenance = track.EnsureProvenance(now);
         provenance.Declare(new ProvenanceDetails(
             generator.Id, generator.IsOther, req.GeneratorVersion, req.OtherGeneratorName,
-            Enum.Parse<VocalsMode>(req.VocalsMode),
-            ProvenanceParsing.Editing(req.HumanEditing),
+            ProvenanceParsing.Parts(req.Parts),
+            req.GeneratorPlan,
+            Enum.Parse<DownloadChannel>(req.DownloadChannel),
             req.DisclosureText), now);
 
         bool callerIsOwner = track.Artist.UserId == currentUser.UserId;
@@ -83,13 +84,25 @@ public class SaveTrackProvenanceValidator : AbstractValidator<SaveTrackProvenanc
         RuleFor(x => x.Request.GeneratorId).NotEmpty().WithMessage("Choose the AI generator you used.");
         RuleFor(x => x.Request.GeneratorVersion).NotEmpty().MaximumLength(64);
         RuleFor(x => x.Request.OtherGeneratorName).MaximumLength(100);
-        RuleFor(x => x.Request.VocalsMode)
-            .Must(v => Enum.TryParse<VocalsMode>(v, out _) && !int.TryParse(v, out _))
-            .WithMessage("Choose how the vocals were made.");
-        RuleFor(x => x.Request.HumanEditing).NotNull();
-        RuleForEach(x => x.Request.HumanEditing)
-            .Must(ProvenanceParsing.IsEditingFlag)
-            .WithMessage("Human editing can be Edited and/or Arranged.");
+        RuleFor(x => x.Request.GeneratorPlan)
+            .NotEmpty().WithMessage(ProvenanceRules.GeneratorPlanRequiredMessage)
+            .MaximumLength(ProvenanceRules.GeneratorPlanMaxLength);
+        RuleFor(x => x.Request.DownloadChannel)
+            .Must(ProvenanceParsing.IsName<DownloadChannel>)
+            .WithMessage(ProvenanceRules.DownloadChannelRequiredMessage);
+        RuleFor(x => x.Request.Parts)
+            .Must(ProvenanceParsing.HasEachPartOnce)
+            .WithMessage(ProvenanceParsing.EachPartOnceMessage);
+        RuleForEach(x => x.Request.Parts).ChildRules(part =>
+            part.RuleFor(p => p.ToolName).MaximumLength(ProvenanceRules.ToolNameMaxLength));
+        // PV2: the same rules, and messages, as TrackProvenance.Declare, once the five parts are well formed.
+        RuleFor(x => x.Request.Parts)
+            .Custom((parts, context) =>
+            {
+                foreach (string problem in ProvenanceRules.Problems(ProvenanceParsing.Parts(parts)))
+                    context.AddFailure("Request.Parts", problem);
+            })
+            .When(x => ProvenanceParsing.HasEachPartOnce(x.Request.Parts));
         RuleFor(x => x.Request.DisclosureText).MaximumLength(1000);
         RuleFor(x => x.Request.AttestationVersion).GreaterThanOrEqualTo(0);
         RuleFor(x => x.Request.Attested).Equal(true).WithMessage("Accept the attestation to save.");
@@ -98,11 +111,25 @@ public class SaveTrackProvenanceValidator : AbstractValidator<SaveTrackProvenanc
 
 public static class ProvenanceParsing
 {
-    public static bool IsEditingFlag(string value) =>
-        value is nameof(HumanEditing.Edited) or nameof(HumanEditing.Arranged);
+    public const string EachPartOnceMessage =
+        "Say how each part was made: composition, lyrics, vocals, instruments, and mixing and mastering, once each.";
 
-    public static HumanEditing Editing(IEnumerable<string> values) =>
-        values.Aggregate(HumanEditing.None, (acc, v) => acc | Enum.Parse<HumanEditing>(v));
+    /// <summary>An enum value by its name only (no numbers), as the API takes them.</summary>
+    public static bool IsName<TEnum>(string? value) where TEnum : struct, Enum =>
+        value is not null && !int.TryParse(value, out _) && Enum.TryParse<TEnum>(value, out _);
+
+    /// <summary>Exactly the five parts, each once, with a known origin.</summary>
+    public static bool HasEachPartOnce(IReadOnlyList<ProvenancePartRequest>? parts) =>
+        parts is not null
+        && parts.Count == Enum.GetValues<ProvenancePart>().Length
+        && parts.All(p => p is not null && IsName<ProvenancePart>(p.Part) && IsName<PartOrigin>(p.Origin))
+        && parts.Select(p => p.Part).Distinct().Count() == parts.Count;
+
+    /// <summary>The request's parts as the domain's; call only after <see cref="HasEachPartOnce"/>.</summary>
+    public static ProvenanceParts Parts(IReadOnlyList<ProvenancePartRequest> parts) =>
+        ProvenanceParts.From(parts.ToDictionary(
+            p => Enum.Parse<ProvenancePart>(p.Part),
+            p => new PartDeclaration(Enum.Parse<PartOrigin>(p.Origin), p.ToolName)));
 }
 
 // ── Publish a track ──────────────────────────────────────────────────────────
