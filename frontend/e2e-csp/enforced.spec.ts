@@ -11,12 +11,13 @@ interface Violation { source: "event" | "console"; text: string }
 /** Violations the enforced policy may still raise, each with its reason. Keep it short; every entry is a known gap. */
 const ALLOWED: { pattern: RegExp; reason: string }[] = [
   {
-    // NotificationDetailModal renders the email in an iframe srcDoc, which inherits the app's policy; email templates
-    // use style="" attributes, which style-src (no 'unsafe-inline', PD47) refuses. PD48's preview endpoint serves the
-    // email with its own policy, but the modal can't load it with a Bearer token: open decision PD49.
-    // Chrome words it "Refused to apply inline style because it violates ..." or "Applying inline style violates ...".
+    // The simplified email preview: when no preview link can be made (no signing key, PD49), NotificationDetailModal
+    // falls back to an iframe srcDoc, which inherits the app's policy; email templates use style="" attributes, which
+    // style-src (no 'unsafe-inline', PD47) refuses. The normal path (D32) loads the preview through a signed link with
+    // its own policy and raises nothing. Chrome words it "Refused to apply inline style because it violates ..." or
+    // "Applying inline style violates ...".
     pattern: /(Refused to apply|Applying) inline style .*violates the following Content Security Policy directive/,
-    reason: "email preview (PD49 open)",
+    reason: "simplified email preview, fallback only (no preview link key)",
   },
 ];
 
@@ -218,18 +219,52 @@ test("admin Live Traffic draws its map tiles", async ({ page }) => {
   await page.waitForLoadState("networkidle");
 });
 
-test("opening an email notification shows its preview", async ({ page, csp }) => {
-  csp.allow(ALLOWED[0].pattern);
+// D32 (PD49): the preview as the API serves it (NotificationEndpoints.PreviewContentSecurityPolicy and EP4's headers).
+const PREVIEW_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+const EMAIL_HTML = "<html><head><style>p{margin:0}</style></head><body><p style=\"color:#0a0\">Night Drive is published.</p>"
+  + `<img alt="" src="${COVER}"></body></html>`;
+
+async function notificationMocks(page: Page) {
   await publicMocks(page);
   await page.route("**/api/v1/artists/me", (r) => r.fulfill(json(artistFixture())));
   await page.route("**/api/v1/notifications*", (r) => r.fulfill(json([{
     id: "n1", recipientId: ARTIST_ID, recipientName: "Rafaela Costa", channel: "Email", subject: "Your track is live",
-    body: "<html><head><style>p{margin:0}</style></head><body><p style=\"color:#0a0\">Night Drive is published.</p></body></html>",
-    sentAt: NOW, isSuccess: true, createdAt: NOW,
+    body: EMAIL_HTML, sentAt: NOW, isSuccess: true, createdAt: NOW,
   }])));
+}
+
+test("opening an email notification loads its preview through a signed link, with no violation", async ({ page }) => {
+  await notificationMocks(page);
+  let linkRequests = 0;
+  let previewToken: string | null = null;
+  await page.route("**/api/v1/notifications/n1/preview-link", (r) => {
+    linkRequests++;
+    return r.fulfill(json({ url: "/api/v1/notifications/n1/preview?t=signed.token", expiresAt: NOW }));
+  });
+  await page.route("**/api/v1/notifications/n1/preview?*", (r) => {
+    previewToken = new URL(r.request().url()).searchParams.get("t");
+    return r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: EMAIL_HTML, headers: {
+      "Content-Security-Policy": PREVIEW_CSP, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  });
   await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
   await page.goto("/notifications");
   await page.getByRole("button", { name: "Open notification: Your track is live" }).click();
-  await expect(page.getByTestId("email-body-iframe")).toBeVisible();
-  await expect(page.frameLocator('[data-testid="email-body-iframe"]').getByText("Night Drive is published.")).toBeVisible();
+  const frame = page.getByTitle("Email preview");
+  await expect(frame).toHaveAttribute("src", "/api/v1/notifications/n1/preview?t=signed.token");
+  await expect(page.frameLocator('[title="Email preview"]').getByText("Night Drive is published.")).toBeVisible();
+  expect(previewToken).toBe("signed.token");
+  expect(linkRequests).toBe(1);
+  await expect(page.getByText("Showing a simplified preview.")).toHaveCount(0);
+});
+
+test("without a preview link key, the simplified preview shows with its note", async ({ page, csp }) => {
+  csp.allow(ALLOWED[0].pattern);
+  await notificationMocks(page);
+  await page.route("**/api/v1/notifications/n1/preview-link", (r) =>
+    r.fulfill(json({ status: 503, message: "Email previews aren't available right now." }, 503)));
+  await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
+  await page.goto("/notifications");
+  await page.getByRole("button", { name: "Open notification: Your track is live" }).click();
+  await expect(page.getByText("Showing a simplified preview.")).toBeVisible();
+  await expect(page.frameLocator('[title="Email body"]').getByText("Night Drive is published.")).toBeVisible();
 });

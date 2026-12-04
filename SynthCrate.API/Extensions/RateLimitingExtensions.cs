@@ -72,6 +72,10 @@ public static class RateLimitingExtensions
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "image-presign", 30, 3600);
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "image-complete", 60, 3600);
 
+                    // D32 (EP1): email preview links, one per opened email. Per signed-in user, 60 an hour by default;
+                    // RateLimits:preview-link overrides.
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "preview-link", 60, 3600);
+
                     // Risk-areas P4.1: the anonymous play endpoints. Per signed-in user, else per hashed client
                     // address (never the address in clear in the Redis key). RateLimits:plays overrides the default.
                     // Risk-areas P5.3: anonymous content reports, same partitioning. RateLimits:report-create overrides.

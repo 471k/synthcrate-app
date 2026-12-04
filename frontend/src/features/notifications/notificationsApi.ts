@@ -2,6 +2,7 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type {
   NotificationLogResponse,
+  NotificationPreviewLink,
   NotificationsFilter,
 } from "./notification.types";
 
@@ -22,9 +23,14 @@ export const notificationsApi = createApi({
       },
       providesTags: ["NotificationLog"],
     }),
+    // D32 (EP5): a mutation, so every open asks for a fresh link and nothing is cached (each link works once).
+    createNotificationPreviewLink: builder.mutation<NotificationPreviewLink, string>({
+      query: (id) => ({ url: `notifications/${id}/preview-link`, method: "POST" }),
+    }),
   }),
 });
 
 export const {
   useGetNotificationsQuery,
+  useCreateNotificationPreviewLinkMutation,
 } = notificationsApi;

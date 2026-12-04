@@ -236,6 +236,12 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<SynthCrate.Application.Plays.PlayRetentionPurger>();
         services.AddScoped<SynthCrate.Application.Charts.ChartComputer>();
 
+        // Email preview links (D32, PD49): the signing key comes from the environment or Vault only
+        // (NotificationPreview__LinkKey, base64, 32+ bytes); single use through Redis.
+        services.Configure<SynthCrate.Application.Notifications.NotificationPreviewOptions>(
+            configuration.GetSection(SynthCrate.Application.Notifications.NotificationPreviewOptions.SectionName));
+        services.AddSingleton<INotificationPreviewReplayStore, RedisNotificationPreviewReplayStore>();
+
         // Moderation (risk-areas P5). Signals' thresholds are unset by default (F14); AutoSuspend has no code path.
         services.Configure<SynthCrate.Application.Moderation.ModerationOptions>(configuration.GetSection(SynthCrate.Application.Moderation.ModerationOptions.SectionName));
         services.AddScoped<SynthCrate.Application.Catalog.ICatalogCache, DistributedCatalogCache>();

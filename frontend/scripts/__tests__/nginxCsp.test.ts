@@ -43,7 +43,9 @@ const EXPECTED: Record<string, string[]> = {
   "img-src": ["'self'", "data:", "blob:", "${CSP_IMAGE_ORIGINS}", "https://*.tile.openstreetmap.org"],
   "font-src": ["'self'"],
   "connect-src": ["'self'", "${CSP_UPLOAD_ORIGINS}", "https://accounts.google.com/gsi/"],
-  "frame-src": ["https://accounts.google.com/gsi/", "https://appleid.apple.com"],
+  // D32 (PD49): 'self' for the email preview, which the app now loads from /api/v1/notifications/{id}/preview?t= in a
+  // sandboxed frame (an iframe src, unlike the old srcdoc, is governed by frame-src). The preview sends its own policy.
+  "frame-src": ["'self'", "https://accounts.google.com/gsi/", "https://appleid.apple.com"],
   "media-src": ["'self'"],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],
@@ -82,7 +84,7 @@ describe("nginx report-only Content-Security-Policy", () => {
   });
 
   it("puts the report-only policy on the SPA locations only", () => {
-    for (const selector of ["/assets/", "/api/", "/hubs/", "/hangfire", "~ ^/embed/(track|release)/([^/]+)/?$", "/embed/",
+    for (const selector of ["/assets/", "/api/", "~ ^/api/v1/notifications/[0-9a-fA-F-]+/preview$", "/hubs/", "/hangfire", "~ ^/embed/(track|release)/([^/]+)/?$", "/embed/",
       "= /robots.txt", "^~ /sitemaps/", "= /sitemap.xml", "@seo_shell"]) {
       expect(block(selector), selector).not.toContain("Content-Security-Policy-Report-Only");
     }

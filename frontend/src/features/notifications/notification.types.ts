@@ -10,6 +10,12 @@ export interface NotificationLogResponse {
   createdAt:   string;
 }
 
+/** D32 (PD49): a single-use, 60-second link to one email's preview, for the preview frame. */
+export interface NotificationPreviewLink {
+  url:       string;
+  expiresAt: string;
+}
+
 export interface NotificationsFilter {
   recipientId?: string;
   channel?:     "Email" | "Sms" | "InApp";
