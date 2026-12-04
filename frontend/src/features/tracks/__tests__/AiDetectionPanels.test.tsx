@@ -10,7 +10,7 @@ import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
 import { AiDetectionPanel, AI_DETECTION_HELP_HREF } from "@/features/tracks/components/AiDetectionPanel";
 import { CreatorAiDetectionPanel } from "@/features/tracks/components/CreatorAiDetectionPanel";
-import { ProvenancePanel } from "@/features/tracks/components/ProvenanceBadge";
+import { DeclaredPart } from "@/features/tracks/components/ProvenanceBadge";
 import type { CreatorAiDetection, PublicAiDetection } from "@/features/tracks/tracks.types";
 import { v1Parts } from "./provenanceFixtures";
 
@@ -27,7 +27,7 @@ const EMPTY: PublicAiDetection = {
 const CREATOR: CreatorAiDetection = {
   public: SCORED, hiddenByAdmin: false, latestStatus: "Completed", latestFailureCode: null, probabilityAi: 97.4, confidence: 91.6,
   declaredGenerator: "Suno", declaredVocals: "SyntheticVocals", reviewRequestOpen: false, hasCompletedScan: true,
-  nextRescanDue: "2026-12-27T12:00:00Z",
+  nextRescanDue: "2026-12-27T12:00:00Z", listenerState: "Scored",
 };
 
 let creator: CreatorAiDetection = CREATOR;
@@ -94,10 +94,10 @@ describe("AiDetectionPanel (public, AI detection P5.1)", () => {
   });
 });
 
-describe("ProvenancePanel (AI detection P5.2)", () => {
+describe("DeclaredPart (AI detection P5.2)", () => {
   it("no longer disclaims AI detection (the old sentence is gone)", () => {
-    render(<ProvenancePanel provenance={{ generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null, summary: "s", parts: v1Parts("Instrumental"), classification: "FullyAi" }} />);
-    expect(screen.getByText("Declared by the creator.")).toBeInTheDocument();
+    render(<DeclaredPart headingId="d" provenance={{ generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null, summary: "s", parts: v1Parts("Instrumental"), classification: "FullyAi" }} />);
+    expect(screen.getByRole("heading", { name: "Declared by the creator" })).toBeInTheDocument();
     expect(screen.queryByText(/does not run AI\s+detection/)).not.toBeInTheDocument();
   });
 });
@@ -138,10 +138,26 @@ describe("CreatorAiDetectionPanel (AI detection P5.3)", () => {
   });
 
   it("says when an admin hid the score, and a queued rescan", async () => {
-    creator = { ...CREATOR, hiddenByAdmin: true, latestStatus: "Pending" };
+    creator = { ...CREATOR, hiddenByAdmin: true, latestStatus: "Pending", listenerState: "Hidden" };
     renderCreator();
     expect(await screen.findByText("An admin hid this score from your public page while it's reviewed.")).toBeInTheDocument();
     expect(screen.getByText("Scan queued")).toBeInTheDocument();
+    // PD70: the hidden line says it; no "This score is public" beside it.
+    expect(screen.queryByText("This score is public on your track page.")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["UnderReview", `Listeners see "Detection under review." while an admin checks this scan.`],
+    ["Reviewed", `Listeners see "Reviewed: the creator's declaration stands."`],
+    ["Inconclusive", "This score is public on your track page."],
+    ["NotScanned", "This score is public on your track page."],
+  ] as const)("PD70: when listeners get %s, says what they see, and keeps the full figures", async (listenerState, line) => {
+    creator = { ...CREATOR, listenerState };
+    renderCreator();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.getByText("75% AI involvement")).toBeInTheDocument();
+    if (listenerState === "UnderReview" || listenerState === "Reviewed")
+      expect(screen.queryByText("This score is public on your track page.")).not.toBeInTheDocument();
   });
 
   it("explains a failed scan in plain words", async () => {

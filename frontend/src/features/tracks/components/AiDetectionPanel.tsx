@@ -87,3 +87,47 @@ export function AiDetectionPanel({ detection }: { detection: PublicAiDetection }
     </section>
   );
 }
+
+/** The state line for a result with no number (LD1): what the listener reads under "Detected". */
+const STATE_LINES: Record<Exclude<PublicAiDetection["state"], "Scored">, string> = {
+  Inconclusive: "Inconclusive. The detector wasn't confident enough to give a number.",
+  NotScanned: "Not scanned yet.",
+  Hidden: "The score for this track is under review.",
+  // PD67: the detector said human-made; never shown as a verdict, only as a moderation state.
+  UnderReview: "Detection under review.",
+  Reviewed: "Reviewed: the creator's declaration stands.",
+};
+
+/**
+ * The "Detected" part of the track page's origin block (D39 LD1, LD2): the state line first, then the details, and
+ * always the note that it is an automated estimate that can be wrong. Carries the listener tour's AI score anchor.
+ * No "agrees / disagrees" judgement against the declaration is computed (O4).
+ */
+export function DetectedPart({ detection, headingId }: { detection: PublicAiDetection; headingId: string }) {
+  const scored = detection.state === "Scored" && detection.aiInvolvementPercent !== null;
+  const stems = scored ? stemLine(detection) : null;
+  const partial = scored && detection.partialAnalysis && detection.analyzedSeconds !== null ? `, based on the first ${formatLength(detection.analyzedSeconds)}` : "";
+  const scanned = detection.scannedAt ? `, scanned ${formatDate(detection.scannedAt)}` : "";
+  return (
+    <div role="group" aria-labelledby={headingId} className="space-y-2" data-tour="listener-ai-score">
+      <h3 id={headingId} className="text-sm font-semibold">Detected</h3>
+      {scored && detection.aiInvolvementPercent !== null ? (
+        <>
+          <p className="text-lg font-semibold tabular-nums">{detection.aiInvolvementPercent}% AI involvement</p>
+          <InvolvementMeter percent={detection.aiInvolvementPercent} />
+          <ul className="space-y-0.5 text-sm">
+            {detection.verdict && <li>Verdict: {detection.verdict}</li>}
+            {detection.likelyGenerator && <li>Likely generator: {detection.likelyGenerator}</li>}
+            {stems && <li>{stems}</li>}
+          </ul>
+        </>
+      ) : (
+        <p className="text-sm">{STATE_LINES[detection.state === "Scored" ? "Inconclusive" : detection.state]}</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Automated estimate by SH Labs{scanned}{partial}. It can be wrong.
+      </p>
+      <p className="text-xs"><HelpLink /></p>
+    </div>
+  );
+}

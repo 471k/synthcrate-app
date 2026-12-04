@@ -79,13 +79,18 @@ test.describe("AI detection", () => {
     await assertNoViolations(page, '[data-tour="creator-ai-detection-panel"]');
   });
 
-  test("a guest sees the public AI detection panel on a track page, and it passes axe", async ({ page }) => {
+  test("a guest sees the declared label and the detection in one block on a track page, and it passes axe", async ({ page }) => {
     await mockApiFallback(page);
     await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(PUBLIC_TRACK)));
     await page.goto("/track/night-drive");
 
+    // D39 LD1/LD2: one region, an h2, then "Declared by the creator" (label first) and "Detected" as h3s.
+    const block = page.getByRole("region", { name: "How this track was made" });
+    await expect(block.getByRole("heading", { level: 3 })).toHaveText(["Declared by the creator", "Detected"]);
+    await expect(block.getByRole("group", { name: "Declared by the creator" }).getByText("Fully AI.")).toBeVisible();
     const panel = page.locator('[data-tour="listener-ai-score"]');
-    await expect(panel.getByRole("heading", { name: "AI detection" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Detected" })).toBeVisible();
+    await expect(panel.getByText(/Automated estimate by SH Labs.*It can be wrong\./)).toBeVisible();
     await expect(panel.getByText("75% AI involvement")).toBeVisible();
     await expect(panel.getByRole("meter", { name: "AI involvement 75 percent" })).toBeVisible();
     await expect(panel.getByRole("link", { name: "What this means" })).toHaveAttribute("href", "/user-manual/index.html#listener-ai-detection-score");
@@ -147,7 +152,7 @@ test.describe("AI detection", () => {
 
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.goto("/track/night-drive");
-    await expect(page.getByText("AI detection: the score for this track is under review.")).toBeVisible();
+    await expect(page.getByText("The score for this track is under review.")).toBeVisible();
     await expect(page.getByRole("meter")).toHaveCount(0);
     await assertNoViolations(page);
   });

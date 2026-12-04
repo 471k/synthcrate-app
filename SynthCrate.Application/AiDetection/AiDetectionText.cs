@@ -3,23 +3,54 @@ using SynthCrate.Domain.AiDetection;
 
 namespace SynthCrate.Application.AiDetection;
 
-/// <summary>The public states of a track's detection result (AI detection P3.1).</summary>
+/// <summary>The public states of a track's detection result (AI detection P3.1; UnderReview and Reviewed: PD67).</summary>
 public static class AiDetectionStates
 {
     public const string Scored = "Scored";
     public const string Inconclusive = "Inconclusive";
     public const string NotScanned = "NotScanned";
     public const string Hidden = "Hidden";
+    public const string UnderReview = "UnderReview";
+    public const string Reviewed = "Reviewed";
+}
+
+/// <summary>Where a track's "detector scored it human-made" flags stand (PD67): none, one open, or only resolved ones.</summary>
+public enum HumanScanReview
+{
+    None,
+    Open,
+    Resolved,
 }
 
 /// <summary>
-/// The one mapper from a track's latest completed scan to what the public sees (AI detection P3.1), plus the verdict
-/// wording and the admin page's backlog arithmetic. Rules, in order: no completed scan → <c>NotScanned</c>; an admin
-/// hid the score → <c>Hidden</c> (no numbers); confidence below <c>MinConfidenceToShowPublicly</c> or no involvement
-/// figure → <c>Inconclusive</c> (no numbers); otherwise <c>Scored</c>.
+/// The one mapper from a track's latest completed scan to its public detection block (AI detection P3.1), plus the
+/// verdict wording and the admin page's backlog arithmetic. <see cref="ToPublic"/> rules, in order: no completed scan →
+/// <c>NotScanned</c>; an admin hid the score → <c>Hidden</c> (no numbers); confidence below
+/// <c>MinConfidenceToShowPublicly</c> or no involvement figure → <c>Inconclusive</c> (no numbers); otherwise
+/// <c>Scored</c>. The creator's view uses <see cref="ToPublic"/> as is (full figures); listeners get
+/// <see cref="ForListener"/>, which adds PD67's human-made rules.
 /// </summary>
 public static class AiDetectionText
 {
+    /// <summary>
+    /// What a listener sees (PD67): "human-made" is a moderation state, never a public label (PD38). After
+    /// <see cref="ToPublic"/>'s <c>NotScanned</c> and <c>Hidden</c>: an open <c>AiScanScoresHuman</c> flag →
+    /// <c>UnderReview</c>; no open flag, a resolved one, and a latest scan predicting HumanMade → <c>Reviewed</c>; both
+    /// with no numbers and no verdict. Otherwise as <see cref="ToPublic"/>, except that a HumanMade verdict is null.
+    /// </summary>
+    public static PublicAiDetectionResponse ForListener(TrackAiScan? latestCompleted, string? hiddenReason, HumanScanReview review, AiDetectionOptions options)
+    {
+        PublicAiDetectionResponse shown = ToPublic(latestCompleted, hiddenReason, options);
+        if (latestCompleted is null || shown.State is AiDetectionStates.NotScanned or AiDetectionStates.Hidden)
+            return shown;
+        if (review == HumanScanReview.Open)
+            return new PublicAiDetectionResponse(AiDetectionStates.UnderReview, null, null, null, null, null, false, null, null, null);
+        bool human = latestCompleted.Prediction == AiScanPrediction.HumanMade;
+        if (review == HumanScanReview.Resolved && human)
+            return new PublicAiDetectionResponse(AiDetectionStates.Reviewed, null, null, null, null, null, false, null, null, null);
+        return human ? shown with { Verdict = null } : shown;
+    }
+
     public static PublicAiDetectionResponse ToPublic(TrackAiScan? latestCompleted, string? hiddenReason, AiDetectionOptions options)
     {
         if (latestCompleted is null || latestCompleted.Status != AiScanStatus.Completed)

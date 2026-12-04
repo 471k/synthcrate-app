@@ -24,14 +24,14 @@ export function ProvenanceBadge({ provenance }: { provenance: PublicProvenance }
 }
 
 /**
- * The details behind the badge: the AS1 label with what it means, then how each of the five parts was made (D31).
- * Everything here is what the creator declared.
+ * The "Declared by the creator" part of the track page's origin block (D39 LD1): the AS1 label with what it means, then
+ * how each of the five parts was made (D31). Everything here is what the creator declared; the heading says so.
  */
-export function ProvenancePanel({ provenance }: { provenance: PublicProvenance }) {
+export function DeclaredPart({ provenance, headingId }: { provenance: PublicProvenance; headingId: string }) {
   const parts = orderedParts(provenance.parts);
   return (
-    <section aria-labelledby="provenance-panel-heading" className="space-y-2 rounded-md border p-4">
-      <h2 id="provenance-panel-heading" className="text-sm font-semibold">How this track was made</h2>
+    <div role="group" aria-labelledby={headingId} className="space-y-2">
+      <h3 id={headingId} className="text-sm font-semibold">Declared by the creator</h3>
       {provenance.classification && (
         <p className="text-sm">
           <span className="font-semibold">{CLASSIFICATION_LABELS[provenance.classification]}.</span>{" "}
@@ -52,7 +52,6 @@ export function ProvenancePanel({ provenance }: { provenance: PublicProvenance }
         ))}
       </dl>
       {provenance.disclosureText && <p className="text-sm text-muted-foreground">{provenance.disclosureText}</p>}
-      <p className="text-xs text-muted-foreground">Declared by the creator.</p>
-    </section>
+    </div>
   );
 }

@@ -3,13 +3,13 @@ import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogL
 import { SeoHead } from "@/features/seo/SeoHead";
 import { CoverArt } from "@/shared/components/CoverArt";
 import { apiErrorMessage, useGetPublicTrackQuery } from "../tracksApi";
-import { ProvenanceBadge, ProvenancePanel } from "./ProvenanceBadge";
-import { AiDetectionPanel } from "./AiDetectionPanel";
+import { ProvenanceBadge } from "./ProvenanceBadge";
+import { TrackOriginBlock } from "./TrackOriginBlock";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
 import { formatDuration } from "@/shared/utils/catalogFormat";
 
 
-/** A public track page (risk-areas P2.4): details and the declared AI provenance. No player in this run. */
+/** A public track page (risk-areas P2.4): details, then how it was made (declared and detected, D39). No player in this run. */
 export function PublicTrackPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data: track, isLoading, isError, error } = useGetPublicTrackQuery(slug);
@@ -55,8 +55,8 @@ export function PublicTrackPage() {
               {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
             </div>
           </header>
-          {track.provenance && <ProvenancePanel provenance={track.provenance} />}
-          <AiDetectionPanel detection={track.aiDetection} />
+          {/* D39 LD1: the declared label and the detection result in one block. */}
+          <TrackOriginBlock provenance={track.provenance} detection={track.aiDetection} />
           <div className="flex justify-end">
             <ReportDialog targetType="Track" targetId={track.id} targetTitle={track.title} />
           </div>

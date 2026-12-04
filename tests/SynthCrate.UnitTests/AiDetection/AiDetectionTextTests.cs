@@ -91,6 +91,70 @@ public class AiDetectionTextTests
     public void Verdicts_UseThePublicWording(AiScanPrediction? prediction, string? wording) =>
         AiDetectionText.Verdict(prediction).Should().Be(wording);
 
+    // ── PD67: what a listener sees when the detector says human-made ─────────────
+
+    private static readonly PublicAiDetectionResponse Empty = new("x", null, null, null, null, null, false, null, null, null);
+
+    [Theory]
+    [InlineData(AiScanPrediction.HumanMade)]
+    [InlineData(AiScanPrediction.PureAi)]
+    public void AnOpenHumanFlag_IsUnderReview_WithNoNumbersAndNoVerdict_WhateverTheLatestScanSays(AiScanPrediction prediction)
+    {
+        PublicAiDetectionResponse r = AiDetectionText.ForListener(Scan(prediction: prediction), null, HumanScanReview.Open, Options);
+        r.Should().Be(Empty with { State = AiDetectionStates.UnderReview });
+    }
+
+    [Fact]
+    public void AResolvedHumanFlag_WithAHumanLatestScan_IsReviewed_WithNoNumbersAndNoVerdict()
+    {
+        PublicAiDetectionResponse r = AiDetectionText.ForListener(Scan(prediction: AiScanPrediction.HumanMade), null, HumanScanReview.Resolved, Options);
+        r.Should().Be(Empty with { State = AiDetectionStates.Reviewed });
+    }
+
+    [Fact]
+    public void AResolvedHumanFlag_WithAnAiLatestScan_ShowsTheScoreAsToday()
+    {
+        PublicAiDetectionResponse r = AiDetectionText.ForListener(Scan(prediction: AiScanPrediction.ProcessedAi), null, HumanScanReview.Resolved, Options);
+        r.State.Should().Be(AiDetectionStates.Scored);
+        r.AiInvolvementPercent.Should().Be(75);
+        r.Verdict.Should().Be("AI-generated, processed");
+    }
+
+    [Fact]
+    public void AHumanScanWithNoFlag_KeepsTheScore_ButNeverTheHumanMadeVerdict()
+    {
+        PublicAiDetectionResponse r = AiDetectionText.ForListener(Scan(prediction: AiScanPrediction.HumanMade), null, HumanScanReview.None, Options);
+        r.State.Should().Be(AiDetectionStates.Scored);
+        r.AiInvolvementPercent.Should().Be(75);
+        r.LikelyGenerator.Should().Be("Suno");
+        r.Verdict.Should().BeNull();
+    }
+
+    [Fact]
+    public void NotScannedAndHidden_ComeFirst_EvenWithAnOpenFlag()
+    {
+        AiDetectionText.ForListener(null, null, HumanScanReview.Open, Options).State.Should().Be(AiDetectionStates.NotScanned);
+        AiDetectionText.ForListener(Scan(prediction: AiScanPrediction.HumanMade), "Disputed", HumanScanReview.Open, Options)
+            .Should().Be(Empty with { State = AiDetectionStates.Hidden });
+    }
+
+    [Theory]
+    [InlineData(HumanScanReview.None)]
+    [InlineData(HumanScanReview.Open)]
+    [InlineData(HumanScanReview.Resolved)]
+    public void TheListenerNeverGetsHumanMade_InAnyState(HumanScanReview review)
+    {
+        foreach (decimal? confidence in new decimal?[] { 30, 60, 95, null })
+            AiDetectionText.ForListener(Scan(confidence: confidence, prediction: AiScanPrediction.HumanMade), null, review, Options)
+                .Verdict.Should().NotBe("Human-made");
+    }
+
+    [Fact]
+    public void TheCreatorsView_KeepsTheFullFigures_IncludingTheHumanMadeVerdict()
+    {
+        AiDetectionText.ToPublic(Scan(prediction: AiScanPrediction.HumanMade), null, Options).Verdict.Should().Be("Human-made");
+    }
+
     [Fact]
     public void TheBacklog_FitsWhenTheDailyAndMonthlyNeedAreWithinTheLimits()
     {
