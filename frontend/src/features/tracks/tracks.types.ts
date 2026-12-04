@@ -224,6 +224,8 @@ export interface CreatorAiDetection {
   reviewRequestOpen: boolean;
   hasCompletedScan: boolean;
   nextRescanDue: string | null;
+  /** PD70: the state listeners get on the track page (D39's PD67 rule), which can differ from `public` here. */
+  listenerState: AiDetectionState;
 }
 
 /** AI detection (P3.1): one scan row on the admin page. */

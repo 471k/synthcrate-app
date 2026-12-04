@@ -18,7 +18,11 @@ public record PublicAiDetectionResponse(
     DateTime? ScannedAt,
     string? DetectorVersion);
 
-/// <summary>The creator's view of their track's detection (AI detection P3.1): the public block plus the raw figures.</summary>
+/// <summary>
+/// The creator's view of their track's detection (AI detection P3.1): the public block with the full figures (even when
+/// hidden or under review), the raw figures, and <c>ListenerState</c>, the state listeners get on the track page (PD70:
+/// "Scored", "Inconclusive", "NotScanned", "Hidden", "UnderReview" or "Reviewed").
+/// </summary>
 public record CreatorAiDetectionResponse(
     PublicAiDetectionResponse Public,
     bool HiddenByAdmin,
@@ -30,7 +34,8 @@ public record CreatorAiDetectionResponse(
     string? DeclaredVocals,
     bool ReviewRequestOpen,
     bool HasCompletedScan,
-    DateTime? NextRescanDue);
+    DateTime? NextRescanDue,
+    string ListenerState);
 
 /// <summary>One scan row for the admin page (every column except the raw response).</summary>
 public record AdminAiScanResponse(

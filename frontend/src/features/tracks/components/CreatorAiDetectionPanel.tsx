@@ -13,7 +13,7 @@ import { Button } from "@/shared/components/ui/button";
 import { SUSPENDED_NOTICE_ID, SUSPENDED_REASON } from "@/features/artists/suspendedCreator";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { apiErrorMessage, useGetCreatorAiDetectionQuery, useRequestAiReviewMutation } from "../tracksApi";
-import { VOCALS_LABELS, type AiScanStatus, type CreatorAiDetection } from "../tracks.types";
+import { VOCALS_LABELS, type AiDetectionState, type AiScanStatus, type CreatorAiDetection } from "../tracks.types";
 import { AiDetectionPanel } from "./AiDetectionPanel";
 
 /** Plain-language reasons for a failed scan, by the system failure code (never vendor text). */
@@ -37,6 +37,17 @@ function statusChip(status: AiScanStatus | null, failureCode: string | null): st
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * PD70: what the creator is told about the public page, by the state listeners get. Hidden says nothing here: the
+ * hidden-by-admin line above already does. Anything else keeps "This score is public on your track page."
+ */
+function listenerLine(state: AiDetectionState | undefined): string | null {
+  if (state === "UnderReview") return `Listeners see "Detection under review." while an admin checks this scan.`;
+  if (state === "Reviewed") return `Listeners see "Reviewed: the creator's declaration stands."`;
+  if (state === "Hidden") return null;
+  return "This score is public on your track page.";
 }
 
 function reviewDisabledReason(d: CreatorAiDetection): string | null {
@@ -124,7 +135,7 @@ export function CreatorAiDetectionPanel({ trackId, suspended = false }: { trackI
           )}
 
           {data.nextRescanDue && <p className="text-sm text-muted-foreground">Next automatic rescan: {formatDate(data.nextRescanDue)}</p>}
-          <p className="text-sm text-muted-foreground">This score is public on your track page.</p>
+          {listenerLine(data.listenerState) && <p className="text-sm text-muted-foreground">{listenerLine(data.listenerState)}</p>}
 
           {reviewState.error && (
             <p className="text-sm text-destructive-text" role="alert">

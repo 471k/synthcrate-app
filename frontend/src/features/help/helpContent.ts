@@ -463,7 +463,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Think the result is wrong? Choose \"Ask for a review\". The track is scanned again and an admin looks at the result; your public page keeps the current score until then.",
     ],
     tips: [
-      "A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically. While a human-made score is reviewed, listeners see \"Detection under review.\" instead of the score; you still see the full result here.",
+      "A track you declared with human vocals that scores as AI vocals, or a track that scores as human-made, is reviewed by an admin. Nothing is removed automatically. While an admin checks a human-made score, listeners see \"Detection under review.\" instead of the score, and afterwards \"Reviewed: the creator's declaration stands.\" Your AI detection view says which, and still shows you the full result.",
     ],
     relatedArticleIds: ["creator-ai-provenance", "listener-ai-detection-score"],
   },

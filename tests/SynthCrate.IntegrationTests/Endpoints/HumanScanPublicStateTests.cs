@@ -26,7 +26,7 @@ namespace SynthCrate.IntegrationTests.Endpoints;
 /// PD67 (D39 P3) against a real database: a track whose detector said "human-made" shows "UnderReview" while an
 /// <c>AiScanScoresHuman</c> flag is open and "Reviewed" once it is resolved (no numbers, no verdict); a human-made scan
 /// with no flag keeps its score without the verdict; "Human-made" is in no public payload; the SEO payload doesn't
-/// change with the flag; the creator still sees the full figures.
+/// change with the flag; the creator still sees the full figures, and (PD70) is told what listeners see.
 /// </summary>
 [Collection("Database")]
 public class HumanScanPublicStateTests(DatabaseFixture fixture)
@@ -208,5 +208,58 @@ public class HumanScanPublicStateTests(DatabaseFixture fixture)
         body.Confidence.Should().Be(92);
 
         (await PublicAsync(client, track.Slug)).Detection.State.Should().Be("UnderReview");
+    }
+
+    private static async Task<CreatorAiDetectionResponse> CreatorAsync(HttpClient client, Guid trackId, string token)
+    {
+        HttpResponseMessage own = await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/creator/tracks/{trackId}/ai-detection", token);
+        own.EnsureSuccessStatusCode();
+        return (await own.Content.ReadFromJsonAsync<CreatorAiDetectionResponse>())!;
+    }
+
+    [Fact]
+    public async Task TheCreatorsListenerState_IsWhatListenersGet_DuringAndAfterAReview_AndWhenHidden()
+    {
+        Guid ownerId = Guid.NewGuid();
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, ownerId);
+        (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        (_, Track hidden) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        await ScanAsync(track.Id, AiScanPrediction.HumanMade, 92, Now);
+        await ScanAsync(hidden.Id, AiScanPrediction.PureAi, 92, Now);
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            (await db.Tracks.SingleAsync(t => t.Id == hidden.Id)).HideAiScore("Checking a re-upload", DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string owner = ApiTestHost.Token(ownerId, "creator");
+
+        // PD70: before any flag, both say Scored.
+        (await CreatorAsync(client, track.Id, owner)).ListenerState.Should().Be("Scored");
+
+        Guid flagId = await FlagAsync(track.Id);
+        CreatorAiDetectionResponse during = await CreatorAsync(client, track.Id, owner);
+        during.ListenerState.Should().Be("UnderReview").And.Be((await PublicAsync(client, track.Slug)).Detection.State);
+        during.Public.State.Should().Be("Scored", "the creator keeps the full figures (PD67)");
+        during.Public.AiInvolvementPercent.Should().Be(25);
+        during.ProbabilityAi.Should().Be(12);
+        during.Confidence.Should().Be(92);
+
+        await ResolveAsync(flagId);
+        CreatorAiDetectionResponse after = await CreatorAsync(client, track.Id, owner);
+        after.ListenerState.Should().Be("Reviewed").And.Be((await PublicAsync(client, track.Slug)).Detection.State);
+        after.Public.State.Should().Be("Scored");
+
+        CreatorAiDetectionResponse h = await CreatorAsync(client, hidden.Id, owner);
+        h.ListenerState.Should().Be("Hidden").And.Be((await PublicAsync(client, hidden.Slug)).Detection.State);
+        h.Public.State.Should().Be("Scored", "the creator still sees a hidden score");
+        h.HiddenByAdmin.Should().BeTrue();
+
+        // Another creator still gets 404 on the read.
+        Guid intruder = Guid.NewGuid();
+        await CatalogSeed.ArtistAsync(fixture, intruder);
+        (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/creator/tracks/{track.Id}/ai-detection", ApiTestHost.Token(intruder, "creator")))
+            .StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
     }
 }

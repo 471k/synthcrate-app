@@ -78,6 +78,9 @@ public class GetCreatorAiDetectionHandler(IAppDbContext db, ICurrentUser user, I
 
         // The creator sees the result even when an admin hid it from the public page.
         PublicAiDetectionResponse shown = AiDetectionText.ToPublic(completed, hiddenReason: null, o);
+        // PD70: and what listeners see instead, through the same PD67 rule as the public read.
+        HumanScanReview review = await AiScanReads.HumanScanReviewAsync(db, track.Id, ct);
+        string listenerState = AiDetectionText.ForListener(completed, track.AiScoreHiddenReason, review, o).State;
         return new CreatorAiDetectionResponse(
             shown,
             track.AiScoreHiddenReason is not null,
@@ -89,7 +92,8 @@ public class GetCreatorAiDetectionHandler(IAppDbContext db, ICurrentUser user, I
             provenance?.VocalsMode.ToString(),
             await AiScanReads.ReviewOpenAsync(db, track.Id, ct),
             completed is not null,
-            completed?.CompletedAt?.AddDays(o.RescanIntervalDays));
+            completed?.CompletedAt?.AddDays(o.RescanIntervalDays),
+            listenerState);
     }
 }
 
