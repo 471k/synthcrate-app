@@ -340,7 +340,9 @@ page's lists. Never hand-build a track `<li>` again.
   `relative z-10` so it stays its own target and tab stop, in visual order.
 - **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
 - `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package); the track page keeps
-  `ProvenanceBadge` + `ProvenancePanel`. `TrackRowActions`: Share (only with `navigator.share`), Copy link,
+  `ProvenanceBadge` (the header pill) and shows `TrackOriginBlock` (D39 LD1/LD2): one "How this track was made"
+  section with "Declared by the creator" (`DeclaredPart`) and "Detected" (`DetectedPart`, the listener's condensed
+  detection; the creator view keeps `AiDetectionPanel`). `TrackRowActions`: Share (only with `navigator.share`), Copy link,
   Report (`ReportDialog`, controllable, mounted only while open).
 - **Skeletons (DP11):** a list that loads on its own shows `TrackRowSkeleton` at the row's final height (Discover,
   charts, the home page's lists); a page that waits on one read (genre, creator, release) keeps its page-level
