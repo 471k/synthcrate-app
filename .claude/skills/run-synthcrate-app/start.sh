@@ -21,10 +21,14 @@ if [ ! -f .env ]; then
   python - <<'PY'
 import base64, re, secrets
 src = open(".env.example", encoding="utf-8").read()
+# Standard base64 (the API uses Convert.FromBase64String), drawn again while it starts with "/" (PD60).
+preview_key = base64.b64encode(secrets.token_bytes(32)).decode()
+while preview_key.startswith("/"):
+    preview_key = base64.b64encode(secrets.token_bytes(32)).decode()
 vals = {
     "MYSQL_HOST_PORT": "13306", "REDIS_HOST_PORT": "6380",
     "JWT_SECRET_KEY": secrets.token_urlsafe(48),
-    "NOTIFICATION_PREVIEW_LINK_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+    "NOTIFICATION_PREVIEW_LINK_KEY": preview_key,
     "HANGFIRE_DASHBOARD_USERNAME": "sc-dev-" + secrets.token_hex(3),
     "HANGFIRE_DASHBOARD_PASSWORD": secrets.token_urlsafe(24),
     "GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
@@ -75,6 +79,8 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)"
     # SignalR connects from the page straight to the API with credentials (hubBaseUrl.ts), which CORS's
     # any-origin fallback refuses; name the dev origin so signed-in pages get live updates.
     export Cors__AllowedOrigins__0="$WEB_URL"
+    # Git Bash rewrites values that start with "/" into Windows paths; keys and secrets must reach dotnet unchanged (PD60).
+    export MSYS_NO_PATHCONV=1
     nohup dotnet run --project SynthCrate.API --no-launch-profile > "$RUN_DIR/api.log" 2>&1 &
   )
   for i in $(seq 1 80); do
