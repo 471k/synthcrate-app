@@ -79,7 +79,7 @@ go-ahead.** This change adds an anonymous endpoint, so Phi reviews it before it 
 | ID | What | Why |
 |---|---|---|
 | D32-C1 | The link frame's sandbox is `allow-top-navigation-by-user-activation`, not the prompt's `""` | It still allows no scripts and no same origin, which was EP5's stated intent. Links in emails (verify, reset password) keep opening on a click, and an existing test pins that |
-| D32-C2 | **The app's report-only CSP adds `'self'` to `frame-src`.** §3 had the app's nginx CSP as do-not-touch | An `<iframe src>` is governed by `frame-src` (the old `srcdoc` wasn't). Without it, every preview is a violation, and it would be blocked once the policy is enforced. P2's "no CSP violation under `test:csp`" can't hold otherwise. It's the one narrow change, for Phi to confirm |
+| D32-C2 | **The app's report-only CSP adds `'self'` to `frame-src`.** §3 had the app's nginx CSP as do-not-touch | An `<iframe src>` is governed by `frame-src` (the old `srcdoc` wasn't). Without it, every preview is a violation, and it would be blocked once the policy is enforced. P2's "no CSP violation under `test:csp`" can't hold otherwise. It's the one narrow change, confirmed by Phi (PD53) |
 | D32-C3 | The bell's modal uses the link too | Both the bell and the Notifications page open the same modal |
 | D32-C4 | A signed-in request that carries a link uses the header rule and doesn't consume the link. The nginx format leaves out the client address, and the preview's error log keeps only `crit` | CLAUDE.md: no IP in clear. nginx's error-level lines quote the request line with its query (seen in the live check) |
 | D32-C5 | No k8s mapping for the key | k8s maps none of the app's signing keys yet, the play keys included |
@@ -87,7 +87,7 @@ go-ahead.** This change adds an anonymous endpoint, so Phi reviews it before it 
 
 ## Open decisions (for Phi, via Desktop)
 
-1. Confirm D32-C2 (`frame-src 'self'`) or choose another way.
+1. Confirm D32-C2 (`frame-src 'self'`) or choose another way. Confirmed by Phi (PD53): keep it.
 2. A GitHub go-ahead for `feat/email-preview-link-2026-12-03`. D31 and D32 both append to `architecture.md`, so merge
    one and rebase the other.
 
