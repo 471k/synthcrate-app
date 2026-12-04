@@ -252,7 +252,8 @@ describe("NotificationLogListPage", () => {
     renderPage();
     await user.click(await screen.findByRole("button", { name: /open notification.*Appointment Confirmed/i }));
     await screen.findByRole("dialog");
-    expect(document.querySelector('[data-testid="email-body-iframe"]')).toBeInTheDocument();
+    const iframe = await screen.findByTestId("email-body-iframe");
+    expect(iframe).toBeInTheDocument();
   });
 
   it("email body iframe allows top navigation on user click, so a link doesn't hit a clickjacking block", async () => {
@@ -265,8 +266,8 @@ describe("NotificationLogListPage", () => {
     renderPage();
     await user.click(await screen.findByRole("button", { name: /open notification.*Appointment Confirmed/i }));
     await screen.findByRole("dialog");
-    const iframe = document.querySelector('[data-testid="email-body-iframe"]');
-    expect(iframe?.getAttribute("sandbox")).toContain("allow-top-navigation-by-user-activation");
+    const iframe = await screen.findByTestId("email-body-iframe");
+    expect(iframe.getAttribute("sandbox")).toContain("allow-top-navigation-by-user-activation");
   });
 
   it("SMS notification modal shows plain text body, not an iframe", async () => {
