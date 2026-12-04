@@ -139,3 +139,19 @@ curl -s -o /dev/null -w '%{http_code}\n' "http://localhost:5078/api/v1/tracks?cl
   Phi may want to rename one of them.
 - The Discover lede ("Filter by genre, by the AI that made it, or by its vocals") and the empty-filter body ("Try another
   genre, generator or vocals.") don't mention the new filter. They are UX8 placeholder copy, left for Marketing.
+
+## D38 (2026-12-04 evening): rename and slow test, before the merge
+
+Prompt: `docs/claude/overnight-prompt-merge-d37-2026-12-04.md`. Phi's form answers: PD61 (a), PD62 (a), PD63 (b), PD64 (a).
+
+- **PD63: the filter is called "AI label".**
+  - Changed: the select's label, the chip ("AI label: Fully AI") and its remove button, the API's 422 message ("Unknown
+    AI label filter."), Help (`discover-browse` summary, step 2 and the keyword `"ai label"`; the `listener-ai-labels`
+    tip), the Manual, listener tour step 1, `frontend.md`, `ui-reference` §11, the AllowAnonymous row's note, and the
+    Vitest and Playwright names.
+  - The e2e spec moved to `e2e/discover-ai-label.spec.ts`.
+  - Unchanged: every detector string ("AI involvement" percentage, meter, panel, admin page, the two detector Help
+    articles and keywords, `e2e/ai-detection.spec.ts`), `?classification=`, `aiClassification` and every identifier.
+- **PD62:** the short desktop hint stays (D37-C1 confirmed).
+- **PD64:** `test.slow()` on `accessibility.spec.ts`'s every-page axe test.
+- The PR number and merge commit are in Code's report (`claude-shared\handoffs\code-report-merge-d37-2026-12-04.md`).
