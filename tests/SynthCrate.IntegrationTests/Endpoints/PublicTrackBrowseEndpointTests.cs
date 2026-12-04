@@ -74,7 +74,8 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
         if (vocals is null)
             db.TrackProvenances.Remove(provenance);
         else
-            provenance.Declare(new ProvenanceDetails(generatorId ?? AiGeneratorSeed.Suno, false, "v1", null, vocals.Value, HumanEditing.None, null), DateTime.UtcNow);
+            provenance.Declare(new ProvenanceDetails(generatorId ?? AiGeneratorSeed.Suno, false, "v1", null,
+                ProvenanceParts.FromV1(vocals.Value, HumanEditing.None), "Pro", DownloadChannel.GeneratorWebsite, null), DateTime.UtcNow);
         await db.SaveChangesAsync();
         return track;
     }

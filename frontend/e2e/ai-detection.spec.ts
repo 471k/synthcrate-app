@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback } from "./helpers";
+import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback, v1Parts } from "./helpers";
 
 // AI detection (overnight-prompt-ai-detection-2026-11-28 P5/P7): the creator's scan view moving from "Scan queued" to
 // a scored result, the public panel a guest sees, and their accessibility in both colour-scheme projects. The API is
@@ -23,7 +23,8 @@ const PUBLIC_TRACK = {
   id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Rafaela Costa", creatorSlug: "rafaela-costa",
   releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: null, durationMs: 185000, publishedAt: NOW,
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: [], disclosureText: null,
-    summary: "Made with AI: Suno (v5). AI-generated vocals. Not edited by a person." },
+    summary: "Made with AI: Suno (v5). Fully AI. AI-generated vocals. Not edited or arranged by a person.",
+    parts: v1Parts("SyntheticVocals"), classification: "FullyAi" },
   aiDetection: SCORED,
 };
 const CREATOR_TRACK = {

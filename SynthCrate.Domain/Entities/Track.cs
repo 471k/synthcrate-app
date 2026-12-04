@@ -204,7 +204,8 @@ public class Track : AuditedEntity
 
     /// <summary>
     /// Publishes a processed track. Requires complete provenance attested at a wording version that exists
-    /// (risk-areas P2.2); <paramref name="knownAttestationVersions"/> are the versions on record.
+    /// (risk-areas P2.2), with at least one part made by AI (PD38, the AI-only store);
+    /// <paramref name="knownAttestationVersions"/> are the versions on record.
     /// </summary>
     public void Publish(DateTime now, IReadOnlySet<int> knownAttestationVersions)
     {
@@ -215,6 +216,8 @@ public class Track : AuditedEntity
             throw new BusinessRuleViolationException("Before publishing, declare how this track was made (AI provenance).");
         if (!Provenance.IsComplete)
             throw new BusinessRuleViolationException("Before publishing, finish the AI provenance and accept the attestation.");
+        if (!Provenance.MeetsAiOnlyRule)
+            throw new BusinessRuleViolationException(ProvenanceRules.AiOnlyMessage);
         if (!knownAttestationVersions.Contains(Provenance.AttestationVersion))
             throw new BusinessRuleViolationException("The attestation you accepted is not on record. Accept the current attestation again.");
         Status = TrackStatus.Published;

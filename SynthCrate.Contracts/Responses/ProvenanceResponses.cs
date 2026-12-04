@@ -9,7 +9,15 @@ public record AdminAiGeneratorResponse(Guid Id, string Name, string Slug, bool I
 /// <summary>One attestation wording version. <c>IsPlaceholder</c> means Legal has not provided the text yet.</summary>
 public record AttestationWordingResponse(int Version, string Text, bool IsPlaceholder, DateTime EffectiveFrom);
 
-/// <summary>The declared provenance of a track (enum values as names).</summary>
+/// <summary>How one part of a track was made (D31, PV7): Part, Origin (enum names) and an optional other tool.</summary>
+public record ProvenancePartResponse(string Part, string Origin, string? ToolName);
+
+/// <summary>
+/// The declared provenance of a track, for its creator (enum values as names). <c>VocalsMode</c> and
+/// <c>HumanEditing</c> are derived from <c>Parts</c> (D31, PV3). <c>Classification</c> is "FullyAi", "AiAssisted" or
+/// null; <c>GeneratorPlan</c> and <c>DownloadChannel</c> (AS3) are null on rows declared before D31 and are never
+/// public.
+/// </summary>
 public record TrackProvenanceResponse(
     Guid GeneratorId,
     string GeneratorName,
@@ -20,7 +28,11 @@ public record TrackProvenanceResponse(
     string? DisclosureText,
     int AttestationVersion,
     DateTime? AttestedAt,
-    bool IsComplete);
+    bool IsComplete,
+    IReadOnlyList<ProvenancePartResponse> Parts,
+    string? Classification,
+    string? GeneratorPlan,
+    string? DownloadChannel);
 
 /// <summary>
 /// What the creator's provenance form needs: the saved provenance (null before the first save), the wording to
@@ -48,11 +60,16 @@ public record PublicTrackResponse(
     PublicAiDetectionResponse AiDetection,
     string? CoverUrl = null);
 
-/// <summary>Provenance as listeners see it: no attestation details beyond the fact it was given.</summary>
+/// <summary>
+/// Provenance as listeners see it: no attestation details beyond the fact it was given, and no generator plan or
+/// download channel (D31, PV7). <c>Parts</c> and <c>Classification</c> ("FullyAi" / "AiAssisted" / null) since D31.
+/// </summary>
 public record PublicProvenanceResponse(
     string GeneratorName,
     string GeneratorVersion,
     string VocalsMode,
     IReadOnlyList<string> HumanEditing,
     string? DisclosureText,
-    string Summary);
+    string Summary,
+    IReadOnlyList<ProvenancePartResponse> Parts,
+    string? Classification);

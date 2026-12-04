@@ -16,7 +16,8 @@ public static class CatalogSeed
     public static void AttachProvenance(Track track, Guid attestedBy)
     {
         TrackProvenance p = track.EnsureProvenance(Now);
-        p.Declare(new ProvenanceDetails(AiGeneratorSeed.Suno, false, "v5", null, VocalsMode.SyntheticVocals, HumanEditing.Edited, null), Now);
+        p.Declare(new ProvenanceDetails(AiGeneratorSeed.Suno, false, "v5", null,
+            ProvenanceParts.FromV1(VocalsMode.SyntheticVocals, HumanEditing.Edited), "Pro", DownloadChannel.GeneratorWebsite, null), Now);
         p.Attest(0, attestedBy, Now);
     }
 

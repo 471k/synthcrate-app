@@ -73,7 +73,13 @@ const TRACK = {
   id: "t-0", title: "Piece 0", slug: "piece-0", creatorName: "Maria Silva", creatorSlug: "maria-silva", releaseTitle: "Tidal", releaseSlug: "tidal",
   genreName: null, durationMs: 200000, publishedAt: NOW, coverUrl: COVER,
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "Instrumental", humanEditing: [], disclosureText: null,
-    summary: "Made with AI: Suno (v5). Instrumental. Not edited by a person." },
+    summary: "Made with AI: Suno (v5). Fully AI. Instrumental. Not edited or arranged by a person.",
+    parts: [
+      { part: "Composition", origin: "AiGenerated", toolName: null }, { part: "Lyrics", origin: "NotApplicable", toolName: null },
+      { part: "Vocals", origin: "NotApplicable", toolName: null }, { part: "Instrumentation", origin: "AiGenerated", toolName: null },
+      { part: "PostProduction", origin: "AiGenerated", toolName: null },
+    ],
+    classification: "FullyAi" },
   aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null,
     instrumentalAiPercent: null, partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null },
 };
