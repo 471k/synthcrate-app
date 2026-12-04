@@ -100,6 +100,7 @@ cd frontend && corepack pnpm exec tsc -b && corepack pnpm lint && corepack pnpm 
   (which fallback runs without each, the log lines): `docs/claude/backend.md`, "AI detection pipeline" → "Local setup".
 - **The API must listen on 5078,** because Vite's proxy (`frontend/vite.config.ts`) targets it.
 - **Git Bash rewrites leading-slash arguments:** `node driver.mjs shot /charts/hype` reaches Node as `C:/Program Files/Git/charts/hype`. The driver undoes the rewrite, and you can also pass `charts/hype`. Use `MSYS_NO_PATHCONV=1` for other tools.
+- **Git Bash rewrites environment values that start with `/`;** `start.sh` sets `MSYS_NO_PATHCONV=1` for the API (PD60). If you run `dotnet` by hand from Git Bash with such a value, set it too.
 - **`docker compose` without a filled `.env` refuses to load** (several `:?` variables are required), even for `up mysql`. `start.sh` creates the `.env` first.
 - **The cookie banner covers the bottom of every page,** and buttons at 360 px. The driver pre-sets `localStorage["cookie-consent"]="accepted"`, as the e2e specs do.
 - **The local database starts empty:** no tracks or plays, and no accounts but the three demo ones (dev auto sign-in). Charts show "No tracks have charted yet this week".
