@@ -29,11 +29,13 @@ public record PlayExclusionCountResponse(string Reason, int Count);
 /// A track row (charts, discover, genre, creator and home pages). <c>CoverUrl</c> is its release's cover (D18 CV6).
 /// D24 (DP3): <c>DurationMs</c> is the track's length (null until known), <c>PublishedAt</c> its publish date,
 /// <c>GenreName</c> and <c>GenreSlug</c> its own genre (null without one), and <c>VocalsMode</c> the declared vocals
-/// (Instrumental, SyntheticVocals, HumanVocals or MixedVocals; null without provenance).
+/// (Instrumental, SyntheticVocals, HumanVocals or MixedVocals; null without provenance). D37 (AI2):
+/// <c>AiClassification</c> is the AS1 label, FullyAi or AiAssisted (null without provenance).
 /// </summary>
 public record ChartTrackResponse(
     Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName, string? CoverUrl = null,
-    int? DurationMs = null, DateTime? PublishedAt = null, string? GenreName = null, string? GenreSlug = null, string? VocalsMode = null);
+    int? DurationMs = null, DateTime? PublishedAt = null, string? GenreName = null, string? GenreSlug = null, string? VocalsMode = null,
+    string? AiClassification = null);
 
 public record ChartEntryResponse(int Rank, int? PreviousRank, ChartTrackResponse Track);
 

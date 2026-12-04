@@ -230,6 +230,8 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
 
   // UX7: one wrapper in main.tsx themes every SPA page, signed out and signed in.
   test("every SPA page renders the After Hours palette and passes axe", async ({ page }) => {
+    // PD64: axe on every SPA page takes ~25 s of the 30 s budget; slow() triples it.
+    test.slow();
     await mockApiFallback(page);
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
     await mockDiscover(page);

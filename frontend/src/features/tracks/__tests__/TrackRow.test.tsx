@@ -210,6 +210,23 @@ describe("RowProvenance (D24 DP6)", () => {
     await waitFor(() => expect(button).toHaveFocus());
   });
 
+  it("starts with the AI label when known (D37 AI2), and leaves it out when null", async () => {
+    renderRow(<TrackRow track={{ ...FULL, aiClassification: "FullyAi" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    const lines = within(screen.getByRole("group", { name: "How this track was made" })).getAllByText(/./, { selector: "p" });
+    expect(lines[0]).toHaveTextContent("Fully AI");
+    expect(lines[1]).toHaveTextContent("Made with Suno");
+    cleanup();
+    renderRow(<TrackRow track={{ ...FULL, aiClassification: "AiAssisted" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    expect(screen.getByText("AI-assisted")).toBeInTheDocument();
+    cleanup();
+    renderRow(<TrackRow track={{ ...FULL, aiClassification: null }} />);
+    await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    expect(screen.queryByText("Fully AI")).not.toBeInTheDocument();
+    expect(screen.queryByText("AI-assisted")).not.toBeInTheDocument();
+  });
+
   it("leaves out the vocals line without a vocals mode, and renders nothing without a generator", async () => {
     renderRow(<TrackRow track={{ ...FULL, vocalsMode: null }} />);
     await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));

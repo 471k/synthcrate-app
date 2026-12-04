@@ -292,6 +292,16 @@ public class PublicCatalogValidatorTests
 
     [Theory]
     [InlineData(null, true)]
+    [InlineData("FullyAi", true)]
+    [InlineData("aiassisted", true)]
+    [InlineData("AIASSISTED", true)]
+    [InlineData("Human", false)]
+    [InlineData("x", false)]
+    public void PublicTrackList_AcceptsOnlyAKnownAiClassificationName(string? classification, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(1, 12, null, null, null, null, classification)).IsValid.Should().Be(valid);
+
+    [Theory]
+    [InlineData(null, true)]
     [InlineData("newest", true)]
     [InlineData("oldest", true)]
     [InlineData("title", true)]

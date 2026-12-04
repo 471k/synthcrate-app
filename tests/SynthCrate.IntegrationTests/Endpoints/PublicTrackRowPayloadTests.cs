@@ -27,7 +27,8 @@ namespace SynthCrate.IntegrationTests.Endpoints;
 
 /// <summary>
 /// D24 P2 (DP3): every track-row surface (the browse list, a genre page, a creator page, a current chart and the staff
-/// picks, public and admin) carries the row's length, publish date, own genre and declared vocals, and nulls for a track
+/// picks, public and admin) carries the row's length, publish date, own genre, declared vocals and (D37 AI2) the AI
+/// involvement label, and nulls for a track
 /// with no genre and no provenance. A track in a child genre shows the child's name, also when listed under its parent.
 /// </summary>
 [Collection("Database")]
@@ -98,6 +99,7 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
         row.GenreName.Should().Be(w.Child.Name);
         row.GenreSlug.Should().Be(w.Child.Slug);
         row.VocalsMode.Should().Be(nameof(VocalsMode.SyntheticVocals));
+        row.AiClassification.Should().Be(nameof(AiClassification.FullyAi));
         row.GeneratorName.Should().NotBeNull();
     }
 
@@ -120,6 +122,7 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
 
         ChartTrackResponse bare = creator.Tracks.Single(t => t.Id == w.Bare.Id);
         (bare.DurationMs, bare.GenreName, bare.GenreSlug, bare.VocalsMode, bare.GeneratorName).Should().Be(((int?)null, (string?)null, (string?)null, (string?)null, (string?)null));
+        bare.AiClassification.Should().BeNull();
         bare.PublishedAt.Should().NotBeNull(); // published by the seed
     }
 
