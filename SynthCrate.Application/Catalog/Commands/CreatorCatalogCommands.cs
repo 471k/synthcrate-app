@@ -44,7 +44,10 @@ public class CreateReleaseValidator : AbstractValidator<CreateReleaseCommand>
 
 // ── Edit a release ───────────────────────────────────────────────────────────
 
-/// <summary>The owner or an admin edits a release; anyone else gets 404; a suspended owner gets 403.</summary>
+/// <summary>
+/// The owner or an admin edits a release; anyone else gets 404; a suspended owner gets 403; a taken-down release is
+/// locked for its owner (409, PD75).
+/// </summary>
 public record UpdateReleaseCommand(Guid Id, UpdateReleaseRequest Request) : IRequest<CreatorReleaseResponse>;
 
 public class UpdateReleaseHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock, IR2Service r2)
@@ -54,6 +57,7 @@ public class UpdateReleaseHandler(IAppDbContext db, ICurrentUser currentUser, Ti
     {
         Release release = await CatalogOwnershipGuard.LoadOwnedReleaseAsync(db, command.Id, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(release, track: null, currentUser); // PD75
         release.Rename(command.Request.Title.Trim(), clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
         return CreatorCatalogMapping.Map(release, r2);
@@ -85,6 +89,7 @@ public class CreateTrackHandler(IAppDbContext db, ICurrentUser currentUser, Time
         CreateTrackRequest req = command.Request;
         Release release = await CatalogOwnershipGuard.LoadOwnedReleaseAsync(db, req.ReleaseId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(release, track: null, currentUser); // PD75: no new track on it
         await EnsureGenreExistsAsync(db, req.GenreId, ct);
         await limits.EnsureCreatorWithinLimitAsync(release.ArtistId, CreatorQuota.TracksTotal, 1, ct); // tracks_total (P3.3)
 
@@ -121,7 +126,10 @@ public class CreateTrackValidator : AbstractValidator<CreateTrackCommand>
 
 // ── Edit a track ─────────────────────────────────────────────────────────────
 
-/// <summary>The owner or an admin edits a track's details; anyone else gets 404; a suspended owner gets 403.</summary>
+/// <summary>
+/// The owner or an admin edits a track's details; anyone else gets 404; a suspended owner gets 403; a taken-down track,
+/// or a track on a taken-down release, is locked for its owner (409, PD75).
+/// </summary>
 public record UpdateTrackCommand(Guid Id, UpdateTrackRequest Request) : IRequest<CreatorTrackResponse>;
 
 public class UpdateTrackHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock)
@@ -131,6 +139,7 @@ public class UpdateTrackHandler(IAppDbContext db, ICurrentUser currentUser, Time
     {
         Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, command.Id, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(track, currentUser); // PD75
         await CreateTrackHandler.EnsureGenreExistsAsync(db, command.Request.GenreId, ct);
         track.Edit(command.Request.Title.Trim(), command.Request.GenreId, clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);

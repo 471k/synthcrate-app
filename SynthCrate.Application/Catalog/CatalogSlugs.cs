@@ -4,6 +4,7 @@ using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Seo;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
 
 namespace SynthCrate.Application.Catalog;
@@ -40,7 +41,12 @@ public static class CreatorCatalogMapping
     public static CreatorReleaseResponse Map(Release r, string? coverUrl) =>
         new(r.Id, r.Title, r.Slug, r.Status.ToString(), r.PublishedAt, r.CreatedAt, r.UpdatedAt, CoverUrl: coverUrl);
 
+    /// <summary>
+    /// The owner's view of a track. <c>LockedByModeration</c> (PD75): the track or its release is taken down, so the
+    /// owner can't change it; it reads the release when it's loaded (every read that maps a track loads it).
+    /// </summary>
     public static CreatorTrackResponse Map(Track t) =>
         new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt,
-            t.OriginalBytes, t.OriginalContentType, t.FailureReason, t.InspectionPending, t.PublishBlockedReason);
+            t.OriginalBytes, t.OriginalContentType, t.FailureReason, t.InspectionPending, t.PublishBlockedReason,
+            LockedByModeration: t.Status == TrackStatus.TakenDown || t.Release?.Status == ReleaseStatus.TakenDown);
 }
