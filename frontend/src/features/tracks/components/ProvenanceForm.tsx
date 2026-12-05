@@ -137,7 +137,8 @@ function defaultsFrom(data: CreatorTrackProvenance | undefined): FormValues {
 
 /** Loads what the form needs, then renders it once (so the defaults are the saved values). */
 /** `suspended` (SF4, D29): every field and the save button are disabled and described by the suspended notice. */
-export function ProvenanceForm({ trackId, suspended = false }: { trackId: string; suspended?: boolean }) {
+/** `locked` (PD75): the track or its release is taken down: the fields show the saved answers, disabled, with no save button. */
+export function ProvenanceForm({ trackId, suspended = false, locked = false, lockedNoticeId }: { trackId: string; suspended?: boolean; locked?: boolean; lockedNoticeId?: string }) {
   const provenance = useGetTrackProvenanceQuery(trackId);
   const generators = useGetAiGeneratorsQuery();
 
@@ -161,7 +162,7 @@ export function ProvenanceForm({ trackId, suspended = false }: { trackId: string
       </p>
     );
   }
-  return <ProvenanceFormFields trackId={trackId} data={provenance.data} generators={generators.data} suspended={suspended} />;
+  return <ProvenanceFormFields trackId={trackId} data={provenance.data} generators={generators.data} suspended={suspended} locked={locked} lockedNoticeId={lockedNoticeId} />;
 }
 
 /** The label the current choices produce (AS1), shown live once every part has an origin. */
@@ -189,11 +190,15 @@ function ProvenanceFormFields({
   data,
   generators,
   suspended,
+  locked,
+  lockedNoticeId,
 }: {
   trackId: string;
   data: CreatorTrackProvenance;
   generators: { id: string; name: string; isOther: boolean }[];
   suspended: boolean;
+  locked: boolean;
+  lockedNoticeId?: string;
 }) {
   const otherIds = new Set(generators.filter((g) => g.isOther).map((g) => g.id));
   const [save, { isLoading, error }] = useSaveTrackProvenanceMutation();
@@ -258,7 +263,8 @@ function ProvenanceFormFields({
       <FormErrorSummary items={items} attempt={attempt} />
 
       {/* SF4: a disabled fieldset disables every field inside it at once; it is described by the suspended notice. */}
-      <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" {...suspendedFieldProps(suspended)}>
+      <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0"
+        {...(locked ? { disabled: true, "aria-describedby": lockedNoticeId } : suspendedFieldProps(suspended))}>
 
       <div className="space-y-1.5">
         <Label htmlFor="prov-generator">AI generator</Label>
@@ -366,10 +372,12 @@ function ProvenanceFormFields({
 
       {error && <p className="text-sm text-destructive-text" role="alert">{apiErrorMessage(error, "Your AI provenance could not be saved. Please try again.")}</p>}
 
-      <Button type="submit" className="min-h-11" disabled={isLoading} {...suspendedButtonProps(suspended)}>
-        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-        Save provenance
-      </Button>
+      {!locked && (
+        <Button type="submit" className="min-h-11" disabled={isLoading} {...suspendedButtonProps(suspended)}>
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+          Save provenance
+        </Button>
+      )}
       <LiveAnnouncement message={announcement} />
     </form>
   );
