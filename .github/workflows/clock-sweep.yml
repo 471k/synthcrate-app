@@ -13,7 +13,8 @@ name: Clock sweep
 # container run on the real clock. Checked locally against .NET 10 on 19 Nov: DateTime.UtcNow, DateTime.Now,
 # DateTimeOffset.UtcNow and TimeProvider.System all report the fake time and tick forward from it, and
 # Task.Delay works. FAKETIME_DONT_FAKE_MONOTONIC=1 keeps timers, delays and timeouts on the real monotonic
-# clock. MySQL's own clock is never consulted by app code (no HasDefaultValueSql/NOW() outside migrations),
+# clock. Blocking timed waits (Monitor.Wait, SemaphoreSlim.Wait, ManualResetEventSlim.Wait with a timeout) need
+# FAKETIME_FORCE_MONOTONIC_FIX=0 as well: see the runsettings step. MySQL's own clock is never consulted by app code (no HasDefaultValueSql/NOW() outside migrations),
 # so the database not being faked doesn't matter.
 #
 # The `midday` leg is the CONTROL. A test that fails there is broken by faketime itself or is failing for
@@ -111,6 +112,12 @@ jobs:
       # on every leg of the first run (19 Nov) and reproduced locally. RunConfiguration.EnvironmentVariables
       # sets variables on the testhost process alone, so the runner keeps the real clock and the tests get
       # the fake one (checked locally: a test saw 2026-11-25T22:30:03Z and passed).
+      # FAKETIME_FORCE_MONOTONIC_FIX=0: libfaketime turns its "monotonic fix" for pthread_cond_timedwait on by
+      # itself when it detects a glibc it assumes needs it (Ubuntu 26.04's does), and the fix makes every timed
+      # wait on .NET's monotonic condition variables time out at once (its README warns it can return "too early").
+      # StackExchange.Redis waits that way, so RedisAiDetectionQuotaIntegrationTests timed out on every leg,
+      # midday included, from 30 Nov (D46, Part C). With 0, the waits last as long as asked and the clock is still
+      # faked. It is probably also what broke the runner's connection wait above.
       - name: Write the faked-clock runsettings
         run: |
           cat > "$RUNNER_TEMP/fake-clock.runsettings" <<EOF
@@ -120,6 +127,7 @@ jobs:
                 <LD_PRELOAD>${FAKETIME_LIB}</LD_PRELOAD>
                 <FAKETIME>@${{ matrix.moment.start }}</FAKETIME>
                 <FAKETIME_DONT_FAKE_MONOTONIC>1</FAKETIME_DONT_FAKE_MONOTONIC>
+                <FAKETIME_FORCE_MONOTONIC_FIX>0</FAKETIME_FORCE_MONOTONIC_FIX>
                 <TZ>UTC</TZ>
               </EnvironmentVariables>
             </RunConfiguration>
