@@ -14,10 +14,15 @@ import { TrackDeleteSection } from "./CatalogDeleteControls";
 import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedCreatorBanner";
 import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
 import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
+import { TakenDownNotice } from "./TakenDownNotice";
+
+const TAKEN_DOWN_NOTICE_ID = "track-taken-down-notice";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
  * the audio upload (P3), stats (P4) and moderation notices (P5) here, and the AI detection result (AI detection P5.3).
+ * PD75: when the track or its release is taken down, the page is read-only: the provenance shows disabled, and the
+ * audio upload and publishing aren't offered.
  */
 export function CreatorTrackPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -36,6 +41,8 @@ export function CreatorTrackPage() {
       </div>
     );
   }
+
+  const locked = track.lockedByModeration === true;
 
   async function onPublish() {
     setAnnouncement("");
@@ -57,6 +64,7 @@ export function CreatorTrackPage() {
       </header>
 
       {suspended && <SuspendedCreatorBanner />}
+      {locked && <TakenDownNotice id={TAKEN_DOWN_NOTICE_ID} what="track" />}
 
       {(track.status === "Published" || track.status === "Hidden" || track.status === "TakenDown") && (
         <Card>
@@ -73,41 +81,45 @@ export function CreatorTrackPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="pt-6">
-          <TrackAudioUpload track={track} suspended={suspended} />
-        </CardContent>
-      </Card>
+      {!locked && (
+          <Card>
+            <CardContent className="pt-6">
+              <TrackAudioUpload track={track} suspended={suspended} />
+            </CardContent>
+          </Card>
+        )}
 
-      <Card>
-        <CardContent className="pt-6">
-          <ProvenanceForm trackId={id} suspended={suspended} />
-        </CardContent>
-      </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <ProvenanceForm trackId={id} suspended={suspended} locked={locked} lockedNoticeId={TAKEN_DOWN_NOTICE_ID} />
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Publish</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            A track can be published once its audio is processed and its AI provenance is saved with the attestation
-            accepted. Publishing a track also publishes its release if that is still a draft.
-          </p>
-          {publishState.error && (
-            <p className="text-sm text-destructive-text" role="alert">
-              {apiErrorMessage(publishState.error, "The track could not be published.")}
+        {!locked && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Publish</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              A track can be published once its audio is processed and its AI provenance is saved with the attestation
+              accepted. Publishing a track also publishes its release if that is still a draft.
             </p>
-          )}
-          <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}
-            {...suspendedButtonProps(suspended)}>
-            {publishState.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-            Publish track
-          </Button>
-          {track.status !== "Processed" && track.status !== "Published" && (
-            <p className="text-xs text-muted-foreground">Publishing unlocks when the track is ready ({STATUS_LABELS[track.status]} now).</p>
-          )}
-          <LiveAnnouncement message={announcement} />
-        </CardContent>
-      </Card>
+            {publishState.error && (
+              <p className="text-sm text-destructive-text" role="alert">
+                {apiErrorMessage(publishState.error, "The track could not be published.")}
+              </p>
+            )}
+            <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}
+              {...suspendedButtonProps(suspended)}>
+              {publishState.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              Publish track
+            </Button>
+            {track.status !== "Processed" && track.status !== "Published" && (
+              <p className="text-xs text-muted-foreground">Publishing unlocks when the track is ready ({STATUS_LABELS[track.status]} now).</p>
+            )}
+            <LiveAnnouncement message={announcement} />
+          </CardContent>
+        </Card>
+      )}
 
       <TrackDeleteSection track={track} suspended={suspended} />
     </div>

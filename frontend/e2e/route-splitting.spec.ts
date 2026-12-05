@@ -30,9 +30,17 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
+// The admin test signs in through /login, which loads Google's sign-in script. With no client id, Google's live endpoint
+// answers 403 and logs an error (seen in CI since 2026-12-05 15:07), so its script is replaced by a no-op stub, as in
+// google-sign-in-loading.spec.ts: the test needs no network.
+const GSI_STUB = `window.google = { accounts: { id: {
+  initialize: function () {}, renderButton: function () {}, prompt: function () {}, disableAutoSelect: function () {}, cancel: function () {}
+} } };`;
+
 async function mocks(page: Page) {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await mockApiFallback(page);
+  await page.route("https://accounts.google.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: GSI_STUB }));
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [], page: 1, pageSize: 20, totalCount: 0 })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [] })));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([])));

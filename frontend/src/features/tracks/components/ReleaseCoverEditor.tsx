@@ -38,8 +38,23 @@ const COVER_TOO_SMALL = "This image is too small for a cover. Use at least 640×
  * for every catalog write; for a suspended creator the controls stay visible but disabled, described by the suspended
  * notice (SF4, D29).
  */
-/** `suspended` (SF4, D29): the owner is suspended, so upload and remove are disabled and described by the suspended notice. */
-export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl, suspended = false }: { releaseId: string; releaseTitle: string; coverUrl: string | null; suspended?: boolean }) {
+/**
+ * `suspended` (SF4, D29): the owner is suspended, so upload and remove are disabled and described by the suspended notice.
+ * `locked` (PD75): the release is taken down, so only the cover is shown, with no controls (the notice explains why).
+ */
+export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl, suspended = false, locked = false }: { releaseId: string; releaseTitle: string; coverUrl: string | null; suspended?: boolean; locked?: boolean }) {
+  if (locked) {
+    return (
+      <div className="flex flex-wrap items-start gap-3">
+        <CoverArt url={coverUrl} size="md" releaseTitle={releaseTitle} />
+        {!coverUrl && <p className="text-sm text-muted-foreground">No cover</p>}
+      </div>
+    );
+  }
+  return <ReleaseCoverControls releaseId={releaseId} releaseTitle={releaseTitle} coverUrl={coverUrl} suspended={suspended} />;
+}
+
+function ReleaseCoverControls({ releaseId, releaseTitle, coverUrl, suspended }: { releaseId: string; releaseTitle: string; coverUrl: string | null; suspended: boolean }) {
   const [startUpload] = useStartReleaseCoverUploadMutation();
   const [completeUpload] = useCompleteReleaseCoverUploadMutation();
   const [removeCover, { isLoading: isRemoving }] = useRemoveReleaseCoverMutation();

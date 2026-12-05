@@ -14,10 +14,11 @@ import { ReleaseCoverEditor } from "./ReleaseCoverEditor";
 import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedCreatorBanner";
 import { suspendedButtonProps, suspendedFieldProps } from "@/features/artists/suspendedCreator";
 import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
+import { TakenDownNotice } from "./TakenDownNotice";
 
 /**
  * The creator's releases and tracks (risk-areas P2): create a release, give it a cover (D18), add tracks, open a track to
- * finish it.
+ * finish it. PD75: a taken-down release shows its cover and tracks read-only, with a notice, and no "add track".
  */
 export function CreatorCatalogPage() {
   const { data, isLoading, isError, refetch } = useGetMyReleasesQuery();
@@ -88,6 +89,7 @@ function ReleaseCard({ item, suspended }: { item: CreatorReleaseWithTracks; susp
   const [createTrack, state] = useCreateTrackMutation();
   const [title, setTitle] = useState("");
   const inputId = `new-track-${item.release.id}`;
+  const locked = item.release.status === "TakenDown";
 
   async function onAddTrack(e: React.FormEvent) {
     e.preventDefault();
@@ -106,14 +108,15 @@ function ReleaseCard({ item, suspended }: { item: CreatorReleaseWithTracks; susp
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ReleaseCoverEditor releaseId={item.release.id} releaseTitle={item.release.title} coverUrl={item.release.coverUrl} suspended={suspended} />
+        {locked && <TakenDownNotice />}
+        <ReleaseCoverEditor releaseId={item.release.id} releaseTitle={item.release.title} coverUrl={item.release.coverUrl} suspended={suspended} locked={locked} />
         {item.tracks.length === 0 ? (
           <p className="text-sm text-muted-foreground">No tracks on this release yet.</p>
         ) : (
           <ul className="divide-y">
             {item.tracks.map((t) => {
               // SF2 (D29): a visible next step on every row, not only the title link. "Upload audio" until the audio is in.
-              const needsAudio = t.status === "Uploaded";
+              const needsAudio = t.status === "Uploaded" && !locked;
               return (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                   <Link to={`/creator/tracks/${t.id}`} className="min-h-11 min-w-0 flex-1 truncate leading-[2.75rem] text-sm font-medium underline-offset-4 hover:underline">
@@ -121,9 +124,9 @@ function ReleaseCard({ item, suspended }: { item: CreatorReleaseWithTracks; susp
                   </Link>
                   <span className="text-xs text-muted-foreground">{STATUS_LABELS[t.status]}</span>
                   <Button asChild variant="outline" className="min-h-11">
-                    <Link to={`/creator/tracks/${t.id}`} aria-label={needsAudio ? `Upload audio for ${t.title}` : `Manage ${t.title}`}>
+                    <Link to={`/creator/tracks/${t.id}`} aria-label={needsAudio ? `Upload audio for ${t.title}` : locked ? `View ${t.title}` : `Manage ${t.title}`}>
                       {needsAudio ? <Upload className="mr-2 h-4 w-4" aria-hidden="true" /> : <Settings2 className="mr-2 h-4 w-4" aria-hidden="true" />}
-                      {needsAudio ? "Upload audio" : "Manage"}
+                      {needsAudio ? "Upload audio" : locked ? "View" : "Manage"}
                     </Link>
                   </Button>
                 </li>
@@ -131,15 +134,17 @@ function ReleaseCard({ item, suspended }: { item: CreatorReleaseWithTracks; susp
             })}
           </ul>
         )}
-        <form onSubmit={onAddTrack} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor={inputId}>New track title</Label>
-            <Input id={inputId} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...suspendedFieldProps(suspended)} />
-          </div>
-          <Button type="submit" variant="outline" className="min-h-11" disabled={state.isLoading || !title.trim()} {...suspendedButtonProps(suspended)}>
-            Add track
-          </Button>
-        </form>
+        {!locked && (
+          <form onSubmit={onAddTrack} className="flex flex-col gap-2 sm:flex-row sm:items-end" noValidate>
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor={inputId}>New track title</Label>
+              <Input id={inputId} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...suspendedFieldProps(suspended)} />
+            </div>
+            <Button type="submit" variant="outline" className="min-h-11" disabled={state.isLoading || !title.trim()} {...suspendedButtonProps(suspended)}>
+              Add track
+            </Button>
+          </form>
+        )}
         {state.error && (
           <p className="text-sm text-destructive-text" role="alert">{apiErrorMessage(state.error, "The track could not be added.")}</p>
         )}

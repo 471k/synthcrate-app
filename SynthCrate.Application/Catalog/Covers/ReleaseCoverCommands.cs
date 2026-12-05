@@ -15,9 +15,9 @@ namespace SynthCrate.Application.Catalog.Covers;
 // Release cover art (PD33, D18), on the public image bucket through IR2Service, reusing D16's pipeline
 // (Common/Images/PublicImageUpload, CV2): start (presign to an ids-only staging key) → browser PUT → complete (HEAD,
 // sniff, EXIF refused, copy to the final key) → the key is stored in Release.CoverObjectKey (CV1). Ownership:
-// CatalogOwnershipGuard (404 for anyone else, admin passes); a suspended owner is refused (403). UpdateRelease has no
-// taken-down refusal, so neither do these: the owner of a taken-down release may still change or remove its cover,
-// which isn't public while the release is down (CatalogVisibility).
+// CatalogOwnershipGuard (404 for anyone else, admin passes); a suspended owner is refused (403). While the release is
+// taken down, its owner can neither change nor remove the cover (409, PD75 a, Phi 2026-12-05; it supersedes the
+// 2026-12-01 rule that allowed it): CatalogModerationLock runs before any storage call, so nothing is staged.
 
 /// <summary>Audit names for cover changes (CV8). Metadata: <c>hadCover</c> only.</summary>
 public static class ReleaseCoverAudit
@@ -44,6 +44,7 @@ public class StartReleaseCoverUploadHandler(
     {
         Release release = await CatalogOwnershipGuard.LoadOwnedReleaseAsync(db, command.ReleaseId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(release, track: null, currentUser); // PD75
 
         // The validator refuses any other type first; this keeps the handler safe on its own.
         SniffedImage type = ImageSniffer.ForContentType(command.ContentType)
@@ -93,6 +94,7 @@ public class CompleteReleaseCoverUploadHandler(
     {
         Release release = await CatalogOwnershipGuard.LoadOwnedReleaseAsync(db, command.ReleaseId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(release, track: null, currentUser); // PD75
 
         VerifiedImage image = await PublicImageUpload.VerifyAndPromoteAsync(
             r2,
@@ -154,6 +156,7 @@ public class RemoveReleaseCoverHandler(
     {
         Release release = await CatalogOwnershipGuard.LoadOwnedReleaseAsync(db, command.ReleaseId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(release.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(release, track: null, currentUser); // PD75
 
         string? currentKey = release.CoverObjectKey;
         command.HadCover = currentKey is not null;
