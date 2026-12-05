@@ -13,6 +13,7 @@ import { FEATURES } from "@/shared/config/features";
 import { logout } from "@/features/auth/authSlice";
 import { clearSessionExpired } from "@/features/ui/uiSlice";
 import { useAppDispatch, useAppSelector } from "./hooks";
+import { PUBLIC_PAGE_LOADERS } from "./publicPageLoaders";
 
 // The login page, told where to come back to (LoginPage honours ?redirect= after sign-in), so a
 // link from an email or a bookmark still opens its page once the person has signed in.
@@ -137,13 +138,13 @@ export const routes: RouteObject[] = [
   { path: "/client-register", element: <Navigate to="/register" replace /> },
   // Direct creator sign-up (P2, Phi 2026-11-25).
   { path: "/creator-register", lazy: publicPage(() => import("@/features/auth/components/CreatorRegisterPage").then((m) => m.CreatorRegisterPage)) },
-  { path: "/discover",        lazy: publicPage(() => import("@/features/public/components/DiscoverPage").then((m) => m.DiscoverPage)) },
-  { path: "/artist/:slug",            lazy: publicPage(() => import("@/features/public/components/PublicCreatorPage").then((m) => m.PublicCreatorPage)) },
-  { path: "/track/:slug",             lazy: publicPage(() => import("@/features/tracks/components/PublicTrackPage").then((m) => m.PublicTrackPage)) },
-  { path: "/release/:slug",           lazy: publicPage(() => import("@/features/tracks/components/PublicCatalogPages").then((m) => m.PublicReleasePage)) },
-  { path: "/genre/:slug",             lazy: publicPage(() => import("@/features/tracks/components/PublicCatalogPages").then((m) => m.GenrePage)) },
+  { path: "/discover",        lazy: publicPage(() => PUBLIC_PAGE_LOADERS.discover().then((m) => m.DiscoverPage)) },
+  { path: "/artist/:slug",            lazy: publicPage(() => PUBLIC_PAGE_LOADERS.creator().then((m) => m.PublicCreatorPage)) },
+  { path: "/track/:slug",             lazy: publicPage(() => PUBLIC_PAGE_LOADERS.track().then((m) => m.PublicTrackPage)) },
+  { path: "/release/:slug",           lazy: publicPage(() => PUBLIC_PAGE_LOADERS.catalog().then((m) => m.PublicReleasePage)) },
+  { path: "/genre/:slug",             lazy: publicPage(() => PUBLIC_PAGE_LOADERS.catalog().then((m) => m.GenrePage)) },
   { path: "/charts",                  element: <Navigate to="/charts/top-100" replace /> },
-  { path: "/charts/:type",            lazy: publicPage(() => import("@/features/plays/components/ChartPage").then((m) => m.ChartPage)) },
+  { path: "/charts/:type",            lazy: publicPage(() => PUBLIC_PAGE_LOADERS.charts().then((m) => m.ChartPage)) },
 
   // ── Public policy / legal surfaces ───────────────────────────────────────────
   { path: "/privacy",         lazy: publicPage(() => import("@/features/public/components/PrivacyPolicyPage").then((m) => m.PrivacyPolicyPage)) },
@@ -169,7 +170,7 @@ export const routes: RouteObject[] = [
       {
         index: true,
         lazy: async () => {
-          const { HomePage } = await import("@/features/public/components/HomePage");
+          const { HomePage } = await PUBLIC_PAGE_LOADERS.home();
           return { element: <IndexRedirect home={<HomePage />} /> };
         },
       },
