@@ -1,10 +1,8 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import {
-  useGetMyFeedbackReportsQuery,
-  SupportRequestForm,
-  SupportTicketThread,
-} from "@/features/feedback";
+import { useGetMyFeedbackReportsQuery } from "@/features/feedback/feedbackApi";
+import { SupportRequestForm } from "@/features/feedback/components/SupportRequestForm";
+import { SupportTicketThread } from "@/features/feedback/components/SupportTicketThread";
 
 const OPEN_STATUSES = new Set(["Open", "Reviewing"]);
 

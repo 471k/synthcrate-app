@@ -16,7 +16,7 @@ import { useAppDispatch } from "@/app/hooks";
 import { logout } from "@/features/auth/authSlice";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetSubscriptionQuery } from "@/features/billing/billingApi";
-import { FeedbackDialog } from "@/features/feedback";
+import { FeedbackDialog } from "@/features/feedback/components/FeedbackDialog";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 import { FEATURES } from "@/shared/config/features";

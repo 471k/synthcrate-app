@@ -453,3 +453,41 @@ describe("dormant module routes", () => {
     }
   });
 });
+
+// ── Route-level code splitting (PW1, D43) ─────────────────────────────────────────
+// Every page is its own chunk: its route has `lazy` and no eager `element`. Guards, layouts and redirects stay eager.
+describe("page routes load on demand", () => {
+  function flatten(list: readonly RouteObject[], prefix = ""): { path: string; route: RouteObject }[] {
+    return list.flatMap((r) => {
+      const here = r.path ? `${prefix.replace(/\/$/, "")}/${r.path.replace(/^\//, "")}` : prefix;
+      return [{ path: r.index ? `${here || "/"}#index` : here, route: r }, ...flatten(r.children ?? [], here)];
+    });
+  }
+  const all = flatten(routes);
+  const at = (path: string) => all.find((r) => r.path === path)?.route;
+
+  it.each([
+    "/login", "/discover", "/track/:slug", "/release/:slug", "/genre/:slug", "/charts/:type", "/privacy", "/contact",
+    "/#index", "/platform#index", "/platform/traffic", "/platform/moderation", "/creator/tracks#index",
+    "/creator/tracks/:id", "/notifications#index", "/creator/moderation#index", "/account/delete#index", "/*",
+  ])("%s is lazy", (path) => {
+    const route = at(path);
+    expect(route, path).toBeDefined();
+    expect(typeof route?.lazy).toBe("function");
+    expect(route?.element).toBeUndefined();
+  });
+
+  it("no route renders a page eagerly: every eager element is a guard, a layout, AppRoot or a redirect", () => {
+    const eager = all.filter(({ route }) => route.element).map(({ route }) => {
+      const el = route.element as { type: unknown };
+      return typeof el.type === "function" ? (el.type as { name: string }).name : String(el.type);
+    });
+    expect([...new Set(eager)].sort()).toEqual(["AppLayout", "AppRoot", "Navigate", "RoleGuard"]);
+  });
+
+  it("a signed-in page's chunk still renders inside its ErrorBoundary", async () => {
+    const lazy = at("/platform/traffic")?.lazy as () => Promise<{ element: { type: { name: string } } }>;
+    const resolved = await lazy();
+    expect(resolved.element.type.name).toBe("ErrorBoundary");
+  });
+});
