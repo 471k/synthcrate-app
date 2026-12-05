@@ -187,6 +187,11 @@ the safe updates.
 - **Tour.** Part D also updated the creator tour's "Your tracks" step (covers, audio, provenance and publishing), as the
   prompt asks for any such step. This came as a later commit on #60, `cf53cd9`, after the full suite; the Help Vitest
   suite (70) passed and no e2e test reads that text.
+- **E2E fix on Part E's branch (outside the part's files).** `e2e/route-splitting.spec.ts` (PW1) signs in through `/login`,
+  which loads Google Identity Services. With no client id, Google's live endpoint has answered 403 since about 15:07 and
+  logged a console error, so the admin deep-link test failed on Dependabot's #59 and twice on #61 (one rerun). The
+  prefetch plays no part: e2e runs on the Vite dev server, where it is off. Fixed in `d3d3505` with the no-op stub
+  `google-sign-in-loading.spec.ts` already uses, so the test needs no network.
 - **D's records commit title** is `docs(claude): record PD75 …` (the prompt says "records").
 
 ## Help surfaces
