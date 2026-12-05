@@ -14,6 +14,7 @@ import { store } from "./app/store";
 import { router } from "./app/router";
 import { setUpServiceWorker } from "./app/serviceWorker";
 import { installChunkReload } from "./app/chunkReload";
+import { installPublicPagePrefetch } from "./app/prefetchPublicPages";
 import "./index.css";
 
 // Local dev auto sign-in (2026-11-29): a dev server started with VITE_DEV_AUTO_SIGNIN=true (the run skill's start.sh)
@@ -58,3 +59,7 @@ void start();
 // development this call instead removes any worker and cache an earlier build left behind. See app/serviceWorker.ts
 // and public/sw.js.
 void setUpServiceWorker({ prod: import.meta.env.PROD });
+
+// PD77 (D45): once the first page has loaded, the public catalog pages' chunks are fetched while the browser is idle
+// (skipped on save-data, 2g, and admin or creator pages). Production builds only: the dev server has no chunks.
+if (import.meta.env.PROD) installPublicPagePrefetch();
