@@ -29,7 +29,7 @@ export const creatorTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="creator-moderation-nav"]',
     title: "Moderation notices",
-    body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal.",
+    body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal. Work that was taken down can't be changed until an appeal is upheld.",
   },
   {
     targetSelector: '[data-tour="creator-notifications-bell"]',

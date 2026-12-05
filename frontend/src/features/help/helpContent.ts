@@ -428,6 +428,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Your plan and where you downloaded the track are recorded for SynthCrate only. They aren't shown on your public page.",
       "If the attestation wording changes, you are asked to accept the new wording the next time you save. Tracks you already published keep the version you accepted.",
       "You can correct the details of a published track later; every change is recorded.",
+      "While a track or its release is taken down by moderation, you can't change the track or its provenance, or publish it, until the decision is reversed on appeal.",
       "The attestation text shown now is a placeholder until Legal provides the final wording.",
       "After upload, an automated detector scans the audio and shows an AI involvement percentage on your public page. See \"Your track's AI detection result\".",
     ],
@@ -446,7 +447,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Choose \"Upload audio\" on the track's row, then pick the file (WAV, FLAC, AIFF or MP3, within your upload limits).",
       "When the upload finishes, declare how the track was made and publish it. See \"Declaring how your track was made\".",
     ],
-    tips: ["After the audio is in, the row's button says \"Manage\": it opens the same page."],
+    tips: [
+      "After the audio is in, the row's button says \"Manage\": it opens the same page.",
+      "You can't add a track to a release that was taken down by moderation, or upload audio for a taken-down track, until the decision is reversed on appeal.",
+    ],
     relatedArticleIds: ["creator-ai-provenance", "creator-upload-limits", "creator-release-cover"],
   },
   {
@@ -628,6 +632,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "You can appeal each decision once, within the appeal window shown on the notice (30 days for now).",
       "You also get each notice by email and in your notifications.",
       "While your account is suspended, My Tracks and your profile are read-only: a notice at the top says so. You can still read your notices and appeal.",
+      "A release or track that was taken down can't be changed until the decision is reversed on appeal: My Tracks shows it read-only, with a link to your notices. If your appeal is upheld, you can edit it again.",
       "Some wording on notices is placeholder text marked [PLACEHOLDER] until Legal provides the final text.",
     ],
     relatedArticleIds: ["creator-ai-provenance"],
@@ -740,8 +745,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Covers are square. Use an image of at least 640×640 pixels; 1400×1400 or more looks best.",
       "Location and camera data are removed before the image is uploaded.",
       "The cover shows on the release page, its tracks' pages, charts, Discover, your profile and in link previews.",
+      "While a release is taken down by moderation, its cover can't be changed or removed until the decision is reversed on appeal.",
     ],
-    relatedArticleIds: ["creator-your-public-pages", "creator-profile"],
+    relatedArticleIds: ["creator-your-public-pages", "creator-profile", "creator-moderation-notices-and-appeals"],
   },
   {
     id: "creator-your-public-pages",
