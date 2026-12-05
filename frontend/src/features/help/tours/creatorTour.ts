@@ -12,7 +12,7 @@ export const creatorTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="creator-tracks-nav"]',
     title: "Your tracks",
-    body: "Create releases and tracks here. Give each release a cover with \"Upload cover\". Choose \"Upload audio\" on a track's row to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how each part was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts.",
+    body: "Create releases and tracks here. Give each release a cover with \"Upload cover\". Choose \"Upload audio\" on a track's row to upload its audio (WAV, FLAC, AIFF or MP3, within your daily and size limits). Before it can be published, declare how each part was made and accept the attestation. Once it is published, the track shows its plays and how many count toward charts. A release or track taken down by moderation can't be changed until an appeal is upheld.",
   },
   {
     // On a published track's page only; elsewhere the tour skips this step.
@@ -29,7 +29,7 @@ export const creatorTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="creator-moderation-nav"]',
     title: "Moderation notices",
-    body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal.",
+    body: "If our team hides, removes or warns about something of yours, the notice and our reasons are here, and you can appeal. Work that was taken down can't be changed until an appeal is upheld.",
   },
   {
     targetSelector: '[data-tour="creator-notifications-bell"]',

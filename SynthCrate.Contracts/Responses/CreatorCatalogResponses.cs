@@ -14,7 +14,8 @@ public record CreatorReleaseResponse(
 
 /// <summary>
 /// A track as its owner sees it (statuses as their enum names). <c>DeleteBlockedReason</c> (D19 DL2) says why the owner
-/// can't delete it right now; it is set on the single-track read only.
+/// can't delete it right now; it is set on the single-track read only. <c>LockedByModeration</c> (PD75): the track or its
+/// release is taken down, so its owner can't change it until the decision is reversed.
 /// </summary>
 public record CreatorTrackResponse(
     Guid Id,
@@ -31,7 +32,8 @@ public record CreatorTrackResponse(
     string? FailureReason = null,
     bool InspectionPending = false,
     string? PublishBlockedReason = null,
-    string? DeleteBlockedReason = null);
+    string? DeleteBlockedReason = null,
+    bool LockedByModeration = false);
 
 /// <summary>A release with its tracks, for the creator's catalog editor.</summary>
 public record CreatorReleaseWithTracksResponse(CreatorReleaseResponse Release, List<CreatorTrackResponse> Tracks);

@@ -42,6 +42,7 @@ public class SaveTrackProvenanceHandler(IAppDbContext db, ICurrentUser currentUs
         SaveTrackProvenanceRequest req = command.Request;
         Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, command.TrackId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(track, currentUser); // PD75
 
         AiGenerator generator = await db.AiGenerators.FirstOrDefaultAsync(g => g.Id == req.GeneratorId, ct)
             ?? throw new BusinessRuleViolationException("That AI generator isn't on the list.");
@@ -153,6 +154,7 @@ public class PublishTrackHandler(IAppDbContext db, ICurrentUser currentUser, Tim
     {
         Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, command.TrackId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(track, currentUser); // PD75
         await db.TrackProvenances.FirstOrDefaultAsync(p => p.TrackId == track.Id, ct);
 
         HashSet<int> known = (await db.AttestationWordings.Select(w => w.Version).ToListAsync(ct)).ToHashSet();

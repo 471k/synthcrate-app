@@ -52,6 +52,8 @@ export interface CreatorTrack {
   publishBlockedReason?: string | null;
   /** Why the owner can't delete it right now (D19 DL2); set on the single-track read. */
   deleteBlockedReason?: string | null;
+  /** PD75: the track or its release is taken down, so the owner can't change it (read-only views). */
+  lockedByModeration?: boolean;
 }
 
 export interface StartOriginalUploadResponse {

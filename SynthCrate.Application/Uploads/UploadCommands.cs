@@ -40,6 +40,7 @@ public class StartOriginalUploadHandler(
     {
         Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, command.TrackId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(track, currentUser); // PD75, before today's status rule
         if (track.Status is not (TrackStatus.Uploaded or TrackStatus.Failed))
             throw new BusinessRuleViolationException("This track's audio is already processed, so it can't be replaced.");
 
@@ -93,6 +94,7 @@ public class CompleteOriginalUploadHandler(
     {
         Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, command.TrackId, currentUser, ct);
         CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, currentUser);
+        CatalogModerationLock.EnsureNotTakenDown(track, currentUser); // PD75, before today's status rule
 
         UploadStart start = await db.UploadStarts
             .Where(u => u.TrackId == track.Id && u.CompletedAt == null)
