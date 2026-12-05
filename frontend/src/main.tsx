@@ -13,6 +13,7 @@ import { TrafficBeacon } from "./shared/hooks/useTrafficBeacon";
 import { store } from "./app/store";
 import { router } from "./app/router";
 import { setUpServiceWorker } from "./app/serviceWorker";
+import { installChunkReload } from "./app/chunkReload";
 import "./index.css";
 
 // Local dev auto sign-in (2026-11-29): a dev server started with VITE_DEV_AUTO_SIGNIN=true (the run skill's start.sh)
@@ -20,6 +21,9 @@ import "./index.css";
 // production build, so Vite drops both dynamic imports and none of it ships. See src/dev/devAutoSignIn.ts.
 const DEV_AUTO_SIGNIN = import.meta.env.DEV && import.meta.env.VITE_DEV_AUTO_SIGNIN === "true";
 const DevRoleSwitcher = DEV_AUTO_SIGNIN ? lazy(() => import("./dev/DevRoleSwitcher")) : null;
+
+// PW2 (D43): a page chunk missing after a deploy reloads the tab once (app/chunkReload.ts).
+installChunkReload();
 
 async function start() {
   // Before the first render, so route guards never see the signed-out moment and redirect to /login.
