@@ -156,6 +156,12 @@ jobs:
         # `pnpm build` runs `tsc -b && vite build` — this is both the TypeScript strict-mode
         # gate (rule 6: no `any`, explicit types) and a build-breakage gate in one step.
 
+      - name: Entry chunk within its budget (PW3)
+        working-directory: frontend
+        run: pnpm check:bundle
+        # Gzipped size of the script index.html loads first; the budget and its measurement are in
+        # scripts/check-bundle-size.mjs. Page code belongs in the route chunks (PW1).
+
       - name: Unit / component tests
         working-directory: frontend
         run: pnpm test --coverage
