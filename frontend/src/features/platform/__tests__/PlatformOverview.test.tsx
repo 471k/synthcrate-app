@@ -29,4 +29,13 @@ describe("PlatformOverview (Billing off)", () => {
     }
     expect(screen.queryByText(/mrr|subscription|studios/i)).not.toBeInTheDocument();
   });
+
+  // At 1024px with 200% text a long word ("recorded") widened a two-column card past the page (e2e
+  // mobile-header). jsdom has no layout, so this pins the classes; the e2e test measures the scroll.
+  it("each tool's text can shrink and wrap inside its card", () => {
+    render(<MemoryRouter><AdminDashboardPage /></MemoryRouter>);
+    const link = within(screen.getByRole("list", { name: /admin tools/i })).getByRole("link", { name: /audit log/i });
+    const text = within(link).getByText("Audit Log").parentElement;
+    expect(text).toHaveClass("min-w-0", "break-words");
+  });
 });

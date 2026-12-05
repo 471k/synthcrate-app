@@ -15,10 +15,10 @@ import type { NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch } from "@/app/hooks";
 import { logout } from "@/features/auth/authSlice";
-import { FeedbackDialog } from "@/features/feedback";
+import { FeedbackDialog } from "@/features/feedback/components/FeedbackDialog";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
-import { useGetMyNoticesQuery } from "@/features/moderation";
+import { useGetMyNoticesQuery } from "@/features/moderation/moderationApi";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 

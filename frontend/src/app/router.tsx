@@ -1,29 +1,8 @@
 import { useEffect } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
-import type { Location } from "react-router-dom";
-import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, CreatorRegisterPage } from "@/features/auth";
-import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
-import { AiDetectionAdminPage, AiGeneratorsAdminPage, CreatorCatalogPage, CreatorQuotaAdminPage, CreatorTrackPage, GenrePage, PublicReleasePage, PublicTrackPage } from "@/features/tracks";
-import { AudioCostPage } from "@/features/platform/components/AudioCostPage";
-import { RecentlyDeletedPage } from "@/features/tracks/components/RecentlyDeletedPage";
-import { ChartPage, ChartsAdminPage } from "@/features/plays";
-import { BillingPage, SubscribePage } from "@/features/billing";
-import { ArtistDetailPage, MyArtistProfileRedirect } from "@/features/artists";
-import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
-import { NotificationLogListPage } from "@/features/notifications";
-import {
-  AdminDashboardPage,
-  PlanManagementPage,
-  PlanEditPage,
-  SubscriptionOversightPage,
-  PlatformReferralPage,
-  HelpInsightsPage,
-  AuditLogPage,
-  LiveTrafficPage,
-} from "@/features/platform";
-import { FeedbackInboxPage } from "@/features/feedback";
-import { PublicCreatorPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, RefundPolicyPage, ContactPage, NotFoundPage, PricingPage } from "@/features/public";
-import { ModerationNoticesPage, ModerationQueuePage } from "@/features/moderation";
+import type { Location, RouteObject } from "react-router-dom";
+import type { NotFoundPage } from "@/features/public/components/NotFoundPage";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { ClientLayout } from "@/layouts/ClientLayout";
 import { ArtistLayout } from "@/layouts/ArtistLayout";
@@ -69,20 +48,48 @@ export function getRoleRedirectPath(role: Role): string {
   }
 }
 
-function IndexRedirect() {
+// PW1 (D43): every page is its own chunk, fetched the first time its route matches, so a visitor downloads the
+// pages they open instead of the whole app. Pages are imported from their own files, not the feature barrels, so
+// a chunk holds one page (and what only it uses). The layouts, guards, AppRoot and the providers stay in the entry
+// chunk. `page` keeps the ErrorBoundary the signed-in pages had; `publicPage` adds none, as before.
+type LazyPage = () => Promise<{ element: ReactNode }>;
+function page(load: () => Promise<ComponentType>): LazyPage {
+  return async () => {
+    const Page = await load();
+    return { element: <ErrorBoundary><Page /></ErrorBoundary> };
+  };
+}
+function publicPage(load: () => Promise<ComponentType>): LazyPage {
+  return async () => {
+    const Page = await load();
+    return { element: <Page /> };
+  };
+}
+
+// Shown while the first route's chunk loads on a full page load (a deep link, a reload), so that moment is never
+// a blank page. In-app navigations keep the current page on screen until the next one is ready.
+export function RouteHydrateFallback() {
+  return (
+    <main className="min-h-screen p-4">
+      <p className="text-sm text-muted-foreground" role="status">Loading…</p>
+    </main>
+  );
+}
+
+function IndexRedirect({ home }: { home: ReactNode }) {
   const role = useAppSelector((s) => s.auth.role);
   // A signed-out visit to / gets the catalog front page (UX2, 2026-11-28): charts, new tracks and genres.
   // Signed-in users still go to their role home (a listener lands on /discover, where the tour mounts).
-  if (!role) return <HomePage />;
+  if (!role) return home;
   return <Navigate to={getRoleRedirectPath(role)} replace />;
 }
 
 // Any URL no route matches gets a real "Page not found" instead of a silent redirect, so a broken
 // link is visible and the user chooses where to go next.
-function NotFoundRoute() {
+function NotFoundRoute({ Page }: { Page: typeof NotFoundPage }) {
   const role = useAppSelector((s) => s.auth.role);
-  if (!role) return <NotFoundPage homePath="/" homeLabel="Go to the home page" showDiscover />;
-  return <NotFoundPage homePath={getRoleRedirectPath(role)} homeLabel="Back to SynthCrate" />;
+  if (!role) return <Page homePath="/" homeLabel="Go to the home page" showDiscover />;
+  return <Page homePath={getRoleRedirectPath(role)} homeLabel="Back to SynthCrate" />;
 }
 
 export function AppRoot() {
@@ -118,44 +125,54 @@ function AppLayout() {
   }
 }
 
-export const routes = [
-  { path: "/login",           element: <LoginPage /> },
-  { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/reset-password",  element: <ResetPasswordPage /> },
-  { path: "/verify-email",    element: <VerifyEmailPage /> },
-  { path: "/confirm-change-email", element: <ConfirmChangeEmailPage /> },
+export const routes: RouteObject[] = [
+  { path: "/login",           lazy: publicPage(() => import("@/features/auth/components/LoginPage").then((m) => m.LoginPage)) },
+  { path: "/forgot-password", lazy: publicPage(() => import("@/features/auth/components/ForgotPasswordPage").then((m) => m.ForgotPasswordPage)) },
+  { path: "/reset-password",  lazy: publicPage(() => import("@/features/auth/components/ResetPasswordPage").then((m) => m.ResetPasswordPage)) },
+  { path: "/verify-email",    lazy: publicPage(() => import("@/features/auth/components/VerifyEmailPage").then((m) => m.VerifyEmailPage)) },
+  { path: "/confirm-change-email", lazy: publicPage(() => import("@/features/auth/components/ConfirmChangeEmailPage").then((m) => m.ConfirmChangeEmailPage)) },
   // The template's /register was studio registration (removed with the studios feature in the
   // extraction, 2026-11-25); /register is listener sign-up and /creator-register creator sign-up.
-  { path: "/register",        element: <ClientRegisterPage /> },
+  { path: "/register",        lazy: publicPage(() => import("@/features/auth/components/ClientRegisterPage").then((m) => m.ClientRegisterPage)) },
   { path: "/client-register", element: <Navigate to="/register" replace /> },
   // Direct creator sign-up (P2, Phi 2026-11-25).
-  { path: "/creator-register", element: <CreatorRegisterPage /> },
-  { path: "/discover",        element: <DiscoverPage /> },
-  { path: "/artist/:slug",            element: <PublicCreatorPage /> },
-  { path: "/track/:slug",             element: <PublicTrackPage /> },
-  { path: "/release/:slug",           element: <PublicReleasePage /> },
-  { path: "/genre/:slug",             element: <GenrePage /> },
+  { path: "/creator-register", lazy: publicPage(() => import("@/features/auth/components/CreatorRegisterPage").then((m) => m.CreatorRegisterPage)) },
+  { path: "/discover",        lazy: publicPage(() => import("@/features/public/components/DiscoverPage").then((m) => m.DiscoverPage)) },
+  { path: "/artist/:slug",            lazy: publicPage(() => import("@/features/public/components/PublicCreatorPage").then((m) => m.PublicCreatorPage)) },
+  { path: "/track/:slug",             lazy: publicPage(() => import("@/features/tracks/components/PublicTrackPage").then((m) => m.PublicTrackPage)) },
+  { path: "/release/:slug",           lazy: publicPage(() => import("@/features/tracks/components/PublicCatalogPages").then((m) => m.PublicReleasePage)) },
+  { path: "/genre/:slug",             lazy: publicPage(() => import("@/features/tracks/components/PublicCatalogPages").then((m) => m.GenrePage)) },
   { path: "/charts",                  element: <Navigate to="/charts/top-100" replace /> },
-  { path: "/charts/:type",            element: <ChartPage /> },
+  { path: "/charts/:type",            lazy: publicPage(() => import("@/features/plays/components/ChartPage").then((m) => m.ChartPage)) },
 
   // ── Public policy / legal surfaces ───────────────────────────────────────────
-  { path: "/privacy",         element: <PrivacyPolicyPage /> },
-  { path: "/terms",           element: <TermsOfServicePage /> },
-  { path: "/contact",         element: <ContactPage /> },
+  { path: "/privacy",         lazy: publicPage(() => import("@/features/public/components/PrivacyPolicyPage").then((m) => m.PrivacyPolicyPage)) },
+  { path: "/terms",           lazy: publicPage(() => import("@/features/public/components/TermsOfServicePage").then((m) => m.TermsOfServicePage)) },
+  { path: "/contact",         lazy: publicPage(() => import("@/features/public/components/ContactPage").then((m) => m.ContactPage)) },
   // UX9 (2026-11-28): the tattoo-era Features and FAQ pages were deleted; old links go home. nginx answers them
   // with a 301 first (nginx.conf.template), so this redirect only covers in-app navigation and `pnpm dev`.
   { path: "/features",        element: <Navigate to="/" replace /> },
   { path: "/faq",             element: <Navigate to="/" replace /> },
   // Pricing and the refund policy describe the dormant Billing module, so they are routed only while its switch is
   // on, like /platform/subscriptions (no nginx rule: the switch is build-time and a 301 would outlive it).
-  { path: "/pricing",         element: FEATURES.billing ? <PricingPage /> : <Navigate to="/" replace /> },
-  { path: "/refund-policy",   element: FEATURES.billing ? <RefundPolicyPage /> : <Navigate to="/" replace /> },
+  FEATURES.billing
+    ? { path: "/pricing", lazy: publicPage(() => import("@/features/public/components/PricingPage").then((m) => m.PricingPage)) }
+    : { path: "/pricing", element: <Navigate to="/" replace /> },
+  FEATURES.billing
+    ? { path: "/refund-policy", lazy: publicPage(() => import("@/features/public/components/RefundPolicyPage").then((m) => m.RefundPolicyPage)) }
+    : { path: "/refund-policy", element: <Navigate to="/" replace /> },
 
   {
     path: "/",
     element: <AppRoot />,
     children: [
-      { index: true, element: <IndexRedirect /> },
+      {
+        index: true,
+        lazy: async () => {
+          const { HomePage } = await import("@/features/public/components/HomePage");
+          return { element: <IndexRedirect home={<HomePage />} /> };
+        },
+      },
       {
         element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
         children: [
@@ -167,35 +184,35 @@ export const routes = [
                 path: "platform",
                 element: <RoleGuard allowedRoles={[Role.Admin]} />,
                 children: [
-                  { index: true,               element: <ErrorBoundary><AdminDashboardPage /></ErrorBoundary> },
-                  { path: "traffic",           element: <ErrorBoundary><LiveTrafficPage /></ErrorBoundary> },
+                  { index: true,               lazy: page(() => import("@/features/platform/components/AdminDashboardPage").then((m) => m.AdminDashboardPage)) },
+                  { path: "traffic",           lazy: page(() => import("@/features/platform/components/LiveTrafficPage").then((m) => m.LiveTrafficPage)) },
                   {
                     path: "plans",
                     children: [
-                      { index: true,        element: <ErrorBoundary><PlanManagementPage /></ErrorBoundary> },
-                      { path: "new",        element: <ErrorBoundary><PlanEditPage /></ErrorBoundary> },
-                      { path: ":planId/edit", element: <ErrorBoundary><PlanEditPage /></ErrorBoundary> },
+                      { index: true,        lazy: page(() => import("@/features/platform/components/PlanManagementPage").then((m) => m.PlanManagementPage)) },
+                      { path: "new",        lazy: page(() => import("@/features/platform/components/PlanEditPage").then((m) => m.PlanEditPage)) },
+                      { path: ":planId/edit", lazy: page(() => import("@/features/platform/components/PlanEditPage").then((m) => m.PlanEditPage)) },
                     ],
                   },
                   // Dormant modules: routed only when the module's switch is on (shared/config/features.ts).
                   ...(FEATURES.billing
-                    ? [{ path: "subscriptions", element: <ErrorBoundary><SubscriptionOversightPage /></ErrorBoundary> }]
+                    ? [{ path: "subscriptions", lazy: page(() => import("@/features/platform/components/SubscriptionOversightPage").then((m) => m.SubscriptionOversightPage)) }]
                     : []),
                   ...(FEATURES.referrals
-                    ? [{ path: "referrals", element: <ErrorBoundary><PlatformReferralPage /></ErrorBoundary> }]
+                    ? [{ path: "referrals", lazy: page(() => import("@/features/platform/components/PlatformReferralPage").then((m) => m.PlatformReferralPage)) }]
                     : []),
-                  { path: "feedback",          element: <ErrorBoundary><FeedbackInboxPage /></ErrorBoundary> },
-                  { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
-                  { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
-                  { path: "moderation",        element: <ErrorBoundary><ModerationQueuePage /></ErrorBoundary> },
-                  { path: "recently-deleted",  element: <ErrorBoundary><RecentlyDeletedPage /></ErrorBoundary> },
+                  { path: "feedback",          lazy: page(() => import("@/features/feedback/components/FeedbackInboxPage").then((m) => m.FeedbackInboxPage)) },
+                  { path: "help-insights",     lazy: page(() => import("@/features/platform/components/HelpInsightsPage").then((m) => m.HelpInsightsPage)) },
+                  { path: "audit-log",         lazy: page(() => import("@/features/platform/components/AuditLogPage").then((m) => m.AuditLogPage)) },
+                  { path: "moderation",        lazy: page(() => import("@/features/moderation/components/ModerationQueuePage").then((m) => m.ModerationQueuePage)) },
+                  { path: "recently-deleted",  lazy: page(() => import("@/features/tracks/components/RecentlyDeletedPage").then((m) => m.RecentlyDeletedPage)) },
                   // The template's conduct-report inbox became the moderation queue (risk-areas P5).
                   { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
-                  { path: "ai-provenance",     element: <ErrorBoundary><AiGeneratorsAdminPage /></ErrorBoundary> },
-                  { path: "ai-detection",      element: <ErrorBoundary><AiDetectionAdminPage /></ErrorBoundary> },
-                  { path: "charts",            element: <ErrorBoundary><ChartsAdminPage /></ErrorBoundary> },
-                  { path: "audio-cost",        element: <ErrorBoundary><AudioCostPage /></ErrorBoundary> },
-                  { path: "creators/:artistId/uploads", element: <ErrorBoundary><CreatorQuotaAdminPage /></ErrorBoundary> },
+                  { path: "ai-provenance",     lazy: page(() => import("@/features/tracks/components/AiGeneratorsAdminPage").then((m) => m.AiGeneratorsAdminPage)) },
+                  { path: "ai-detection",      lazy: page(() => import("@/features/tracks/components/AiDetectionAdminPage").then((m) => m.AiDetectionAdminPage)) },
+                  { path: "charts",            lazy: page(() => import("@/features/plays/components/ChartsAdminPage").then((m) => m.ChartsAdminPage)) },
+                  { path: "audio-cost",        lazy: page(() => import("@/features/platform/components/AudioCostPage").then((m) => m.AudioCostPage)) },
+                  { path: "creators/:artistId/uploads", lazy: page(() => import("@/features/tracks/components/CreatorQuotaAdminPage").then((m) => m.CreatorQuotaAdminPage)) },
                 ],
               },
 
@@ -205,8 +222,8 @@ export const routes = [
                 element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager, Role.Admin]} />,
                 children: [
                   { index: true, element: <Navigate to="me" replace /> },
-                  { path: "me", element: <ErrorBoundary><MyArtistProfileRedirect /></ErrorBoundary> },
-                  { path: ":id", element: <ErrorBoundary><ArtistDetailPage /></ErrorBoundary> },
+                  { path: "me", lazy: page(() => import("@/features/artists/components/MyArtistProfileRedirect").then((m) => m.MyArtistProfileRedirect)) },
+                  { path: ":id", lazy: page(() => import("@/features/artists/components/ArtistDetailPage").then((m) => m.ArtistDetailPage)) },
                 ],
               },
 
@@ -215,9 +232,9 @@ export const routes = [
                 path: "promo-codes",
                 element: <RoleGuard allowedRoles={[Role.LabelManager, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><PromoCodeListPage /></ErrorBoundary> },
-                  { path: "new", element: <ErrorBoundary><CreatePromoCodePage /></ErrorBoundary> },
-                  { path: ":id", element: <ErrorBoundary><PromoCodeDetailPage /></ErrorBoundary> },
+                  { index: true, lazy: page(() => import("@/features/promo-codes/components/PromoCodeListPage").then((m) => m.PromoCodeListPage)) },
+                  { path: "new", lazy: page(() => import("@/features/promo-codes/components/CreatePromoCodePage").then((m) => m.CreatePromoCodePage)) },
+                  { path: ":id", lazy: page(() => import("@/features/promo-codes/components/PromoCodeDetailPage").then((m) => m.PromoCodeDetailPage)) },
                 ],
               }] : []),
 
@@ -226,8 +243,8 @@ export const routes = [
                 path: "creator/tracks",
                 element: <RoleGuard allowedRoles={[Role.Creator, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><CreatorCatalogPage /></ErrorBoundary> },
-                  { path: ":id", element: <ErrorBoundary><CreatorTrackPage /></ErrorBoundary> },
+                  { index: true, lazy: page(() => import("@/features/tracks/components/CreatorCatalogPage").then((m) => m.CreatorCatalogPage)) },
+                  { path: ":id", lazy: page(() => import("@/features/tracks/components/CreatorTrackPage").then((m) => m.CreatorTrackPage)) },
                 ],
               },
 
@@ -235,7 +252,7 @@ export const routes = [
               {
                 path: "notifications",
                 element: <RoleGuard allowedRoles={[Role.Creator, Role.LabelManager, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><NotificationLogListPage /></ErrorBoundary> }],
+                children: [{ index: true, lazy: page(() => import("@/features/notifications/components/NotificationLogListPage").then((m) => m.NotificationLogListPage)) }],
               },
 
               // ── Owner: billing (dormant, behind FEATURES.billing) ───────────
@@ -243,8 +260,8 @@ export const routes = [
                 path: "billing",
                 element: <RoleGuard allowedRoles={[Role.LabelManager, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><BillingPage /></ErrorBoundary> },
-                  { path: "subscribe", element: <ErrorBoundary><SubscribePage /></ErrorBoundary> },
+                  { index: true, lazy: page(() => import("@/features/billing/components/BillingPage").then((m) => m.BillingPage)) },
+                  { path: "subscribe", lazy: page(() => import("@/features/billing/components/SubscribePage").then((m) => m.SubscribePage)) },
                 ],
               }] : []),
 
@@ -253,7 +270,7 @@ export const routes = [
                 path: "creator/moderation",
                 element: <RoleGuard allowedRoles={[Role.Creator, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ModerationNoticesPage /></ErrorBoundary> },
+                  { index: true, lazy: page(() => import("@/features/moderation/components/ModerationNoticesPage").then((m) => m.ModerationNoticesPage)) },
                 ],
               },
               { path: "conduct-reports", element: <Navigate to="/creator/moderation" replace /> },
@@ -262,17 +279,17 @@ export const routes = [
               {
                 path: "account/change-password",
                 element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><ChangePasswordPage /></ErrorBoundary> }],
+                children: [{ index: true, lazy: page(() => import("@/features/auth/components/ChangePasswordPage").then((m) => m.ChangePasswordPage)) }],
               },
               {
                 path: "account/change-email",
                 element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><RequestChangeEmailPage /></ErrorBoundary> }],
+                children: [{ index: true, lazy: page(() => import("@/features/auth/components/RequestChangeEmailPage").then((m) => m.RequestChangeEmailPage)) }],
               },
               {
                 path: "account/delete",
                 element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><DeleteAccountPage /></ErrorBoundary> }],
+                children: [{ index: true, lazy: page(() => import("@/features/account/components/DeleteAccountPage").then((m) => m.DeleteAccountPage)) }],
               },
             ],
           },
@@ -280,7 +297,13 @@ export const routes = [
       },
     ],
   },
-  { path: "*", element: <NotFoundRoute /> },
+  {
+    path: "*",
+    lazy: async () => {
+      const { NotFoundPage: Page } = await import("@/features/public/components/NotFoundPage");
+      return { element: <NotFoundRoute Page={Page} /> };
+    },
+  },
 ];
 
 // S03: a record opened from far down a list used to open its detail page scrolled to the same depth, and
@@ -299,4 +322,6 @@ function ScrollRestorationRoot() {
   );
 }
 
-export const router = createBrowserRouter([{ element: <ScrollRestorationRoot />, children: routes }]);
+export const router = createBrowserRouter([
+  { element: <ScrollRestorationRoot />, HydrateFallback: RouteHydrateFallback, children: routes },
+]);

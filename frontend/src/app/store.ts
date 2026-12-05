@@ -14,7 +14,7 @@ import { filesApi } from "@/shared/api/filesApi";
 import { billingApi } from "@/features/billing/billingApi";
 import { promoCodesApi } from "@/features/promo-codes/promoCodesApi";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
-import { publicApi }          from "@/features/public";
+import { publicApi }          from "@/features/public/publicApi";
 import { platformApi } from "@/features/platform/platformApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { helpApi } from "@/features/help/helpApi";
