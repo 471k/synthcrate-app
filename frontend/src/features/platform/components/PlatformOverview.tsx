@@ -29,7 +29,7 @@ export function PlatformOverview() {
                 className="flex items-start gap-3 rounded-md border p-4 hover:bg-muted/40 transition-colors"
               >
                 <Icon className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
+                <span className="min-w-0 break-words">
                   <span className="block font-medium">{label}</span>
                   <span className="block text-sm text-muted-foreground">{text}</span>
                 </span>
