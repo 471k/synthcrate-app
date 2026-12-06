@@ -107,14 +107,42 @@ describe("TrackRow (D24 DP5)", () => {
     expect(screen.getByRole("listitem")).toHaveTextContent("Length 4:05");
   });
 
-  it("renders no columns in a compact row, and an empty cell where a value is missing", () => {
+  it("renders no columns in a compact row", () => {
     renderRow(<TrackRow track={FULL} />, { variant: "compact" });
     expect(screen.getByRole("listitem")).not.toHaveTextContent("Length 4:05");
     expect(screen.queryByTestId("track-list-header")).not.toBeInTheDocument();
-    cleanup();
-    renderRow(<TrackRow track={{ ...FULL, genreName: null, genreSlug: null }} />);
-    expect(screen.getByRole("listitem")).not.toHaveTextContent("Genre:");
+  });
+
+  // D48 DA1: a column the list shows never leaves a blank cell under its header.
+  it("marks a missing genre, date or length with a dash for the eye and 'not set' for screen readers", () => {
+    renderRow(<TrackRow track={{ ...FULL, genreName: null, genreSlug: null, durationMs: null, publishedAt: null }} />);
+    const row = screen.getByRole("listitem");
     expect(screen.queryByRole("link", { name: "Synthwave" })).not.toBeInTheDocument();
+    for (const label of ["Genre", "Released", "Length"]) {
+      const words = within(row).getByText(`${label}: not set`);
+      expect(words).toHaveClass("sr-only");
+      const dash = words.previousElementSibling;
+      expect(dash).toHaveTextContent(/^—$/);
+      expect(dash).toHaveAttribute("aria-hidden", "true");
+      // The cell keeps its column's width, so the row still lines up with the header.
+      expect(words.parentElement?.className).toContain("tabular-nums");
+    }
+    expect(within(row).getByText("Length: not set").parentElement).toHaveClass("w-12", "text-right");
+  });
+
+  it("leaves present values as they were, with no dash, and marks only the columns the list shows", () => {
+    renderRow(<TrackRow track={FULL} />);
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("—");
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("not set");
+    cleanup();
+    renderRow(<TrackRow track={{ id: "t9", title: "Bare", slug: "bare", generatorName: null }} />, { columns: ["length"] });
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent("Length: not set");
+    expect(row).not.toHaveTextContent("Genre: not set");
+    expect(row).not.toHaveTextContent("Released: not set");
+    cleanup();
+    renderRow(<TrackRow track={{ ...FULL, durationMs: null }} />, { variant: "compact" });
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("not set");
   });
 
   it("supports leading content, and hiding the cover and the creator", () => {
@@ -131,6 +159,55 @@ describe("TrackRow (D24 DP5)", () => {
     renderRow(<TrackRow track={FULL} />);
     expect(screen.getByRole("link", { name: "Night Drive" }).className).toMatch(/text-base font-semibold/);
     expect(screen.getByRole("link", { name: "Ana Kola" }).parentElement?.className).toContain("text-xs");
+  });
+});
+
+describe("TrackRow AI tag (D48 PD90, DA2)", () => {
+  it("shows 'Fully AI' or 'AI-assisted' after the title, on the title's line, in table and compact rows", () => {
+    for (const [value, text] of [["FullyAi", "Fully AI"], ["AiAssisted", "AI-assisted"]] as const) {
+      for (const variant of ["table", "compact"] as const) {
+        renderRow(<TrackRow track={{ ...FULL, aiClassification: value }} />, { variant });
+        const tag = screen.getByTestId("row-ai-tag");
+        expect(tag, `${value} ${variant}`).toHaveTextContent(new RegExp(`^${text}$`));
+        const link = screen.getByRole("link", { name: "Night Drive" });
+        expect(tag.previousElementSibling).toBe(link);
+        expect(tag.parentElement).toHaveClass("flex", "min-w-0", "items-center");
+        cleanup();
+      }
+    }
+  });
+
+  it("is absent when the classification is null or missing", () => {
+    renderRow(<TrackRow track={{ ...FULL, aiClassification: null }} />);
+    expect(screen.queryByTestId("row-ai-tag")).not.toBeInTheDocument();
+    cleanup();
+    renderRow(<TrackRow track={FULL} />);
+    expect(screen.queryByTestId("row-ai-tag")).not.toBeInTheDocument();
+    expect(screen.getByRole("listitem")).not.toHaveTextContent(/Fully AI|AI-assisted/);
+  });
+
+  it("stays out of the row link's name, and lets the title truncate first", () => {
+    renderRow(<TrackRow track={{ ...FULL, aiClassification: "FullyAi" }} />);
+    const link = screen.getByRole("link", { name: "Night Drive" });
+    expect(link).toHaveTextContent(/^Night Drive$/);
+    expect(link).toHaveClass("min-w-0", "truncate", "after:absolute", "after:inset-0");
+    const tag = screen.getByTestId("row-ai-tag");
+    expect(tag).toHaveClass("shrink-0", "whitespace-nowrap", "rounded-full", "border", "text-xs", "text-muted-foreground");
+    // D48-C2: it yields when the text column is too narrow to hold it and a readable title (visibility classes last).
+    expect(tag.className).toMatch(/ hidden @\[9\.5rem\]:block$/);
+    expect(link.closest(".\\@container")).toHaveClass("min-w-0", "flex-1");
+    // Plain text under the stretched link: not a control, no tab stop, and no z-index that would lift it over the link.
+    expect(tag.tagName).toBe("SPAN");
+    expect(tag).not.toHaveAttribute("tabindex");
+    expect(tag.className).not.toMatch(/\bz-/);
+  });
+
+  it("keeps the provenance button, which still opens with the same label first", async () => {
+    renderRow(<TrackRow track={{ ...FULL, aiClassification: "AiAssisted" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    const panel = screen.getByRole("group", { name: "How this track was made" });
+    expect(within(panel).getAllByText(/./, { selector: "p" })[0]).toHaveTextContent("AI-assisted");
+    expect(screen.getByTestId("row-ai-tag")).toHaveTextContent("AI-assisted");
   });
 });
 
@@ -219,7 +296,7 @@ describe("RowProvenance (D24 DP6)", () => {
     cleanup();
     renderRow(<TrackRow track={{ ...FULL, aiClassification: "AiAssisted" }} />);
     await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));
-    expect(screen.getByText("AI-assisted")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "How this track was made" })).getByText("AI-assisted")).toBeInTheDocument();
     cleanup();
     renderRow(<TrackRow track={{ ...FULL, aiClassification: null }} />);
     await userEvent.click(screen.getByRole("button", { name: "How Night Drive was made" }));

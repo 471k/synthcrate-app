@@ -338,6 +338,29 @@ page's lists. Never hand-build a track `<li>` again.
   56 px. **Stretched link:** the title link's `::after` covers the row, so the whole row opens the track and the
   link's name is the title alone; every other control in the row (creator, genre, provenance, actions) is
   `relative z-10` so it stays its own target and tab stop, in visual order.
+- **Empty cells (D48 DA1):** a column the list shows but the row has no value for renders a dash (`—`,
+  `aria-hidden`) plus an `sr-only` "Genre: not set" (or "Released: not set", "Length: not set"), so no cell is blank
+  under its header. Never a default and never a guess. Only the list's own `columns` get one (a release page's rows
+  show length alone), and the actions menu's info block still lists only the values a row has.
+- **Row tag (D48 PD90, DA2):** when `aiClassification` is known, a small text tag from `CLASSIFICATION_LABELS`
+  ("Fully AI" / "AI-assisted") follows the title on the title's line, in `table` and `compact` rows, on every surface
+  that uses `TrackRow` (`data-testid="row-ai-tag"`; `rounded-full border border-border px-2 text-xs
+  text-muted-foreground`, no colour-only meaning). Title and tag share a `flex min-w-0 items-center gap-2` line: the
+  title keeps `truncate` and shrinks first, the tag is `shrink-0`, so a long title never wraps and never hides the tag.
+  The tag is plain text under the stretched link (no `z-10`): a click on it opens the track, and it is not part of the
+  link's name. It is 18 px tall on a 24 px line, so the row stays 56 px. Rows without the field (a release page's
+  tracks, whose payload has no `aiClassification`) show no tag. `RowProvenance` is unchanged.
+- **The tag gives way on a narrow row (D48-C2, a Code decision that narrows DA2's "on every surface").** The row's
+  text column is a size container (`@container`), and the tag is `hidden @[9.5rem]:block`: it shows only when that
+  column is at least 152 px (the widest tag, 81 px, its 8 px gap, and 63 px of title). Without this the `shrink-0`
+  tag took the whole column on a chart row at 360 (60 px of text column) and the title, the row link's only visible
+  name, had no width at all. Measured text columns: Discover, genre and creator rows 156 px at 360 (tag shown, also
+  at every wider width); chart rows 60 / 90 / 114 px at 360 / 390 / 414 and 128 px from `page-lg` (no tag; shown
+  between `page-md` and `page-lg`, 468 px); home rail rows 120 / 150 px at 360 / 390 and 121 / 139 px at 1100 / 1280
+  (no tag; shown at 414, 174 px, and at 800, 560 px). Where the tag is hidden the label is still the first line of
+  the provenance toggletip. Browsers that still apply layout containment to `container-type` (before the 2024 spec
+  change) make the text column the stretched link's containing block, so there a click opens the track only from
+  the title's column; Chromium 159 and Firefox 159 were checked and cover the whole row.
 - **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
 - `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package); the track page keeps
   `ProvenanceBadge` (the header pill) and shows `TrackOriginBlock` (D39 LD1/LD2): one "How this track was made"

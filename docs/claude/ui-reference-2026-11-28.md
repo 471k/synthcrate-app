@@ -115,6 +115,13 @@ charts, genre, creator, release and home, with cover, length, release date, genr
 the Share / Copy link / Report menu (`frontend.md`, "Track lists"). Not built: the play slot (§13), BPM, key and
 version (§16).
 
+**Status (D48, 2026-12-06):** each row also shows its classification as a text tag after the title ("Fully AI" /
+"AI-assisted", PD90), and a cell with no value shows a dash instead of a blank (DA1). Benchmark: Traxsource marks each
+row's origin in the list itself, and Beatport shows every row attribute as text, never behind a click; neither leaves
+a blank cell under a column header. The tag gives way where the row's text column is under 152 px (chart rows at
+phone widths and from `page-lg`, home rail rows at most widths), so that it never squeezes the title out (D48-C2,
+open for Desktop: `frontend.md` "Track lists" has the measured widths).
+
 ### Columns
 
 | Column | Beatport | Traxsource | SynthCrate target | Data today? |
@@ -362,6 +369,10 @@ a layout that survives route changes under both rendering outcomes (§0.4).
 AI. It carries *how*: generator and version, vocals mode, human editing. If the fully-AI / AI-assisted rule (F15,
 `docs/specs/ai-classification-rule.md`) is ever adopted, its label goes in the same popover; the row design must
 leave room for one short label.
+
+**Status (D48, 2026-12-06; PD90 changes D24 DP6):** the rule was adopted (AS1) and its label is now also in the row
+itself: a small text tag, "Fully AI" or "AI-assisted", beside the title, so a list no longer shows the same icon on
+every row with the difference behind a click. The icon toggletip stays, with the label as its first line (D37 AI2).
 
 **Repo disagreement to flag (not fixed here).** `docs/specs/ai-classification-rule.md` describes Traxsource as
 labelling "via label declarations". The live UI on 2026-11-28 also shows detection-vendor attribution ("Analyzed by
