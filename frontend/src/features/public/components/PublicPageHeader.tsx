@@ -3,7 +3,8 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { logout }                        from "@/features/auth/authSlice";
-import type { Role }                     from "@/shared/types/roles";
+import { Role }                          from "@/shared/types/roles";
+import { USER_MANUAL_HREF }              from "@/shared/constants/help";
 import { Menu } from "lucide-react";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { Button } from "@/shared/components/ui/button";
@@ -33,6 +34,9 @@ export function BrandMark() {
     </Link>
   );
 }
+
+/** Where a listener's "Account" item goes (DA6): the first account page a listener can open. */
+export const LISTENER_ACCOUNT_PATH = "/account/change-password";
 
 // ── AuthenticatedNav ────────────────────────────────────────────────────────────
 // Single source of truth — shared by DiscoverPage and PublicPageHeader.
@@ -75,7 +79,11 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
     .slice(0, 2)
     .join("") || "?";
 
-  const dashboardPath = role ? getRoleRedirectPath(role) : "/";
+  // DA6 (D48): a listener's home is /discover, the page they are usually on already, so their menu offers "Account"
+  // (the first account page; the signed-in layout's sidebar lists the others) where the other roles have "Dashboard".
+  const homeItem = role === Role.Listener
+    ? { label: "Account", to: LISTENER_ACCOUNT_PATH }
+    : { label: "Dashboard", to: role ? getRoleRedirectPath(role) : "/" };
 
   function handleSignOut() {
     dispatch(logout());
@@ -97,9 +105,9 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
       >
         <span
           aria-hidden="true"
-          className="h-8 w-8 rounded-full bg-violet-600/20 border border-violet-500/40
-                     text-violet-800 dark:text-violet-300 text-xs font-semibold flex items-center justify-center
-                     group-hover:bg-violet-600/30 transition-colors"
+          className="h-8 w-8 rounded-full bg-primary/15 border border-primary/40
+                     text-link text-xs font-semibold flex items-center justify-center
+                     group-hover:bg-primary/25 transition-colors"
         >
           {initials}
         </span>
@@ -120,13 +128,23 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
           )}
           <Link
             role="menuitem"
-            to={dashboardPath}
+            to={homeItem.to}
             onClick={() => setOpen(false)}
             className="flex w-full items-center px-3 py-2 text-sm
                        hover:bg-muted/40 transition-colors"
           >
-            Dashboard
+            {homeItem.label}
           </Link>
+          {/* DA5 (D48): the manual is a static page outside the SPA, so a plain link, for every role. */}
+          <a
+            role="menuitem"
+            href={USER_MANUAL_HREF}
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center px-3 py-2 text-sm
+                       hover:bg-muted/40 transition-colors"
+          >
+            Help
+          </a>
           <div className="border-t border-border/40 mt-1 pt-1">
             <button
               role="menuitem"
@@ -155,9 +173,16 @@ const HEADER_LINK =
   "inline-flex min-h-11 items-center rounded-md px-3 text-xs min-[400px]:text-sm transition-colors " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const QUIET_LINK = "text-muted-foreground hover:text-foreground hover:bg-muted/40";
+/**
+ * DA7 (D48): the current section also gets a 2 px line in the primary colour under its text, inside the 44 px target,
+ * so it isn't told apart by weight and colour alone.
+ */
+const ACTIVE_LINK =
+  "relative font-medium text-foreground after:absolute after:inset-x-3 after:bottom-1.5 after:h-0.5 " +
+  "after:rounded-full after:bg-primary after:content-['']";
 
 function navClass({ isActive }: { isActive: boolean }) {
-  return cn(HEADER_LINK, isActive ? "font-medium text-foreground" : QUIET_LINK);
+  return cn(HEADER_LINK, isActive ? ACTIVE_LINK : QUIET_LINK);
 }
 // Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
 // Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
@@ -178,8 +203,10 @@ export function PublicPageHeader() {
       className="sticky top-0 z-[100] border-b bg-background/95 backdrop-blur-sm"
       aria-label="Site header"
     >
-      {/* py-1.5 around the 44 px links keeps the header at its old height (57 px with the border). */}
-      <div ref={ref} className="flex items-center justify-between px-4 py-1.5">
+      {/* py-1.5 around the 44 px links keeps the header at its old height (57 px with the border). PD92 (D48): the row
+          takes the wide page content's max width and padding, so the wordmark lines up with the page's left edge;
+          the header's background and border still span the window. */}
+      <div ref={ref} data-testid="public-header-row" className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-1.5">
         <BrandMark />
 
         <nav className="flex items-center gap-1" aria-label="Site navigation">

@@ -410,6 +410,35 @@ Sign up and For creators move into one "Menu" (`aria-label="Site menu"`, icon on
 folds: only Charts could move, and the account menu always stays (the `HeaderActions` "save at least two controls"
 rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
 
+**The public header and footer since D48 (PD92, DA5, DA6, DA7).**
+
+- **Contained row (PD92).** The header's inner row (`data-testid="public-header-row"`, the element
+  `useHeaderFold` measures) is `mx-auto w-full max-w-6xl px-4 py-1.5`, the wide page content's width and padding,
+  so the wordmark's left edge is the content's on a wide page (Discover, the home page): 80 px at 1280, 400 px at
+  1920, checked to 1 px in `e2e/public-header-footer.spec.ts`. The `<header>` itself keeps the full-width
+  background and border, and its 57 px height. On a `narrow` page (`max-w-3xl`) the row is wider than the content,
+  as the home page's rails are.
+- **Current section (DA7).** The inline nav link with `aria-current="page"` keeps its weight and colour and adds a
+  2 px line in `bg-primary` under its text (`ACTIVE_LINK`: an `after:` pseudo-element at `inset-x-3 bottom-1.5`,
+  inside the 44 px link). The line is a non-text indicator: primary on the canvas is 5.49:1 in light and 3.48:1 in
+  dark (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
+- **Initials circle.** Theme tokens, not raw `violet-*`: `bg-primary/15 border-primary/40 text-link`, hover
+  `bg-primary/25`. Initials on the circle: 5.77:1 at rest and 4.86:1 on hover in light, 8.67:1 and 7.79:1 in dark
+  (alpha composited on the canvas first). `text-primary` would not do: 4.30:1 in light, 3.07:1 in dark.
+- **Account menu (DA5, DA6).** The email, then one home item, "Help", "Sign out". The home item is "Dashboard"
+  (`getRoleRedirectPath(role)`) for a creator, label manager or admin, and "Account" for a listener
+  (`LISTENER_ACCOUNT_PATH` = `/account/change-password`, the first account page a listener can open; the signed-in
+  layout's sidebar lists Change email and Delete account), because a listener's dashboard is `/discover`, the page
+  they are usually on. "Help" is a plain `<a role="menuitem">` to `USER_MANUAL_HREF`
+  (`shared/constants/help.ts`, `/user-manual/index.html`): the manual is a static page outside the SPA. There is no
+  `HelpMenu` in the public header.
+- **Footer (DA5).** `SiteFooter`'s nav is labelled "Help and policy links" and starts with "Help", the same plain
+  link, on every public page, signed in or out. Benchmark (2026-12-06): Bandcamp's footer has "Help"
+  (`get.bandcamp.help`); Beatport's and SoundCloud's pages refused automated fetches, so their footers were not
+  verified that day.
+- **Select chevron (F12).** `ui/select.tsx`'s trigger chevron is `text-muted-foreground`, not `opacity-50`, on every
+  select in the app.
+
 ---
 
 ## Images: covers, cropping and uploads (D16, D18)

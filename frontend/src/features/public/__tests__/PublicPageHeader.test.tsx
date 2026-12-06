@@ -7,7 +7,8 @@ import { configureStore } from "@reduxjs/toolkit";
 
 import authReducer from "@/features/auth/authSlice";
 import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
-import type { Role } from "@/shared/types/roles";
+import { getRoleRedirectPath } from "@/app/router";
+import { Role } from "@/shared/types/roles";
 
 // D26: the fold is measured layout (jsdom has none), so the hook is mocked to folded or not.
 const fold = vi.hoisted(() => ({ folded: false }));
@@ -229,6 +230,83 @@ describe("PublicPageHeader", () => {
       expect(circle).toHaveClass("h-8", "w-8", "rounded-full");
       expect(circle).toHaveTextContent(/^T$/);
     });
+  });
+});
+
+describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", () => {
+  const openMenu = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    return screen.getByRole("menu", { name: "Account options" });
+  };
+
+  it("contains the inner row at the page content's max width, and keeps the header itself full width (PD92)", () => {
+    renderHeader(null, null, "/discover");
+    const row = screen.getByTestId("public-header-row");
+    expect(row).toHaveClass("mx-auto", "w-full", "max-w-6xl", "px-4", "py-1.5", "flex", "items-center", "justify-between");
+    const header = screen.getByRole("banner", { name: "Site header" });
+    expect(row.parentElement).toBe(header);
+    expect(header).toHaveClass("sticky", "top-0", "border-b");
+    expect(header.className).not.toMatch(/max-w-|mx-auto/);
+    expect(row).toContainElement(screen.getByRole("link", { name: "SynthCrate home" }));
+    expect(row).toContainElement(screen.getByRole("navigation", { name: "Site navigation" }));
+  });
+
+  it("gives the current section a 2 px line in the primary colour, inside its 44 px link, and no other link (DA7)", () => {
+    const INDICATOR = ["relative", "after:absolute", "after:inset-x-3", "after:bottom-1.5", "after:h-0.5", "after:bg-primary"];
+    renderHeader(null, null, "/discover");
+    const discover = screen.getByRole("link", { name: "Discover" });
+    expect(discover).toHaveAttribute("aria-current", "page");
+    expect(discover).toHaveClass(...INDICATOR, "min-h-11", "font-medium", "text-foreground");
+    for (const name of ["Charts", "Sign in", "Sign up", "For creators"]) {
+      expect(screen.getByRole("link", { name }).className, name).not.toContain("after:bg-primary");
+    }
+    cleanup();
+    renderHeader(null, null, "/charts/hype");
+    expect(screen.getByRole("link", { name: "Charts" })).toHaveClass(...INDICATOR, "hidden", "sm:inline-flex");
+    expect(screen.getByRole("link", { name: "Discover" }).className).not.toContain("after:bg-primary");
+    cleanup();
+    renderHeader(null, null, "/track/night-drive");
+    expect(screen.getByRole("navigation", { name: "Site navigation" }).innerHTML).not.toContain("after:bg-primary");
+  });
+
+  it.each([Role.Listener, Role.Creator, Role.LabelManager, Role.Admin])("shows Help, linking to the user manual, in the %s account menu (DA5)", (role) => {
+    renderHeader("fake-token", role, "/discover");
+    const help = within(openMenu()).getByRole("menuitem", { name: "Help" });
+    expect(help.tagName).toBe("A");
+    expect(help).toHaveAttribute("href", "/user-manual/index.html");
+  });
+
+  it("offers a listener Account, to the first account page, instead of Dashboard (DA6)", () => {
+    renderHeader("fake-token", Role.Listener, "/discover");
+    const menu = openMenu();
+    expect(within(menu).getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/account/change-password");
+    expect(within(menu).queryByRole("menuitem", { name: "Dashboard" })).not.toBeInTheDocument();
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Account", "Help", "Sign out"]);
+  });
+
+  it.each([Role.Creator, Role.LabelManager, Role.Admin])("keeps Dashboard, to the role's home, for a %s", (role) => {
+    renderHeader("fake-token", role, "/discover");
+    const menu = openMenu();
+    expect(within(menu).getByRole("menuitem", { name: "Dashboard" })).toHaveAttribute("href", getRoleRedirectPath(role));
+    expect(within(menu).queryByRole("menuitem", { name: "Account" })).not.toBeInTheDocument();
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Dashboard", "Help", "Sign out"]);
+  });
+
+  it("closes the menu when Account or Help is chosen", () => {
+    renderHeader("fake-token", Role.Listener, "/discover");
+    const button = screen.getByRole("button", { name: "Account menu" });
+    const help = within(openMenu()).getByRole("menuitem", { name: "Help" });
+    // The link leaves the SPA for a static page; jsdom doesn't navigate, so only the menu's own handler is checked.
+    help.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(help);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("paints the initials circle from the theme's tokens, not raw violet", () => {
+    renderHeader("fake-token", Role.Listener, "/discover");
+    const circle = screen.getByRole("button", { name: "Account menu" }).querySelector("span");
+    expect(circle).toHaveClass("bg-primary/15", "border-primary/40", "text-link", "group-hover:bg-primary/25", "h-8", "w-8");
+    expect(circle?.className).not.toMatch(/violet/);
   });
 });
 

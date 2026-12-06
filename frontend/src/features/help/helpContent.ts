@@ -161,6 +161,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open a track to see how it was made, or a creator to hear more of their music.",
       "Pick a genre to see its newest tracks and its Top 100.",
     ],
+    tips: [
+      "Help is linked at the bottom of every page and in your account menu.",
+    ],
     relatedArticleIds: ["listener-charts", "listener-ai-labels", "creator-page"],
   },
   {

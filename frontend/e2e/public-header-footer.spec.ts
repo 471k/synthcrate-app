@@ -1,0 +1,118 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { LANDING, LISTENER_TOKEN, loginAs, mockApiFallback } from "./helpers";
+
+// D48 P3: the public header's row is contained at the page content's width (PD92), the current section has a line
+// under it (DA7), Help is linked from the footer and the account menu (DA5), and a listener's menu offers Account in
+// place of Dashboard (DA6). The fold and the 44 px header targets stay in public-page-breakpoints.spec.ts.
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+const TRACKS = Array.from({ length: 6 }, (_, i) => ({
+  id: `t-${i}`, title: `Long Form Piece Number ${i}`, slug: `long-form-${i}`, creatorName: "Maria Silva Hoxhaj", creatorSlug: "maria-silva",
+  generatorName: "Suno", coverUrl: null, durationMs: 200000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Ambient", genreSlug: "ambient",
+  vocalsMode: "Instrumental", aiClassification: "FullyAi",
+}));
+
+async function mocks(page: Page) {
+  await page.addInitScript(() => { if (window.top === window) localStorage.setItem("cookie-consent", "accepted"); });
+  await mockApiFallback(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TRACKS, page: 1, pageSize: 20, totalCount: TRACKS.length })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+}
+const ready = (page: Page) => expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+
+test("the header's row lines up with the page content at 1280 and 1920, and its background spans the window", async ({ page }) => {
+  await mocks(page);
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await ready(page);
+    const brand = (await page.getByRole("link", { name: "SynthCrate home" }).boundingBox())!;
+    const h1 = (await page.getByRole("heading", { level: 1, name: "Discover" }).boundingBox())!;
+    expect(Math.abs(brand.x - h1.x), `wordmark and h1 left edges at ${width}`).toBeLessThanOrEqual(1);
+    const row = (await page.getByTestId("public-header-row").boundingBox())!;
+    const main = (await page.locator("main#main-content").boundingBox())!;
+    expect(Math.abs(row.x - main.x), `row and content left edges at ${width}`).toBeLessThanOrEqual(1);
+    expect(Math.abs((row.x + row.width) - (main.x + main.width)), `row and content right edges at ${width}`).toBeLessThanOrEqual(1);
+    // The last header control ends where the list does.
+    const lastLink = (await page.getByRole("navigation", { name: "Site navigation" }).getByRole("link").last().boundingBox())!;
+    const list = (await page.getByRole("list", { name: "Tracks" }).boundingBox())!;
+    expect(Math.abs((lastLink.x + lastLink.width) - (list.x + list.width)), `right edges at ${width}`).toBeLessThanOrEqual(1);
+    const banner = (await page.getByRole("banner", { name: "Site header" }).boundingBox())!;
+    expect(Math.round(banner.x)).toBe(0);
+    expect(Math.round(banner.width), `full-width background at ${width}`).toBe(await page.evaluate(() => document.documentElement.clientWidth));
+    expect(Math.round(banner.height), "the header keeps its height").toBe(57);
+  }
+});
+
+test("the current section has a 2 px line in the primary colour inside its link, and the other links have none", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const nav = page.getByRole("navigation", { name: "Site navigation" });
+  const line = (name: string) => nav.getByRole("link", { name, exact: true }).evaluate((el) => {
+    const after = getComputedStyle(el, "::after");
+    const link = el.getBoundingClientRect();
+    return {
+      content: after.content, height: after.height, background: after.backgroundColor, position: after.position,
+      bottom: parseFloat(after.bottom), linkHeight: link.height,
+    };
+  });
+  const primary = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.className = "bg-primary";
+    document.querySelector("[data-theme]")!.appendChild(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  });
+  const current = await line("Discover");
+  expect(current.content).toBe('""');
+  expect(current.position).toBe("absolute");
+  expect(current.height).toBe("2px");
+  expect(current.background).toBe(primary);
+  expect(current.linkHeight).toBeGreaterThanOrEqual(44);
+  expect(current.bottom, "inside the link").toBeGreaterThanOrEqual(0);
+  expect((await line("Charts")).content).toBe("none");
+});
+
+test("the footer's first link is Help, and it opens the user manual", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const links = page.getByRole("navigation", { name: "Help and policy links" }).getByRole("link");
+  await expect(links).toHaveText(["Help", "Privacy Policy", "Terms of Service", "Contact"]);
+  await links.first().click();
+  await expect(page).toHaveURL(/\/user-manual\/index\.html$/);
+  await expect(page.getByRole("heading", { level: 1, name: "SynthCrate User Manual" })).toBeVisible();
+});
+
+test("a signed-in listener's account menu offers Account and Help, and passes axe at 1280 and 360", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loginAs(page, LISTENER_TOKEN, "lena@example.com", LANDING.listener);
+  await page.goto("/discover");
+  await ready(page);
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const button = page.getByRole("button", { name: "Account menu" });
+    await button.click();
+    const menu = page.getByRole("menu", { name: "Account options" });
+    await expect(menu.getByRole("menuitem")).toHaveText(["Account", "Help", "Sign out"]);
+    await expect(menu.getByRole("menuitem", { name: "Help" })).toHaveAttribute("href", "/user-manual/index.html");
+    const box = (await menu.boundingBox())!;
+    expect(box.x, `the menu stays on screen at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `the menu stays on screen at ${width}`).toBeLessThanOrEqual(width);
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(results.violations, `at ${width}\n` + results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/account\/change-password$/);
+});
