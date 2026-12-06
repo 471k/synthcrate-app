@@ -74,8 +74,9 @@ test("release page: the cover sits above the title below 800 and beside it from 
 });
 
 // D24 P4 replaced "the filter bar wraps below 800": below page-md the filters now live in a bottom sheet behind a
-// "Filters" button. D37 (AI4) added "AI label" (PD63): from 800 to 1099 the five selects sit in three columns (Genre, Made
-// with and Vocals, then AI label and Sort); from 1100 they share one row (e2e/discover-ai-label.spec.ts).
+// "Filters" button. D37 (AI4) added the fourth filter, "AI use" since D48 (PD91): from 800 to 1099 the five selects sit
+// in three columns (Genre, Made with and Vocals, then AI use and Sort); from 1100 the four filters share one row and Sort
+// is in the list's header (PD88, e2e/discover-ai-use.spec.ts).
 test("Discover: a Filters button below 800, three columns of selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
   for (const [width, sheet] of [[320, true], [360, true], [799, true], [800, false]] as const) {
@@ -89,9 +90,9 @@ test("Discover: a Filters button below 800, three columns of selects from 800, n
       await expect(page.getByRole("button", { name: "Filters" })).toBeHidden();
       const top = async (name: string) => Math.round((await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1);
       const first = await Promise.all(["Genre", "Made with", "Vocals"].map(top));
-      const second = await Promise.all(["AI label", "Sort"].map(top));
+      const second = await Promise.all(["AI use", "Sort"].map(top));
       expect(new Set(first).size, `Genre, Made with and Vocals in one row at ${width}`).toBe(1);
-      expect(new Set(second).size, `AI label and Sort in one row at ${width}`).toBe(1);
+      expect(new Set(second).size, `AI use and Sort in one row at ${width}`).toBe(1);
       expect(second[0], `the second row sits below the first at ${width}`).toBeGreaterThan(first[0]);
     }
     expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
@@ -125,16 +126,22 @@ async function discoverDensity(page: Page) {
   return page.getByRole("list", { name: "Tracks" }).locator(":scope > li").evaluateAll((rows) => ({
     pitch: Math.round(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top),
     above: rows.filter((r) => r.getBoundingClientRect().bottom <= window.innerHeight).length,
+    top: Math.round(rows[0].getBoundingClientRect().top),
   }));
 }
 
 // D26 (PD40, DP13, DP14) measured at 1280x900: the list started at y = 338 (D24, 9 rows). The count moved into the column
 // header row (294), the compact top padding (278), the title block's space-y-1 (274) and the filter row's mt-3 (270):
 // 11 rows fit whole. 56 px rows plus a 1 px hairline, nothing taller crept in.
-test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 11 of 20 sit above the fold", async ({ page }) => {
-  const { pitch, above } = await discoverDensity(page);
+// D48 (PD88, DA3, DA4) measured at 1280x900: Sort moved into the list's header row, whose 44 px control makes that row
+// 53 px instead of 25 (list top 298); the list wrapper's page-lg:mt-3 (302) and the filter row's page-lg:mt-4 (306) put
+// the spacing on the grid. The list starts at y = 306 and 10 rows fit whole (306 + 10 x 57 = 876; an eleventh needs the
+// list to start at 273 or higher, which a 44 px control in the header row rules out). PD40 allows 10, recorded.
+test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 20 sit above the fold", async ({ page }) => {
+  const { pitch, above, top } = await discoverDensity(page);
   expect(pitch).toBe(57);
-  expect(above).toBeGreaterThanOrEqual(11);
+  expect(above).toBeGreaterThanOrEqual(10);
+  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(306);
 });
 
 test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title", async ({ page }) => {

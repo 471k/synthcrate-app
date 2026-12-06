@@ -303,6 +303,13 @@ built on `/discover`, with sort and numbered pages.** The AI label filter is a d
 Human-Made / AI-Assisted per row but offers no filter, and Beatport has neither. On SynthCrate every track is
 AI-made, so the facet is how AI-made, not whether. Release date, length, BPM and key are not built.
 
+**Status (D48, 2026-12-06):** the filter is now called "AI use" (PD91, reversing PD63): in a Beatport-style store
+"label" means the record label (Beatport's column is "Label / Remixers"), so "AI label" read as a kind of
+label. Values and the URL parameter are unchanged. Sort left the filter row for the list's header row, beside the
+count, from `page-lg` when no filter is set (PD88, superseding D37 AI4's row of five): Beatport's track lists carry
+their "Sort By" with the list, not among the filters. With a filter set, below `page-lg`, and on a phone, Sort is
+where it was (the filter grid, the Filters sheet).
+
 ---
 
 ## §12 Search: *planned, not built*

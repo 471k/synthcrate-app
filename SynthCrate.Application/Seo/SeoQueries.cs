@@ -257,9 +257,9 @@ public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQ
         RuleFor(x => x.Generator).MaximumLength(120);
         RuleFor(x => x.Vocals).Must(v => string.IsNullOrWhiteSpace(v) || Enum.TryParse(v, ignoreCase: true, out VocalsMode _))
             .WithMessage("Unknown vocals filter.");
-        // D37 AI1: enum names, ignore-case, like vocals.
+        // D37 AI1: enum names, ignore-case, like vocals. The filter is called "AI use" (PD91, D48; "AI label" under PD63).
         RuleFor(x => x.Classification).Must(c => string.IsNullOrWhiteSpace(c) || Enum.TryParse(c, ignoreCase: true, out AiClassification _))
-            .WithMessage("Unknown AI label filter.");
+            .WithMessage("Unknown AI use filter.");
     }
 }
 

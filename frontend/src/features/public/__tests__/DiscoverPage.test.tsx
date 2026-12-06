@@ -10,6 +10,7 @@ import { setupServer } from "msw/node";
 import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
 import { DiscoverPage } from "@/features/public/components/DiscoverPage";
+import { ROUTE_META } from "@/shared/seo/siteRoutes";
 
 const API = "http://localhost/api/v1";
 const track = (id: string, title: string) => ({
@@ -36,6 +37,12 @@ function LocationProbe() {
   return <div data-testid="search">{search}</div>;
 }
 
+/** The Sort control in the list's header row (PD88); jsdom applies no CSS, so the grid's copy is in the DOM too. */
+const headerSort = () => within(screen.getByTestId("track-list-header")).getByRole("combobox", { name: "Sort" });
+const gridSortCell = () => screen.getByTestId("discover-grid-sort-cell");
+const filterGrid = () => screen.getByRole("group", { name: "Filters" });
+const FIVE_IN_A_ROW = "page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]";
+
 function renderAt(path = "/discover") {
   const store = configureStore({
     reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer },
@@ -58,10 +65,10 @@ describe("DiscoverPage (UX4: the music browse page)", () => {
     expect(screen.getByRole("status", { name: "Loading tracks" })).toHaveTextContent(/loading tracks/i);
   });
 
-  it("lists tracks with links to the track and the creator, and the placeholder lede", async () => {
+  it("lists tracks with links to the track and the creator, and the interim lede (PD89)", async () => {
     renderAt();
     expect(screen.getByRole("heading", { level: 1, name: "Discover" })).toBeInTheDocument();
-    expect(screen.getByText("Every track on SynthCrate, newest first. Filter by genre, by the AI that made it, or by its vocals.")).toBeInTheDocument();
+    expect(screen.getByText("Browse every track on SynthCrate. Filter by genre, AI tool, vocals or AI use.")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
     expect(screen.getAllByRole("link", { name: "Ana Kola" })[0]).toHaveAttribute("href", "/artist/ana");
     // D24 DP5: the generator moved behind each row's provenance icon.
@@ -222,15 +229,16 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
     expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
   });
 
-  it("writes the sort to the URL, resets the page, and passes it to the API", async () => {
+  it("writes the sort chosen in the list header to the URL, resets the page, and passes it to the API", async () => {
     renderAt("/discover?page=3");
     await screen.findByRole("link", { name: "Night Drive" });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("combobox", { name: "Sort" }));
+    await user.click(headerSort());
     await user.click(await screen.findByRole("option", { name: "Title A–Z" }));
     expect(screen.getByTestId("search")).toHaveTextContent(/^\?sort=title$/);
     await waitFor(() => expect(lastQuery).toContain("sort=title"));
-    await user.click(screen.getByRole("combobox", { name: "Sort" }));
+    expect(headerSort()).toHaveTextContent("Title A–Z");
+    await user.click(headerSort());
     await user.click(await screen.findByRole("option", { name: "Newest first" }));
     expect(screen.getByTestId("search")).toHaveTextContent(/^$/);
   });
@@ -261,7 +269,7 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
     expect(lastQuery).not.toContain("sort=");
     expect(lastQuery).toContain("pageSize=20");
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveTextContent("Newest first");
+    expect(headerSort()).toHaveTextContent("Newest first");
   });
 
   it("disables a filter whose options failed to load, says so and retries; the tracks still load", async () => {
@@ -311,11 +319,106 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
   });
 });
 
-describe("DiscoverPage (D37: AI label filter, PD63)", () => {
-  it("renders AI label with its options and the one-line hint", async () => {
+describe("DiscoverPage (D48: Sort in the list header, PD88 and DA3)", () => {
+  it("unfiltered with tracks, puts Sort in the header row after the count, and hides the grid's copy from page-lg", async () => {
     renderAt();
     await screen.findByRole("link", { name: "Night Drive" });
-    const select = screen.getByRole("combobox", { name: "AI label" });
+    const header = screen.getByTestId("track-list-header");
+    const sort = headerSort();
+    expect(sort).toHaveAttribute("id", "discover-sort");
+    expect(sort).toHaveClass("min-h-11");
+    // A visible label before the trigger, and the count before both, in one first cell.
+    const label = within(header).getByText("Sort", { selector: "label" });
+    expect(label).toHaveAttribute("for", "discover-sort");
+    const cell = within(header).getByText("45 tracks").parentElement;
+    expect(cell).toHaveClass("flex", "items-center", "justify-between");
+    expect(cell).toContainElement(sort);
+    expect(within(header).getByText("45 tracks").compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The filter grid is four columns from page-lg and its own Sort gives way there (visibility class last).
+    expect(filterGrid()).toHaveClass("page-md:grid-cols-3", "page-lg:grid-cols-4");
+    expect(filterGrid()).not.toHaveClass(FIVE_IN_A_ROW);
+    expect(gridSortCell().className).toMatch(/page-lg:hidden$/);
+    expect(within(gridSortCell()).getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+    expect(within(filterGrid()).getAllByRole("combobox").map((c) => c.id)).toEqual(
+      ["discover-genre", "discover-generator", "discover-vocals", "discover-classification", "discover-grid-sort"]);
+  });
+
+  it("with a filter set, keeps Sort in the grid at every width, and the header says Title with no Sort", async () => {
+    renderAt("/discover?vocals=Instrumental&sort=oldest");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const header = screen.getByTestId("track-list-header");
+    expect(within(header).getByText("Title")).toBeInTheDocument();
+    expect(within(header).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
+    expect(filterGrid()).toHaveClass(FIVE_IN_A_ROW);
+    const sort = screen.getByRole("combobox", { name: "Sort" });
+    expect(sort).toHaveAttribute("id", "discover-grid-sort");
+    expect(sort).toHaveTextContent("Oldest first");
+    const user = userEvent.setup();
+    await user.click(sort);
+    await user.click(await screen.findByRole("option", { name: "Title A–Z" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?vocals=Instrumental&sort=title");
+  });
+
+  it("keeps Sort in the grid when there is no list header: an empty catalog and an error", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([]))));
+    renderAt();
+    await screen.findByText("No tracks yet");
+    expect(screen.queryByTestId("track-list-header")).not.toBeInTheDocument();
+    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
+    expect(filterGrid()).toHaveClass(FIVE_IN_A_ROW);
+    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+    cleanup();
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
+    renderAt();
+    await screen.findByText("The tracks could not be loaded.");
+    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
+    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+  });
+
+  // D48-C1: the filter row is laid out for the loaded page from the first frame, so it doesn't reflow from five to four.
+  it("lays the grid out as four columns while an unfiltered list first loads, and as five while a filtered one does", () => {
+    server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
+    renderAt();
+    expect(filterGrid()).toHaveClass("page-lg:grid-cols-4");
+    expect(gridSortCell()).toHaveClass("page-lg:hidden");
+    cleanup();
+    renderAt("/discover?genre=synthwave");
+    expect(filterGrid()).toHaveClass(FIVE_IN_A_ROW);
+    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
+  });
+
+  it("gives each Sort control its own id, one of each, the Filters sheet's included", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filter tracks" });
+    expect(within(sheet).getAllByRole("combobox").map((c) => c.id)).toEqual(
+      ["discover-sheet-genre", "discover-sheet-generator", "discover-sheet-vocals", "discover-sheet-classification", "discover-sheet-sort"]);
+    for (const id of ["discover-sort", "discover-grid-sort", "discover-sheet-sort"]) {
+      expect(document.querySelectorAll(`[id="${id}"]`), id).toHaveLength(1);
+      expect(document.querySelectorAll(`label[for="${id}"]`), `label for ${id}`).toHaveLength(1);
+    }
+    await user.click(within(sheet).getByRole("combobox", { name: "Sort" }));
+    await user.click(await screen.findByRole("option", { name: "Oldest first" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?sort=oldest");
+  });
+
+  it("uses the interim description for the page's meta tags (PD89)", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const text = "Browse every track on SynthCrate. Filter by genre, AI tool, vocals or AI use.";
+    expect(ROUTE_META["/discover"].description).toBe(text);
+    expect(document.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(text);
+  });
+});
+
+describe("DiscoverPage (D37: the AI use filter; renamed from AI label by PD91)", () => {
+  it("renders AI use with its options and the one-line hint", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const select = screen.getByRole("combobox", { name: "AI use" });
     expect(select).toHaveAccessibleDescription("From the creator's declaration.");
     const user = userEvent.setup();
     await user.click(select);
@@ -328,12 +431,12 @@ describe("DiscoverPage (D37: AI label filter, PD63)", () => {
     renderAt("/discover?page=3");
     await screen.findByRole("link", { name: "Night Drive" });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("combobox", { name: "AI label" }));
+    await user.click(screen.getByRole("combobox", { name: "AI use" }));
     await user.click(await screen.findByRole("option", { name: "Fully AI" }));
     expect(screen.getByTestId("search")).toHaveTextContent(/^\?classification=FullyAi$/);
     await waitFor(() => expect(lastQuery).toContain("classification=FullyAi"));
-    expect(screen.getByRole("combobox", { name: "AI label" })).toHaveAttribute("data-active", "true");
-    await user.click(screen.getByRole("combobox", { name: "AI label" }));
+    expect(screen.getByRole("combobox", { name: "AI use" })).toHaveAttribute("data-active", "true");
+    await user.click(screen.getByRole("combobox", { name: "AI use" }));
     await user.click(await screen.findByRole("option", { name: "All" }));
     expect(screen.getByTestId("search")).toHaveTextContent(/^$/);
   });
@@ -341,14 +444,14 @@ describe("DiscoverPage (D37: AI label filter, PD63)", () => {
   it("shows a removable chip, counts toward Clear all, and sets noindex", async () => {
     renderAt("/discover?classification=AiAssisted&genre=synthwave&sort=title");
     await screen.findByRole("link", { name: "Night Drive" });
-    expect(screen.getByRole("button", { name: "Remove filter AI label: AI-assisted" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove filter AI use: AI-assisted" })).toBeInTheDocument();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
     await userEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(screen.getByTestId("search")).toHaveTextContent(/^\?sort=title$/);
     cleanup();
     renderAt("/discover?classification=AiAssisted&genre=synthwave");
     await screen.findByRole("link", { name: "Night Drive" });
-    await userEvent.click(screen.getByRole("button", { name: "Remove filter AI label: AI-assisted" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove filter AI use: AI-assisted" }));
     expect(screen.getByTestId("search")).toHaveTextContent(/^\?genre=synthwave$/);
   });
 
@@ -356,7 +459,7 @@ describe("DiscoverPage (D37: AI label filter, PD63)", () => {
     renderAt("/discover?classification=Human");
     await screen.findByRole("link", { name: "Night Drive" });
     expect(lastQuery).not.toContain("classification");
-    expect(screen.queryByRole("button", { name: /Remove filter AI label/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove filter AI use/ })).not.toBeInTheDocument();
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
   });
 
@@ -366,7 +469,7 @@ describe("DiscoverPage (D37: AI label filter, PD63)", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Filters" }));
     const sheet = await screen.findByRole("dialog", { name: "Filter tracks" });
-    const select = within(sheet).getByRole("combobox", { name: "AI label" });
+    const select = within(sheet).getByRole("combobox", { name: "AI use" });
     expect(select).toHaveAccessibleDescription(
       "From the creator's declaration: Fully AI means the music, instruments and any vocals were generated by AI.");
     await user.click(select);

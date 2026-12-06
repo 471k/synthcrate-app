@@ -1,0 +1,163 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mockApiFallback } from "./helpers";
+
+// Discover's filter row and Sort. D37 (AI1-AI5) added the fourth filter, called "AI involvement", then "AI label"
+// (PD63), and "AI use" since D48 (PD91). D48 (PD88, DA3) moved Sort out of the row: from page-lg (1100), unfiltered,
+// the four filters share one row and Sort sits in the list's header row, right-aligned beside the count; with a filter
+// set (the header then says "Title") the row is the four filters and Sort; between page-md and page-lg the grid wraps
+// to two lines; below page-md the Filters sheet holds all five, the filter with its full hint. The density and
+// edge-alignment tests are in public-page-breakpoints.spec.ts.
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+const TRACKS = Array.from({ length: 20 }, (_, i) => ({
+  id: `t-${i}`, title: `Long Form Piece Number ${i}`, slug: `long-form-${i}`, creatorName: "Maria Silva Hoxhaj", creatorSlug: "maria-silva",
+  generatorName: "Suno", coverUrl: null, durationMs: 200000 + i * 1000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Ambient",
+  genreSlug: "ambient", vocalsMode: i % 2 === 0 ? "SyntheticVocals" : "Instrumental", aiClassification: i % 3 === 0 ? "AiAssisted" : "FullyAi",
+}));
+const FOUR = ["Genre", "Made with", "Vocals", "AI use"];
+const FIVE = [...FOUR, "Sort"];
+
+let lastQuery = "";
+async function mocks(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockApiFallback(page);
+  await page.route("**/api/v1/tracks?*", (r) => {
+    lastQuery = new URL(r.request().url()).search;
+    return r.fulfill(json({ tracks: TRACKS, page: 1, pageSize: 20, totalCount: TRACKS.length }));
+  });
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+}
+
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const top = async (page: Page, name: string) => Math.round((await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1);
+const ready = (page: Page) => expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+
+test("at 1100, 1280 and 1920 the four filters share one row, and Sort sits in the list's header row beside the count", async ({ page }) => {
+  await mocks(page);
+  for (const width of [1100, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await ready(page);
+    const tops = await Promise.all(FOUR.map((name) => top(page, name)));
+    expect(new Set(tops).size, `one row of four at ${width}`).toBe(1);
+    await expect(page.getByRole("combobox", { name: "AI use" })).toHaveAccessibleDescription("From the creator's declaration.");
+
+    // One Sort on the page (the grid's copy is hidden here), and it is the list header's.
+    const sort = page.getByRole("combobox", { name: "Sort" });
+    await expect(sort, `one Sort at ${width}`).toHaveCount(1);
+    await expect(sort).toHaveAttribute("id", "discover-sort");
+    await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(4);
+    const header = page.getByTestId("track-list-header");
+    await expect(header.getByRole("combobox", { name: "Sort" })).toBeVisible();
+    await expect(header.locator("label", { hasText: "Sort" })).toBeVisible();
+
+    const box = (await sort.boundingBox())!;
+    const headerBox = (await header.boundingBox())!;
+    const count = (await header.getByText("20 tracks", { exact: true }).boundingBox())!;
+    const genre = (await header.getByText("Genre", { exact: true }).boundingBox())!;
+    expect(box.height, `a 44 px Sort at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(box.y, "inside the header row").toBeGreaterThanOrEqual(headerBox.y);
+    expect(box.y + box.height, "inside the header row").toBeLessThanOrEqual(headerBox.y + headerBox.height);
+    expect(count.x + count.width, "the count comes first").toBeLessThan(box.x);
+    // Right-aligned in the first cell: it ends where the columns begin (the row's 12 px gap).
+    expect(genre.x - (box.x + box.width), `Sort ends at the columns at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(genre.x - (box.x + box.width), `Sort ends at the columns at ${width}`).toBeLessThanOrEqual(13);
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+// DA4: the hint under a filter must not read as the caption of the column label below it (15 px apart before D48).
+test("at 1280 and 1920 the column labels sit at least 24 px below the filter row, hints included", async ({ page }) => {
+  await mocks(page);
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await ready(page);
+    const filters = (await page.getByRole("group", { name: "Filters" }).boundingBox())!;
+    const hint = (await page.getByText("From the creator's declaration.", { exact: true }).boundingBox())!;
+    const label = (await page.getByTestId("track-list-header").getByText("Genre", { exact: true }).boundingBox())!;
+    expect(Math.round(hint.y + hint.height), "the hint is the row's last line").toBeLessThanOrEqual(Math.round(filters.y + filters.height));
+    expect(label.y - (filters.y + filters.height), `filter row to column labels at ${width}`).toBeGreaterThanOrEqual(24);
+  }
+});
+
+test("choosing a sort in the list header updates the URL and the request, and Sort stays in the header", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover?page=2");
+  await ready(page);
+  await page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" }).click();
+  await page.getByRole("option", { name: "Title A–Z" }).click();
+  await expect(page).toHaveURL(/\/discover\?sort=title$/);
+  await expect.poll(() => lastQuery).toContain("sort=title");
+  await expect(page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" })).toHaveText("Title A–Z");
+});
+
+test("with a filter set at 1280, Sort is in the filter row with the four filters, and the header says Title", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover?genre=ambient");
+  await ready(page);
+  const tops = await Promise.all(FIVE.map((name) => top(page, name)));
+  expect(new Set(tops).size, "one row of five").toBe(1);
+  await expect(page.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+  const header = page.getByTestId("track-list-header");
+  await expect(header.getByText("Title", { exact: true })).toBeVisible();
+  await expect(header.getByRole("combobox")).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("at 1000 the row wraps to two lines, Sort in the second, with nothing scrolling sideways", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const tops = await Promise.all(FIVE.map((name) => top(page, name)));
+  expect(new Set(tops).size).toBe(2);
+  await expect(page.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+  await expect(page.getByTestId("track-list-header")).toBeHidden();
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("at 360 the Filters sheet holds all five, AI use with its full hint, and choosing one filters the list", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/discover");
+  await ready(page);
+  await page.getByRole("button", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter tracks" });
+  for (const name of FIVE) await expect(sheet.getByRole("combobox", { name }), name).toBeVisible();
+  await expect(sheet.getByRole("combobox")).toHaveCount(5);
+  await expect(sheet.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-sheet-sort");
+  const select = sheet.getByRole("combobox", { name: "AI use" });
+  await expect(select).toHaveAccessibleDescription(
+    "From the creator's declaration: Fully AI means the music, instruments and any vocals were generated by AI.");
+  await select.click();
+  await page.getByRole("option", { name: "Fully AI" }).click();
+  await expect(page).toHaveURL(/[?&]classification=FullyAi(&|$)/);
+  await expect.poll(() => lastQuery).toContain("classification=FullyAi");
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("with AI use set, Discover passes axe and shows the chip", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover?classification=AiAssisted");
+  await ready(page);
+  await expect(page.getByRole("button", { name: "Remove filter AI use: AI-assisted" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+});
+
+test("unfiltered at 1280, with Sort in the list header, Discover passes axe", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  await expect(page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+});

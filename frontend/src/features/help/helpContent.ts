@@ -168,11 +168,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Browse all music on Discover",
     route: "/discover",
-    keywords: ["discover", "browse", "all tracks", "new music", "filter", "genre", "generator", "made with", "vocals", "instrumental", "fully ai", "ai-assisted", "ai label", "sort", "oldest", "a-z", "per page", "share", "copy link"],
-    summary: "Discover lists every track on SynthCrate. Filter it by genre, by the AI that made it, by its vocals or by AI label, and sort it by newest, oldest or title.",
+    keywords: ["discover", "browse", "all tracks", "new music", "filter", "genre", "generator", "made with", "vocals", "instrumental", "fully ai", "ai-assisted", "ai use", "ai label", "sort", "oldest", "a-z", "per page", "share", "copy link"],
+    summary: "Discover lists every track on SynthCrate. Filter it by genre, by the AI that made it, by its vocals or by AI use, and sort it by newest, oldest or title.",
     steps: [
       "Open Discover. You don't need an account.",
-      "Use Genre, Made with, Vocals and AI label to narrow the list, and Sort to change the order. On a phone, choose \"Filters\". Each filter you set shows above the list; select it to remove it, or choose \"Clear all\".",
+      "Use Genre, Made with, Vocals and AI use to narrow the list. Change the order with Sort, above the list on a computer, or in \"Filters\" on a phone. Each filter you set shows above the list; select it to remove it, or choose \"Clear all\".",
       "Select anywhere on a track's row to open its page. The creator's name opens their page.",
       "The small AI icon before a title shows how the track was made. \"More actions\" (…) lets you share the track, copy its link or report it.",
       "Use the page numbers at the bottom for more tracks, and \"Per page\" to show 20 or 50 at a time.",
@@ -380,7 +380,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "The creator declares this information and confirms the track doesn't impersonate a real artist. Separately, an automated detector estimates how much of the track is AI; see \"What the AI involvement percentage means\". If the detector disagrees with the creator, the result is hidden while our team reviews it.",
       "\"Fully AI\" and \"AI-assisted\" describe how a track was made, not how good it is. Who wrote the lyrics and who mixed or mastered the track don't change the label.",
-      "On Discover, filter by \"AI label\" to see only Fully AI or AI-assisted tracks.",
+      "On Discover, filter by \"AI use\" to see only Fully AI or AI-assisted tracks.",
       "Think a track is labelled wrongly, or impersonates someone? Contact support with the track's link.",
     ],
     relatedArticleIds: ["contact-support", "listener-ai-detection-score"],

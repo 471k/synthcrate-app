@@ -318,11 +318,33 @@ or test name. Check width and spacing too, not height alone.
 `<main id="main-content">` and `SiteFooter`; the palette comes from the app-wide scope below. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
 creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width and, since D24, `/discover`'s
 (a dense table from `page-lg`). `density="compact"` trims the top padding to `pt-6` (default `py-10`); only Discover
-uses it, to fit 11 rows on a 1280×900 screen (D26 DP14). **Discover's filter row (D37, AI4):** five controls (Genre,
-Made with, Vocals, AI label, Sort) in one row from `page-lg`, three columns from `page-md`, the Filters sheet
-below. The row's height is part of the 11-row budget (about 3 px spare): a hint under a select gets one line inline
-(D37-C1), longer text goes in the sheet or Help. **Every new public catalog page uses it** rather than building
-its own header/main/footer.
+uses it (D26 DP14: 11 rows on a 1280×900 screen then; 10 since D48, below). **Discover's filters and Sort (D48:
+PD88, PD91, DA3, DA4; D37 AI4's row of five is superseded):** four filters, Genre, Made with, Vocals and AI use (the
+filter was "AI label" under PD63; its values and `?classification=` are unchanged), and Sort. One `SortSelect`
+component renders Sort in three places, each with its own id, and CSS shows one at a time:
+
+- **`discover-sort`, the list's header row**, from `page-lg`, unfiltered, when the list has tracks: `TrackList
+  headerStart` is the count and, right-aligned in the same cell, an inline "Sort" label and a 44 px trigger
+  (`w-40`). The filter grid is then `page-lg:grid-cols-4` and its own Sort cell is `page-lg:hidden`.
+- **`discover-grid-sort`, the filter grid**, everywhere else the grid shows: from `page-md` to `page-lg` (three
+  columns; AI use and Sort on the second line), and from `page-lg` whenever the header row doesn't carry the count:
+  a filter is set (the header then says "Title"), the catalog is empty, or the request failed. There the grid
+  keeps D37's `page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]`.
+- **`discover-sheet-sort`, the Filters sheet**, below `page-md`, with the four filters.
+
+D48-C1 (Code): while an unfiltered list first loads, the grid is already four columns with its Sort hidden from
+`page-lg`, so the row doesn't reflow from five columns to four when the tracks arrive. Open for Desktop: setting or
+clearing a filter still reflows the row (four columns to five) and moves Sort; showing Sort in the header row
+whenever the list has tracks, beside "Title" when filtered, would remove that. jsdom applies no CSS, so in Vitest
+both the grid's and the header's Sort are in the DOM: scope queries with `within(track-list-header)`.
+**Spacing (DA4, F5):** with Sort in the header, the list wrapper is `page-lg:mt-3` and the filter grid
+`page-lg:mt-4`: the column labels' text box starts 26 px under the filter row, hints included (8 px before D48),
+and the lede's text is 24 px above the filter labels'. **Density:** the header row is 53 px with the 44 px control
+(25 px before), the list starts at y = 306 at 1280×900 and 10 rows fit whole (PD40 allows 10; the guard in
+`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 306). A hint under a select still gets one
+line inline (D37-C1); longer text goes in the sheet or Help. The count in the header row keeps `text-foreground`:
+it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
+uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 
 **Track lists (D24, 2026-12-02).** Every catalog list of tracks renders `TrackList` + `TrackRow`
 (`features/tracks/components/catalog/`): Discover, the charts, the genre, creator and release pages, and the home
