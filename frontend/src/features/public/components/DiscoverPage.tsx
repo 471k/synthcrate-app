@@ -59,14 +59,12 @@ function isSort(value: string): value is PublicTrackSort {
 
 type OptionsState = { isLoading: boolean; isError: boolean; refetch: () => unknown };
 
-function FilterSelect({ id, label, value, onChange, options, allLabel = "All", state, hint }: {
+function FilterSelect({ id, label, value, onChange, options, state, hint }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: [string, string][];
-  /** Null for a select with no "All" choice (Sort). */
-  allLabel?: string | null;
   /** The read behind the options; a failed read disables the select and offers a retry. */
   state?: OptionsState & { errorText: string };
   hint?: string;
@@ -74,19 +72,19 @@ function FilterSelect({ id, label, value, onChange, options, allLabel = "All", s
   const unavailable = state?.isLoading || state?.isError;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = state?.isError ? `${id}-error` : undefined;
-  const active = allLabel !== null && Boolean(value);
+  const active = Boolean(value);
   return (
     <div className="w-full min-w-0 space-y-1">
       <Label htmlFor={id} className="leading-5">{label}</Label>
-      <Select value={unavailable ? "" : (value || (allLabel === null ? NEWEST : ALL))} disabled={unavailable}
-        onValueChange={(v) => onChange(v === ALL || v === NEWEST ? "" : v)}>
+      <Select value={unavailable ? "" : (value || ALL)} disabled={unavailable}
+        onValueChange={(v) => onChange(v === ALL ? "" : v)}>
         <SelectTrigger id={id} data-active={active ? "true" : undefined}
           aria-describedby={[hintId, errorId].filter(Boolean).join(" ") || undefined}
           className={cn("min-h-11", active && "border-primary font-medium")}>
           <SelectValue placeholder={state?.isError ? "Unavailable" : "Loading…"} />
         </SelectTrigger>
         <SelectContent>
-          {allLabel !== null && <SelectItem value={ALL}>{allLabel}</SelectItem>}
+          <SelectItem value={ALL}>All</SelectItem>
           {options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
         </SelectContent>
       </Select>
@@ -102,9 +100,37 @@ function FilterSelect({ id, label, value, onChange, options, allLabel = "All", s
 }
 
 /**
+ * The Sort control (D48: PD88, DA3), one component for its three places, each with its own id: the list's header row
+ * from `page-lg` (`inline`: the label before the trigger, at the column labels' size), the filter grid, and the
+ * Filters sheet (the label above, like a filter). It has no "All": no value means newest first.
+ */
+function SortSelect({ id, value, onChange, inline = false }: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  inline?: boolean;
+}) {
+  return (
+    <div className={inline ? "flex shrink-0 items-center gap-2" : "w-full min-w-0 space-y-1"}>
+      <Label htmlFor={id} className={inline ? "text-xs" : "leading-5"}>Sort</Label>
+      <Select value={value || NEWEST} onValueChange={(v) => onChange(v === NEWEST ? "" : v)}>
+        <SelectTrigger id={id} className={cn("min-h-11", inline && "w-40 font-normal text-foreground")}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {SORTS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
  * `/discover`, the music browse page (UX4, 2026-11-28; widened and sortable in D24): every visible track, filtered by
- * genre, by the AI that made it, by its vocals or by its AI label (D37, renamed PD63: Fully AI or AI-assisted), sorted newest
- * first (default), oldest first or by title, with numbered pages of 20 or 50. All state lives in the URL
+ * genre, by the AI that made it, by its vocals or by its AI use (D37; called "AI label" under PD63 and "AI use" since PD91,
+ * D48: Fully AI or AI-assisted), sorted newest first (default), oldest first or by title, with numbered pages of 20 or 50.
+ * From `page-lg` the Sort control sits in the list's header row, right-aligned beside the count (PD88, DA3); in the
+ * filter grid below that width and whenever the header doesn't carry the count (a filter is set, no tracks, an error). All state lives in the URL
  * (`?genre=&generator=&vocals=&classification=&sort=&perPage=&page=`; an unknown value counts as none); changing
  * a filter, the sort or the page size resets the page. Filtered, re-sorted or resized views are `noindex,follow`;
  * the canonical keeps only the page, so the whole catalog stays crawlable from one entry point.
@@ -176,7 +202,7 @@ export function DiscoverPage() {
     ...(genre ? [{ key: "genre" as const, label: `Genre: ${genreOptions.find(([s]) => s === genre)?.[1] ?? genre}` }] : []),
     ...(generator ? [{ key: "generator" as const, label: `Made with: ${generatorOptions.find(([s]) => s === generator)?.[1] ?? generator}` }] : []),
     ...(vocals ? [{ key: "vocals" as const, label: `Vocals: ${VOCALS_LABELS[vocals]}` }] : []),
-    ...(classification ? [{ key: "classification" as const, label: `AI label: ${CLASSIFICATION_LABELS[classification]}` }] : []),
+    ...(classification ? [{ key: "classification" as const, label: `AI use: ${CLASSIFICATION_LABELS[classification]}` }] : []),
   ];
   const countText = total === 1 ? (filtered ? "1 track matches" : "1 track") : `${COUNT.format(total)} tracks${filtered ? " match" : ""}`;
   // Only a change the visitor made (filters, sort, page size) is announced; the first load is not (frontend.md).
@@ -187,7 +213,15 @@ export function DiscoverPage() {
     noun: { one: "track", many: "tracks" },
   });
 
-  const selects = (prefix: string) => (
+  const hasTracks = Boolean(data && data.tracks.length > 0);
+  // PD88, DA3 (D48): unfiltered with tracks, the list's header row carries the count and, from page-lg, the Sort control.
+  const sortInHeader = !filtered && hasTracks;
+  // D48-C1: the first load of an unfiltered view lays the filter row out as it will be once the tracks arrive (four
+  // columns from page-lg, Sort not in it), so the row doesn't reflow from five controls to four under the visitor.
+  const sortLeavesGrid = sortInHeader || (!filtered && list.isLoading);
+  const setSort = (v: string) => update({ sort: v });
+
+  const filters = (prefix: string) => (
     <>
       <FilterSelect id={`${prefix}-genre`} label="Genre" value={genre} onChange={(v) => update({ genre: v })}
         options={genreOptions} state={{ ...genres, errorText: "Couldn't load genres." }} />
@@ -196,12 +230,10 @@ export function DiscoverPage() {
         hint="The AI tool the creator used." />
       <FilterSelect id={`${prefix}-vocals`} label="Vocals" value={vocals ?? ""} onChange={(v) => update({ vocals: v })}
         options={VOCALS.map((v) => [v, VOCALS_LABELS[v]])} />
-      <FilterSelect id={`${prefix}-classification`} label="AI label" value={classification ?? ""}
+      <FilterSelect id={`${prefix}-classification`} label="AI use" value={classification ?? ""}
         onChange={(v) => update({ classification: v })}
         options={CLASSIFICATIONS.map((c) => [c, CLASSIFICATION_LABELS[c]])}
         hint={prefix === "discover-sheet" ? CLASSIFICATION_HINT : CLASSIFICATION_HINT_INLINE} />
-      <FilterSelect id={`${prefix}-sort`} label="Sort" value={sort ?? ""} onChange={(v) => update({ sort: v })}
-        options={SORTS} allLabel={null} />
     </>
   );
 
@@ -210,16 +242,26 @@ export function DiscoverPage() {
       <div>
         <header className="space-y-1">
           <h1 className="text-2xl font-semibold">Discover</h1>
+          {/* PD89 (D48): an interim factual line; Marketing replaces it (UX8). */}
           <p className="text-sm text-muted-foreground">
-            Every track on SynthCrate, newest first. Filter by genre, by the AI that made it, or by its vocals.
+            Browse every track on SynthCrate. Filter by genre, AI tool, vocals or AI use.
           </p>
         </header>
 
-        {/* D37 AI4: from page-lg one row of five, spanning the content width so its right edge meets the list's;
-            from page-md to page-lg three columns (two rows). */}
+        {/* From page-md to page-lg three columns (two rows: the four filters, then Sort). From page-lg one row spanning
+            the content width, so its right edge meets the list's: the four filters when Sort is in the list's header
+            (PD88, which superseded D37 AI4's row of five), or the four and Sort when it isn't. */}
         <div role="group" aria-label="Filters"
-          className="mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]">
-          {selects("discover")}
+          className={cn(
+            // D48 step 3 (F5): from page-lg the lede's text sits 24 px above the filter labels' (20 px with mt-3).
+            "mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:mt-4",
+            sortLeavesGrid ? "page-lg:grid-cols-4" : "page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]",
+          )}>
+          {filters("discover")}
+          {/* Visibility class last: from page-lg this copy gives way to the one in the list's header. */}
+          <div data-testid="discover-grid-sort-cell" className={cn("min-w-0", sortLeavesGrid && "page-lg:hidden")}>
+            <SortSelect id="discover-grid-sort" value={sort ?? ""} onChange={setSort} />
+          </div>
         </div>
 
         {/* Below page-md: the selects move into a bottom sheet. */}
@@ -235,7 +277,10 @@ export function DiscoverPage() {
               <SheetHeader>
                 <SheetTitle>Filter tracks</SheetTitle>
               </SheetHeader>
-              <div role="group" aria-label="Filters" className="mt-4 space-y-4">{selects("discover-sheet")}</div>
+              <div role="group" aria-label="Filters" className="mt-4 space-y-4">
+                {filters("discover-sheet")}
+                <SortSelect id="discover-sheet-sort" value={sort ?? ""} onChange={setSort} />
+              </div>
               <SheetClose asChild>
                 <Button className="mt-6 min-h-11 w-full">{!data ? "Show tracks" : total === 1 ? "Show 1 track" : `Show ${COUNT.format(total)} tracks`}</Button>
               </SheetClose>
@@ -244,7 +289,7 @@ export function DiscoverPage() {
         </div>
 
         {/* Unfiltered, from page-lg the count sits in the list's header row instead (D26 DP13); visibility class last. */}
-        <div className={cn("mt-6 flex flex-wrap items-center gap-2", chips.length > 0 && "min-h-11", !filtered && data && data.tracks.length > 0 && "page-lg:hidden")}>
+        <div className={cn("mt-6 flex flex-wrap items-center gap-2", chips.length > 0 && "min-h-11", sortInHeader && "page-lg:hidden")}>
           {data && <p className="text-sm text-muted-foreground">{countText}</p>}
           {chips.map((chip) => (
             <Button key={chip.key} variant="outline" className="min-h-11 rounded-full px-3 text-sm font-normal"
@@ -259,7 +304,9 @@ export function DiscoverPage() {
         </div>
         <LiveAnnouncement message={announcement} />
 
-        <div className="mt-2 space-y-4">
+        {/* DA4 (D48): with Sort in the header row, the column labels' text box starts 26 px under the filter row, hints
+            included (22 px with mt-2), so a hint no longer reads as the caption of the column label below it. */}
+        <div className={cn("mt-2 space-y-4", sortInHeader && "page-lg:mt-3")}>
           {list.isLoading && <TrackRowSkeleton rows={8} />}
           {list.isError && status === 404 && (
             <div role="alert" className="space-y-2 text-sm">
@@ -282,7 +329,12 @@ export function DiscoverPage() {
           {data && data.tracks.length > 0 && (
             <>
               <TrackList label="Tracks" variant="table"
-                headerStart={filtered ? undefined : <p className="text-xs font-medium text-foreground">{countText}</p>}>
+                headerStart={sortInHeader ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-medium text-foreground">{countText}</p>
+                    <SortSelect id="discover-sort" value={sort ?? ""} onChange={setSort} inline />
+                  </div>
+                ) : undefined}>
                 {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
               </TrackList>
               <div className="flex flex-wrap items-end justify-between gap-3">

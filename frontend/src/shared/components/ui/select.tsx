@@ -24,7 +24,8 @@ export const SelectTrigger = React.forwardRef<
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50 shrink-0 transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
+      {/* F12 (D48): the muted token, not half-opaque text colour, so the chevron takes the theme's tinted grey. */}
+      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));

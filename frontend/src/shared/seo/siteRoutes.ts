@@ -40,7 +40,8 @@ export const ROUTE_META = {
   },
   "/discover": {
     title: "Discover — SynthCrate",
-    description: "Browse every track on SynthCrate: filter by genre, AI generator or vocals.",
+    // PD89 (D48): the page's interim subtitle, word for word; Marketing replaces both later (UX8).
+    description: "Browse every track on SynthCrate. Filter by genre, AI tool, vocals or AI use.",
   },
   "/contact": {
     title: "Contact — SynthCrate",

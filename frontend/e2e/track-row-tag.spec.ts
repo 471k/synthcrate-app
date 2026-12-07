@@ -1,0 +1,151 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mockApiFallback } from "./helpers";
+
+// D48 (PD90, DA1, DA2): every catalog row shows its classification as a small text tag after the title ("Fully AI" /
+// "AI-assisted"), and a column the list shows but the row has no value for shows a dash instead of a blank cell. The tag
+// must not change the row: 56 px plus the hairline at every width, the title truncating before the tag does. D48-C2: where
+// the row's text column is under 9.5rem (152 px), the tag gives way, so it never squeezes the title out. A chart row is
+// such a row at 360 (60 px) and from page-lg (128 px); so is a home rail row at 1280 (139 px).
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+const TRACK = (i: number) => ({
+  id: `t-${i}`, title: `A Long Form Piece With A Long Name Number ${i}`, slug: `long-form-${i}`, creatorName: "Maria Silva Hoxhaj",
+  creatorSlug: "maria-silva", generatorName: "Suno", coverUrl: null,
+  // Every third row has no genre and no length, as a track has before a genre is chosen and its audio is inspected.
+  durationMs: i % 3 === 2 ? null : 200000 + i * 1000, publishedAt: "2026-11-27T00:00:00Z",
+  genreName: i % 3 === 2 ? null : "Ambient", genreSlug: i % 3 === 2 ? null : "ambient",
+  vocalsMode: "SyntheticVocals", aiClassification: i % 2 === 0 ? "AiAssisted" : "FullyAi",
+});
+const TWENTY = Array.from({ length: 20 }, (_, i) => TRACK(i));
+const CHART = {
+  chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23", periodEnd: "2026-11-29", version: 3,
+  computedAt: "2026-11-25T03:15:00Z", nextCursor: null,
+  entries: TWENTY.slice(0, 6).map((track, i) => ({ rank: i + 1, previousRank: i === 0 ? 3 : null, track })),
+};
+const GENRE = { id: "g1", name: "Ambient", slug: "ambient", tracks: TWENTY.slice(0, 6) };
+
+async function mocks(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockApiFallback(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
+  await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+  await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(CHART)));
+  await page.route("**/api/v1/genres/ambient", (r) => r.fulfill(json(GENRE)));
+}
+
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const rows = (page: Page) => page.getByRole("list", { name: "Tracks" }).locator(":scope > li");
+/** The row holding a title, on a list with any name (a chart's list is named after the chart). */
+const rowOf = (page: Page, title: string) => page.getByRole("listitem").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+const columnWidth = (page: Page, title: string) =>
+  page.getByRole("link", { name: title, exact: true }).evaluate((el) => el.closest(".\\@container")!.getBoundingClientRect().width);
+
+test("Discover at 1280: each row shows its tag beside the title, on the title's line, and the pitch stays 57 px", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  const first = rows(page).first();
+  await expect(first.getByRole("link", { name: TWENTY[0].title })).toBeVisible();
+  await expect(rows(page).getByTestId("row-ai-tag")).toHaveCount(20);
+  await expect(first.getByTestId("row-ai-tag")).toHaveText("AI-assisted");
+  await expect(rows(page).nth(1).getByTestId("row-ai-tag")).toHaveText("Fully AI");
+
+  const title = (await first.getByRole("link", { name: TWENTY[0].title }).boundingBox())!;
+  const tag = (await first.getByTestId("row-ai-tag").boundingBox())!;
+  expect(tag.x, "the tag follows the title").toBeGreaterThanOrEqual(title.x + title.width);
+  expect(Math.abs((tag.y + tag.height / 2) - (title.y + title.height / 2)), "same line as the title").toBeLessThanOrEqual(1);
+  expect(tag.height, "shorter than the title's line").toBeLessThan(title.height);
+
+  const pitch = await rows(page).evaluateAll((els) => Math.round(els[1].getBoundingClientRect().top - els[0].getBoundingClientRect().top));
+  expect(pitch).toBe(57);
+});
+
+test("Discover at 1280: a row with no genre or length shows a dash in those cells, never a blank", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  const bare = rows(page).nth(2);
+  await expect(bare.getByRole("link", { name: TWENTY[2].title })).toBeVisible();
+  await expect(bare.getByText("Genre: not set")).toBeAttached();
+  await expect(bare.getByText("Length: not set")).toBeAttached();
+  await expect(bare.getByText("—", { exact: true }).filter({ visible: true })).toHaveCount(2);
+  // The row with every value has no dash.
+  await expect(rows(page).first().getByText("—", { exact: true })).toHaveCount(0);
+});
+
+test("Discover at 360: the tag stays whole, the title truncates, the row doesn't grow and nothing scrolls sideways", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/discover");
+  const first = rows(page).first();
+  const link = first.getByRole("link", { name: TWENTY[0].title });
+  await expect(link).toBeVisible();
+  const tag = first.getByTestId("row-ai-tag");
+  await expect(tag).toBeVisible();
+  const box = (await tag.boundingBox())!;
+  const row = (await first.boundingBox())!;
+  expect(box.x + box.width, "the tag sits inside the row").toBeLessThanOrEqual(row.x + row.width);
+  expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "the tag's text isn't cut").toBe(true);
+  expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth), "the long title truncates").toBe(true);
+  expect((await link.boundingBox())!.width, "the title keeps room beside the tag").toBeGreaterThanOrEqual(60);
+  expect(await columnWidth(page, TWENTY[0].title), "the text column holds the tag and a readable title").toBeGreaterThanOrEqual(152);
+  const tops = await rows(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(tops.slice(1).map((t, i) => Math.round(t - tops[i]))), "56 px plus the hairline for every row").toEqual(new Set([57]));
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("a chart at 360 and 1280: the text column is too narrow for both, so the title stays and the tag gives way", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/charts/top-100");
+  const first = rowOf(page, TWENTY[0].title);
+  const link = first.getByRole("link", { name: TWENTY[0].title, exact: true });
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(link).toBeVisible();
+    await expect(first.getByTestId("row-ai-tag"), `no tag at ${width}`).toBeHidden();
+    const column = await columnWidth(page, TWENTY[0].title);
+    expect(column, `the text column is under 9.5rem at ${width}`).toBeLessThan(152);
+    expect((await link.boundingBox())!.width, `the title has the whole column at ${width}`).toBeGreaterThanOrEqual(column - 1);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  }
+  // The label is still one tap away, first in the provenance panel.
+  await first.getByRole("button", { name: `How ${TWENTY[0].title} was made` }).click();
+  await expect(page.getByRole("group", { name: "How this track was made" }).locator("p").first()).toHaveText("AI-assisted");
+  await page.keyboard.press("Escape");
+
+  // With room (one column of rows between page-md and page-lg), the same chart shows the tag.
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect(first.getByTestId("row-ai-tag")).toBeVisible();
+});
+
+test("a click on the tag opens the track, like the rest of the row", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  const first = rows(page).first();
+  await expect(first.getByRole("link", { name: TWENTY[0].title })).toBeVisible();
+  // The tag sits under the row's stretched link, so the pointer is used directly: a locator click would wait for the
+  // tag itself to receive the event, which it never does (and must not).
+  const box = (await first.getByTestId("row-ai-tag").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/track\/long-form-0$/);
+});
+
+for (const [name, path] of [["Discover", "/discover"], ["a chart", "/charts/top-100"], ["a genre page", "/genre/ambient"]] as const) {
+  test(`${name} with tags and empty cells passes axe at 1280 and 360`, async ({ page }) => {
+    await mocks(page);
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.getByRole("link", { name: TWENTY[0].title })).toBeVisible();
+      // A chart row has no room for the tag at either width (D48-C2); Discover and a genre page show it at both.
+      if (path !== "/charts/top-100") await expect(page.getByTestId("row-ai-tag").first()).toBeVisible();
+      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      expect(results.violations, `${path} at ${width}\n` + results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+    }
+  });
+}

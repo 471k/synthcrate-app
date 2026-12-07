@@ -295,7 +295,10 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
         using IHost host = await StartAsync();
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        (await client.GetAsync("/api/v1/tracks?classification=Human")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        using HttpResponseMessage human = await client.GetAsync("/api/v1/tracks?classification=Human");
+        human.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        // PD91 (D48): the message names the filter as the page does, "AI use".
+        (await human.Content.ReadAsStringAsync()).Should().Contain("Unknown AI use filter.");
         (await client.GetAsync("/api/v1/tracks?classification=x")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         PublicTrackListResponse fully = await ListAsync(client, $"genre={w.Parent.Slug}&classification=FullyAi");
         fully.Tracks.Select(t => t.Id).Should().Equal(w.InstrumentalChild.Id);

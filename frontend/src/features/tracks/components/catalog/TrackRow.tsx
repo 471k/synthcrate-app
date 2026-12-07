@@ -4,6 +4,7 @@ import { CoverArt } from "@/shared/components/CoverArt";
 import { cn } from "@/shared/utils/cn";
 import { formatDuration, formatReleaseDate } from "@/shared/utils/catalogFormat";
 import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
+import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
 import { RowProvenance } from "./RowProvenance";
 import { TrackRowActions } from "./TrackRowActions";
 import { COLUMN_CLASS, useTrackList, type TrackColumn, type TrackListVariant } from "./trackListContext";
@@ -15,12 +16,25 @@ import { COLUMN_CLASS, useTrackList, type TrackColumn, type TrackListVariant } f
 export type TrackRowTrack = Pick<PublicCatalogTrack, "id" | "title" | "slug" | "generatorName">
   & Partial<Omit<PublicCatalogTrack, "id" | "title" | "slug" | "generatorName">>;
 
+/**
+ * DA1 (D48): a column the list shows but this row has no value for. A dash for the eye and the column's name with
+ * "not set" for screen readers, so no cell is blank under its header. Never a default and never a guess.
+ */
+function NotSet({ label }: { label: string }) {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">{label}: not set</span>
+    </>
+  );
+}
+
 function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) {
   const base = cn("shrink-0 truncate tabular-nums", COLUMN_CLASS[column]);
   if (column === "genre") {
     return (
       <span className={base}>
-        {track.genreName && (
+        {track.genreName ? (
           <>
             <span className="sr-only">Genre: </span>
             {track.genreSlug ? (
@@ -30,14 +44,26 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
               </Link>
             ) : track.genreName}
           </>
-        )}
+        ) : <NotSet label="Genre" />}
       </span>
     );
   }
   if (column === "released") {
-    return <span className={base}>{track.publishedAt && <><span className="sr-only">Released </span>{formatReleaseDate(track.publishedAt)}</>}</span>;
+    return (
+      <span className={base}>
+        {track.publishedAt
+          ? <><span className="sr-only">Released </span>{formatReleaseDate(track.publishedAt)}</>
+          : <NotSet label="Released" />}
+      </span>
+    );
   }
-  return <span className={base}>{track.durationMs != null && <><span className="sr-only">Length </span>{formatDuration(track.durationMs)}</>}</span>;
+  return (
+    <span className={base}>
+      {track.durationMs != null
+        ? <><span className="sr-only">Length </span>{formatDuration(track.durationMs)}</>
+        : <NotSet label="Length" />}
+    </span>
+  );
 }
 
 /**
@@ -46,6 +72,17 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
  * above it (`relative z-10`), so they stay separate targets. The row link's name is the title alone. A `table` row
  * shows genre, release date and length from `page-lg`, for the columns its list has; below that, and always in a
  * `compact` row, they move into the actions menu. Text on the title can't be selected under the overlay (accepted).
+ *
+ * D48 (PD90, DA2): when the track's classification is known, a small text tag ("Fully AI" / "AI-assisted") follows the
+ * title on the same line, in `table` and `compact` rows alike. It is plain text, not a control: it sits under the
+ * stretched link, so a click on it opens the track, and it is not part of the link's name. The title truncates before
+ * the tag does (`shrink-0`), and the tag is shorter than the title line, so the row keeps its height.
+ *
+ * D48-C2: the tag never squeezes the title out. The text column is a size container, and the tag shows only when that
+ * column is at least 9.5rem wide (152 px: the widest tag, 81 px, its 8 px gap, and 63 px of title). Narrower than that
+ * the row shows the title without the tag, and the label is still the first line of the provenance toggletip. Measured
+ * columns: Discover, genre and creator rows at 360 are 156 px (tag shown); a chart row is 60 px at 360 and 128 px from
+ * page-lg, and a home rail row is 139 px at 1280 (title only: the tag alone would leave 0 to 50 px of title).
  */
 export function TrackRow({ track, variant, leading, showCover = true, showCreator = true, className }: {
   track: TrackRowTrack;
@@ -70,11 +107,19 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
       {showCover && <CoverArt url={track.coverUrl} size="sm" />}
       <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
         aiClassification={track.aiClassification} />
-      <div className="min-w-0 flex-1">
-        <Link to={`/track/${track.slug}`} data-row-link=""
-          className="block truncate text-base font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
-          {track.title}
-        </Link>
+      <div className="@container min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link to={`/track/${track.slug}`} data-row-link=""
+            className="min-w-0 truncate text-base font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+            {track.title}
+          </Link>
+          {track.aiClassification && (
+            <span data-testid="row-ai-tag"
+              className="shrink-0 whitespace-nowrap rounded-full border border-border px-2 text-xs text-muted-foreground hidden @[9.5rem]:block">
+              {CLASSIFICATION_LABELS[track.aiClassification]}
+            </span>
+          )}
+        </div>
         {creator && (
           <span className="block truncate text-xs text-muted-foreground">
             {track.creatorSlug ? (

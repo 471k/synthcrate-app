@@ -115,6 +115,13 @@ charts, genre, creator, release and home, with cover, length, release date, genr
 the Share / Copy link / Report menu (`frontend.md`, "Track lists"). Not built: the play slot (§13), BPM, key and
 version (§16).
 
+**Status (D48, 2026-12-06):** each row also shows its classification as a text tag after the title ("Fully AI" /
+"AI-assisted", PD90), and a cell with no value shows a dash instead of a blank (DA1). Benchmark: Traxsource marks each
+row's origin in the list itself, and Beatport shows every row attribute as text, never behind a click; neither leaves
+a blank cell under a column header. The tag gives way where the row's text column is under 152 px (chart rows at
+phone widths and from `page-lg`, home rail rows at most widths), so that it never squeezes the title out (D48-C2,
+open for Desktop: `frontend.md` "Track lists" has the measured widths).
+
 ### Columns
 
 | Column | Beatport | Traxsource | SynthCrate target | Data today? |
@@ -296,6 +303,13 @@ built on `/discover`, with sort and numbered pages.** The AI label filter is a d
 Human-Made / AI-Assisted per row but offers no filter, and Beatport has neither. On SynthCrate every track is
 AI-made, so the facet is how AI-made, not whether. Release date, length, BPM and key are not built.
 
+**Status (D48, 2026-12-06):** the filter is now called "AI use" (PD91, reversing PD63): in a Beatport-style store
+"label" means the record label (Beatport's column is "Label / Remixers"), so "AI label" read as a kind of
+label. Values and the URL parameter are unchanged. Sort left the filter row for the list's header row, beside the
+count, from `page-lg` when no filter is set (PD88, superseding D37 AI4's row of five): Beatport's track lists carry
+their "Sort By" with the list, not among the filters. With a filter set, below `page-lg`, and on a phone, Sort is
+where it was (the filter grid, the Filters sheet).
+
 ---
 
 ## §12 Search: *planned, not built*
@@ -362,6 +376,10 @@ a layout that survives route changes under both rendering outcomes (§0.4).
 AI. It carries *how*: generator and version, vocals mode, human editing. If the fully-AI / AI-assisted rule (F15,
 `docs/specs/ai-classification-rule.md`) is ever adopted, its label goes in the same popover; the row design must
 leave room for one short label.
+
+**Status (D48, 2026-12-06; PD90 changes D24 DP6):** the rule was adopted (AS1) and its label is now also in the row
+itself: a small text tag, "Fully AI" or "AI-assisted", beside the title, so a list no longer shows the same icon on
+every row with the difference behind a click. The icon toggletip stays, with the label as its first line (D37 AI2).
 
 **Repo disagreement to flag (not fixed here).** `docs/specs/ai-classification-rule.md` describes Traxsource as
 labelling "via label declarations". The live UI on 2026-11-28 also shows detection-vendor attribution ("Analyzed by

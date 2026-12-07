@@ -318,11 +318,33 @@ or test name. Check width and spacing too, not height alone.
 `<main id="main-content">` and `SiteFooter`; the palette comes from the app-wide scope below. `width="narrow"` (default, `max-w-3xl`) is the reading width of the track, release, genre, chart and
 creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width and, since D24, `/discover`'s
 (a dense table from `page-lg`). `density="compact"` trims the top padding to `pt-6` (default `py-10`); only Discover
-uses it, to fit 11 rows on a 1280×900 screen (D26 DP14). **Discover's filter row (D37, AI4):** five controls (Genre,
-Made with, Vocals, AI label, Sort) in one row from `page-lg`, three columns from `page-md`, the Filters sheet
-below. The row's height is part of the 11-row budget (about 3 px spare): a hint under a select gets one line inline
-(D37-C1), longer text goes in the sheet or Help. **Every new public catalog page uses it** rather than building
-its own header/main/footer.
+uses it (D26 DP14: 11 rows on a 1280×900 screen then; 10 since D48, below). **Discover's filters and Sort (D48:
+PD88, PD91, DA3, DA4; D37 AI4's row of five is superseded):** four filters, Genre, Made with, Vocals and AI use (the
+filter was "AI label" under PD63; its values and `?classification=` are unchanged), and Sort. One `SortSelect`
+component renders Sort in three places, each with its own id, and CSS shows one at a time:
+
+- **`discover-sort`, the list's header row**, from `page-lg`, unfiltered, when the list has tracks: `TrackList
+  headerStart` is the count and, right-aligned in the same cell, an inline "Sort" label and a 44 px trigger
+  (`w-40`). The filter grid is then `page-lg:grid-cols-4` and its own Sort cell is `page-lg:hidden`.
+- **`discover-grid-sort`, the filter grid**, everywhere else the grid shows: from `page-md` to `page-lg` (three
+  columns; AI use and Sort on the second line), and from `page-lg` whenever the header row doesn't carry the count:
+  a filter is set (the header then says "Title"), the catalog is empty, or the request failed. There the grid
+  keeps D37's `page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]`.
+- **`discover-sheet-sort`, the Filters sheet**, below `page-md`, with the four filters.
+
+D48-C1 (Code): while an unfiltered list first loads, the grid is already four columns with its Sort hidden from
+`page-lg`, so the row doesn't reflow from five columns to four when the tracks arrive. Open for Desktop: setting or
+clearing a filter still reflows the row (four columns to five) and moves Sort; showing Sort in the header row
+whenever the list has tracks, beside "Title" when filtered, would remove that. jsdom applies no CSS, so in Vitest
+both the grid's and the header's Sort are in the DOM: scope queries with `within(track-list-header)`.
+**Spacing (DA4, F5):** with Sort in the header, the list wrapper is `page-lg:mt-3` and the filter grid
+`page-lg:mt-4`: the column labels' text box starts 26 px under the filter row, hints included (8 px before D48),
+and the lede's text is 24 px above the filter labels'. **Density:** the header row is 53 px with the 44 px control
+(25 px before), the list starts at y = 306 at 1280×900 and 10 rows fit whole (PD40 allows 10; the guard in
+`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 306). A hint under a select still gets one
+line inline (D37-C1); longer text goes in the sheet or Help. The count in the header row keeps `text-foreground`:
+it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
+uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 
 **Track lists (D24, 2026-12-02).** Every catalog list of tracks renders `TrackList` + `TrackRow`
 (`features/tracks/components/catalog/`): Discover, the charts, the genre, creator and release pages, and the home
@@ -338,6 +360,29 @@ page's lists. Never hand-build a track `<li>` again.
   56 px. **Stretched link:** the title link's `::after` covers the row, so the whole row opens the track and the
   link's name is the title alone; every other control in the row (creator, genre, provenance, actions) is
   `relative z-10` so it stays its own target and tab stop, in visual order.
+- **Empty cells (D48 DA1):** a column the list shows but the row has no value for renders a dash (`—`,
+  `aria-hidden`) plus an `sr-only` "Genre: not set" (or "Released: not set", "Length: not set"), so no cell is blank
+  under its header. Never a default and never a guess. Only the list's own `columns` get one (a release page's rows
+  show length alone), and the actions menu's info block still lists only the values a row has.
+- **Row tag (D48 PD90, DA2):** when `aiClassification` is known, a small text tag from `CLASSIFICATION_LABELS`
+  ("Fully AI" / "AI-assisted") follows the title on the title's line, in `table` and `compact` rows, on every surface
+  that uses `TrackRow` (`data-testid="row-ai-tag"`; `rounded-full border border-border px-2 text-xs
+  text-muted-foreground`, no colour-only meaning). Title and tag share a `flex min-w-0 items-center gap-2` line: the
+  title keeps `truncate` and shrinks first, the tag is `shrink-0`, so a long title never wraps and never hides the tag.
+  The tag is plain text under the stretched link (no `z-10`): a click on it opens the track, and it is not part of the
+  link's name. It is 18 px tall on a 24 px line, so the row stays 56 px. Rows without the field (a release page's
+  tracks, whose payload has no `aiClassification`) show no tag. `RowProvenance` is unchanged.
+- **The tag gives way on a narrow row (D48-C2, a Code decision that narrows DA2's "on every surface").** The row's
+  text column is a size container (`@container`), and the tag is `hidden @[9.5rem]:block`: it shows only when that
+  column is at least 152 px (the widest tag, 81 px, its 8 px gap, and 63 px of title). Without this the `shrink-0`
+  tag took the whole column on a chart row at 360 (60 px of text column) and the title, the row link's only visible
+  name, had no width at all. Measured text columns: Discover, genre and creator rows 156 px at 360 (tag shown, also
+  at every wider width); chart rows 60 / 90 / 114 px at 360 / 390 / 414 and 128 px from `page-lg` (no tag; shown
+  between `page-md` and `page-lg`, 468 px); home rail rows 120 / 150 px at 360 / 390 and 121 / 139 px at 1100 / 1280
+  (no tag; shown at 414, 174 px, and at 800, 560 px). Where the tag is hidden the label is still the first line of
+  the provenance toggletip. Browsers that still apply layout containment to `container-type` (before the 2024 spec
+  change) make the text column the stretched link's containing block, so there a click opens the track only from
+  the title's column; Chromium 159 and Firefox 159 were checked and cover the whole row.
 - **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
 - `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package); the track page keeps
   `ProvenanceBadge` (the header pill) and shows `TrackOriginBlock` (D39 LD1/LD2): one "How this track was made"
@@ -364,6 +409,35 @@ text; the hook also folds on real overflow). Folded and signed out: the brand an
 Sign up and For creators move into one "Menu" (`aria-label="Site menu"`, icon only below 400 px). Signed in it never
 folds: only Charts could move, and the account menu always stays (the `HeaderActions` "save at least two controls"
 rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
+
+**The public header and footer since D48 (PD92, DA5, DA6, DA7).**
+
+- **Contained row (PD92).** The header's inner row (`data-testid="public-header-row"`, the element
+  `useHeaderFold` measures) is `mx-auto w-full max-w-6xl px-4 py-1.5`, the wide page content's width and padding,
+  so the wordmark's left edge is the content's on a wide page (Discover, the home page): 80 px at 1280, 400 px at
+  1920, checked to 1 px in `e2e/public-header-footer.spec.ts`. The `<header>` itself keeps the full-width
+  background and border, and its 57 px height. On a `narrow` page (`max-w-3xl`) the row is wider than the content,
+  as the home page's rails are.
+- **Current section (DA7).** The inline nav link with `aria-current="page"` keeps its weight and colour and adds a
+  2 px line in `bg-primary` under its text (`ACTIVE_LINK`: an `after:` pseudo-element at `inset-x-3 bottom-1.5`,
+  inside the 44 px link). The line is a non-text indicator: primary on the canvas is 5.49:1 in light and 3.48:1 in
+  dark (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
+- **Initials circle.** Theme tokens, not raw `violet-*`: `bg-primary/15 border-primary/40 text-link`, hover
+  `bg-primary/25`. Initials on the circle: 5.77:1 at rest and 4.86:1 on hover in light, 8.67:1 and 7.79:1 in dark
+  (alpha composited on the canvas first). `text-primary` would not do: 4.30:1 in light, 3.07:1 in dark.
+- **Account menu (DA5, DA6).** The email, then one home item, "Help", "Sign out". The home item is "Dashboard"
+  (`getRoleRedirectPath(role)`) for a creator, label manager or admin, and "Account" for a listener
+  (`LISTENER_ACCOUNT_PATH` = `/account/change-password`, the first account page a listener can open; the signed-in
+  layout's sidebar lists Change email and Delete account), because a listener's dashboard is `/discover`, the page
+  they are usually on. "Help" is a plain `<a role="menuitem">` to `USER_MANUAL_HREF`
+  (`shared/constants/help.ts`, `/user-manual/index.html`): the manual is a static page outside the SPA. There is no
+  `HelpMenu` in the public header.
+- **Footer (DA5).** `SiteFooter`'s nav is labelled "Help and policy links" and starts with "Help", the same plain
+  link, on every public page, signed in or out. Benchmark (2026-12-06): Bandcamp's footer has "Help"
+  (`get.bandcamp.help`); Beatport's and SoundCloud's pages refused automated fetches, so their footers were not
+  verified that day.
+- **Select chevron (F12).** `ui/select.tsx`'s trigger chevron is `text-muted-foreground`, not `opacity-50`, on every
+  select in the app.
 
 ---
 
