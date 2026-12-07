@@ -98,7 +98,67 @@ public class TrackGenreRulesTests
         Track track = TrackWith(House, DeepHouse, published: true);
 
         TrackGenreRules.EnsureAllowedAfterPublish(track, Techno, null, isAdmin: true);
-        TrackGenreRules.EnsureAllowedAfterPublish(track, null, null, isAdmin: true);
+        TrackGenreRules.EnsureAllowedAfterPublish(track, House, TechHouse, isAdmin: true);
+    }
+
+    // ── PD110 (D51, AC2): a published track keeps a genre ────────────────────
+
+    [Fact]
+    public void AnAdmin_CannotRemoveAPublishedTracksGenre()
+    {
+        Track track = TrackWith(House, DeepHouse, published: true);
+        Track noSubGenre = TrackWith(House, null, published: true);
+
+        foreach (Track t in new[] { track, noSubGenre })
+            t.Invoking(x => TrackGenreRules.EnsureAllowedAfterPublish(x, null, null, isAdmin: true))
+                .Should().Throw<BusinessRuleViolationException>().WithMessage("A published track keeps a genre: choose another one.");
+        TrackGenreRules.PublishedKeepsGenreMessage.Should().Be("A published track keeps a genre: choose another one.");
+    }
+
+    [Fact]
+    public void AnAdmin_CannotRemoveTheGenre_WhileThePublishedTrackIsHidden()
+    {
+        Track hidden = TrackWith(House, null, published: true);
+        hidden.Hide("review", Now);
+
+        hidden.Invoking(t => TrackGenreRules.EnsureAllowedAfterPublish(t, null, null, isAdmin: true))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage(TrackGenreRules.PublishedKeepsGenreMessage);
+    }
+
+    [Fact]
+    public void AnAdmin_RemovesAPublishedTracksSubGenre_AndKeepsTheGenre()
+    {
+        Track track = TrackWith(House, DeepHouse, published: true);
+
+        TrackGenreRules.EnsureAllowedAfterPublish(track, House, null, isAdmin: true);
+        TrackGenreRules.EnsureAllowedAfterPublish(track, Techno, null, isAdmin: true);
+    }
+
+    [Fact]
+    public void AnAdmin_RemovesTheGenre_OfATrackThatWasNeverPublished()
+    {
+        Track draft = TrackWith(House, DeepHouse, published: false);
+
+        TrackGenreRules.EnsureAllowedAfterPublish(draft, null, null, isAdmin: true);
+    }
+
+    [Fact]
+    public void AnAdminsEdit_OfAPublishedTrackThatNeverHadAGenre_GoesThrough()
+    {
+        // Published before D50: there is no genre to keep, and the edit may be about the title only.
+        Track noGenre = TrackWith(null, null, published: true);
+
+        TrackGenreRules.EnsureAllowedAfterPublish(noGenre, null, null, isAdmin: true);
+        TrackGenreRules.EnsureAllowedAfterPublish(noGenre, House, null, isAdmin: true);
+    }
+
+    [Fact]
+    public void TheCreatorsRule_IsUnchanged_RemovingTheGenreStillReadsContactUs()
+    {
+        Track track = TrackWith(House, null, published: true);
+
+        track.Invoking(t => TrackGenreRules.EnsureAllowedAfterPublish(t, null, null, isAdmin: false))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage(TrackGenreRules.ChangeAfterPublishMessage);
     }
 
     // ── GS1, GS7: what may be chosen ─────────────────────────────────────────

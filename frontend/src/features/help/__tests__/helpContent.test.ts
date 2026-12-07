@@ -94,6 +94,13 @@ describe("account Help covers accounts without a password (D51)", () => {
     }
     expect(userManualHtml).not.toContain("You need a password to confirm; contact support instead.");
   });
+
+  // AC2 (D51 P5): the admin genre rule.
+  it("tells admins a published track keeps a genre, in the app and in the manual", () => {
+    const tips = (article("admin-genres").tips ?? []).join(" ");
+    expect(tips).toContain("A published track always keeps a genre: you can change it, not remove it.");
+    expect(userManualHtml).toContain("A published track always keeps a genre: you can change it, not remove it.");
+  });
 });
 
 // PD98, DB3 (D49): the classification article is named after the labels it explains, not "the AI label" (in a

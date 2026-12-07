@@ -709,6 +709,100 @@ public class GenreEndpointTests(DatabaseFixture fixture)
         jobs.Received(1).EnqueueSitemapRegeneration(Arg.Any<string[]>());
     }
 
+    // ── PD110 (D51, AC2): a published track keeps a genre ────────────────────
+
+    [Fact]
+    public async Task AnAdmin_CannotRemoveAPublishedTracksGenre_NothingChanges_AndNothingIsAudited()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Guid deepHouse = GenreSeed.SubGenre("house-deep-house");
+        Track track = await TrackAsync(artist, published: true, GenreSeed.House, deepHouse);
+        (IHost host, RecordingCatalogCache cache, IJobScheduler jobs) = await StartAsync();
+        using IHost running = host;
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await PutTrackAsync(client, AdminToken(), track.Id, "Renamed by admin", null, null);
+
+        await ShouldBe422Async(response, "A published track keeps a genre: choose another one.");
+        Track after = await ReloadAsync(track.Id);
+        (after.Title, after.GenreId, after.SubGenreId).Should().Be(("Seed Track", (Guid?)GenreSeed.House, (Guid?)deepHouse));
+        (await AuditAsync(track.Id)).Should().BeEmpty();
+        cache.Removed.Should().BeEmpty();
+        jobs.DidNotReceiveWithAnyArgs().EnqueueChartRebuildForTrack(default);
+    }
+
+    [Fact]
+    public async Task AnAdmin_CannotRemoveTheGenre_OfAPublishedTrackThatIsHidden()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Track track = await TrackAsync(artist, published: true, GenreSeed.House);
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            (await db.Tracks.SingleAsync(t => t.Id == track.Id)).Hide("test", DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        (IHost host, _, _) = await StartAsync();
+        using IHost running = host;
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        await ShouldBe422Async(await PutTrackAsync(client, AdminToken(), track.Id, "Seed Track", null, null), TrackGenreRules.PublishedKeepsGenreMessage);
+        (await ReloadAsync(track.Id)).GenreId.Should().Be(GenreSeed.House);
+    }
+
+    [Fact]
+    public async Task AnAdmin_RemovesAPublishedTracksSubGenre_TheGenreStays_AndItIsAudited()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Guid deepHouse = GenreSeed.SubGenre("house-deep-house");
+        Track track = await TrackAsync(artist, published: true, GenreSeed.House, deepHouse);
+        Guid adminId = Guid.NewGuid();
+        (IHost host, _, _) = await StartAsync();
+        using IHost running = host;
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await PutTrackAsync(client, ApiTestHost.Token(adminId, "admin"), track.Id, "Seed Track", GenreSeed.House, null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Track after = await ReloadAsync(track.Id);
+        (after.GenreId, after.SubGenreId, after.Status).Should().Be(((Guid?)GenreSeed.House, (Guid?)null, TrackStatus.Published));
+        AuditLogEntry audit = (await AuditAsync(track.Id)).Single();
+        (audit.Action, audit.ActorRole, audit.ActorUserId).Should().Be(("track.updated", "admin", adminId));
+        using JsonDocument metadata = JsonDocument.Parse(audit.Metadata);
+        metadata.RootElement.GetProperty("genreChanged").GetBoolean().Should().BeTrue();
+        metadata.RootElement.GetProperty("previousSubGenreId").GetGuid().Should().Be(deepHouse);
+        metadata.RootElement.GetProperty("genreId").GetGuid().Should().Be(GenreSeed.House);
+        metadata.RootElement.GetProperty("subGenreId").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task AnAdmin_StillRemovesTheGenre_OfATrackThatWasNeverPublished()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Track draft = await TrackAsync(artist, published: false, GenreSeed.House);
+        (IHost host, _, _) = await StartAsync();
+        using IHost running = host;
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await PutTrackAsync(client, AdminToken(), draft.Id, "Seed Track", null, null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await ReloadAsync(draft.Id)).GenreId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AnAdminsTitleEdit_OfAPublishedTrackThatNeverHadAGenre_GoesThrough()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Track track = await TrackAsync(artist, published: true); // published before D50: no genre to keep
+        (IHost host, _, _) = await StartAsync();
+        using IHost running = host;
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await PutTrackAsync(client, AdminToken(), track.Id, "Fixed title", null, null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        Track after = await ReloadAsync(track.Id);
+        (after.Title, after.GenreId).Should().Be(("Fixed title", (Guid?)null));
+    }
+
     [Fact]
     public async Task ATitleChange_OrAGenreOnATrackThatWasNeverPublished_TouchesNoCacheAndStartsNoJob()
     {

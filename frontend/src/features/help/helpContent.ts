@@ -552,6 +552,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A slug is made once, when the genre is added, and never changes. A sub-genre's slug starts with its genre's.",
       "A sub-genre belongs to one genre and can't have sub-genres of its own.",
       "Creators can't change the genre of a track once it is published; they ask through Contact and you change it.",
+      "A published track always keeps a genre: you can change it, not remove it. Its sub-genre can still be removed.",
       "Every change here, and every change to a track's genre, is recorded in the audit log.",
     ],
     relatedArticleIds: ["admin-ai-provenance", "admin-audit-log"],
