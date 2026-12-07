@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
 import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
@@ -153,6 +154,140 @@ describe("GenrePage", () => {
   it("says not found for an unknown genre", async () => {
     renderAt("/genre/nope", "/genre/:slug", <GenrePage />);
     expect(await screen.findByRole("heading", { name: "Genre not found" })).toBeInTheDocument();
+  });
+});
+
+// D50 GS5: a genre page narrows its list to one sub-genre with `?sub=<slug>`. The select offers the sub-genres that
+// have visible tracks; a narrowed view is noindex,follow, like Discover's filtered views.
+describe("GenrePage: the Sub-genre filter", () => {
+  const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana",
+    generatorName: "Suno", coverUrl: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z", genreName: "House", genreSlug: "house", vocalsMode: null });
+  const SUBS = [
+    { name: "Acid House", slug: "house-acid-house", visibleTrackCount: 0 },
+    { name: "Deep House", slug: "house-deep-house", visibleTrackCount: 1 },
+    { name: "Tech House", slug: "house-tech-house", visibleTrackCount: 2 },
+  ];
+  const HOUSE = { id: "g-house", name: "House", slug: "house", subGenres: SUBS };
+  const HOUSE_SEO: SeoPayload = { ...PAYLOAD, title: "House | SynthCrate", canonical: "https://synthcrate.test/genre/house", heading: "House" };
+  let subs: (string | null)[] = [];
+
+  function houseHandlers(subGenres = SUBS) {
+    subs = [];
+    server.use(
+      http.get(`${API}/public/seo/genre/house`, () => HttpResponse.json(HOUSE_SEO)),
+      http.get(`${API}/genres/house`, ({ request }) => {
+        const sub = new URL(request.url).searchParams.get("sub");
+        subs.push(sub);
+        if (sub === "techno-raw") return HttpResponse.json({ message: "That sub-genre isn't part of this genre." }, { status: 422 });
+        const tracks = sub === "house-deep-house" ? [row("t2", "Glass Rain")]
+          : sub === "house-acid-house" ? []
+          : [row("t1", "Night Drive"), row("t2", "Glass Rain"), row("t3", "Paper Boats")];
+        return HttpResponse.json({ ...HOUSE, subGenres, tracks });
+      }),
+    );
+  }
+
+  function Probe() {
+    const { search } = useLocation();
+    return <div data-testid="search">{search}</div>;
+  }
+  const renderGenre = (path: string) => renderAt(path, "/genre/:slug", <><GenrePage /><Probe /></>);
+  const robots = () => document.head.querySelector('meta[name="robots"]')?.getAttribute("content");
+
+  it("offers All and the sub-genres that have visible tracks, and shows the whole genre at first", async () => {
+    houseHandlers();
+    renderGenre("/genre/house");
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    const select = screen.getByRole("combobox", { name: "Sub-genre" });
+    expect(select).toHaveTextContent("All");
+    expect(select).not.toHaveAttribute("data-active");
+    expect(select.className).toContain("min-h-11");
+    expect(screen.getByRole("list", { name: "Latest House tracks" })).toBeInTheDocument();
+    // The open list hides the rest of the page from assistive technology, so the options are read last.
+    await userEvent.click(select);
+    await screen.findByRole("option", { name: "Deep House" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All", "Deep House", "Tech House"]);
+    expect(subs).toEqual([null]);
+    await waitFor(() => expect(robots()).toBe("index,follow"));
+  });
+
+  it("choosing a sub-genre writes ?sub=, asks for that sub-genre and names the list after it; All clears it", async () => {
+    houseHandlers();
+    renderGenre("/genre/house");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Sub-genre" }));
+    await user.click(await screen.findByRole("option", { name: "Deep House" }));
+
+    expect(screen.getByTestId("search")).toHaveTextContent("?sub=house-deep-house");
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Night Drive" })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Glass Rain" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Latest Deep House tracks" })).toBeInTheDocument();
+    expect(subs).toEqual([null, "house-deep-house"]);
+    const select = screen.getByRole("combobox", { name: "Sub-genre" });
+    expect(select).toHaveTextContent("Deep House");
+    expect(select).toHaveAttribute("data-active", "true");
+    // The heading and the chart link stay the genre's: charts are per genre.
+    expect(screen.getByRole("heading", { level: 1, name: "House" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /House Top 100/ })).toHaveAttribute("href", "/charts/genre-top-100?genre=house");
+    await waitFor(() => expect(robots()).toBe("noindex,follow"));
+
+    await user.click(select);
+    await user.click(await screen.findByRole("option", { name: "All" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("");
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    await waitFor(() => expect(robots()).toBe("index,follow"));
+  });
+
+  it("opens narrowed from a link with ?sub=", async () => {
+    houseHandlers();
+    renderGenre("/genre/house?sub=house-deep-house");
+    expect(await screen.findByRole("link", { name: "Glass Rain" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Night Drive" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sub-genre" })).toHaveTextContent("Deep House");
+    expect(subs).toEqual(["house-deep-house"]);
+    await waitFor(() => expect(robots()).toBe("noindex,follow"));
+  });
+
+  it("a sub-genre with no tracks says so, stays in the select and offers the way back", async () => {
+    houseHandlers();
+    renderGenre("/genre/house?sub=house-acid-house");
+    expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
+    expect(screen.getByText("Nothing has been published in Acid House yet.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sub-genre" })).toHaveTextContent("Acid House");
+    await userEvent.click(screen.getByRole("button", { name: "Show all House tracks" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("");
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+  });
+
+  it("has no Sub-genre select when the genre has no sub-genre with tracks", async () => {
+    houseHandlers(SUBS.map((s) => ({ ...s, visibleTrackCount: 0 })));
+    renderGenre("/genre/house");
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Sub-genre" })).not.toBeInTheDocument();
+    cleanup();
+
+    // The payload of a genre without sub-genres, and an older payload without the field, read the same.
+    houseHandlers([]);
+    renderGenre("/genre/house");
+    expect(await screen.findByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Sub-genre" })).not.toBeInTheDocument();
+    cleanup();
+    renderAt("/genre/synthwave", "/genre/:slug", <GenrePage />);
+    expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
+    expect(screen.getByText("Nothing has been published in Synthwave yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Sub-genre" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Show all/ })).not.toBeInTheDocument();
+  });
+
+  it("says so when the sub-genre in the address isn't one of this genre's, with a link to the whole genre", async () => {
+    houseHandlers();
+    renderGenre("/genre/house?sub=techno-raw");
+    expect(await screen.findByRole("heading", { name: "Sub-genre not found" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("That sub-genre isn't part of this genre.");
+    expect(screen.getByRole("link", { name: "Show the whole genre" })).toHaveAttribute("href", "/genre/house");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Sub-genre" })).not.toBeInTheDocument();
   });
 });
 

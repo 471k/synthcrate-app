@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mockApiFallback } from "./helpers";
+import { genreOptionsOf, mockApiFallback, mockGenreOptions } from "./helpers";
 
 // Discover's filter row and Sort. D37 (AI1-AI5) added the fourth filter, called "AI involvement", then "AI label"
 // (PD63), and "AI use" since D48 (PD91). D48 (PD88, DA3) moved Sort out of the row: from page-lg (1100) the four filters
@@ -28,6 +28,7 @@ async function mocks(page: Page) {
     return r.fulfill(json({ tracks: TRACKS, page: 1, pageSize: 20, totalCount: TRACKS.length }));
   });
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Ambient", slug: "ambient" }]));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 

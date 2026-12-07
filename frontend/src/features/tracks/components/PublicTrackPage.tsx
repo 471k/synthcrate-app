@@ -53,7 +53,8 @@ export function PublicTrackPage() {
                   track.creatorName
                 )}
                 {" · "}from {track.releaseTitle}
-                {track.genreName && <> · {track.genreName}</>}
+                {/* D50: the genre, then the sub-genre when the track has one ("House › Deep House"). */}
+                {track.genreName && <> · {track.genreName}{track.subGenreName && <> › {track.subGenreName}</>}</>}
                 {track.durationMs !== null && <> · {formatDuration(track.durationMs)}</>}
               </p>
               {track.provenance && <ProvenanceBadge provenance={track.provenance} />}

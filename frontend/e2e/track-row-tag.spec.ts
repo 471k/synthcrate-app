@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mockApiFallback } from "./helpers";
+import { genreOptionsOf, mockApiFallback, mockGenreOptions } from "./helpers";
 
 // D48 (PD90, DA1, DA2): every catalog row shows its classification as a small text tag after the title ("Fully AI" /
 // "AI-assisted"), and a column the list shows but the row has no value for shows a dash instead of a blank cell. The tag
@@ -41,6 +41,7 @@ async function mocks(page: Page) {
   await mockApiFallback(page);
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Ambient", slug: "ambient" }]));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
   await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(CHART)));
   await page.route("**/api/v1/genres/ambient", (r) => r.fulfill(json(GENRE)));

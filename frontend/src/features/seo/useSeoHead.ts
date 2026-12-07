@@ -16,7 +16,8 @@ function isPayload(value: unknown): value is SeoPayload {
     && typeof p.jsonLd === "string" && typeof p.og === "object" && p.og !== null && typeof p.og.type === "string";
 }
 
-export function useSeoHead(payload: SeoPayload | undefined): void {
+/** `robots`, when given, replaces the payload's: a filtered view of an indexable page is `noindex,follow` (D50). */
+export function useSeoHead(payload: SeoPayload | undefined, robots?: string): void {
   useEffect(() => {
     // Defensive (risk-areas P8): a malformed response must never take a public page down.
     if (!isPayload(payload)) return;
@@ -33,7 +34,7 @@ export function useSeoHead(payload: SeoPayload | undefined): void {
 
     document.title = payload.title;
     add("meta", { name: "description", content: payload.description });
-    add("meta", { name: "robots", content: payload.robots });
+    add("meta", { name: "robots", content: robots ?? payload.robots });
     add("link", { rel: "canonical", href: payload.canonical });
     add("meta", { property: "og:type", content: payload.og.type });
     add("meta", { property: "og:site_name", content: "SynthCrate" });
@@ -52,5 +53,5 @@ export function useSeoHead(payload: SeoPayload | undefined): void {
       document.title = previousTitle;
       document.querySelectorAll(`[${ATTR}]`).forEach((el) => el.remove());
     };
-  }, [payload]);
+  }, [payload, robots]);
 }

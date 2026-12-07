@@ -146,3 +146,90 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
     await expect(page.getByRole("link", { name: "Choose a genre for Night Drive" })).toHaveCount(0);
   });
 }
+
+// P5 (GS5): what listeners see. Discover's Genre filter lists the genres that have tracks; a genre page narrows to one
+// sub-genre with `?sub=` (noindex,follow, like Discover's filtered views); the track page names genre and sub-genre.
+const ROW = { id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Rafaela Costa", creatorSlug: "rafaela-costa", generatorName: "Suno",
+  coverUrl: null, durationMs: 185000, publishedAt: NOW, genreName: "House", genreSlug: "house", vocalsMode: "Instrumental", aiClassification: "FullyAi" };
+const OTHER_ROW = { ...ROW, id: "t2", title: "Glass Rain", slug: "glass-rain" };
+const HOUSE_SEO = { title: "House | SynthCrate", description: "The newest House tracks on SynthCrate.", canonical: "https://synthcrate.test/genre/house",
+  robots: "index,follow", og: { type: "website", title: "House | SynthCrate", description: "The newest House tracks on SynthCrate.",
+    url: "https://synthcrate.test/genre/house", image: "https://synthcrate.test/og-image.png", audio: null },
+  jsonLd: "{\"@context\":\"https://schema.org\",\"@type\":\"CollectionPage\",\"name\":\"House\"}", heading: "House", links: [] };
+
+async function listenerMocks(page: Page, requestedSubs: (string | null)[]) {
+  await mockApiFallback(page);
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockGenreOptions(page); // House has a visible track, Techno has none.
+  await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "g1", name: "Suno", slug: "suno", isOther: false }])));
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [ROW, OTHER_ROW], page: 1, pageSize: 20, totalCount: 2 })));
+  await page.route("**/api/v1/public/seo/genre/house", (r) => r.fulfill(json(HOUSE_SEO)));
+  await page.route("**/api/v1/genres/house*", (r) => {
+    const sub = new URL(r.request().url()).searchParams.get("sub");
+    requestedSubs.push(sub);
+    return r.fulfill(json({ id: "g-house", name: "House", slug: "house", tracks: sub === "house-deep-house" ? [ROW] : [ROW, OTHER_ROW],
+      subGenres: [{ name: "Deep House", slug: "house-deep-house", visibleTrackCount: 1 }, { name: "Tech House", slug: "house-tech-house", visibleTrackCount: 0 }] }));
+  });
+  await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json({ id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Rafaela Costa",
+    creatorSlug: "rafaela-costa", releaseTitle: "Night Drive EP", releaseSlug: "night-drive-ep", genreName: "House", subGenreName: "Deep House",
+    durationMs: 185000, publishedAt: NOW, coverUrl: null, provenance: null,
+    aiDetection: { state: "NotScanned", aiInvolvementPercent: null, verdict: null, likelyGenerator: null, vocalsAiPercent: null, instrumentalAiPercent: null,
+      partialAnalysis: false, analyzedSeconds: null, scannedAt: null, detectorVersion: null } })));
+}
+
+const robots = (page: Page) => page.locator('meta[name="robots"]');
+
+test("Discover's Genre filter lists the genres that have tracks, and no sub-genres", async ({ page }) => {
+  await listenerMocks(page, []);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await expect(page.getByRole("link", { name: "Night Drive" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Genre" }).click();
+  await expect(page.getByRole("option")).toHaveText(["All", "House"]);
+  await page.getByRole("option", { name: "House" }).click();
+  await expect(page).toHaveURL(/\/discover\?genre=house$/);
+  await expect(page.getByRole("button", { name: "Remove filter Genre: House" })).toBeVisible();
+});
+
+for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } }, { name: "360 px", size: { width: 360, height: 780 } }]) {
+  test(`a genre page narrows to a sub-genre with ?sub=, and the track page names both (${viewport.name})`, async ({ page }) => {
+    const requestedSubs: (string | null)[] = [];
+    await listenerMocks(page, requestedSubs);
+    await page.setViewportSize(viewport.size);
+    await page.goto("/genre/house");
+    await expect(page.getByRole("heading", { level: 1, name: "House" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Latest House tracks" }).getByRole("link", { name: "Glass Rain" })).toBeVisible();
+    await expect(robots(page)).toHaveAttribute("content", "index,follow");
+
+    // Only sub-genres that have tracks are offered.
+    const select = page.getByRole("combobox", { name: "Sub-genre" });
+    await expect(select).toHaveText("All");
+    expect((await select.boundingBox())!.height, "a 44 px target").toBeGreaterThanOrEqual(44);
+    await select.click();
+    await expect(page.getByRole("option")).toHaveText(["All", "Deep House"]);
+    await page.getByRole("option", { name: "Deep House" }).click();
+
+    await expect(page).toHaveURL(/\/genre\/house\?sub=house-deep-house$/);
+    const list = page.getByRole("list", { name: "Latest Deep House tracks" });
+    await expect(list.getByRole("link", { name: "Night Drive" })).toBeVisible();
+    await expect(list.getByRole("link", { name: "Glass Rain" })).toHaveCount(0);
+    await expect(select).toHaveText("Deep House");
+    await expect(robots(page)).toHaveAttribute("content", "noindex,follow");
+    // The heading and the chart link stay the genre's: charts are per genre.
+    await expect(page.getByRole("heading", { level: 1, name: "House" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /House Top 100/ })).toHaveAttribute("href", "/charts/genre-top-100?genre=house");
+    expect(requestedSubs).toEqual([null, "house-deep-house"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBeLessThanOrEqual(0);
+    await scan(page);
+
+    // The address alone opens the narrowed view; Back returns to the whole genre.
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Sub-genre" })).toHaveText("Deep House");
+    await expect(robots(page)).toHaveAttribute("content", "noindex,follow");
+    await scan(page);
+
+    await page.goto("/track/night-drive");
+    await expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible();
+    await expect(page.getByText("House › Deep House")).toBeVisible();
+  });
+}

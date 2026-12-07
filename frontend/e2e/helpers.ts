@@ -93,6 +93,11 @@ export const GENRE_OPTIONS = {
   ],
 };
 
+/** The managed list holding just these genres, each with one visible track: what Discover's Genre filter lists (D50 GS5). */
+export function genreOptionsOf(genres: { id: string; name: string; slug: string }[]) {
+  return { items: genres.map((g) => ({ ...g, isActive: true, visibleTrackCount: 1, subGenres: [] })) };
+}
+
 export async function mockGenreOptions(page: Page, options: unknown = GENRE_OPTIONS) {
   await page.route("**/api/v1/catalog/genres", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(options) });

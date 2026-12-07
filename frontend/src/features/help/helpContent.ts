@@ -153,16 +153,17 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Browse the home page",
     route: "/",
-    keywords: ["home", "front page", "top 10", "hype", "staff picks", "new tracks", "genres"],
+    keywords: ["home", "front page", "top 10", "hype", "staff picks", "new tracks", "genres", "genre page", "sub-genre", "sub-genres"],
     summary: "The home page shows this week's Top 10, Hype 10 and Staff picks, the newest tracks, and the genres to explore.",
     steps: [
       "Open SynthCrate's home page. You don't need an account.",
       "Each list links to its full chart.",
       "Open a track to see how it was made, or a creator to hear more of their music.",
-      "Pick a genre to see its newest tracks and its Top 100.",
+      "Pick a genre to see its newest tracks and its Top 100. Where a genre has sub-genres with tracks, use \"Sub-genre\" on its page to narrow the list.",
     ],
     tips: [
       "Help is linked at the bottom of every page and in your account menu.",
+      "A track's page shows its genre and, when it has one, its sub-genre, for example \"House › Deep House\".",
     ],
     relatedArticleIds: ["listener-charts", "listener-ai-labels", "creator-page"],
   },
@@ -175,7 +176,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Discover lists every track on SynthCrate. Filter it by genre, by the AI that made it, by its vocals or by AI use, and sort it by newest, oldest or title.",
     steps: [
       "Open Discover. You don't need an account.",
-      "Use Genre, Made with, Vocals and AI use to narrow the list. Change the order with Sort, above the list on a computer, or in \"Filters\" on a phone. Each filter you set shows above the list; select it to remove it, or choose \"Clear all\".",
+      "Use Genre, Made with, Vocals and AI use to narrow the list. The Genre filter lists the genres that have tracks. Change the order with Sort, above the list on a computer, or in \"Filters\" on a phone. Each filter you set shows above the list; select it to remove it, or choose \"Clear all\".",
       "Select anywhere on a track's row to open its page. The creator's name opens their page.",
       "The small AI icon before a title shows how the track was made. \"More actions\" (…) lets you share the track, copy its link or report it.",
       "Use the page numbers at the bottom for more tracks, and \"Per page\" to show 20 or 50 at a time.",

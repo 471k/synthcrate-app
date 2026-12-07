@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { LANDING, LISTENER_TOKEN, loginAs, mockApiFallback } from "./helpers";
+import { genreOptionsOf, LANDING, LISTENER_TOKEN, loginAs, mockApiFallback, mockGenreOptions } from "./helpers";
 
 // D48 P3: the public header's row is contained at the page content's width (PD92), the current section has a line
 // under it (DA7), Help is linked from the footer and the account menu (DA5), and a listener's menu offers Account in
@@ -19,6 +19,7 @@ async function mocks(page: Page) {
   await mockApiFallback(page);
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TRACKS, page: 1, pageSize: 20, totalCount: TRACKS.length })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Ambient", slug: "ambient" }]));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 const ready = (page: Page) => expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();

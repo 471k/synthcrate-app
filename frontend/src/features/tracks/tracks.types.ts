@@ -310,6 +310,8 @@ export interface PublicTrack {
   releaseTitle: string;
   releaseSlug: string;
   genreName: string | null;
+  /** The track's sub-genre, when it has one (D50): the page shows "House › Deep House". */
+  subGenreName?: string | null;
   durationMs: number | null;
   publishedAt: string | null;
   provenance: PublicProvenance | null;
@@ -464,10 +466,22 @@ export interface PublicGenreList {
   genres: { id: string; name: string; slug: string }[];
 }
 
-/** A public genre page (risk-areas P6): the genre's most recent publicly visible tracks. */
+/** A sub-genre on its genre's public page, for the page's filter (D50 GS5). */
+export interface PublicSubGenre {
+  name: string;
+  slug: string;
+  /** Publicly visible tracks that have it, whatever the page's filter. */
+  visibleTrackCount: number;
+}
+
+/**
+ * A public genre page (risk-areas P6): the genre's most recent publicly visible tracks, or with `?sub=` those of one
+ * of its sub-genres (D50). `subGenres` lists every sub-genre of the genre, alphabetical.
+ */
 export interface PublicGenre {
   id: string;
   name: string;
   slug: string;
   tracks: PublicCatalogTrack[];
+  subGenres?: PublicSubGenre[] | null;
 }

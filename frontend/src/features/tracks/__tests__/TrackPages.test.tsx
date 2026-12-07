@@ -94,6 +94,28 @@ describe("PublicTrackPage", () => {
     expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
+  // D50: the genre line names the genre, then the sub-genre when the track has one.
+  it("shows the genre with its sub-genre, the genre alone without one, and neither for a track with no genre", async () => {
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, genreName: "House", subGenreName: "Deep House" })));
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    const heading = await screen.findByRole("heading", { level: 1, name: "Night Drive" });
+    const line = heading.parentElement!.querySelector("p")!;
+    expect(line).toHaveTextContent("from Night Drive · House › Deep House · 3:05");
+    cleanup();
+
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, genreName: "House", subGenreName: null })));
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    const second = (await screen.findByRole("heading", { level: 1, name: "Night Drive" })).parentElement!.querySelector("p")!;
+    expect(second).toHaveTextContent("from Night Drive · House · 3:05");
+    expect(second).not.toHaveTextContent("›");
+    cleanup();
+
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json(TRACK)));
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    const third = (await screen.findByRole("heading", { level: 1, name: "Night Drive" })).parentElement!.querySelector("p")!;
+    expect(third).toHaveTextContent("from Night Drive · 3:05");
+  });
+
   // D50 GS7b: an admin changes a published track's genre on the track's own page; the public page links there.
   it("gives an admin a link to manage the track, and nobody else", async () => {
     renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />, "admin");

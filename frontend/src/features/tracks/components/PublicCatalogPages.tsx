@@ -1,13 +1,19 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Disc3, Music } from "lucide-react";
 import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { Button } from "@/shared/components/ui/button";
+import { Label } from "@/shared/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
+import { cn } from "@/shared/utils/cn";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { CoverArt } from "@/shared/components/CoverArt";
 import { TrackList } from "./catalog/TrackList";
 import { TrackRow } from "./catalog/TrackRow";
 import { apiErrorMessage, useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
+
+/** Radix Select items cannot have an empty value, so "All" uses this sentinel and maps to "no sub-genre". */
+const ALL_SUB_GENRES = "__all__";
 
 function errorStatus(error: unknown): number | undefined {
   return typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
@@ -69,21 +75,40 @@ export function PublicReleasePage() {
 /** A public genre page (risk-areas P6): the genre's latest tracks and a link to its chart. */
 export function GenrePage() {
   const { slug = "" } = useParams<{ slug: string }>();
-  const { data, isLoading, isError, error, refetch } = useGetPublicGenreQuery(slug);
+  const [params, setParams] = useSearchParams();
+  // D50 GS5: `?sub=<slug>` narrows the list to one of the genre's sub-genres. The chart stays the genre's.
+  const sub = params.get("sub") ?? "";
+  const { data, isLoading, isError, error, refetch } = useGetPublicGenreQuery({ slug, sub: sub || undefined });
   const status = errorStatus(error);
+  // 422: the sub-genre in the address isn't one of this genre's.
+  const wrongSubGenre = status === 422 && sub !== "";
+
+  // Offered: the sub-genres that have visible tracks, and the one in the address so the select can show it.
+  const subGenres = (data?.subGenres ?? []).filter((s) => s.visibleTrackCount > 0 || s.slug === sub);
+  const current = subGenres.find((s) => s.slug === sub) ?? null;
+
+  function setSub(value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set("sub", value);
+    else next.delete("sub");
+    setParams(next);
+  }
 
   return (
     <PublicCatalogLayout>
-      <SeoHead type="genre" slug={slug} />
+      {/* A narrowed view is a filtered view of the genre page: followed, not indexed (as Discover's filtered views). */}
+      <SeoHead type="genre" slug={slug} robots={sub ? "noindex,follow" : undefined} />
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the genre…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{status === 404 ? "Genre not found" : "Something went wrong"}</h1>
-          {status !== 404 && <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>}
+          <h1 className="text-xl font-semibold">{status === 404 ? "Genre not found" : wrongSubGenre ? "Sub-genre not found" : "Something went wrong"}</h1>
+          {wrongSubGenre && <p className="text-sm text-muted-foreground">{apiErrorMessage(error, "That sub-genre isn't part of this genre.")}</p>}
+          {wrongSubGenre && <p><Link to={`/genre/${encodeURIComponent(slug)}`} className="text-sm underline">Show the whole genre</Link></p>}
+          {status !== 404 && !wrongSubGenre && <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>}
           <p><Link to="/charts/top-100" className="text-sm underline">Browse the charts</Link></p>
         </div>
       )}
-      {data && (
+      {data && !isError && (
         <section className="space-y-4" aria-labelledby="genre-heading">
           <header className="space-y-1">
             <h1 id="genre-heading" className="text-2xl font-semibold">{data.name}</h1>
@@ -91,11 +116,30 @@ export function GenrePage() {
               <Link to={`/charts/genre-top-100?genre=${encodeURIComponent(data.slug)}`} className="underline">This week&apos;s {data.name} Top 100</Link>
             </p>
           </header>
+          {subGenres.length > 0 && (
+            <div className="w-full max-w-xs space-y-1">
+              <Label htmlFor="genre-sub-genre" className="leading-5">Sub-genre</Label>
+              <Select value={current ? current.slug : ALL_SUB_GENRES} onValueChange={(v) => setSub(v === ALL_SUB_GENRES ? "" : v)}>
+                <SelectTrigger id="genre-sub-genre" data-active={current ? "true" : undefined}
+                  className={cn("min-h-11", current && "border-primary font-medium")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_SUB_GENRES}>All</SelectItem>
+                  {subGenres.map((s) => <SelectItem key={s.slug} value={s.slug}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           {data.tracks.length === 0 ? (
-            <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body={`Nothing has been published in ${data.name} yet.`} />
+            <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet"
+              body={`Nothing has been published in ${current ? current.name : data.name} yet.`}
+              action={current
+                ? <Button variant="outline" className="min-h-11" onClick={() => setSub("")}>Show all {data.name} tracks</Button>
+                : undefined} />
           ) : (
             // Every row is in this genre, so there is no genre column (D24, Code).
-            <TrackList label={`Latest ${data.name} tracks`} variant="table" columns={["released", "length"]}>
+            <TrackList label={`Latest ${current ? current.name : data.name} tracks`} variant="table" columns={["released", "length"]}>
               {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
             </TrackList>
           )}

@@ -171,8 +171,9 @@ export const tracksApi = createApi({
     getPublicRelease: builder.query<PublicRelease, string>({
       query: (slug) => `releases/${encodeURIComponent(slug)}`,
     }),
-    getPublicGenre: builder.query<PublicGenre, string>({
-      query: (slug) => `genres/${encodeURIComponent(slug)}`,
+    /** A genre's public page; `sub` narrows the list to one of its sub-genres (D50 GS5). */
+    getPublicGenre: builder.query<PublicGenre, { slug: string; sub?: string }>({
+      query: ({ slug, sub }) => ({ url: `genres/${encodeURIComponent(slug)}`, params: sub ? { sub } : undefined }),
     }),
     /** The public music creator page (UX3). */
     getPublicCreator: builder.query<PublicCreator, string>({
