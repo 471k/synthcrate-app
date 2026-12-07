@@ -358,3 +358,65 @@ Counts: `GenreCounts.ByFamilyAsync` / `BySubGenreAsync` group the publicly visib
 that isn't deleted.
 
 Tests: `GenreEndpointTests` (integration), `TrackGenreRulesTests`, `GenreTests` (unit), `GenreSeedMigrationTests`.
+
+## Account actions and provider sign-in (D51, 2026-12-07)
+
+Decisions: `architecture.md` Decisions Log, AS1 to AS10, AC1, AC3 and D51-C1 to D51-C11.
+
+### Provider sign-in (Google, Apple)
+
+- `IOAuthTokenValidator.ValidateAndExtract` returns `OAuthUserInfo(Email, ProviderUserId, FirstName, EmailVerified,
+  IssuedAt, Nonce)`. Every caller checks `EmailVerified`; a token without `email_verified: true` signs nobody in.
+- `OAuthLoginHandler`: the account is found by its provider login first (`IIdentityService.FindUserIdByLoginAsync`),
+  then by the verified email. Matched by email, `GetLoginMatchAsync` says whether the account has no login for the
+  provider (it is stored with `AddLoginAsync`), the same one, or a **different** one (refused, generic message, a
+  warning with the user id only). `RegisterOAuthUserHandler` stores the login at creation and refuses a provider
+  account that already has an account.
+- The provider's `sub` lives in Identity's user-logins table (in `InitialBaseline`; no migration). It is never
+  returned by an endpoint and never logged.
+
+### Confirming an account action
+
+`POST /api/v1/account/delete`, `POST /api/v1/auth/change-email` and `POST /api/v1/account/set-password` take exactly
+one confirmation (validator): the password, a Google ID token, or the token of an emailed link.
+
+| Account | Accepts | Checked by |
+|---|---|---|
+| Has a password | the password only (a Google or link token is 422 "Enter your password to confirm.") | `IIdentityService.LoginAsync`, as before D51 |
+| Has no password | a Google ID token or a link token (a password is a failed confirmation) | `IAccountProofVerifier.VerifyPasswordlessAsync(userId, email, action, proof)` |
+
+- Actions are the strings in `AccountActions`: `delete-account`, `change-email`, `set-password`.
+- **Google:** `POST /api/v1/account/reauth/nonce { action }` issues a nonce (`ReauthProofService`: 32 bytes, 5
+  minutes, one use, bound to user id and action). The verifier checks the token as sign-in does, then
+  `email_verified`, the email, the stored `sub` if any, the nonce, and `iat` (5 minutes).
+- **Emailed link:** `POST /api/v1/account/action-links { action }` always answers 202. `AccountActionLinkTokens`
+  signs `{purpose, userId, action, issuedAt, tokenId}` with HMAC-SHA256; the token id is spent in Redis on first use, and
+  a token older than 30 minutes is refused.
+  Mail: `IEmailRenderer.RenderAccountActionLink`, to the account's current address.
+- **Refusals:** every failed confirmation is `BusinessRuleViolationException(AccountProofVerifier.FailureMessage)`
+  (422). A link that belongs to another user is `NotFoundException` (404). Never say which check failed.
+- **Limits** (`ReauthProofService`, Redis through `IReauthProofStore` / `RedisReauthProofStore`, keys under
+  `account:reauth`): 3 links per user per hour; 5 failed confirmations in 15 minutes lock the three actions for 15
+  minutes. Both throw `TooManyAttemptsException`, which `ExceptionMiddleware` maps to 429 with code
+  `TOO_MANY_ATTEMPTS` and a `Retry-After` header. The endpoints also sit behind the `auth` rate limiter.
+- **Audit:** the three commands are `IAuditableCommand`s; `AuditMetadataBuilder` records `{ "method": ... }`
+  (`password`, `google`, `email-link`) and nothing else.
+- **Logs:** user id and request id only. The email, the ID token, the nonce, the link token and `sub` never reach a
+  log line; `AccountActionEndpointTests` captures the logs (the request log included) and asserts it.
+
+### Configuration
+
+| Key | Use |
+|---|---|
+| `AccountActionLink__Key` (`AccountActionLink:Key`) | Base64, at least 32 bytes: signs the emailed links. From the environment or Vault, never in source. Missing in Development or Testing: an ephemeral key and a warning. Missing in Production, or unusable anywhere: the app refuses to start (`Infrastructure/Extensions/AccountActionLinkRegistration.ResolveKey`). It is not the preview-link key (D32) |
+
+`GET /api/v1/account/me` (`GetMyAccountQuery`) answers `MyAccountResponse(Email, HasPassword, SignInMethods)`.
+
+### Tests
+
+Unit: `OAuthLoginCommandTests`, `RegisterOAuthUserCommandTests`, `OAuthTokenValidatorTests`,
+`ReauthProofServiceTests`, `AccountProofVerifierTests`, `AccountActionLinkTokensTests`, `AccountActionCommandsTests`,
+`DeleteMyAccountHandlerTests`, `RequestChangeEmailHandlerTests`, `SetPasswordHandlerTests`,
+`AccountActionLinkRegistrationTests`. Integration (MySQL and Redis containers): `OAuthSignInHardeningTests`,
+`RedisReauthProofStoreTests`, `AccountProofEndpointTests`, `AccountActionEndpointTests`. `AccountProofHost` wires the
+production registration with a movable clock; `LogCapture` collects log lines for the PII assertions.
