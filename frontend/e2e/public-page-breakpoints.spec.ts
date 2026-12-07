@@ -76,7 +76,7 @@ test("release page: the cover sits above the title below 800 and beside it from 
 // D24 P4 replaced "the filter bar wraps below 800": below page-md the filters now live in a bottom sheet behind a
 // "Filters" button. D37 (AI4) added the fourth filter, "AI use" since D48 (PD91): from 800 to 1099 the five selects sit
 // in three columns (Genre, Made with and Vocals, then AI use and Sort); from 1100 the four filters share one row and Sort
-// is in the list's header (PD88, e2e/discover-ai-use.spec.ts).
+// is in the list's header, filtered or not (PD88, PD97, e2e/discover-ai-use.spec.ts).
 test("Discover: a Filters button below 800, three columns of selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
   for (const [width, sheet] of [[320, true], [360, true], [799, true], [800, false]] as const) {
@@ -117,11 +117,11 @@ test("Discover: the filter row's right edge meets the list's at 1280 and 1920", 
   }
 });
 
-async function discoverDensity(page: Page) {
+async function discoverDensity(page: Page, path = "/discover") {
   await mocks(page);
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/discover");
+  await page.goto(path);
   await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
   return page.getByRole("list", { name: "Tracks" }).locator(":scope > li").evaluateAll((rows) => ({
     pitch: Math.round(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top),
@@ -144,7 +144,18 @@ test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 
   expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(306);
 });
 
-test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title", async ({ page }) => {
+// D49 (PD97, DB1) measured at 1280x900 with a filter set (one chip or two, the same): Sort is in the header row there
+// too, so that row is 53 px instead of 25 (list top 342 in D48, 370 now), and the list wrapper takes page-lg:mt-3 (374).
+// The list starts at y = 374 and 9 rows fit whole, as before D49 (374 + 9 x 57 = 887; a tenth needs the list to start
+// at 330 or higher, and the line with the chips alone is 44 px plus its margins).
+test("Discover: at 1280x900 with a filter set at least 9 of 20 rows sit above the fold", async ({ page }) => {
+  const { pitch, above, top } = await discoverDensity(page, "/discover?genre=ambient");
+  expect(pitch).toBe(57);
+  expect(above).toBeGreaterThanOrEqual(9);
+  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(374);
+});
+
+test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title, then Sort", async ({ page }) => {
   await mocks(page);
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -161,6 +172,10 @@ test("Discover at 1280: unfiltered, the count is in the list's header row; with 
   await expect(page.getByRole("button", { name: "Remove filter Genre: Ambient" })).toBeVisible();
   await expect(page.getByText("20 tracks match", { exact: true })).toBeVisible();
   await expect(header.getByText("Title", { exact: true })).toBeVisible();
+  // PD97 (D49): the filtered header row holds Sort too, and the filter row above it holds only the four filters.
+  await expect(header.getByRole("combobox", { name: "Sort" })).toBeVisible();
+  await expect(header.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-sort");
+  await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(4);
 });
 
 const ROUTES = ["/artist/maria-silva", "/discover", "/release/long-release"] as const;

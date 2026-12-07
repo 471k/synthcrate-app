@@ -129,8 +129,9 @@ function SortSelect({ id, value, onChange, inline = false }: {
  * `/discover`, the music browse page (UX4, 2026-11-28; widened and sortable in D24): every visible track, filtered by
  * genre, by the AI that made it, by its vocals or by its AI use (D37; called "AI label" under PD63 and "AI use" since PD91,
  * D48: Fully AI or AI-assisted), sorted newest first (default), oldest first or by title, with numbered pages of 20 or 50.
- * From `page-lg` the Sort control sits in the list's header row, right-aligned beside the count (PD88, DA3); in the
- * filter grid below that width and whenever the header doesn't carry the count (a filter is set, no tracks, an error). All state lives in the URL
+ * From `page-lg` the Sort control sits in the list's header row whenever the list has tracks (PD88; PD97, D49: also
+ * with a filter set, beside "Title"), and the filter row is always the four filters; with no tracks there is no Sort
+ * from `page-lg` (DB2). Below that width Sort is in the filter grid, and on a phone in the Filters sheet. All state lives in the URL
  * (`?genre=&generator=&vocals=&classification=&sort=&perPage=&page=`; an unknown value counts as none); changing
  * a filter, the sort or the page size resets the page. Filtered, re-sorted or resized views are `noindex,follow`;
  * the canonical keeps only the page, so the whole catalog stays crawlable from one entry point.
@@ -214,11 +215,13 @@ export function DiscoverPage() {
   });
 
   const hasTracks = Boolean(data && data.tracks.length > 0);
-  // PD88, DA3 (D48): unfiltered with tracks, the list's header row carries the count and, from page-lg, the Sort control.
-  const sortInHeader = !filtered && hasTracks;
-  // D48-C1: the first load of an unfiltered view lays the filter row out as it will be once the tracks arrive (four
-  // columns from page-lg, Sort not in it), so the row doesn't reflow from five controls to four under the visitor.
-  const sortLeavesGrid = sortInHeader || (!filtered && list.isLoading);
+  // PD97 (D49), which extends PD88 and DA3: whenever the list has tracks, filtered or not, its header row carries the
+  // Sort control from page-lg, so Sort no longer moves when a filter is set or cleared. From page-lg the filter grid is
+  // therefore always four columns with its own Sort hidden: while loading it already has its final shape (D48-C1, now
+  // for filtered loads too), and with no tracks (empty, error) there is nothing to sort (DB2).
+  const sortInHeader = hasTracks;
+  // D26 DP13: unfiltered, the header row also carries the count; filtered, the count stays on the line with the chips.
+  const countInHeader = !filtered && hasTracks;
   const setSort = (v: string) => update({ sort: v });
 
   const filters = (prefix: string) => (
@@ -248,18 +251,15 @@ export function DiscoverPage() {
           </p>
         </header>
 
-        {/* From page-md to page-lg three columns (two rows: the four filters, then Sort). From page-lg one row spanning
-            the content width, so its right edge meets the list's: the four filters when Sort is in the list's header
-            (PD88, which superseded D37 AI4's row of five), or the four and Sort when it isn't. */}
+        {/* From page-md to page-lg three columns (two rows: the four filters, then Sort). From page-lg one row of the
+            four filters spanning the content width, so its right edge meets the list's; Sort is in the list's header
+            there (PD88, PD97; D37 AI4's row of five is gone).
+            D48 step 3 (F5): from page-lg the lede's text sits 24 px above the filter labels' (20 px with mt-3). */}
         <div role="group" aria-label="Filters"
-          className={cn(
-            // D48 step 3 (F5): from page-lg the lede's text sits 24 px above the filter labels' (20 px with mt-3).
-            "mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:mt-4",
-            sortLeavesGrid ? "page-lg:grid-cols-4" : "page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]",
-          )}>
+          className="mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:mt-4 page-lg:grid-cols-4">
           {filters("discover")}
           {/* Visibility class last: from page-lg this copy gives way to the one in the list's header. */}
-          <div data-testid="discover-grid-sort-cell" className={cn("min-w-0", sortLeavesGrid && "page-lg:hidden")}>
+          <div data-testid="discover-grid-sort-cell" className="min-w-0 page-lg:hidden">
             <SortSelect id="discover-grid-sort" value={sort ?? ""} onChange={setSort} />
           </div>
         </div>
@@ -289,7 +289,7 @@ export function DiscoverPage() {
         </div>
 
         {/* Unfiltered, from page-lg the count sits in the list's header row instead (D26 DP13); visibility class last. */}
-        <div className={cn("mt-6 flex flex-wrap items-center gap-2", chips.length > 0 && "min-h-11", sortInHeader && "page-lg:hidden")}>
+        <div className={cn("mt-6 flex flex-wrap items-center gap-2", chips.length > 0 && "min-h-11", countInHeader && "page-lg:hidden")}>
           {data && <p className="text-sm text-muted-foreground">{countText}</p>}
           {chips.map((chip) => (
             <Button key={chip.key} variant="outline" className="min-h-11 rounded-full px-3 text-sm font-normal"
@@ -331,7 +331,11 @@ export function DiscoverPage() {
               <TrackList label="Tracks" variant="table"
                 headerStart={sortInHeader ? (
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-foreground">{countText}</p>
+                    {/* DB1 (D49): filtered, the count is on the line with the chips, so the cell starts with the
+                        column's own label, `aria-hidden` like TrackList's (every cell names itself). */}
+                    {countInHeader
+                      ? <p className="text-xs font-medium text-foreground">{countText}</p>
+                      : <span aria-hidden="true">Title</span>}
                     <SortSelect id="discover-sort" value={sort ?? ""} onChange={setSort} inline />
                   </div>
                 ) : undefined}>

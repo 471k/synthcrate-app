@@ -319,29 +319,33 @@ or test name. Check width and spacing too, not height alone.
 creator pages; `width="wide"` (`max-w-6xl`) is the home page's multi-column width and, since D24, `/discover`'s
 (a dense table from `page-lg`). `density="compact"` trims the top padding to `pt-6` (default `py-10`); only Discover
 uses it (D26 DP14: 11 rows on a 1280×900 screen then; 10 since D48, below). **Discover's filters and Sort (D48:
-PD88, PD91, DA3, DA4; D37 AI4's row of five is superseded):** four filters, Genre, Made with, Vocals and AI use (the
-filter was "AI label" under PD63; its values and `?classification=` are unchanged), and Sort. One `SortSelect`
-component renders Sort in three places, each with its own id, and CSS shows one at a time:
+PD88, PD91, DA3, DA4; D49: PD97, DB1, DB2; D37 AI4's row of five is gone):** four filters, Genre, Made with, Vocals
+and AI use (the filter was "AI label" under PD63; its values and `?classification=` are unchanged), and Sort. One
+`SortSelect` component renders Sort in three places, each with its own id, and CSS shows one at a time:
 
-- **`discover-sort`, the list's header row**, from `page-lg`, unfiltered, when the list has tracks: `TrackList
-  headerStart` is the count and, right-aligned in the same cell, an inline "Sort" label and a 44 px trigger
-  (`w-40`). The filter grid is then `page-lg:grid-cols-4` and its own Sort cell is `page-lg:hidden`.
-- **`discover-grid-sort`, the filter grid**, everywhere else the grid shows: from `page-md` to `page-lg` (three
-  columns; AI use and Sort on the second line), and from `page-lg` whenever the header row doesn't carry the count:
-  a filter is set (the header then says "Title"), the catalog is empty, or the request failed. There the grid
-  keeps D37's `page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]`.
+- **`discover-sort`, the list's header row**, from `page-lg`, **whenever the list has tracks, filtered or not
+  (PD97)**: `TrackList headerStart` is one `flex items-center justify-between gap-3` cell that ends with an inline
+  "Sort" label and a 44 px trigger (`w-40`). Unfiltered it starts with the count; with a filter set it starts with
+  an `aria-hidden` "Title" (DB1), and the count stays on the line with the chips. Sort is at the same x and width in
+  both views, so it doesn't move when the visitor sets or clears a filter.
+- **`discover-grid-sort`, the filter grid**, only from `page-md` to `page-lg` (three columns; AI use and Sort on
+  the second line). From `page-lg` the grid is always `page-lg:grid-cols-4` and its Sort cell is always
+  `page-lg:hidden`.
 - **`discover-sheet-sort`, the Filters sheet**, below `page-md`, with the four filters.
 
-D48-C1 (Code): while an unfiltered list first loads, the grid is already four columns with its Sort hidden from
-`page-lg`, so the row doesn't reflow from five columns to four when the tracks arrive. Open for Desktop: setting or
-clearing a filter still reflows the row (four columns to five) and moves Sort; showing Sort in the header row
-whenever the list has tracks, beside "Title" when filtered, would remove that. jsdom applies no CSS, so in Vitest
-both the grid's and the header's Sort are in the DOM: scope queries with `within(track-list-header)`.
+**No tracks, no Sort from `page-lg` (DB2):** an empty catalog, a filter that matches nothing, a failed request and
+any first load show the four filters and no Sort control from `page-lg` (there is no header row, and nothing to
+sort); the grid already has its final shape while loading, so the row never reflows (D48-C1, now for filtered loads
+too). jsdom applies no CSS, so in Vitest both the grid's and the header's Sort are in the DOM: scope queries with
+`within(track-list-header)`.
 **Spacing (DA4, F5):** with Sort in the header, the list wrapper is `page-lg:mt-3` and the filter grid
 `page-lg:mt-4`: the column labels' text box starts 26 px under the filter row, hints included (8 px before D48),
-and the lede's text is 24 px above the filter labels'. **Density:** the header row is 53 px with the 44 px control
+and the lede's text is 24 px above the filter labels'. Filtered, the line with the chips sits between them (94 px
+from the filter row to the column labels). **Density:** the header row is 53 px with the 44 px control
 (25 px before), the list starts at y = 306 at 1280×900 and 10 rows fit whole (PD40 allows 10; the guard in
-`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 306). A hint under a select still gets one
+`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 306). **Filtered (D49):** the list starts at
+y = 374 (342 before PD97: +28 for the header row, +4 for `page-lg:mt-3`) and 9 rows fit whole, as before; the same
+spec guards "at least 9", with the list top at most 374. A hint under a select still gets one
 line inline (D37-C1); longer text goes in the sheet or Help. The count in the header row keeps `text-foreground`:
 it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
 uses `PublicCatalogLayout`** rather than building its own header/main/footer.
@@ -355,7 +359,8 @@ page's lists. Never hand-build a track `<li>` again.
   renders an `<ol>`. No outer border; hairlines use `divide-rule`. `headerStart` replaces "Title" as the header row's
   first cell and is read by screen readers (the column labels stay `aria-hidden`): Discover puts its result count there
   when no filter is set, and hides its standalone count line from `page-lg` (D26 DP13). With filters, the line with the
-  chips stays and the header says "Title".
+  chips stays and the header cell says "Title" (its own `aria-hidden` span, D49 DB1), followed by Sort like the
+  unfiltered one.
 - `TrackRow`: optional `leading` (rank and movement, a track number), `showCover`, `showCreator`. The row is
   56 px. **Stretched link:** the title link's `::after` covers the row, so the whole row opens the track and the
   link's name is the title alone; every other control in the row (creator, genre, provenance, actions) is
