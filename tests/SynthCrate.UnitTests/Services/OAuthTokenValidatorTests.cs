@@ -44,20 +44,26 @@ public class OAuthTokenValidatorTests : IDisposable
         return $$"""{"keys":[{"kty":"RSA","kid":"{{KeyId}}","use":"sig","alg":"RS256","n":"{{n}}","e":"{{e}}"}]}""";
     }
 
-    private string BuildSignedGoogleToken(string email = "user@example.com", string sub = "sub-123")
+    private string BuildSignedGoogleToken(string email = "user@example.com", string sub = "sub-123", params Claim[] more) =>
+        BuildSignedToken(GoogleIssuer, GoogleAudience, email, sub, more);
+
+    private string BuildSignedToken(string issuer, string audience, string email, string sub, params Claim[] more)
     {
         RsaSecurityKey key = new(_rsa) { KeyId = KeyId };
         SigningCredentials creds = new(key, SecurityAlgorithms.RsaSha256);
 
         JwtSecurityToken token = new(
-            issuer: GoogleIssuer,
-            audience: GoogleAudience,
-            claims: [new Claim("email", email), new Claim("sub", sub)],
+            issuer: issuer,
+            audience: audience,
+            claims: [new Claim("email", email), new Claim("sub", sub), .. more],
             expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
+
+    /// <summary>The token's payload as the provider wrote it, to prove a test really sent a JSON boolean or a string.</summary>
+    private static string PayloadJson(string idToken) => Base64UrlEncoder.Decode(idToken.Split('.')[1]);
 
     private void MockHttpReturnsJwks()
     {
@@ -131,6 +137,118 @@ public class OAuthTokenValidatorTests : IDisposable
         Func<Task> act = () => CreateSut().ValidateGoogleTokenAsync(idToken, default);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    // ── D51 (AS1, AS3): email_verified, iat and nonce ───────────────────────────
+
+    [Fact]
+    public async Task ValidateGoogleTokenAsync_EmailVerifiedAsAJsonBoolean_IsVerified()
+    {
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedGoogleToken(more: new Claim("email_verified", "true", ClaimValueTypes.Boolean));
+        PayloadJson(idToken).Should().Contain("\"email_verified\":true");
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        result.EmailVerified.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("True")]
+    public async Task ValidateAppleTokenAsync_EmailVerifiedAsTheStringTrue_IsVerified(string value)
+    {
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedToken("https://appleid.apple.com", "test-apple-client-id", "user@example.com", "apple-sub",
+            new Claim("email_verified", value));
+        PayloadJson(idToken).Should().Contain($"\"email_verified\":\"{value}\"");
+
+        OAuthUserInfo result = await CreateSut().ValidateAppleTokenAsync(idToken, default);
+
+        result.EmailVerified.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ValidateGoogleTokenAsync_EmailVerifiedFalseAsAJsonBoolean_IsNotVerified()
+    {
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedGoogleToken(more: new Claim("email_verified", "false", ClaimValueTypes.Boolean));
+        PayloadJson(idToken).Should().Contain("\"email_verified\":false");
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        result.EmailVerified.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("1")]
+    [InlineData("yes")]
+    [InlineData("")]
+    public async Task ValidateGoogleTokenAsync_AnyOtherEmailVerifiedValue_IsNotVerified(string value)
+    {
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedGoogleToken(more: new Claim("email_verified", value));
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        result.EmailVerified.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ValidateGoogleTokenAsync_WithoutEmailVerifiedIatOrNonce_IsNotVerified_AndCarriesNeither()
+    {
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedGoogleToken();
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        result.EmailVerified.Should().BeFalse();
+        result.IssuedAt.Should().BeNull();
+        result.Nonce.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ValidateGoogleTokenAsync_ReadsIatAsUtc_AndTheNonce()
+    {
+        MockHttpReturnsJwks();
+        DateTimeOffset issuedAt = DateTimeOffset.UtcNow.AddSeconds(-42);
+        string idToken = BuildSignedGoogleToken(more:
+        [
+            new Claim("iat", issuedAt.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
+            new Claim("nonce", "nonce-from-the-request"),
+        ]);
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        result.IssuedAt.Should().Be(DateTimeOffset.FromUnixTimeSeconds(issuedAt.ToUnixTimeSeconds()).UtcDateTime);
+        result.IssuedAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        result.Nonce.Should().Be("nonce-from-the-request");
+    }
+
+    [Theory]
+    [InlineData("-5")]
+    [InlineData("99999999999999999")]
+    public async Task ValidateGoogleTokenAsync_AnIatOutOfRange_IsTreatedAsMissing(string iat)
+    {
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedGoogleToken(more: new Claim("iat", iat));
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        result.IssuedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ValidateGoogleTokenAsync_AnIatThatIsNotANumber_MakesTheTokenInvalid()
+    {
+        // The JWT reader itself refuses a token whose iat isn't numeric: stricter than "no issue time".
+        MockHttpReturnsJwks();
+        string idToken = BuildSignedGoogleToken(more: new Claim("iat", "not-a-number"));
+
+        Func<Task> act = () => CreateSut().ValidateGoogleTokenAsync(idToken, default);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Invalid Google ID token.");
     }
 
     private sealed class FakeHttpMessageHandler(string responseBody) : HttpMessageHandler

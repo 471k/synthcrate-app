@@ -301,6 +301,37 @@ public class IdentityService(
         return (true, Guid.Parse(user.Id), []);
     }
 
+    public async Task<Guid?> FindUserIdByLoginAsync(string provider, string providerUserId, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByLoginAsync(provider, providerUserId);
+        if (user is null) return null;
+        return Guid.TryParse(user.Id, out Guid id) ? id : null;
+    }
+
+    public async Task<bool> AddLoginAsync(Guid userId, string provider, string providerUserId, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return false;
+
+        // The display name is the provider's own name: never the person's name or email.
+        IdentityResult result = await userManager.AddLoginAsync(user, new UserLoginInfo(provider, providerUserId, provider));
+        return result.Succeeded;
+    }
+
+    public async Task<ExternalLoginMatch> GetLoginMatchAsync(
+        Guid userId, string provider, string providerUserId, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return ExternalLoginMatch.None;
+
+        IList<UserLoginInfo> logins = await userManager.GetLoginsAsync(user);
+        UserLoginInfo? stored = logins.FirstOrDefault(l => l.LoginProvider == provider);
+        if (stored is null) return ExternalLoginMatch.None;
+        return string.Equals(stored.ProviderKey, providerUserId, StringComparison.Ordinal)
+            ? ExternalLoginMatch.Same
+            : ExternalLoginMatch.Different;
+    }
+
     public async Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenAsync(
         Guid userId, string currentPassword, string newEmail, CancellationToken ct)
     {

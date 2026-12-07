@@ -1,5 +1,18 @@
 namespace SynthCrate.Domain.Interfaces;
 
+/// <summary>How a provider account compares with the one stored for a SynthCrate account (D51, PD112, AC3).</summary>
+public enum ExternalLoginMatch
+{
+    /// <summary>The account has no login stored for that provider.</summary>
+    None,
+
+    /// <summary>The account's stored login for that provider is this provider account.</summary>
+    Same,
+
+    /// <summary>The account is linked to another account of that provider.</summary>
+    Different,
+}
+
 public interface IIdentityService
 {
     /// <summary>Creates an Identity user in <paramref name="role"/>, with the given name as a claim when provided.</summary>
@@ -80,6 +93,21 @@ public interface IIdentityService
     /// </summary>
     Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(
         string email, string role, string? firstName);
+
+    /// <summary>
+    /// D51 (PD112): the account a provider login (<c>google</c> or <c>apple</c>, and the provider's account id, the ID
+    /// token's <c>sub</c>) is stored for, or null. The provider account id is never logged and never returned to a client.
+    /// </summary>
+    Task<Guid?> FindUserIdByLoginAsync(string provider, string providerUserId, CancellationToken ct);
+
+    /// <summary>
+    /// D51 (PD112): stores a provider login for the account. False when the account doesn't exist or that provider
+    /// account is already stored (for this account or another one).
+    /// </summary>
+    Task<bool> AddLoginAsync(Guid userId, string provider, string providerUserId, CancellationToken ct);
+
+    /// <summary>D51 (AC3): compares a provider account with the login the account has stored for that provider.</summary>
+    Task<ExternalLoginMatch> GetLoginMatchAsync(Guid userId, string provider, string providerUserId, CancellationToken ct);
 
     /// <summary>
     /// Verifies <paramref name="currentPassword"/> and that <paramref name="newEmail"/> is
