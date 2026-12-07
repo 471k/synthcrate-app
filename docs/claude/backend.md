@@ -315,3 +315,46 @@ hand-editing, run `UPDATE_CLOCK_BASELINE=1 dotnet test --filter ClockReadRatchet
 rewrites only lines that fell, never raises one, and does nothing when `CI` is set. Tests are deliberately
 outside it: their clock reads are mostly harmless fixture style, and the nightly sweep finds the
 harmful ones by behaviour.
+
+---
+
+## Genres (D50, 2026-12-07)
+
+A genre is a **family** (`ParentGenreId` null) or a **sub-genre** of a family; one level only. The UI says "genre" and
+"sub-genre". Code: `Application/Catalog/Genres/`.
+
+| Endpoint | Policy | What it does |
+|---|---|---|
+| `GET /api/v1/catalog/genres` | anonymous, `public-read` | `GenreOptionsResponse`: every family with its sub-genres, alphabetical, with `isActive` and `visibleTrackCount`. The creator's picker and Discover's filter read it |
+| `GET /api/v1/platform/genres` | `AdminOnly` | `List<AdminGenreResponse>`: families and sub-genres with `trackCount` and `visibleTrackCount` |
+| `POST /api/v1/platform/genres` | `AdminOnly` | `CreateGenreRequest(Name, ParentGenreId?)`: a family, or a sub-genre of a family. 201 with the row. Audited `genre.created` |
+| `PUT /api/v1/platform/genres/{id}` | `AdminOnly` | `UpdateGenreRequest(Name, IsActive)`, both required: rename and switch on or off. The slug never changes. Audited `genre.updated` |
+| `GET /api/v1/genres/{slug}?sub=` | anonymous, `public-read` | The family's page: its sub-genres with counts, and its tracks, narrowed to one sub-genre by `sub` |
+| `PUT /api/v1/creator/tracks/{id}` | `CreatorAndAbove` | `UpdateTrackRequest(Title, GenreId, SubGenreId)`: the two genre keys are required in the body (`null` clears) |
+
+Rules, each with its message:
+
+- **Names:** required, at most 100 characters, with at least one letter or digit (422). Unique among families, and
+  among one family's sub-genres, case ignored (409). A sub-genre's parent must be a family (422).
+- **Slugs** (`GenreSlug`): made once from the name; `&` becomes "and"; a sub-genre's slug is its family's plus its own;
+  a clash gets `-2`, `-3`. Never changed by a rename.
+- **A track's choice** (`TrackGenreRules.EnsureValidChoiceAsync`, 422): the genre is a family, the sub-genre one of
+  that family's, a sub-genre needs a genre, and an inactive value is accepted only when it is the track's current one.
+  An unchanged pair is not checked again (D50-C4).
+- **After the first publish** (`TrackGenreRules.EnsureAllowedAfterPublish`, 422): a creator fills an empty genre or
+  sub-genre but can't change a filled one; an admin can (GS7b). The rule follows `PublishedAt`.
+- **Publishing** (`Track.Publish`, 422): "Before publishing, choose a genre." `PublishTrackHandler` is the only caller.
+- **A missing `genreId` or `subGenreId` key** on a track update is a 400 (D50-C3).
+- **A sub-genre slug** is 404 on `GET /api/v1/genres/{slug}` and in the SEO payload; a `sub` that isn't the family's is
+  422 "That sub-genre isn't part of this genre."
+
+Side effects: when a **published** track's genre or sub-genre changes, `UpdateTrackHandler` runs
+`CatalogChangeEffects` for the pages before and after the change (the old and new genre pages, the track, the charts),
+enqueues the chart rebuild and regenerates the sitemap. Creating, renaming or switching a genre changes no cached page
+(the options list is not cached).
+
+Counts: `GenreCounts.ByFamilyAsync` / `BySubGenreAsync` group the publicly visible tracks (`WherePubliclyVisible()`), so
+`visibleTrackCount` never tells how many drafts or hidden tracks exist. `trackCount` (admin only) counts every track
+that isn't deleted.
+
+Tests: `GenreEndpointTests` (integration), `TrackGenreRulesTests`, `GenreTests` (unit), `GenreSeedMigrationTests`.

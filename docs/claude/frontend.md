@@ -548,3 +548,38 @@ export const Role = {
 
 export type Role = (typeof Role)[keyof typeof Role];
 ```
+
+---
+
+## Genres (D50, 2026-12-07)
+
+RTK (`features/tracks/tracksApi.ts`, tag `Genres`): `getGenreOptions` (`catalog/genres`, public), `getAdminGenres`,
+`createGenre`, `updateGenre` (`platform/genres`), `updateTrack` (`{ id, title, genreId, subGenreId }`, always all
+three), `getPublicGenre({ slug, sub? })`. The admin mutations invalidate `Genres`, so the picker's list follows.
+
+- **`TrackGenreForm`** (the "Track details" card on `/creator/tracks/:id`): native selects, 44 px. Genre lists the
+  active genres plus the track's own when it was switched off ("(no longer offered)"); Sub-genre shows only when the
+  chosen genre has sub-genres to offer. After the first publish a filled field is disabled for a creator and described
+  by "Contact us to change the genre of a published track."; an admin (`usePermission(Role.Admin)`) keeps both
+  enabled. Save sends the title with both values. States: loading, error with retry, "No genres yet: ask an admin."
+  `#track-genre` in the address focuses the Genre field (the My Tracks reminder links there).
+- **Publish** on the same page: `disabledReason` "Choose a genre to publish." while a track that was never published
+  has no genre, with the same sentence visible under the button. The server decides.
+- **My Tracks:** a published track with no genre gets a "Choose a genre" link (`aria-label` "Choose a genre for
+  {title}", `min-h-11`).
+- **`GenresAdminPage`** (`/platform/genres`, nav "Genres", `data-tour="admin-genres-nav"`): one table, each genre
+  followed by its sub-genres (the sub-genre's row header reads "Sub-genre of {genre}: {name}" to a screen reader).
+  One `Dialog` for add genre, add sub-genre and rename; an `AlertDialog` before Deactivate. Focus returns to the button
+  that opened a dialog, or to "Reactivate" on the same row after a confirmed deactivation. `genreSlug.ts` previews the
+  slug and holds the name messages; it mirrors the server's `GenreSlug` and must change with it.
+- **Discover:** the Genre filter's options are the genres of `getGenreOptions` with `visibleTrackCount >= 1`. The
+  home page still reads `getPublicGenreList` (`/genres`, the ≥ 3 rule).
+- **Genre page** (`/genre/:slug`): a "Sub-genre" select (the same Radix `Select` as Discover's filters, "All" first)
+  when the genre has sub-genres with visible tracks; the choice is `?sub=<slug>`. The list's name follows the choice
+  ("Latest Deep House tracks"); the heading and the chart link stay the genre's. `<SeoHead robots="noindex,follow">`
+  on a `?sub=` view.
+- **Track page:** "House › Deep House" in the details line; the genre alone without a sub-genre.
+- **"Manage this track"** on a public track page, for admins only, links to the track's creator page (D50-C9).
+
+e2e mocks: `mockGenreOptions(page)` and `genreOptionsOf([...])` in `e2e/helpers.ts`. A spec that opens a creator track
+page or Discover needs the list; the catch-all's `[]` reads as "no genres".
