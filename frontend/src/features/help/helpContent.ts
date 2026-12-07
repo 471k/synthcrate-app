@@ -369,7 +369,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: "listener-ai-labels",
     roles: EVERYONE,
-    title: "What the AI label on a track means",
+    // PD98, DB3 (D49): named after the two labels it explains. The id (and the manual's anchor) is unchanged, and
+    // the keyword "ai label" keeps the old name findable.
+    title: "What “Fully AI” and “AI-assisted” mean",
     keywords: ["ai", "ai label", "made with ai", "provenance", "generator", "suno", "udio", "vocals", "human", "badge", "how was this made", "ai generated", "fully ai", "ai-assisted", "ai assisted", "composition", "lyrics", "instruments", "mixing", "mastering"],
     summary: "Every track on SynthCrate is made with AI. The \"Made with AI\" label says which tool the creator used, whether the track is Fully AI or AI-assisted, and how each part was made.",
     steps: [

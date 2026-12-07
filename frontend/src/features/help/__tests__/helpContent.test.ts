@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { HELP_ARTICLES, FAQ_ITEMS } from "../helpContent";
+import { searchHelp } from "../helpSearch";
+import userManualHtml from "../../../../public/user-manual/index.html?raw";
 
 describe("helpContent", () => {
   it("has no duplicate article ids", () => {
@@ -48,5 +50,36 @@ describe("helpContent", () => {
 
   it("has at least 18 FAQ items", () => {
     expect(FAQ_ITEMS.length).toBeGreaterThanOrEqual(18);
+  });
+});
+
+// PD98, DB3 (D49): the classification article is named after the labels it explains, not "the AI label" (in a
+// Beatport-style store "label" means the record label, PD91). Its id, and so the manual's anchor, did not change.
+describe("the classification article (listener-ai-labels)", () => {
+  const TITLE = "What “Fully AI” and “AI-assisted” mean";
+  const article = HELP_ARTICLES.find((a) => a.id === "listener-ai-labels");
+
+  it("is titled after the two labels and keeps its id", () => {
+    expect(article?.title).toBe(TITLE);
+    expect(HELP_ARTICLES.some((a) => /\bAI label\b/i.test(a.title))).toBe(false);
+  });
+
+  it("is found by the new words in its title, and still by the old name through a keyword", () => {
+    for (const query of ["Fully AI", "AI-assisted"]) {
+      expect(searchHelp(query, HELP_ARTICLES, FAQ_ITEMS), query).toContainEqual(
+        expect.objectContaining({ type: "article", id: "listener-ai-labels", matchedOn: "title" }));
+    }
+    expect(searchHelp("AI label", HELP_ARTICLES, FAQ_ITEMS)).toContainEqual(
+      expect.objectContaining({ type: "article", id: "listener-ai-labels", matchedOn: "keyword" }));
+    expect(article?.keywords).toEqual(expect.arrayContaining(["fully ai", "ai-assisted", "ai label"]));
+  });
+
+  it("has the same title in the manual: the menu, the section heading and every Related link, on the same anchor", () => {
+    expect(userManualHtml).not.toMatch(/What the AI label on a track means/);
+    expect(userManualHtml).toContain(`<a href="#listener-ai-labels" data-nav-link>${TITLE}</a>`);
+    expect(userManualHtml).toContain(`<section id="listener-ai-labels" data-role="everyone">\n<h2><span class="role-badge role-everyone">Everyone</span> ${TITLE}</h2>`);
+    const links = [...userManualHtml.matchAll(/<a href="#listener-ai-labels" data-nav-link>([^<]+)<\/a>/g)].map((m) => m[1]);
+    expect(links).toHaveLength(6); // the menu and five Related lines
+    expect(new Set(links)).toEqual(new Set([TITLE]));
   });
 });
