@@ -1,8 +1,10 @@
 using System.Text.Json;
 using SynthCrate.Application.Artists.Images;
 using SynthCrate.Application.Billing.Commands;
+using SynthCrate.Application.Catalog.Commands;
 using SynthCrate.Application.Catalog.Covers;
 using SynthCrate.Application.Catalog.Delete;
+using SynthCrate.Application.Catalog.Genres;
 using SynthCrate.Application.Feedback.Commands;
 using SynthCrate.Application.Plans.Commands;
 using SynthCrate.Application.Platform.Commands;
@@ -94,6 +96,19 @@ public static class AuditMetadataBuilder
         // Release covers (D18 CV8): whether there was a cover before. Never the key, the URL or the upload id.
         CompleteReleaseCoverUploadCommand c => new Dictionary<string, object?> { ["hadCover"] = c.HadCover },
         RemoveReleaseCoverCommand c => new Dictionary<string, object?> { ["hadCover"] = c.HadCover },
+        // Genres (D50 GS9): the slug and the family of a new one; for a change, whether the name changed and the
+        // active flag. The slug identifies the genre and never changes, so the name is not repeated here.
+        CreateGenreCommand c => new Dictionary<string, object?> { ["slug"] = c.NewSlug, ["parentGenreId"] = c.Request.ParentGenreId },
+        UpdateGenreCommand c => new Dictionary<string, object?> { ["renamed"] = c.Renamed, ["isActive"] = c.Request.IsActive },
+        // A track edit (D50 GS9): the genre and sub-genre ids before and after. Never the title.
+        UpdateTrackCommand c => new Dictionary<string, object?>
+        {
+            ["genreId"] = c.Request.GenreId,
+            ["subGenreId"] = c.Request.SubGenreId,
+            ["previousGenreId"] = c.PreviousGenreId,
+            ["previousSubGenreId"] = c.PreviousSubGenreId,
+            ["genreChanged"] = c.GenreChanged,
+        },
         _ => new Dictionary<string, object?>(),
     });
 

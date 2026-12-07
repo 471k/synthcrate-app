@@ -112,13 +112,16 @@ public class GetPublicTrackHandler(IAppDbContext db, IOptions<AiDetectionOptions
         string? genreName = track.GenreId is Guid gid
             ? await db.Genres.AsNoTracking().Where(g => g.Id == gid).Select(g => g.Name).FirstOrDefaultAsync(ct)
             : null;
+        string? subGenreName = track.SubGenreId is Guid sid // D50: shown after the genre, "House › Deep House"
+            ? await db.Genres.AsNoTracking().Where(g => g.Id == sid).Select(g => g.Name).FirstOrDefaultAsync(ct)
+            : null;
 
         // AI detection P3.2: the latest completed scan only, so a pending rescan never blanks the result (AD2).
         // PD67: a human-made scan shows as under review / reviewed, never as a "Human-made" verdict.
         TrackAiScan? scan = await AiScanReads.LatestCompletedAsync(db, track.Id, ct);
         HumanScanReview review = await AiScanReads.HumanScanReviewAsync(db, track.Id, ct);
         return PublicTrackMapping.Map(track, genreName, AiDetectionText.ForListener(scan, track.AiScoreHiddenReason, review, aiOptions.Value),
-            ReleaseCoverUrls.ForPublicTrack(r2, track));
+            ReleaseCoverUrls.ForPublicTrack(r2, track), subGenreName);
     }
 }
 
@@ -131,14 +134,16 @@ public static class PublicTrackMapping
 {
     public static string CreatorName(Artist a) => $"{a.FirstName} {a.LastName}".Trim();
 
-    public static PublicTrackResponse Map(Track track, string? genreName, PublicAiDetectionResponse aiDetection, string? coverUrl) =>
+    public static PublicTrackResponse Map(
+        Track track, string? genreName, PublicAiDetectionResponse aiDetection, string? coverUrl, string? subGenreName = null) =>
         new(track.Id, track.Title, track.Slug, CreatorName(track.Artist), track.Artist.Slug,
             track.Release.Title, track.Release.Slug, genreName, track.DurationMs, track.PublishedAt,
             track.Provenance is null
                 ? null
                 : ProvenanceText.ToPublic(track.Provenance, track.Provenance.Generator?.Name ?? string.Empty),
             aiDetection,
-            coverUrl);
+            coverUrl,
+            subGenreName);
 }
 
 // ── Admin: the full generator list and the wording history ───────────────────

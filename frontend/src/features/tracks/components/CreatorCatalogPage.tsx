@@ -11,6 +11,7 @@ import { apiErrorMessage, useCreateReleaseMutation, useCreateTrackMutation, useG
 import { STATUS_LABELS, type CreatorReleaseWithTracks } from "../tracks.types";
 import { ReleaseDeleteButton } from "./CatalogDeleteControls";
 import { ReleaseCoverEditor } from "./ReleaseCoverEditor";
+import { TRACK_GENRE_FIELD_ID } from "./TrackGenreForm";
 import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedCreatorBanner";
 import { suspendedButtonProps, suspendedFieldProps } from "@/features/artists/suspendedCreator";
 import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
@@ -19,6 +20,7 @@ import { TakenDownNotice } from "./TakenDownNotice";
 /**
  * The creator's releases and tracks (risk-areas P2): create a release, give it a cover (D18), add tracks, open a track to
  * finish it. PD75: a taken-down release shows its cover and tracks read-only, with a notice, and no "add track".
+ * D50 GS8: a published track with no genre has a "Choose a genre" link to the genre field on its page.
  */
 export function CreatorCatalogPage() {
   const { data, isLoading, isError, refetch } = useGetMyReleasesQuery();
@@ -117,12 +119,20 @@ function ReleaseCard({ item, suspended }: { item: CreatorReleaseWithTracks; susp
             {item.tracks.map((t) => {
               // SF2 (D29): a visible next step on every row, not only the title link. "Upload audio" until the audio is in.
               const needsAudio = t.status === "Uploaded" && !locked;
+              // D50 GS8: a track published before genres were required. The link lands on the genre field.
+              const needsGenre = t.status === "Published" && t.genreId == null && !locked;
               return (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                   <Link to={`/creator/tracks/${t.id}`} className="min-h-11 min-w-0 flex-1 truncate leading-[2.75rem] text-sm font-medium underline-offset-4 hover:underline">
                     {t.title}
                   </Link>
                   <span className="text-xs text-muted-foreground">{STATUS_LABELS[t.status]}</span>
+                  {needsGenre && (
+                    <Link to={`/creator/tracks/${t.id}#${TRACK_GENRE_FIELD_ID}`} aria-label={`Choose a genre for ${t.title}`}
+                      className="inline-flex min-h-11 items-center text-sm font-medium text-link underline underline-offset-4">
+                      Choose a genre
+                    </Link>
+                  )}
                   <Button asChild variant="outline" className="min-h-11">
                     <Link to={`/creator/tracks/${t.id}`} aria-label={needsAudio ? `Upload audio for ${t.title}` : locked ? `View ${t.title}` : `Manage ${t.title}`}>
                       {needsAudio ? <Upload className="mr-2 h-4 w-4" aria-hidden="true" /> : <Settings2 className="mr-2 h-4 w-4" aria-hidden="true" />}

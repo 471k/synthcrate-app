@@ -869,6 +869,11 @@ namespace SynthCrate.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -891,7 +896,413 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_genres_slug");
 
+                    b.HasIndex("IsActive", "Name")
+                        .HasDatabaseName("ix_genres_is_active_name");
+
                     b.ToTable("genres", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000001"),
+                            IsActive = true,
+                            Name = "Afro & Latin",
+                            Slug = "afro-and-latin"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000002"),
+                            IsActive = true,
+                            Name = "Ambient / Experimental",
+                            Slug = "ambient-experimental"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000003"),
+                            IsActive = true,
+                            Name = "Bass / Club",
+                            Slug = "bass-club"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000004"),
+                            IsActive = true,
+                            Name = "Dance / Pop",
+                            Slug = "dance-pop"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000005"),
+                            IsActive = true,
+                            Name = "Downtempo",
+                            Slug = "downtempo"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000006"),
+                            IsActive = true,
+                            Name = "Drum & Bass",
+                            Slug = "drum-and-bass"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000007"),
+                            IsActive = true,
+                            Name = "Electro",
+                            Slug = "electro"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000008"),
+                            IsActive = true,
+                            Name = "Electronica",
+                            Slug = "electronica"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000009"),
+                            IsActive = true,
+                            Name = "Hard Dance",
+                            Slug = "hard-dance"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            IsActive = true,
+                            Name = "House",
+                            Slug = "house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000b"),
+                            IsActive = true,
+                            Name = "Indie Dance",
+                            Slug = "indie-dance"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000c"),
+                            IsActive = true,
+                            Name = "Melodic House & Techno",
+                            Slug = "melodic-house-and-techno"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000d"),
+                            IsActive = true,
+                            Name = "Synthwave",
+                            Slug = "synthwave"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000e"),
+                            IsActive = true,
+                            Name = "Techno",
+                            Slug = "techno"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000f"),
+                            IsActive = true,
+                            Name = "Trance",
+                            Slug = "trance"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000101"),
+                            IsActive = true,
+                            Name = "Afro House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000001"),
+                            Slug = "afro-and-latin-afro-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000102"),
+                            IsActive = true,
+                            Name = "Amapiano",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000001"),
+                            Slug = "afro-and-latin-amapiano"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000103"),
+                            IsActive = true,
+                            Name = "Brazilian Funk",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000001"),
+                            Slug = "afro-and-latin-brazilian-funk"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000104"),
+                            IsActive = true,
+                            Name = "Latin Electronic",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000001"),
+                            Slug = "afro-and-latin-latin-electronic"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000301"),
+                            IsActive = true,
+                            Name = "140 / Grime",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000003"),
+                            Slug = "bass-club-140-grime"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000302"),
+                            IsActive = true,
+                            Name = "Breaks / UK Bass",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000003"),
+                            Slug = "bass-club-breaks-uk-bass"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000303"),
+                            IsActive = true,
+                            Name = "Dubstep",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000003"),
+                            Slug = "bass-club-dubstep"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000304"),
+                            IsActive = true,
+                            Name = "Trap / Future Bass",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000003"),
+                            Slug = "bass-club-trap-future-bass"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000305"),
+                            IsActive = true,
+                            Name = "UK Garage / Bassline",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000003"),
+                            Slug = "bass-club-uk-garage-bassline"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000401"),
+                            IsActive = true,
+                            Name = "Mainstage",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000004"),
+                            Slug = "dance-pop-mainstage"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000501"),
+                            IsActive = true,
+                            Name = "Chillout",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000005"),
+                            Slug = "downtempo-chillout"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000502"),
+                            IsActive = true,
+                            Name = "Lo-fi",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000005"),
+                            Slug = "downtempo-lo-fi"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000601"),
+                            IsActive = true,
+                            Name = "Jump Up",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000006"),
+                            Slug = "drum-and-bass-jump-up"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000602"),
+                            IsActive = true,
+                            Name = "Liquid",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000006"),
+                            Slug = "drum-and-bass-liquid"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000603"),
+                            IsActive = true,
+                            Name = "Neurofunk",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000006"),
+                            Slug = "drum-and-bass-neurofunk"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000901"),
+                            IsActive = true,
+                            Name = "Hardcore",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000009"),
+                            Slug = "hard-dance-hardcore"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000902"),
+                            IsActive = true,
+                            Name = "Hardstyle",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000009"),
+                            Slug = "hard-dance-hardstyle"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000903"),
+                            IsActive = true,
+                            Name = "Neo Rave",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000009"),
+                            Slug = "hard-dance-neo-rave"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a01"),
+                            IsActive = true,
+                            Name = "Bass House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-bass-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a02"),
+                            IsActive = true,
+                            Name = "Deep House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-deep-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a03"),
+                            IsActive = true,
+                            Name = "Funky House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-funky-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a04"),
+                            IsActive = true,
+                            Name = "Jackin House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-jackin-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a05"),
+                            IsActive = true,
+                            Name = "Melodic House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-melodic-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a06"),
+                            IsActive = true,
+                            Name = "Organic House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-organic-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a07"),
+                            IsActive = true,
+                            Name = "Progressive House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-progressive-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000a08"),
+                            IsActive = true,
+                            Name = "Tech House",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000a"),
+                            Slug = "house-tech-house"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000b01"),
+                            IsActive = true,
+                            Name = "Indie Tech",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000b"),
+                            Slug = "indie-dance-indie-tech"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000b02"),
+                            IsActive = true,
+                            Name = "Nu Disco / Disco",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000b"),
+                            Slug = "indie-dance-nu-disco-disco"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000d01"),
+                            IsActive = true,
+                            Name = "Darksynth",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000d"),
+                            Slug = "synthwave-darksynth"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000d02"),
+                            IsActive = true,
+                            Name = "Outrun",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000d"),
+                            Slug = "synthwave-outrun"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000e01"),
+                            IsActive = true,
+                            Name = "Hard Techno",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000e"),
+                            Slug = "techno-hard-techno"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000e02"),
+                            IsActive = true,
+                            Name = "Minimal / Deep Tech",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000e"),
+                            Slug = "techno-minimal-deep-tech"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000e03"),
+                            IsActive = true,
+                            Name = "Peak Time / Driving",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000e"),
+                            Slug = "techno-peak-time-driving"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000e04"),
+                            IsActive = true,
+                            Name = "Raw / Deep / Hypnotic",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000e"),
+                            Slug = "techno-raw-deep-hypnotic"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000f01"),
+                            IsActive = true,
+                            Name = "Main Floor",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000f"),
+                            Slug = "trance-main-floor"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000f02"),
+                            IsActive = true,
+                            Name = "Psy-Trance",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000f"),
+                            Slug = "trance-psy-trance"
+                        },
+                        new
+                        {
+                            Id = new Guid("5c7a9e10-3b2d-4f61-8a0c-000000000f03"),
+                            IsActive = true,
+                            Name = "Raw / Deep / Hypnotic",
+                            ParentGenreId = new Guid("5c7a9e10-3b2d-4f61-8a0c-00000000000f"),
+                            Slug = "trance-raw-deep-hypnotic"
+                        });
                 });
 
             modelBuilder.Entity("SynthCrate.Domain.Entities.HelpSearchLog", b =>
@@ -1990,6 +2401,9 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.Property<DateTime?>("StoragePurgedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<Guid?>("SubGenreId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid?>("TakenDownByDecisionId")
                         .HasColumnType("char(36)");
 
@@ -2022,6 +2436,9 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_tracks_status");
+
+                    b.HasIndex("SubGenreId")
+                        .HasDatabaseName("ix_tracks_sub_genre_id");
 
                     b.ToTable("tracks", (string)null);
                 });
@@ -3120,6 +3537,11 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasForeignKey("ReleaseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("SynthCrate.Domain.Entities.Genre", null)
+                        .WithMany()
+                        .HasForeignKey("SubGenreId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Artist");
 

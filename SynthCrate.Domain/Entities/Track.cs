@@ -15,13 +15,14 @@ public class Track : AuditedEntity
 {
     private Track() { }
 
-    public Track(Guid releaseId, Guid artistId, string title, string slug, Guid? genreId)
+    public Track(Guid releaseId, Guid artistId, string title, string slug, Guid? genreId, Guid? subGenreId = null)
     {
         ReleaseId = releaseId;
         ArtistId = artistId;
         Title = title;
         Slug = slug;
         GenreId = genreId;
+        SubGenreId = subGenreId;
     }
 
     public Guid ReleaseId { get; private set; }
@@ -32,7 +33,15 @@ public class Track : AuditedEntity
     public string Slug { get; private set; } = string.Empty;
     public TrackStatus Status { get; private set; } = TrackStatus.Uploaded;
     public TrackStatus? PreviousStatus { get; private set; }
+
+    /// <summary>The track's genre: a family (D50 GS1). Needed to publish (<see cref="Publish"/>, PD101).</summary>
     public Guid? GenreId { get; private set; }
+
+    /// <summary>
+    /// Optional: a sub-genre of <see cref="GenreId"/>'s family (PD105). That it belongs to the family is checked where
+    /// the genre rows are at hand (the catalog commands), not here.
+    /// </summary>
+    public Guid? SubGenreId { get; private set; }
     public int? DurationMs { get; private set; }
     public string? OriginalObjectKey { get; private set; }
     public string? OriginalContentType { get; private set; }
@@ -171,10 +180,13 @@ public class Track : AuditedEntity
         return Provenance;
     }
 
-    public void Edit(string title, Guid? genreId, DateTime now)
+    public const string GenreRequiredToPublishMessage = "Before publishing, choose a genre.";
+
+    public void Edit(string title, Guid? genreId, Guid? subGenreId, DateTime now)
     {
         Title = title;
         GenreId = genreId;
+        SubGenreId = subGenreId;
         UpdatedAt = now;
     }
 
@@ -204,8 +216,10 @@ public class Track : AuditedEntity
 
     /// <summary>
     /// Publishes a processed track. Requires complete provenance attested at a wording version that exists
-    /// (risk-areas P2.2), with at least one part made by AI (PD38, the AI-only store);
-    /// <paramref name="knownAttestationVersions"/> are the versions on record.
+    /// (risk-areas P2.2), with at least one part made by AI (PD38, the AI-only store), and a genre (D50 GS6, PD101);
+    /// <paramref name="knownAttestationVersions"/> are the versions on record. The genre rule is part of this
+    /// transition only: a track published before the rule stays published, and <see cref="Restore"/> and
+    /// <see cref="RestoreTo"/> don't come through here.
     /// </summary>
     public void Publish(DateTime now, IReadOnlySet<int> knownAttestationVersions)
     {
@@ -220,6 +234,8 @@ public class Track : AuditedEntity
             throw new BusinessRuleViolationException(ProvenanceRules.AiOnlyMessage);
         if (!knownAttestationVersions.Contains(Provenance.AttestationVersion))
             throw new BusinessRuleViolationException("The attestation you accepted is not on record. Accept the current attestation again.");
+        if (GenreId is null)
+            throw new BusinessRuleViolationException(GenreRequiredToPublishMessage);
         Status = TrackStatus.Published;
         PublishedAt ??= now;
         UpdatedAt = now;

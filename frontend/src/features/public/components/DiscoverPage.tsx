@@ -13,7 +13,7 @@ import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { useResultCountAnnouncement } from "@/shared/hooks/useResultCountAnnouncement";
 import { cn } from "@/shared/utils/cn";
-import { useGetAiGeneratorsQuery, useGetPublicGenreListQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
+import { useGetAiGeneratorsQuery, useGetGenreOptionsQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
 import { VOCALS_LABELS, type AiClassification, type PublicTrackSort, type VocalsMode } from "@/features/tracks/tracks.types";
 import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
@@ -159,13 +159,14 @@ export function DiscoverPage() {
     robots: filtered || sort || perPage !== DISCOVER_PAGE_SIZE ? "noindex,follow" : undefined,
   });
 
-  const genres = useGetPublicGenreListQuery();
+  // D50 GS5: the managed list; the filter offers the genres that have at least one visible track (no sub-genres here).
+  const genres = useGetGenreOptionsQuery();
   const generators = useGetAiGeneratorsQuery();
   const list = useGetPublicTrackListQuery({
     page, pageSize: perPage, genre: genre || undefined, generator: generator || undefined, vocals, classification, sort,
   });
 
-  const genreOptions: [string, string][] = (genres.data?.genres ?? []).map((g) => [g.slug, g.name]);
+  const genreOptions: [string, string][] = (genres.data?.items ?? []).filter((g) => g.visibleTrackCount >= 1).map((g) => [g.slug, g.name]);
   const generatorOptions: [string, string][] = (generators.data ?? []).map((g) => [g.slug, g.name]);
 
   function update(changes: Record<string, string>) {

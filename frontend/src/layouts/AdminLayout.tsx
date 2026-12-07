@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, Calculator, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScanSearch, ScrollText, Share2, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { Activity, BarChart3, Calculator, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, PenLine, Receipt, ScanSearch, ScrollText, Share2, ShieldAlert, Sparkles, Tags, Trash2 } from "lucide-react";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
 import { HEADER_FOLD_BELOW_REM, useHeaderFold } from "@/shared/hooks/useHeaderFold";
@@ -58,6 +58,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Moderation",      href: "/platform/moderation",      icon: <ShieldAlert className={ICON} />, tourId: "admin-moderation-nav" },
       { label: "Recently deleted", href: "/platform/recently-deleted", icon: <Trash2 className={ICON} />,     tourId: "admin-recently-deleted-nav" },
       { label: "AI Provenance",   href: "/platform/ai-provenance",   icon: <Sparkles className={ICON} />,   tourId: "admin-ai-provenance-nav" },
+      { label: "Genres",          href: "/platform/genres",          icon: <Tags className={ICON} />,       tourId: "admin-genres-nav" },
       { label: "AI Detection",    href: "/platform/ai-detection",    icon: <ScanSearch className={ICON} />, tourId: "admin-ai-detection-nav" },
       { label: "Charts",          href: "/platform/charts",          icon: <BarChart3 className={ICON} />,  tourId: "admin-charts-nav" },
       { label: "Audio cost",      href: "/platform/audio-cost",      icon: <Calculator className={ICON} />, tourId: "admin-audio-cost-nav" },

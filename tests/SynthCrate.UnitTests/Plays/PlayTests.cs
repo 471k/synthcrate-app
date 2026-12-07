@@ -24,7 +24,7 @@ internal static class PlaySeed
         track.BeginProcessing(now);
         track.MarkProcessed(now);
         track.WithAttestedProvenance(now);
-        track.Publish(now, ProvenanceFakes.KnownVersions);
+        track.PublishAsSeeded(now);
         release.Publish(now);
         db.Artists.Add(artist);
         db.Releases.Add(release);

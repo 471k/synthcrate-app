@@ -93,8 +93,8 @@ public class TakenDownEditLockEndpointTests(DatabaseFixture fixture)
         yield return ("cover complete", (c, t) => SendAsync(c, HttpMethod.Post, $"{release}/cover/complete", t,
             new CompleteReleaseCoverUploadRequest($"{new string('a', 32)}.png")));
         yield return ("cover remove", (c, t) => SendAsync(c, HttpMethod.Delete, $"{release}/cover", t));
-        yield return ("add a track", (c, t) => SendAsync(c, HttpMethod.Post, "/api/v1/creator/tracks", t, new CreateTrackRequest(s.Release.Id, "Added")));
-        yield return ("edit a track", (c, t) => SendAsync(c, HttpMethod.Put, track, t, new UpdateTrackRequest("Edited")));
+        yield return ("add a track", (c, t) => SendAsync(c, HttpMethod.Post, "/api/v1/creator/tracks", t, new CreateTrackRequest(s.Release.Id, "Added", null, null)));
+        yield return ("edit a track", (c, t) => SendAsync(c, HttpMethod.Put, track, t, new UpdateTrackRequest("Edited", null, null)));
         yield return ("save provenance", (c, t) => SendAsync(c, HttpMethod.Put, $"{track}/provenance", t, ProvenanceEndpointTests.Request()));
         yield return ("publish", (c, t) => SendAsync(c, HttpMethod.Post, $"{waiting}/publish", t));
         yield return ("audio upload start", (c, t) => SendAsync(c, HttpMethod.Post, $"{waiting}/original-upload", t));
@@ -142,7 +142,7 @@ public class TakenDownEditLockEndpointTests(DatabaseFixture fixture)
 
         (await SendAsync(client, HttpMethod.Put, $"/api/v1/creator/releases/{s.Release.Id}", admin, new UpdateReleaseRequest("Fixed By Support")))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{s.Published.Id}", admin, new UpdateTrackRequest("Fixed Track")))
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{s.Published.Id}", admin, new UpdateTrackRequest("Fixed Track", null, null)))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         (await SendAsync(client, HttpMethod.Delete, $"/api/v1/creator/releases/{s.Release.Id}/cover", admin))
             .StatusCode.Should().Be(HttpStatusCode.OK);
@@ -184,7 +184,7 @@ public class TakenDownEditLockEndpointTests(DatabaseFixture fixture)
         string owner = ApiTestHost.Token(s.OwnerUserId, "creator");
         string lockedTrack = $"/api/v1/creator/tracks/{s.Published.Id}";
 
-        (await SendAsync(client, HttpMethod.Put, lockedTrack, owner, new UpdateTrackRequest("Edited")))
+        (await SendAsync(client, HttpMethod.Put, lockedTrack, owner, new UpdateTrackRequest("Edited", null, null)))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await SendAsync(client, HttpMethod.Put, $"{lockedTrack}/provenance", owner, ProvenanceEndpointTests.Request()))
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -192,7 +192,7 @@ public class TakenDownEditLockEndpointTests(DatabaseFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // The release itself and the other track aren't taken down, so they stay editable.
-        (await SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{s.Uploaded.Id}", owner, new UpdateTrackRequest("Sibling Edited")))
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{s.Uploaded.Id}", owner, new UpdateTrackRequest("Sibling Edited", null, null)))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         (await SendAsync(client, HttpMethod.Put, $"/api/v1/creator/releases/{s.Release.Id}", owner, new UpdateReleaseRequest("Release Renamed")))
             .StatusCode.Should().Be(HttpStatusCode.OK);
@@ -238,7 +238,7 @@ public class TakenDownEditLockEndpointTests(DatabaseFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.OK);
         (await SendAsync(client, HttpMethod.Delete, $"/api/v1/creator/releases/{s.Release.Id}/cover", owner))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", owner, new CreateTrackRequest(s.Release.Id, "Added While Hidden")))
+        (await SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", owner, new CreateTrackRequest(s.Release.Id, "Added While Hidden", null, null)))
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Catalog.Covers;
+using SynthCrate.Application.Catalog.Genres;
 using SynthCrate.Application.Charts;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Application.Public.Queries;
@@ -116,26 +117,52 @@ public class GetPublicReleaseValidator : AbstractValidator<GetPublicReleaseQuery
     public GetPublicReleaseValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
 }
 
-/// <summary>A public genre page (risk-areas P6): the genre's 50 most recent publicly visible tracks.</summary>
-public record GetPublicGenreQuery(string Slug) : IRequest<PublicGenreResponse>;
+/// <summary>
+/// A public genre page (risk-areas P6; D50 GS5): a family's 50 most recent publicly visible tracks, all of them or,
+/// with <c>Sub</c> (a sub-genre slug), those of one of its sub-genres; and its sub-genres with their visible counts.
+/// A sub-genre has no page of its own: its slug is 404. A <c>Sub</c> that isn't one of this family's is 422. A genre
+/// that was switched off keeps its page and its tracks.
+/// </summary>
+public record GetPublicGenreQuery(string Slug, string? Sub = null) : IRequest<PublicGenreResponse>;
 
 public class GetPublicGenreHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetPublicGenreQuery, PublicGenreResponse>
 {
+    public const string NotThisGenresSubGenreMessage = "That sub-genre isn't part of this genre.";
+
     public async Task<PublicGenreResponse> Handle(GetPublicGenreQuery q, CancellationToken ct)
     {
-        Genre genre = await db.Genres.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == q.Slug, ct) ?? throw new NotFoundException(nameof(Genre), q.Slug);
-        List<Track> tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.GenreId == genre.Id)
+        Genre? found = await db.Genres.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == q.Slug, ct);
+        Genre genre = found is { IsFamily: true } ? found : throw new NotFoundException(nameof(Genre), q.Slug);
+        List<Genre> subGenres = await db.Genres.AsNoTracking().Where(g => g.ParentGenreId == genre.Id).ToListAsync(ct);
+
+        IQueryable<Track> visible = db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.GenreId == genre.Id);
+        IQueryable<Track> listed = visible;
+        if (!string.IsNullOrWhiteSpace(q.Sub))
+        {
+            Genre sub = subGenres.FirstOrDefault(g => g.Slug == q.Sub) ?? throw new BusinessRuleViolationException(NotThisGenresSubGenreMessage);
+            Guid subId = sub.Id;
+            listed = visible.Where(t => t.SubGenreId == subId);
+        }
+
+        // The counts are the family's, whatever the filter, so the page's filter can show every option's count.
+        Dictionary<Guid, int> counts = await GenreCounts.BySubGenreAsync(visible, ct);
+        List<Track> tracks = await listed
             .Include(t => t.Artist).Include(t => t.Release).Include(t => t.Provenance!).ThenInclude(p => p.Generator)
             .OrderByDescending(t => t.PublishedAt).Take(50).ToListAsync(ct);
         // Every row is in this genre: its name comes from the row already loaded, no lookup query (D24 DP3).
         Dictionary<Guid, (string Name, string Slug)> genres = new() { [genre.Id] = (genre.Name, genre.Slug) };
-        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(t => ChartTracks.Map(t, r2, genres)).ToList());
+        return new PublicGenreResponse(genre.Id, genre.Name, genre.Slug, tracks.Select(t => ChartTracks.Map(t, r2, genres)).ToList(),
+            subGenres.Alphabetical().Select(s => new PublicSubGenreResponse(s.Name, s.Slug, counts.GetValueOrDefault(s.Id))).ToList());
     }
 }
 
 public class GetPublicGenreValidator : AbstractValidator<GetPublicGenreQuery>
 {
-    public GetPublicGenreValidator() => RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+    public GetPublicGenreValidator()
+    {
+        RuleFor(x => x.Slug).NotEmpty().MaximumLength(120);
+        RuleFor(x => x.Sub).MaximumLength(120);
+    }
 }
 
 // ── Public creator page (UX3) ────────────────────────────────────────────────

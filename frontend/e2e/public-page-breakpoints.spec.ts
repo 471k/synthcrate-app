@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { LANDING, LISTENER_TOKEN, loginAs, mockApiFallback } from "./helpers";
+import { genreOptionsOf, LANDING, LISTENER_TOKEN, loginAs, mockApiFallback, mockGenreOptions } from "./helpers";
 
 // The public product pages (the creator page, Discover and, since D18, the release page) sit on the package's page breakpoints. These pin the bands
 // that visibly change and run the overflow pass. Measured from computed styles and box positions, not pixels, so
@@ -40,6 +40,7 @@ async function mocks(page: Page) {
   // `/discover` (UX4): the track list, genres and generators.
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: CREATOR.tracks, page: 1, pageSize: 20, totalCount: CREATOR.tracks.length })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Ambient", slug: "ambient" }]));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 

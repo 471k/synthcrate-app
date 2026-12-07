@@ -32,7 +32,7 @@ const ME = {
 };
 function track(id: string, releaseId: string, title: string, status: string, lockedByModeration: boolean) {
   return {
-    id, releaseId, title, slug: id, status, genreId: null, publishedAt: null, createdAt: NOW, updatedAt: NOW, originalBytes: 1000,
+    id, releaseId, title, slug: id, status, genreId: "g-house", subGenreId: null, publishedAt: null, createdAt: NOW, updatedAt: NOW, originalBytes: 1000,
     originalContentType: "audio/flac", failureReason: null, inspectionPending: false, publishBlockedReason: null, deleteBlockedReason: null,
     lockedByModeration,
   };
@@ -61,7 +61,9 @@ const DETECTION = {
   declaredVocals: null, reviewRequestOpen: false, hasCompletedScan: false, nextRescanDue: null,
 };
 
+const GENRES = { items: [{ id: "g-house", name: "House", slug: "house", isActive: true, visibleTrackCount: 0, subGenres: [] }] };
 const server = setupServer(
+  http.get(`${API}/catalog/genres`, () => HttpResponse.json(GENRES)),
   http.get(`${API}/artists/me`, () => HttpResponse.json(ME)),
   http.get(`${API}/creator/releases`, () => HttpResponse.json({
     items: [{ release: DOWN_RELEASE, tracks: [LOCKED] }, { release: OPEN_RELEASE, tracks: [OPEN] }], totalCount: 2, page: 1, pageSize: 20,
@@ -147,6 +149,12 @@ describe("PD75: a locked track's page", () => {
     expect(screen.queryByRole("button", { name: "Save provenance" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Audio" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Publish track" })).not.toBeInTheDocument();
+    // D50: the genre shows read-only too, pointing at the same notice.
+    const genre = await screen.findByLabelText("Genre");
+    expect(genre).toBeDisabled();
+    expect(genre).toHaveValue("g-house");
+    expect(genre.getAttribute("aria-describedby") ?? "").toContain(notice.id);
+    expect(screen.queryByRole("button", { name: "Save genre" })).not.toBeInTheDocument();
   });
 
   it("an unlocked track keeps its controls, and a 409 reached anyway shows the server's message", async () => {

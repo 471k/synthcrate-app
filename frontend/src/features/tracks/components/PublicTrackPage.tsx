@@ -7,12 +7,16 @@ import { ProvenanceBadge } from "./ProvenanceBadge";
 import { TrackOriginBlock } from "./TrackOriginBlock";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
 import { formatDuration } from "@/shared/utils/catalogFormat";
+import { usePermission } from "@/shared/hooks/usePermission";
+import { Role } from "@/shared/types/roles";
 
 
 /** A public track page (risk-areas P2.4): details, then how it was made (declared and detected, D39). No player in this run. */
 export function PublicTrackPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data: track, isLoading, isError, error } = useGetPublicTrackQuery(slug);
+  // D50 GS7b: an admin changes a published track's genre on the track's own page; this is the way there.
+  const isAdmin = usePermission(Role.Admin);
   const gone = typeof error === "object" && error !== null && "status" in error && error.status === 410;
   // D19 DL5: a 410 is either a moderation takedown or the creator's own delete; the server's message says which.
   const deletedByCreator = gone && apiErrorMessage(error, "").includes("deleted by its creator");
@@ -49,7 +53,8 @@ export function PublicTrackPage() {
                   track.creatorName
                 )}
                 {" · "}from {track.releaseTitle}
-                {track.genreName && <> · {track.genreName}</>}
+                {/* D50: the genre, then the sub-genre when the track has one ("House › Deep House"). */}
+                {track.genreName && <> · {track.genreName}{track.subGenreName && <> › {track.subGenreName}</>}</>}
                 {track.durationMs !== null && <> · {formatDuration(track.durationMs)}</>}
               </p>
               {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
@@ -57,7 +62,12 @@ export function PublicTrackPage() {
           </header>
           {/* D39 LD1: the declared label and the detection result in one block. */}
           <TrackOriginBlock provenance={track.provenance} detection={track.aiDetection} />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {isAdmin && (
+              <Link to={`/creator/tracks/${track.id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-link underline underline-offset-4">
+                Manage this track
+              </Link>
+            )}
             <ReportDialog targetType="Track" targetId={track.id} targetTitle={track.title} />
           </div>
         </article>

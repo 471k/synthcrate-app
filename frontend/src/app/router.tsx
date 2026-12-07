@@ -210,6 +210,7 @@ export const routes: RouteObject[] = [
                   // The template's conduct-report inbox became the moderation queue (risk-areas P5).
                   { path: "conduct-reports",   element: <Navigate to="/platform/moderation" replace /> },
                   { path: "ai-provenance",     lazy: page(() => import("@/features/tracks/components/AiGeneratorsAdminPage").then((m) => m.AiGeneratorsAdminPage)) },
+                  { path: "genres",            lazy: page(() => import("@/features/tracks/components/GenresAdminPage").then((m) => m.GenresAdminPage)) },
                   { path: "ai-detection",      lazy: page(() => import("@/features/tracks/components/AiDetectionAdminPage").then((m) => m.AiDetectionAdminPage)) },
                   { path: "charts",            lazy: page(() => import("@/features/plays/components/ChartsAdminPage").then((m) => m.ChartsAdminPage)) },
                   { path: "audio-cost",        lazy: page(() => import("@/features/platform/components/AudioCostPage").then((m) => m.AudioCostPage)) },

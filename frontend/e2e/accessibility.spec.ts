@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
   ARTIST_ID, ADMIN_TOKEN, CREATOR_TOKEN, LANDING,
-  artistFixture, mockApiFallback, loginAs, v1Parts,
+  artistFixture, genreOptionsOf, mockApiFallback, mockGenreOptions, loginAs, v1Parts,
 } from "./helpers";
 
 // WCAG 2.1 AA automated coverage (CLAUDE.md rule 6) on the extracted shell's highest-traffic pages: sign-in and both
@@ -47,6 +47,7 @@ async function mockDiscover(page: Page) {
   const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" });
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [row("t1", "Night Drive"), row("t2", "Glass Rain")], page: 2, pageSize: 20, totalCount: 85 })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Synthwave", slug: "synthwave" }]));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 /** The signed-in creator on their own profile. */
@@ -313,6 +314,7 @@ async function mockHome(page: Page, empty: boolean) {
   await page.route("**/api/v1/charts/*", (r) => r.fulfill(json(empty ? emptyChart : CATALOG_CHART)));
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: empty ? [] : [catalogTrack("t5", "Fresh One")] })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: empty ? [] : [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
+  await mockGenreOptions(page, genreOptionsOf(empty ? [] : [{ id: "g1", name: "Synthwave", slug: "synthwave" }]));
 }
 
 const THEMED_CATALOG_PAGES: ThemedCatalogPage[] = [

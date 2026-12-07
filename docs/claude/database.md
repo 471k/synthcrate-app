@@ -206,3 +206,24 @@ the risk-areas run). Retention and erasure periods are Legal's (L1, L10).
 Redis backs SignalR's backplane, the distributed cache and the fixed-window rate limiter. Key prefixes in use:
 `pok:token:{studioId}` and `pok:token-lock:{studioId}` (dormant Payments), plus the rate limiter's own keys. The
 template's slot-lock keys went with booking.
+
+---
+
+## Genres (D50, 2026-12-07)
+
+`genres`: `Id`, `Name` (100), `Slug` (unique), `ParentGenreId` (null for a family; FK to `genres`), `IsActive`
+(default true). Index `ix_genres_is_active_name` on `(IsActive, Name)`. No soft delete and no delete endpoint: a genre
+is switched off, never removed (GS2).
+
+`tracks.GenreId` is the family (required to publish, optional in the table: tracks published before D50 may have
+none). `tracks.SubGenreId` is optional, FK `FK_tracks_genres_SubGenreId` with `ON DELETE RESTRICT`, index
+`ix_tracks_sub_genre_id`. That the sub-genre belongs to the genre is a handler rule (`TrackGenreRules`), not a
+database constraint.
+
+Seed: the migration `20261207034736_AddGenreIsActiveSubGenreAndSeed` inserts the approved list (PD108): 15 families
+and 37 sub-genres with fixed ids, defined in `GenreSeed` (`Persistence/Configurations/GenreConfiguration.cs`) and
+applied with `HasData`. Adding a genre later is an admin action, not a
+migration; add to `GenreSeed` only when every environment must have the row.
+
+The migration is additive (two columns, two indexes, one foreign key, 52 rows). `Down` removes them; it would fail if a
+track still pointed at a seeded sub-genre, which is the point of `RESTRICT`.

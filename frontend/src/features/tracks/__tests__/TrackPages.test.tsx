@@ -58,10 +58,12 @@ beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); updates = []; });
 afterAll(() => server.close());
 
-function renderAt(path: string, routePath: string, element: React.ReactElement) {
+function renderAt(path: string, routePath: string, element: React.ReactElement, role?: "listener" | "creator" | "admin") {
   const store = configureStore({
     reducer: { auth: authReducer, [tracksApi.reducerPath]: tracksApi.reducer, [seoApi.reducerPath]: seoApi.reducer, [artistsApi.reducerPath]: artistsApi.reducer },
     middleware: (gd) => gd().concat(tracksApi.middleware, seoApi.middleware, artistsApi.middleware),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ...(role ? { preloadedState: { auth: { user: { id: "u1", email: "x@example.com" }, token: "t", role } as any } } : {}),
   });
   render(
     <Provider store={store}>
@@ -90,6 +92,44 @@ describe("PublicTrackPage", () => {
     // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
     expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(document.querySelector("main#main-content")).not.toBeNull();
+  });
+
+  // D50: the genre line names the genre, then the sub-genre when the track has one.
+  it("shows the genre with its sub-genre, the genre alone without one, and neither for a track with no genre", async () => {
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, genreName: "House", subGenreName: "Deep House" })));
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    const heading = await screen.findByRole("heading", { level: 1, name: "Night Drive" });
+    const line = heading.parentElement!.querySelector("p")!;
+    expect(line).toHaveTextContent("from Night Drive · House › Deep House · 3:05");
+    cleanup();
+
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, genreName: "House", subGenreName: null })));
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    const second = (await screen.findByRole("heading", { level: 1, name: "Night Drive" })).parentElement!.querySelector("p")!;
+    expect(second).toHaveTextContent("from Night Drive · House · 3:05");
+    expect(second).not.toHaveTextContent("›");
+    cleanup();
+
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json(TRACK)));
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    const third = (await screen.findByRole("heading", { level: 1, name: "Night Drive" })).parentElement!.querySelector("p")!;
+    expect(third).toHaveTextContent("from Night Drive · 3:05");
+  });
+
+  // D50 GS7b: an admin changes a published track's genre on the track's own page; the public page links there.
+  it("gives an admin a link to manage the track, and nobody else", async () => {
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />, "admin");
+    const manage = await screen.findByRole("link", { name: "Manage this track" });
+    expect(manage).toHaveAttribute("href", "/creator/tracks/t1");
+    expect(manage.className).toContain("min-h-11");
+    cleanup();
+
+    for (const role of [undefined, "listener", "creator"] as const) {
+      renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />, role);
+      expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Manage this track" })).not.toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it("says not found for a track that isn't public", async () => {

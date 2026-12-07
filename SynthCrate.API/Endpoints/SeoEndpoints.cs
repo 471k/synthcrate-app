@@ -81,8 +81,9 @@ public static class SeoEndpoints
     private static async Task<IResult> GetGenreList(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPublicGenreListQuery(), ct));
 
-    private static async Task<IResult> GetGenre(string slug, ISender mediator, CancellationToken ct) =>
-        Results.Ok(await mediator.Send(new GetPublicGenreQuery(slug), ct));
+    /// <summary>A family's page; <c>sub</c> (D50 GS5) narrows the list to one of its sub-genres, by slug.</summary>
+    private static async Task<IResult> GetGenre(string slug, ISender mediator, CancellationToken ct, string? sub = null) =>
+        Results.Ok(await mediator.Send(new GetPublicGenreQuery(slug, sub), ct));
 
     private static async Task<IResult> GetSitemapIndex(HttpContext http, ISender mediator, CancellationToken ct)
     {

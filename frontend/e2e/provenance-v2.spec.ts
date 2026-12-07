@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { CREATOR_TOKEN, LANDING, loginAs, mockApiFallback } from "./helpers";
+import { CREATOR_TOKEN, LANDING, loginAs, mockApiFallback, mockGenreOptions } from "./helpers";
 
 // Provenance v2 (D31 P4): a creator declares how each part was made, sees the label live, saves and publishes; the
 // public track page then shows the label and the five parts. Both pages are scanned with axe (WCAG 2.1 AA) in each
@@ -20,9 +20,11 @@ async function scan(page: Page) {
 
 test("creator declares each part, sees the label, publishes, and the track page shows the label and parts", async ({ page }) => {
   await mockApiFallback(page);
+  await mockGenreOptions(page);
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
-  let track: Record<string, unknown> = { id: "t1", releaseId: "r1", title: "Night Drive", slug: "night-drive", status: "Processed", genreId: null,
-    publishedAt: null, createdAt: NOW, updatedAt: NOW, originalBytes: 2_400_000, originalContentType: "audio/flac", failureReason: null,
+  // D50: the track already has its genre (a genre is needed to publish; choosing one is e2e/track-genre.spec.ts).
+  let track: Record<string, unknown> = { id: "t1", releaseId: "r1", title: "Night Drive", slug: "night-drive", status: "Processed", genreId: "g-house",
+    subGenreId: null, publishedAt: null, createdAt: NOW, updatedAt: NOW, originalBytes: 2_400_000, originalContentType: "audio/flac", failureReason: null,
     inspectionPending: false, publishBlockedReason: null };
   let saved: Record<string, unknown> | null = null;
 

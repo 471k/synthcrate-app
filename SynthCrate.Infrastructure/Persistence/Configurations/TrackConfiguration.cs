@@ -37,11 +37,17 @@ public class TrackConfiguration : AuditedEntityConfiguration<Track>
                .WithMany()
                .HasForeignKey(t => t.GenreId)
                .OnDelete(DeleteBehavior.SetNull);
+        // D50 GS1: the optional sub-genre. Restrict: a genre is switched off, never deleted (GS2).
+        builder.HasOne<Genre>()
+               .WithMany()
+               .HasForeignKey(t => t.SubGenreId)
+               .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(t => t.Slug).IsUnique().HasDatabaseName("ix_tracks_slug");
         builder.HasIndex(t => t.ReleaseId).HasDatabaseName("ix_tracks_release_id");
         builder.HasIndex(t => t.ArtistId).HasDatabaseName("ix_tracks_artist_id");
         builder.HasIndex(t => t.GenreId).HasDatabaseName("ix_tracks_genre_id");
+        builder.HasIndex(t => t.SubGenreId).HasDatabaseName("ix_tracks_sub_genre_id");
         builder.HasIndex(t => t.Status).HasDatabaseName("ix_tracks_status");
         // Identical-file detection (P3.2): not unique, a cross-creator duplicate may be allowed by config.
         builder.HasIndex(t => t.OriginalSha256).HasDatabaseName("ix_tracks_original_sha256");

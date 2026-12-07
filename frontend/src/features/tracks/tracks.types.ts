@@ -41,7 +41,10 @@ export interface CreatorTrack {
   title: string;
   slug: string;
   status: TrackStatus;
+  /** The track's genre: a family from the managed list (D50). Required to publish. */
   genreId: string | null;
+  /** One of that family's sub-genres, or none (D50). */
+  subGenreId?: string | null;
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -307,6 +310,8 @@ export interface PublicTrack {
   releaseTitle: string;
   releaseSlug: string;
   genreName: string | null;
+  /** The track's sub-genre, when it has one (D50): the page shows "House › Deep House". */
+  subGenreName?: string | null;
   durationMs: number | null;
   publishedAt: string | null;
   provenance: PublicProvenance | null;
@@ -409,15 +414,74 @@ export interface PublicTrackListArgs {
   sort?: PublicTrackSort;
 }
 
+/** A sub-genre in the managed genre list (D50). */
+export interface SubGenreOption {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+}
+
+/** A genre (a family) in the managed list, with its sub-genres, both alphabetical (D50). */
+export interface GenreOption {
+  id: string;
+  name: string;
+  slug: string;
+  /** False once an admin switched it off: not offered for new choices, kept by the tracks that have it. */
+  isActive: boolean;
+  /** How many publicly visible tracks have it. Discover lists the genres with at least one (GS5). */
+  visibleTrackCount: number;
+  subGenres: SubGenreOption[];
+}
+
+/** `GET /api/v1/catalog/genres` (D50): every genre with its sub-genres, active and inactive; each picker filters. */
+export interface GenreOptions {
+  items: GenreOption[];
+}
+
+/**
+ * A genre as the admin page lists it (D50): a genre (`parentGenreId` null) or a sub-genre. `trackCount` is every track
+ * that has it, deleted ones left out; `visibleTrackCount` the publicly visible ones.
+ */
+export interface AdminGenre {
+  id: string;
+  name: string;
+  slug: string;
+  parentGenreId: string | null;
+  isActive: boolean;
+  trackCount: number;
+  visibleTrackCount: number;
+}
+
+/** What a track edit sends (D50 GS7): the title with the genre and the sub-genre, always, so neither is cleared by accident. */
+export interface UpdateTrackArgs {
+  id: string;
+  title: string;
+  genreId: string | null;
+  subGenreId: string | null;
+}
+
 /** `GET /api/v1/genres`: the genres with enough visible tracks to be indexed (UX2). */
 export interface PublicGenreList {
   genres: { id: string; name: string; slug: string }[];
 }
 
-/** A public genre page (risk-areas P6): the genre's most recent publicly visible tracks. */
+/** A sub-genre on its genre's public page, for the page's filter (D50 GS5). */
+export interface PublicSubGenre {
+  name: string;
+  slug: string;
+  /** Publicly visible tracks that have it, whatever the page's filter. */
+  visibleTrackCount: number;
+}
+
+/**
+ * A public genre page (risk-areas P6): the genre's most recent publicly visible tracks, or with `?sub=` those of one
+ * of its sub-genres (D50). `subGenres` lists every sub-genre of the genre, alphabetical.
+ */
 export interface PublicGenre {
   id: string;
   name: string;
   slug: string;
   tracks: PublicCatalogTrack[];
+  subGenres?: PublicSubGenre[] | null;
 }

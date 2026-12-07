@@ -211,7 +211,7 @@ public class UploadEndpointTests(DatabaseFixture fixture)
         using HttpClient client = host.GetTestServer().CreateClient();
 
         HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks",
-            ApiTestHost.Token(userId, "creator"), new CreateTrackRequest(track.ReleaseId, "Second"));
+            ApiTestHost.Token(userId, "creator"), new CreateTrackRequest(track.ReleaseId, "Second", null, null));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ApiTestHost.ReadMessageAsync(response)).Should().Contain("1 of your 1 tracks");

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback, v1Parts } from "./helpers";
+import { ADMIN_TOKEN, CREATOR_TOKEN, LANDING, loginAs, mockApiFallback, mockGenreOptions, v1Parts } from "./helpers";
 
 // Risk-areas P8: the end-to-end flows for upload and publishing, moderation, and quotas, at desktop width and at
 // 360 px. Like the rest of this suite they run against the Vite dev server with the API mocked by Playwright routes
@@ -23,8 +23,9 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
   test.describe(`risk-areas flows at ${viewport.name}`, () => {
     test.use({ viewport: viewport.size });
 
-    test("creator: create, upload (invalid then valid), declare provenance, attest, publish, see the public page and the chart", async ({ page }) => {
+    test("creator: create, upload (invalid then valid), choose a genre, declare provenance, attest, publish, see the public page and the chart", async ({ page }) => {
       await mockApiFallback(page);
+      await mockGenreOptions(page);
       const release = { id: "r1", title: "Night Drive EP", slug: "night-drive-ep", status: "Draft", publishedAt: null, createdAt: NOW, updatedAt: NOW };
       let track: Record<string, unknown> | null = null;
       let provenance: Record<string, unknown> | null = null;
@@ -38,7 +39,13 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
           createdAt: NOW, updatedAt: NOW, originalBytes: null, originalContentType: null, failureReason: null, inspectionPending: false, publishBlockedReason: null };
         return r.fulfill(json(track, 201));
       });
-      await page.route("**/api/v1/creator/tracks/t1", (r) => r.fulfill(json(track)));
+      await page.route("**/api/v1/creator/tracks/t1", (r) => {
+        if (r.request().method() === "PUT") {
+          const body = r.request().postDataJSON() as { genreId: string | null; subGenreId: string | null };
+          track = { ...track!, genreId: body.genreId, subGenreId: body.subGenreId };
+        }
+        return r.fulfill(json(track));
+      });
       await page.route("**/api/v1/creator/tracks/t1/original-upload", (r) => r.fulfill(json({
         uploadUrl: "https://upload.test/put", signedContentType: "application/octet-stream", expiresAt: NOW, maxBytes: 10_000_000,
         acceptedFormats: ["WAV", "FLAC", "AIFF", "MP3"] })));
@@ -91,6 +98,11 @@ for (const viewport of [{ name: "desktop", size: { width: 1280, height: 900 } },
       await expect(page.getByRole("alert").filter({ hasText: "isn't WAV, FLAC, AIFF or MP3" })).toBeVisible();
       await page.getByLabel("Choose an audio file").setInputFiles({ name: "night-drive.flac", mimeType: "audio/flac", buffer: Buffer.from("fLaC....") });
       await expect(page.getByText("audio/flac")).toBeVisible();
+
+      // D50: a genre is needed to publish; the sub-genre is optional.
+      await page.getByLabel("Genre", { exact: true }).selectOption({ label: "House" });
+      await page.getByRole("button", { name: "Save genre" }).click();
+      await expect(page.getByText("Genre saved.")).toBeAttached();
 
       // Provenance and attestation, then publish.
       await page.getByLabel("AI generator").selectOption("g1");

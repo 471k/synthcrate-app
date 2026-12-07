@@ -17,10 +17,16 @@ const track = (id: string, title: string) => ({
   id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
 });
 const PAGE = (tracks: ReturnType<typeof track>[], page = 1, totalCount = tracks.length) => ({ tracks, page, pageSize: 20, totalCount });
+/** A genre of the managed list (`GET /catalog/genres`, D50); Discover lists the ones with at least one visible track. */
+const option = (id: string, name: string, visibleTrackCount: number, isActive = true) => ({
+  id, name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), isActive, visibleTrackCount,
+  subGenres: [{ id: `${id}-sub`, name: `Deep ${name}`, slug: `${id}-deep`, isActive: true }],
+});
+const GENRE_OPTIONS = { items: [option("g1", "Synthwave", 3)] };
 
 let lastQuery = "";
 const server = setupServer(
-  http.get(`${API}/genres`, () => HttpResponse.json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })),
+  http.get(`${API}/catalog/genres`, () => HttpResponse.json(GENRE_OPTIONS)),
   http.get(`${API}/ai-generators`, () => HttpResponse.json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])),
   http.get(`${API}/tracks`, ({ request }) => {
     lastQuery = new URL(request.url).search;
@@ -276,9 +282,9 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
   it("disables a filter whose options failed to load, says so and retries; the tracks still load", async () => {
     let genreCalls = 0;
     server.use(
-      http.get(`${API}/genres`, () => {
+      http.get(`${API}/catalog/genres`, () => {
         genreCalls += 1;
-        return genreCalls === 1 ? HttpResponse.json({ message: "boom" }, { status: 500 }) : HttpResponse.json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] });
+        return genreCalls === 1 ? HttpResponse.json({ message: "boom" }, { status: 500 }) : HttpResponse.json(GENRE_OPTIONS);
       }),
       http.get(`${API}/ai-generators`, () => HttpResponse.json({ message: "boom" }, { status: 500 })),
     );
@@ -291,6 +297,38 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
     await userEvent.click(retry);
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Genre" })).toBeEnabled());
     expect(screen.queryByText("Couldn't load genres.")).not.toBeInTheDocument();
+  });
+
+  // D50 GS5: the options come from the managed list, and only genres that have a visible track are offered. A genre
+  // that was switched off but still has tracks stays (its page stays too); sub-genres are never offered here.
+  it("offers the genres that have visible tracks, inactive ones included, and no sub-genres", async () => {
+    server.use(http.get(`${API}/catalog/genres`, () => HttpResponse.json({
+      items: [option("g0", "Ambient", 0), option("g2", "Dubstep", 2, false), option("g3", "House", 1), option("g4", "Techno", 0)],
+    })));
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    const genre = screen.getByRole("combobox", { name: "Genre" });
+    await waitFor(() => expect(genre).toBeEnabled());
+    await user.click(genre);
+    await screen.findByRole("option", { name: "House" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All", "Dubstep", "House"]);
+    await user.click(screen.getByRole("option", { name: "House" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?genre=house");
+    expect(lastQuery).toContain("genre=house");
+    expect(await screen.findByRole("button", { name: "Remove filter Genre: House" })).toBeInTheDocument();
+  });
+
+  it("shows an empty Genre filter, still usable, while no genre has a visible track", async () => {
+    server.use(http.get(`${API}/catalog/genres`, () => HttpResponse.json({ items: [option("g0", "Ambient", 0)] })));
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    const genre = screen.getByRole("combobox", { name: "Genre" });
+    await waitFor(() => expect(genre).toBeEnabled());
+    await user.click(genre);
+    await screen.findByRole("option", { name: "All" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All"]);
   });
 
   it("describes Made with by its hint", async () => {

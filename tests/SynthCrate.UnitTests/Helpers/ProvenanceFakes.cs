@@ -17,4 +17,16 @@ public static class ProvenanceFakes
         p.Attest(0, Guid.NewGuid(), now);
         return track;
     }
+
+    /// <summary>
+    /// Publishes the track as it stands. A track with no genre ends up published without one, as tracks published
+    /// before the genre rule are (D50 GS6, PD101): the rule is part of the publish transition only.
+    /// </summary>
+    public static void PublishAsSeeded(this Track track, DateTime now)
+    {
+        bool withoutGenre = track.GenreId is null;
+        if (withoutGenre) track.Edit(track.Title, Guid.NewGuid(), null, now);
+        track.Publish(now, KnownVersions);
+        if (withoutGenre) track.Edit(track.Title, null, null, now);
+    }
 }

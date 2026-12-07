@@ -2,6 +2,7 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type {
   AdminAiGenerator,
+  AdminGenre,
   AdminAiScan,
   AdminAiScanDetail,
   AdminAiScanPage,
@@ -15,6 +16,7 @@ import type {
   CreatorTrack,
   CreatorTrackProvenance,
   DeletedCatalogPage,
+  GenreOptions,
   PublicGenre,
   PublicCreator,
   PublicGenreList,
@@ -25,13 +27,14 @@ import type {
   SaveTrackProvenanceRequest,
   StartOriginalUploadResponse,
   StartReleaseCoverUploadResponse,
+  UpdateTrackArgs,
 } from "./tracks.types";
 
 /** Tracks, releases and their AI provenance (risk-areas P2): the creator's editor, public pages, admin lists. */
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans", "DeletedCatalog"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans", "DeletedCatalog", "Genres"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -82,8 +85,9 @@ export const tracksApi = createApi({
       query: (id) => `creator/tracks/${id}`,
       providesTags: (_r, _e, id) => [{ type: "Track", id }],
     }),
-    updateTrack: builder.mutation<CreatorTrack, { id: string; title: string }>({
-      query: ({ id, title }) => ({ url: `creator/tracks/${id}`, method: "PUT", body: { title } }),
+    /** D50 GS7: the body always carries the genre and the sub-genre with the title; the API refuses one without them. */
+    updateTrack: builder.mutation<CreatorTrack, UpdateTrackArgs>({
+      query: ({ id, ...body }) => ({ url: `creator/tracks/${id}`, method: "PUT", body }),
       invalidatesTags: (_r, _e, { id }) => [{ type: "Track", id }, "MyCatalog"],
     }),
     getTrackProvenance: builder.query<CreatorTrackProvenance, string>({
@@ -167,8 +171,9 @@ export const tracksApi = createApi({
     getPublicRelease: builder.query<PublicRelease, string>({
       query: (slug) => `releases/${encodeURIComponent(slug)}`,
     }),
-    getPublicGenre: builder.query<PublicGenre, string>({
-      query: (slug) => `genres/${encodeURIComponent(slug)}`,
+    /** A genre's public page; `sub` narrows the list to one of its sub-genres (D50 GS5). */
+    getPublicGenre: builder.query<PublicGenre, { slug: string; sub?: string }>({
+      query: ({ slug, sub }) => ({ url: `genres/${encodeURIComponent(slug)}`, params: sub ? { sub } : undefined }),
     }),
     /** The public music creator page (UX3). */
     getPublicCreator: builder.query<PublicCreator, string>({
@@ -189,9 +194,29 @@ export const tracksApi = createApi({
         },
       }),
     }),
+    /** The managed genre list (D50): every genre with its sub-genres. The creator's picker and Discover's filter read it. */
+    getGenreOptions: builder.query<GenreOptions, void>({
+      query: () => "catalog/genres",
+      providesTags: ["Genres"],
+    }),
     /** The catalog front page's "Genres" (UX2): only genres with enough visible tracks to be indexed. */
     getPublicGenreList: builder.query<PublicGenreList, void>({
       query: () => "genres",
+    }),
+    /** Admin (D50): the whole genre list, sub-genres included, with track counts. */
+    getAdminGenres: builder.query<AdminGenre[], void>({
+      query: () => "platform/genres",
+      providesTags: ["Genres"],
+    }),
+    /** Admin: a new genre, or with `parentGenreId` a sub-genre of that genre. The server makes the slug. */
+    createGenre: builder.mutation<AdminGenre, { name: string; parentGenreId: string | null }>({
+      query: (body) => ({ url: "platform/genres", method: "POST", body }),
+      invalidatesTags: ["Genres"],
+    }),
+    /** Admin: rename, or switch on or off. Both values are always sent; the slug never changes. */
+    updateGenre: builder.mutation<AdminGenre, { id: string; name: string; isActive: boolean }>({
+      query: ({ id, ...body }) => ({ url: `platform/genres/${id}`, method: "PUT", body }),
+      invalidatesTags: ["Genres"],
     }),
     getAdminAiGenerators: builder.query<AdminAiGenerator[], void>({
       query: () => "platform/ai-generators",
@@ -247,6 +272,10 @@ export const {
   useGetPublicCreatorQuery,
   useGetPublicTrackListQuery,
   useGetPublicGenreListQuery,
+  useGetGenreOptionsQuery,
+  useGetAdminGenresQuery,
+  useCreateGenreMutation,
+  useUpdateGenreMutation,
   useGetAdminAiGeneratorsQuery,
   useCreateAiGeneratorMutation,
   useUpdateAiGeneratorMutation,
