@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
 import { useGoBack } from "@/shared/hooks";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui
 import { FieldHint } from "@/shared/components/ui/field-hint";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { PasswordMatchIndicator } from "@/shared/components/ui/password-match-indicator";
+import { useGetMyAccountQuery } from "@/features/account/accountApi";
 import { useChangePasswordMutation } from "../authApi";
 
 const schema = z
@@ -36,6 +38,10 @@ type FormValues = z.infer<typeof schema>;
 export function ChangePasswordPage() {
   const goBack = useGoBack("/");
   const [changePassword, { isLoading }] = useChangePasswordMutation();
+  // D51: an account without a password (Google or Apple sign-up) has no current password to enter. The form shows
+  // at once, as before; only an account known to have no password is pointed to "Set a password" instead.
+  const { data: account } = useGetMyAccountQuery();
+  const hasNoPassword = account?.hasPassword === false;
 
   const {
     register,
@@ -73,6 +79,14 @@ export function ChangePasswordPage() {
             <CardTitle className="text-base">Update your password</CardTitle>
           </CardHeader>
           <CardContent>
+            {hasNoPassword ? (
+              <div className="space-y-3 text-sm">
+                <p>Your account has no password yet: you sign in with Google or Apple.</p>
+                <Link to="/account/set-password" className="underline underline-offset-4">
+                  Set a password
+                </Link>
+              </div>
+            ) : (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               <div className="space-y-1.5">
                 <Label htmlFor="currentPassword">Current password</Label>
@@ -129,6 +143,7 @@ export function ChangePasswordPage() {
                 Change password
               </Button>
             </form>
+            )}
           </CardContent>
         </Card>
       </main>

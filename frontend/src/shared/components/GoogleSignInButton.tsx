@@ -4,6 +4,11 @@ import { loadGoogleIdentity } from "@/shared/utils/loadGoogleIdentity";
 interface GoogleSignInButtonProps {
   onCredential: (credential: string) => void;
   disabled?: boolean;
+  /**
+   * D51 (AS3): a nonce from the server, sent to Google and returned inside the ID token, so the token confirms one
+   * account action for the signed-in user and nothing else. Sign-in and sign-up pass none.
+   */
+  nonce?: string;
 }
 
 const RENDER_CHECK_DELAY_MS = 2500;
@@ -24,7 +29,7 @@ const RENDER_CHECK_DELAY_MS = 2500;
  * CE3 (D21): the button loads Google's script itself (`loadGoogleIdentity`, once per page), so pages without the button
  * never load it. A failed load shows the same fallback message.
  */
-export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({ onCredential, disabled = false, nonce }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
@@ -55,6 +60,7 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
         callback:              ({ credential }) => onCredentialRef.current(credential),
         auto_select:           false,
         cancel_on_tap_outside: true,
+        ...(nonce ? { nonce } : {}),
       });
 
       const width = Math.min(container.clientWidth || 300, 400);
@@ -80,7 +86,8 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
       cancelled = true;
       window.clearTimeout(checkTimer);
     };
-  }, []);
+    // Sign-in passes no nonce, so this still runs once there. A new nonce (a new confirmation attempt) starts Google again with it.
+  }, [nonce]);
 
   return (
     <div>

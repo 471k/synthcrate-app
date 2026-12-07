@@ -278,6 +278,17 @@ export const routes: RouteObject[] = [
               { path: "conduct-reports", element: <Navigate to="/creator/moderation" replace /> },
 
               // ── Auth: account settings ───────────────────────────────────────
+              // D51 (AS8): the Account page, for every role; the pages below are its actions.
+              {
+                path: "account",
+                element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, lazy: page(() => import("@/features/account/components/AccountPage").then((m) => m.AccountPage)) }],
+              },
+              {
+                path: "account/set-password",
+                element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,
+                children: [{ index: true, lazy: page(() => import("@/features/account/components/SetPasswordPage").then((m) => m.SetPasswordPage)) }],
+              },
               {
                 path: "account/change-password",
                 element: <RoleGuard allowedRoles={[Role.Listener, Role.Creator, Role.LabelManager, Role.Admin]} />,

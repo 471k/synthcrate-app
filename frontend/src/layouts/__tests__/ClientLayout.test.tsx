@@ -123,6 +123,7 @@ describe("ClientLayout", () => {
     renderLayout();
     expect(screen.getByRole("link", { name: /^discover$/i })).toHaveAttribute("href", "/discover");
     expect(screen.getByText("Account")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^overview$/i })).toHaveAttribute("href", "/account");
     expect(screen.getByRole("link", { name: /change password/i })).toHaveAttribute("href", "/account/change-password");
     expect(screen.getByRole("link", { name: /change email/i })).toHaveAttribute("href", "/account/change-email");
     for (const name of [/book appointment/i, /^messages$/i, /my designs/i, /payment methods/i]) {

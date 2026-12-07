@@ -115,5 +115,6 @@ test("a signed-in listener's account menu offers Account and Help, and passes ax
   }
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Account" }).click();
-  await expect(page).toHaveURL(/\/account\/change-password$/);
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
 });

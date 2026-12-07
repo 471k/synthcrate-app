@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { ChevronDown, Lock, LogOut, Mail, Trash2 } from "lucide-react";
+import { ChevronDown, Lock, LogOut, Mail, Trash2, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { UserChip } from "./UserChip";
@@ -33,6 +33,15 @@ export function UserMenu({ onLogout, context, compact = false }: { onLogout: () 
       {open && (
         <div className="absolute right-0 top-full mt-1 w-56 rounded-md border bg-background shadow-md z-50 py-1">
           {context && <div className="px-3 py-2 border-b mb-1 empty:hidden">{context}</div>}
+          {/* D51 (AS8): the Account page, for every role: the email, how the account signs in, and the actions below. */}
+          <Link
+            to="/account"
+            onClick={close}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <UserRound className="h-4 w-4" />
+            Account
+          </Link>
           <Link
             to="/account/change-password"
             onClick={close}

@@ -119,5 +119,35 @@ describe("GoogleSignInButton", () => {
 
       expect(onCredential).toHaveBeenCalledWith("test-credential");
     });
+
+    // D51 (AS3): a re-sign-in for an account action carries the server's nonce; sign-in and sign-up carry none.
+    it("starts Google without a nonce when none is given", async () => {
+      render(<GoogleSignInButton onCredential={vi.fn()} />);
+      await settle();
+
+      expect(initialize).toHaveBeenCalledTimes(1);
+      expect(initialize.mock.calls[0][0]).not.toHaveProperty("nonce");
+    });
+
+    it("passes the nonce it is given to Google", async () => {
+      render(<GoogleSignInButton onCredential={vi.fn()} nonce="nonce-abc" />);
+      await settle();
+
+      expect(initialize).toHaveBeenCalledTimes(1);
+      expect(initialize.mock.calls[0][0]).toMatchObject({ nonce: "nonce-abc", auto_select: false });
+    });
+
+    it("starts Google again when the nonce changes, and not when only the callback does", async () => {
+      const { rerender } = render(<GoogleSignInButton onCredential={vi.fn()} nonce="nonce-1" />);
+      await settle();
+      rerender(<GoogleSignInButton onCredential={vi.fn()} nonce="nonce-1" />);
+      await settle();
+      expect(initialize).toHaveBeenCalledTimes(1);
+
+      rerender(<GoogleSignInButton onCredential={vi.fn()} nonce="nonce-2" />);
+      await settle();
+      expect(initialize).toHaveBeenCalledTimes(2);
+      expect(initialize.mock.calls[1][0]).toMatchObject({ nonce: "nonce-2" });
+    });
   });
 });

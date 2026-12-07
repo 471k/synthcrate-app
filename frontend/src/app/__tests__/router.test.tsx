@@ -180,6 +180,12 @@ describe("loginPathFor", () => {
       .toBe("/login?reason=session_expired&redirect=%2Fschedule%3Fview%3Dweek");
   });
 
+  // D51 (AS4): an emailed confirmation link opened signed out comes back to the same link, token included.
+  it("keeps an emailed link's token in the page to come back to", () => {
+    expect(loginPathFor({ pathname: "/account/delete", search: "?confirm=abc.def" }))
+      .toBe("/login?redirect=%2Faccount%2Fdelete%3Fconfirm%3Dabc.def");
+  });
+
   it("adds no redirect for the home page or the login page itself", () => {
     expect(loginPathFor({ pathname: "/", search: "" })).toBe("/login");
     expect(loginPathFor({ pathname: "/login", search: "?redirect=%2Fx" }, "session_expired"))
@@ -469,7 +475,8 @@ describe("page routes load on demand", () => {
   it.each([
     "/login", "/discover", "/track/:slug", "/release/:slug", "/genre/:slug", "/charts/:type", "/privacy", "/contact",
     "/#index", "/platform#index", "/platform/traffic", "/platform/moderation", "/creator/tracks#index",
-    "/creator/tracks/:id", "/notifications#index", "/creator/moderation#index", "/account/delete#index", "/*",
+    "/creator/tracks/:id", "/notifications#index", "/creator/moderation#index", "/account/delete#index",
+    "/account#index", "/account/set-password#index", "/account/change-email#index", "/account/change-password#index", "/*",
   ])("%s is lazy", (path) => {
     const route = at(path);
     expect(route, path).toBeDefined();

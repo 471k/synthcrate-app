@@ -21,7 +21,10 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { logout } from "@/features/auth/authSlice";
-import { useDeleteMyAccountMutation } from "../accountApi";
+import { useDeleteMyAccountMutation, useGetMyAccountQuery, type DeleteMyAccountRequest, type MyAccount } from "../accountApi";
+import { proofErrorMessage, proofWasRefused, useAccountProof } from "../accountProof";
+import { AccountLoadError, AccountLoading } from "./AccountLoadState";
+import { PasswordlessProofStep } from "./PasswordlessProofStep";
 
 // Mirrors DeleteMyAccountValidator: a password, at most 200 characters.
 const schema = z.object({
@@ -30,22 +33,62 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const DELETE_FAILED = "Your account could not be deleted. Please try again.";
+
 function errorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "data" in error) {
     const data = (error as { data?: { message?: unknown } }).data;
     if (data && typeof data.message === "string") return data.message;
   }
-  return "Your account could not be deleted. Please try again.";
+  return DELETE_FAILED;
 }
 
-/**
- * Deletes the caller's own account (risk-areas P1.7). What goes and what stays is spelled out before the
- * confirmation step: a creator's published tracks, releases and profile stay public, detached from the account.
- */
-export function DeleteAccountPage() {
+/** The last step, the same for every account: nothing is deleted until this dialog is confirmed. */
+function ConfirmDeleteDialog({ open, onOpenChange, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This can't be undone. You will be signed out and won't be able to sign in again.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep my account</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Delete permanently</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Sends the deletion and, once it went through, signs the person out and takes them home. */
+function useDeleteAndSignOut() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [deleteMyAccount, { isLoading, error }] = useDeleteMyAccountMutation();
+  const [deleteMyAccount, state] = useDeleteMyAccountMutation();
+
+  async function send(request: DeleteMyAccountRequest): Promise<unknown> {
+    const result = await deleteMyAccount(request);
+    if ("error" in result) return result.error;
+    // The home page first, the sign-out once it is showing. Signing out while this page (behind the account guard) is
+    // still the current one made the guard send the person to the sign-in page, with this page to come back to.
+    // The account is gone either way, so the sign-out happens even if the navigation fails.
+    try {
+      await navigate("/", { replace: true });
+    } finally {
+      dispatch(logout());
+    }
+    return null;
+  }
+
+  return { send, isLoading: state.isLoading, error: state.error };
+}
+
+/** An account with a password: its password confirms, as before D51. */
+function DeleteWithPassword() {
+  const { send, isLoading, error } = useDeleteAndSignOut();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const {
     register,
@@ -56,12 +99,109 @@ export function DeleteAccountPage() {
 
   async function confirmDelete() {
     setConfirmOpen(false);
-    const result = await deleteMyAccount({ password: getValues("password") });
-    if (!("error" in result)) {
-      dispatch(logout());
-      navigate("/", { replace: true });
-    }
+    await send({ password: getValues("password") });
   }
+
+  return (
+    <>
+      <form onSubmit={handleSubmit(() => setConfirmOpen(true))} className="space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <Label htmlFor="deletePassword">Your password</Label>
+          <PasswordInput
+            id="deletePassword"
+            autoComplete="current-password"
+            {...register("password")}
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "delete-pw-err" : undefined}
+          />
+          {errors.password && (
+            <p id="delete-pw-err" className="text-xs text-destructive-text" role="alert">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
+
+        {error && (
+          <p className="text-sm text-destructive-text" role="alert">
+            {errorMessage(error)}
+          </p>
+        )}
+
+        <Button type="submit" variant="destructive" className="w-full min-h-11" disabled={isLoading}>
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2 motion-reduce:animate-none" aria-hidden="true" /> : null}
+          Delete my account
+        </Button>
+      </form>
+      <LiveAnnouncement message={isLoading ? "Deleting your account" : ""} />
+      <ConfirmDeleteDialog open={confirmOpen} onOpenChange={setConfirmOpen} onConfirm={confirmDelete} />
+    </>
+  );
+}
+
+/**
+ * D51 (AS5): an account without a password (Google or Apple sign-up) confirms with a Google re-sign-in or the link we
+ * email, then gets the same final dialog. A refused confirmation is spent: the person confirms again.
+ */
+function DeleteWithoutPassword({ account }: { account: MyAccount }) {
+  const { send, isLoading } = useDeleteAndSignOut();
+  const { proof, method, acceptGoogleToken, clear } = useAccountProof();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  async function confirmDelete() {
+    setConfirmOpen(false);
+    if (!proof) return;
+    const error = await send(proof);
+    if (!error) return;
+    setRefusal(proofErrorMessage(error, DELETE_FAILED));
+    if (proofWasRefused(error)) clear();
+  }
+
+  if (!proof) {
+    return (
+      <PasswordlessProofStep
+        action="delete-account"
+        signInMethods={account.signInMethods}
+        error={refusal}
+        onGoogleToken={(idToken) => {
+          setRefusal(null);
+          acceptGoogleToken(idToken);
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm" role="status">
+        {method === "google"
+          ? "Confirmed with Google. Finish within 5 minutes."
+          : "You opened the link from your email."}
+      </p>
+
+      {refusal && (
+        <p className="text-sm text-destructive-text" role="alert">
+          {refusal}
+        </p>
+      )}
+
+      <Button type="button" variant="destructive" className="w-full min-h-11" disabled={isLoading} onClick={() => setConfirmOpen(true)}>
+        {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2 motion-reduce:animate-none" aria-hidden="true" /> : null}
+        Delete my account
+      </Button>
+      <LiveAnnouncement message={isLoading ? "Deleting your account" : ""} />
+      <ConfirmDeleteDialog open={confirmOpen} onOpenChange={setConfirmOpen} onConfirm={confirmDelete} />
+    </div>
+  );
+}
+
+/**
+ * Deletes the caller's own account (risk-areas P1.7). What goes and what stays is spelled out before the
+ * confirmation step: a creator's published tracks, releases and profile stay public, detached from the account.
+ * D51: the confirmation depends on whether the account has a password.
+ */
+export function DeleteAccountPage() {
+  const { data: account, isLoading, isError, refetch } = useGetMyAccountQuery();
 
   return (
     <div className="min-h-screen bg-background">
@@ -82,53 +222,12 @@ export function DeleteAccountPage() {
               <li>Reviews and reports you wrote stay, without your name.</li>
             </ul>
 
-            <form onSubmit={handleSubmit(() => setConfirmOpen(true))} className="space-y-4" noValidate>
-              <div className="space-y-1.5">
-                <Label htmlFor="deletePassword">Your password</Label>
-                <PasswordInput
-                  id="deletePassword"
-                  autoComplete="current-password"
-                  {...register("password")}
-                  aria-invalid={!!errors.password}
-                  aria-describedby={errors.password ? "delete-pw-err" : undefined}
-                />
-                {errors.password && (
-                  <p id="delete-pw-err" className="text-xs text-destructive-text" role="alert">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              {error && (
-                <p className="text-sm text-destructive-text" role="alert">
-                  {errorMessage(error)}
-                </p>
-              )}
-
-              <Button type="submit" variant="destructive" className="w-full min-h-11" disabled={isLoading}>
-                {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2 motion-reduce:animate-none" aria-hidden="true" /> : null}
-                Delete my account
-              </Button>
-            </form>
-            <LiveAnnouncement message={isLoading ? "Deleting your account" : ""} />
+            {isLoading && <AccountLoading />}
+            {isError && <AccountLoadError onRetry={() => void refetch()} />}
+            {account && (account.hasPassword ? <DeleteWithPassword /> : <DeleteWithoutPassword account={account} />)}
           </CardContent>
         </Card>
       </main>
-
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This can't be undone. You will be signed out and won't be able to sign in again.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep my account</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>Delete permanently</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

@@ -21,6 +21,8 @@ interface IdConfiguration {
   callback:               (response: CredentialResponse) => void;
   auto_select?:           boolean;
   cancel_on_tap_outside?: boolean;
+  /** Returned in the ID token's nonce claim. Used to tie a re-sign-in to one account action (D51). */
+  nonce?:                 string;
 }
 
 interface GsiButtonConfiguration {

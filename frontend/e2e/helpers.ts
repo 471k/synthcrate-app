@@ -77,6 +77,60 @@ export async function mockApiFallback(page: Page) {
       body: JSON.stringify({ hasCompletedTour: true }),
     });
   });
+  // D51: the account pages read GET account/me and branch on it; the generic `[]` isn't an account. An account with a
+  // password is the default; a test about a Google or Apple account registers its own with mockMyAccount.
+  await mockMyAccount(page, PASSWORD_ACCOUNT);
+}
+
+/** The caller's account as GET /api/v1/account/me returns it (D51). */
+export interface MockAccount {
+  email: string;
+  hasPassword: boolean;
+  signInMethods: ("password" | "google" | "apple")[];
+}
+
+export const PASSWORD_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: true, signInMethods: ["password"] };
+/** Signed up with Google: no password. */
+export const GOOGLE_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: false, signInMethods: ["google"] };
+
+/** Pass a function when the account changes during the test (a password was set). */
+export async function mockMyAccount(page: Page, account: MockAccount | (() => MockAccount)) {
+  await page.route("**/api/v1/account/me", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(typeof account === "function" ? account() : account),
+    });
+  });
+}
+
+/**
+ * Google Identity Services, replaced by a stub that signs in (D51). It draws the iframe Google's button is and, next
+ * to it, a plain button: clicking it hands the page an ID token, as Google does after its popup. The token is the text
+ * `stub-id-token:<nonce>`, carrying the nonce the page started Google with (`no-nonce` on the sign-in page), so a mock
+ * can check that a confirmation used the nonce it issued.
+ */
+export const GSI_SIGNING_STUB = `(function () {
+  var config = null;
+  window.google = { accounts: { id: {
+    initialize: function (c) { config = c; },
+    renderButton: function (el) {
+      el.textContent = "";
+      var f = document.createElement("iframe"); f.title = "Sign in with Google"; f.width = "300"; f.height = "40"; el.appendChild(f);
+      var b = document.createElement("button"); b.type = "button"; b.textContent = "Continue with Google (stub)";
+      b.style.cssText = "margin-left:8px;padding:8px 12px;background:#fff;color:#111;border:1px solid #111";
+      b.addEventListener("click", function () {
+        config.callback({ credential: "stub-id-token:" + (config.nonce || "no-nonce"), select_by: "btn", client_id: "stub" });
+      });
+      el.appendChild(b);
+    },
+    prompt: function () {}, disableAutoSelect: function () {}, cancel: function () {}
+  } } };
+})();`;
+
+export async function stubGoogleSignIn(page: Page) {
+  await page.route("https://accounts.google.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/javascript", body: GSI_SIGNING_STUB }));
 }
 
 /**
