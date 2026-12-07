@@ -341,7 +341,11 @@ export interface PublicRelease {
   creatorName: string;
   creatorSlug: string | null;
   publishedAt: string | null;
-  tracks: { id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null }[];
+  /** `aiClassification` (PD100, D49): the AS1 label, as on a catalog row; null without provenance. */
+  tracks: {
+    id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null;
+    aiClassification: AiClassification | null;
+  }[];
   /** The release cover (D18); null when there is none. */
   coverUrl: string | null;
 }

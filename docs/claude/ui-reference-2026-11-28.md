@@ -310,6 +310,11 @@ count, from `page-lg` when no filter is set (PD88, superseding D37 AI4's row of 
 their "Sort By" with the list, not among the filters. With a filter set, below `page-lg`, and on a phone, Sort is
 where it was (the filter grid, the Filters sheet).
 
+**Status (D49, 2026-12-07):** Sort is in the list's header row whenever the list has tracks, with a filter set too
+(PD97), beside "Title" then (DB1); from `page-lg` the filter row is always the four filters. Beatport's track lists
+keep "Sort By" in the same place whatever filters are set; a control that moved when the visitor filtered broke that
+expectation. With no tracks there is no Sort from `page-lg` (DB2). Below `page-lg` and on a phone nothing changed.
+
 ---
 
 ## §12 Search: *planned, not built*

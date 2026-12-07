@@ -37,10 +37,11 @@ function LocationProbe() {
   return <div data-testid="search">{search}</div>;
 }
 
-/** The Sort control in the list's header row (PD88); jsdom applies no CSS, so the grid's copy is in the DOM too. */
+/** The Sort control in the list's header row (PD88, PD97); jsdom applies no CSS, so the grid's copy is in the DOM too. */
 const headerSort = () => within(screen.getByTestId("track-list-header")).getByRole("combobox", { name: "Sort" });
 const gridSortCell = () => screen.getByTestId("discover-grid-sort-cell");
 const filterGrid = () => screen.getByRole("group", { name: "Filters" });
+/** D37 AI4's row of five (four filters and Sort), gone since PD97: the grid must never carry it again. */
 const FIVE_IN_A_ROW = "page-lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(10rem,auto)]";
 
 function renderAt(path = "/discover") {
@@ -319,7 +320,7 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
   });
 });
 
-describe("DiscoverPage (D48: Sort in the list header, PD88 and DA3)", () => {
+describe("DiscoverPage (D48 and D49: Sort in the list header, PD88, DA3 and PD97)", () => {
   it("unfiltered with tracks, puts Sort in the header row after the count, and hides the grid's copy from page-lg", async () => {
     renderAt();
     await screen.findByRole("link", { name: "Night Drive" });
@@ -343,49 +344,71 @@ describe("DiscoverPage (D48: Sort in the list header, PD88 and DA3)", () => {
       ["discover-genre", "discover-generator", "discover-vocals", "discover-classification", "discover-grid-sort"]);
   });
 
-  it("with a filter set, keeps Sort in the grid at every width, and the header says Title with no Sort", async () => {
-    renderAt("/discover?vocals=Instrumental&sort=oldest");
+  // PD97 (D49): Sort no longer moves when a filter is set. DB1: the filtered header says "Title", then Sort.
+  it("with a filter set, keeps Sort in the header row beside Title, and the grid stays four columns", async () => {
+    renderAt("/discover?vocals=Instrumental&sort=oldest&page=3");
     await screen.findByRole("link", { name: "Night Drive" });
     const header = screen.getByTestId("track-list-header");
-    expect(within(header).getByText("Title")).toBeInTheDocument();
-    expect(within(header).queryByRole("combobox")).not.toBeInTheDocument();
-    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
-    expect(filterGrid()).toHaveClass(FIVE_IN_A_ROW);
-    const sort = screen.getByRole("combobox", { name: "Sort" });
-    expect(sort).toHaveAttribute("id", "discover-grid-sort");
+    const title = within(header).getByText("Title");
+    expect(title).toHaveAttribute("aria-hidden", "true");
+    const sort = headerSort();
+    expect(sort).toHaveAttribute("id", "discover-sort");
+    expect(sort).toHaveClass("min-h-11");
     expect(sort).toHaveTextContent("Oldest first");
+    // One first cell: the column's label, then Sort right-aligned; the count stays on the line with the chips.
+    expect(title.parentElement).toHaveClass("flex", "items-center", "justify-between");
+    expect(title.parentElement).toContainElement(sort);
+    expect(title.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(header).queryByText(/tracks/)).not.toBeInTheDocument();
+    expect(screen.getByText("45 tracks match").parentElement).not.toHaveClass("page-lg:hidden");
+    expect(filterGrid()).toHaveClass("page-md:grid-cols-3", "page-lg:grid-cols-4");
+    expect(filterGrid()).not.toHaveClass(FIVE_IN_A_ROW);
+    expect(gridSortCell().className).toMatch(/page-lg:hidden$/);
+    // Changing it there keeps the filter, updates ?sort= and resets the page.
     const user = userEvent.setup();
     await user.click(sort);
     await user.click(await screen.findByRole("option", { name: "Title A–Z" }));
-    expect(screen.getByTestId("search")).toHaveTextContent("?vocals=Instrumental&sort=title");
+    expect(screen.getByTestId("search")).toHaveTextContent(/^\?vocals=Instrumental&sort=title$/);
+    await waitFor(() => expect(lastQuery).toContain("sort=title"));
+    expect(headerSort()).toHaveTextContent("Title A–Z");
   });
 
-  it("keeps Sort in the grid when there is no list header: an empty catalog and an error", async () => {
+  // DB2 (D49): with no tracks there is nothing to sort, so from page-lg there is no Sort control at all; the grid's
+  // copy stays in the DOM for page-md to page-lg, hidden from page-lg.
+  it("has no header Sort when the list has no tracks: empty, filtered and empty, and an error", async () => {
+    const noHeaderSort = () => {
+      expect(screen.queryByTestId("track-list-header")).not.toBeInTheDocument();
+      expect(document.getElementById("discover-sort")).toBeNull();
+      expect(filterGrid()).toHaveClass("page-lg:grid-cols-4");
+      expect(filterGrid()).not.toHaveClass(FIVE_IN_A_ROW);
+      expect(gridSortCell().className).toMatch(/page-lg:hidden$/);
+      expect(screen.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+    };
     server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([]))));
     renderAt();
     await screen.findByText("No tracks yet");
-    expect(screen.queryByTestId("track-list-header")).not.toBeInTheDocument();
-    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
-    expect(filterGrid()).toHaveClass(FIVE_IN_A_ROW);
-    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+    noHeaderSort();
+    cleanup();
+    renderAt("/discover?genre=synthwave");
+    await screen.findByText("No tracks match these filters");
+    noHeaderSort();
     cleanup();
     server.use(http.get(`${API}/tracks`, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
     renderAt();
     await screen.findByText("The tracks could not be loaded.");
-    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
-    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
+    noHeaderSort();
   });
 
-  // D48-C1: the filter row is laid out for the loaded page from the first frame, so it doesn't reflow from five to four.
-  it("lays the grid out as four columns while an unfiltered list first loads, and as five while a filtered one does", () => {
+  // D48-C1, extended by DB2 to filtered loads: the filter row has its final shape from the first frame.
+  it("lays the grid out as four columns while a list first loads, filtered or not", () => {
     server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
-    renderAt();
-    expect(filterGrid()).toHaveClass("page-lg:grid-cols-4");
-    expect(gridSortCell()).toHaveClass("page-lg:hidden");
-    cleanup();
-    renderAt("/discover?genre=synthwave");
-    expect(filterGrid()).toHaveClass(FIVE_IN_A_ROW);
-    expect(gridSortCell()).not.toHaveClass("page-lg:hidden");
+    for (const path of ["/discover", "/discover?genre=synthwave"]) {
+      renderAt(path);
+      expect(filterGrid(), path).toHaveClass("page-lg:grid-cols-4");
+      expect(filterGrid(), path).not.toHaveClass(FIVE_IN_A_ROW);
+      expect(gridSortCell(), path).toHaveClass("page-lg:hidden");
+      cleanup();
+    }
   });
 
   it("gives each Sort control its own id, one of each, the Filters sheet's included", async () => {
@@ -403,6 +426,18 @@ describe("DiscoverPage (D48: Sort in the list header, PD88 and DA3)", () => {
     await user.click(within(sheet).getByRole("combobox", { name: "Sort" }));
     await user.click(await screen.findByRole("option", { name: "Oldest first" }));
     expect(screen.getByTestId("search")).toHaveTextContent("?sort=oldest");
+  });
+
+  it("keeps the three Sort ids unique with a filter set (PD97)", async () => {
+    renderAt("/discover?vocals=Instrumental");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Filters (1)" }));
+    await screen.findByRole("dialog", { name: "Filter tracks" });
+    for (const id of ["discover-sort", "discover-grid-sort", "discover-sheet-sort"]) {
+      expect(document.querySelectorAll(`[id="${id}"]`), id).toHaveLength(1);
+      expect(document.querySelectorAll(`label[for="${id}"]`), `label for ${id}`).toHaveLength(1);
+    }
   });
 
   it("uses the interim description for the page's meta tags (PD89)", async () => {

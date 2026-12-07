@@ -28,7 +28,12 @@ public record PublicReleaseResponse(
     Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, DateTime? PublishedAt, List<PublicReleaseTrackResponse> Tracks,
     string? CoverUrl = null);
 
-public record PublicReleaseTrackResponse(Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName);
+/// <summary>
+/// A track on a public release page. <c>AiClassification</c> (PD100, D49) is the AS1 label, "FullyAi" or "AiAssisted",
+/// as on every other track row (<see cref="ChartTrackResponse"/>); null without provenance.
+/// </summary>
+public record PublicReleaseTrackResponse(
+    Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName, string? AiClassification = null);
 
 /// <summary>A public genre page (risk-areas P6): the genre and its most recent publicly visible tracks.</summary>
 public record PublicGenreResponse(Guid Id, string Name, string Slug, List<ChartTrackResponse> Tracks);

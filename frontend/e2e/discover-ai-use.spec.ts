@@ -3,11 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockApiFallback } from "./helpers";
 
 // Discover's filter row and Sort. D37 (AI1-AI5) added the fourth filter, called "AI involvement", then "AI label"
-// (PD63), and "AI use" since D48 (PD91). D48 (PD88, DA3) moved Sort out of the row: from page-lg (1100), unfiltered,
-// the four filters share one row and Sort sits in the list's header row, right-aligned beside the count; with a filter
-// set (the header then says "Title") the row is the four filters and Sort; between page-md and page-lg the grid wraps
-// to two lines; below page-md the Filters sheet holds all five, the filter with its full hint. The density and
-// edge-alignment tests are in public-page-breakpoints.spec.ts.
+// (PD63), and "AI use" since D48 (PD91). D48 (PD88, DA3) moved Sort out of the row: from page-lg (1100) the four filters
+// share one row and Sort sits in the list's header row, right-aligned: beside the count when unfiltered and, since D49
+// (PD97, DB1), beside "Title" when a filter is set, so it no longer moves when the visitor filters. Between page-md and
+// page-lg the grid wraps to two lines (Sort in the second); below page-md the Filters sheet holds all five, the filter
+// with its full hint. The density and edge-alignment tests are in public-page-breakpoints.spec.ts.
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
@@ -70,17 +70,19 @@ test("at 1100, 1280 and 1920 the four filters share one row, and Sort sits in th
 });
 
 // DA4: the hint under a filter must not read as the caption of the column label below it (15 px apart before D48).
-test("at 1280 and 1920 the column labels sit at least 24 px below the filter row, hints included", async ({ page }) => {
+test("at 1280 and 1920 the column labels sit at least 24 px below the filter row, hints included, with and without a filter", async ({ page }) => {
   await mocks(page);
   for (const width of [1280, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/discover");
-    await ready(page);
-    const filters = (await page.getByRole("group", { name: "Filters" }).boundingBox())!;
-    const hint = (await page.getByText("From the creator's declaration.", { exact: true }).boundingBox())!;
-    const label = (await page.getByTestId("track-list-header").getByText("Genre", { exact: true }).boundingBox())!;
-    expect(Math.round(hint.y + hint.height), "the hint is the row's last line").toBeLessThanOrEqual(Math.round(filters.y + filters.height));
-    expect(label.y - (filters.y + filters.height), `filter row to column labels at ${width}`).toBeGreaterThanOrEqual(24);
+    for (const path of ["/discover", "/discover?genre=ambient"]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await ready(page);
+      const filters = (await page.getByRole("group", { name: "Filters" }).boundingBox())!;
+      const hint = (await page.getByText("From the creator's declaration.", { exact: true }).boundingBox())!;
+      const label = (await page.getByTestId("track-list-header").getByText("Genre", { exact: true }).boundingBox())!;
+      expect(Math.round(hint.y + hint.height), "the hint is the row's last line").toBeLessThanOrEqual(Math.round(filters.y + filters.height));
+      expect(label.y - (filters.y + filters.height), `filter row to column labels at ${width}, ${path}`).toBeGreaterThanOrEqual(24);
+    }
   }
 });
 
@@ -96,17 +98,67 @@ test("choosing a sort in the list header updates the URL and the request, and So
   await expect(page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" })).toHaveText("Title A–Z");
 });
 
-test("with a filter set at 1280, Sort is in the filter row with the four filters, and the header says Title", async ({ page }) => {
+// PD97 (D49): a filter no longer moves Sort. DB1: the filtered header row says "Title", then Sort, right-aligned.
+test("with a filter set at 1100 and 1280, Sort stays in the list's header row beside Title, and the filter row is four controls", async ({ page }) => {
+  await mocks(page);
+  for (const width of [1100, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover?genre=ambient");
+    await ready(page);
+    const tops = await Promise.all(FOUR.map((name) => top(page, name)));
+    expect(new Set(tops).size, `one row of four at ${width}`).toBe(1);
+    await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(4);
+    const sort = page.getByRole("combobox", { name: "Sort" });
+    await expect(sort, `one Sort at ${width}`).toHaveCount(1);
+    await expect(sort).toHaveAttribute("id", "discover-sort");
+    const header = page.getByTestId("track-list-header");
+    await expect(header.getByRole("combobox", { name: "Sort" })).toBeVisible();
+    const title = header.getByText("Title", { exact: true });
+    await expect(title).toBeVisible();
+    await expect(header.getByText(/tracks/)).toHaveCount(0);
+    await expect(page.getByText("20 tracks match", { exact: true })).toBeVisible();
+
+    const box = (await sort.boundingBox())!;
+    const headerBox = (await header.boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    const genre = (await header.getByText("Genre", { exact: true }).boundingBox())!;
+    expect(box.height, `a 44 px Sort at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(box.y, "inside the header row").toBeGreaterThanOrEqual(headerBox.y);
+    expect(box.y + box.height, "inside the header row").toBeLessThanOrEqual(headerBox.y + headerBox.height);
+    expect(titleBox.x + titleBox.width, "Title comes first").toBeLessThan(box.x);
+    expect(genre.x - (box.x + box.width), `Sort ends at the columns at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(genre.x - (box.x + box.width), `Sort ends at the columns at ${width}`).toBeLessThanOrEqual(13);
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("Sort sits at the same place with and without a filter, and choosing one in the filtered header keeps the filter", async ({ page }) => {
   await mocks(page);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const sort = page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" });
+  const before = (await sort.boundingBox())!;
+  await page.goto("/discover?genre=ambient&page=2");
+  await ready(page);
+  const after = (await sort.boundingBox())!;
+  expect(Math.round(after.x), "same left edge").toBe(Math.round(before.x));
+  expect(Math.round(after.width), "same width").toBe(Math.round(before.width));
+  await sort.click();
+  await page.getByRole("option", { name: "Oldest first" }).click();
+  await expect(page).toHaveURL(/\/discover\?genre=ambient&sort=oldest$/);
+  await expect.poll(() => lastQuery).toContain("sort=oldest");
+  await expect(sort).toHaveText("Oldest first");
+});
+
+test("with a filter set at 1000, Sort is in the grid's second line, as without one", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
   await page.goto("/discover?genre=ambient");
   await ready(page);
   const tops = await Promise.all(FIVE.map((name) => top(page, name)));
-  expect(new Set(tops).size, "one row of five").toBe(1);
+  expect(new Set(tops).size).toBe(2);
   await expect(page.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
-  const header = page.getByTestId("track-list-header");
-  await expect(header.getByText("Title", { exact: true })).toBeVisible();
-  await expect(header.getByRole("combobox")).toHaveCount(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
@@ -142,12 +194,13 @@ test("at 360 the Filters sheet holds all five, AI use with its full hint, and ch
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("with AI use set, Discover passes axe and shows the chip", async ({ page }) => {
+test("with AI use set, Discover passes axe, shows the chip and keeps Sort in the list header", async ({ page }) => {
   await mocks(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/discover?classification=AiAssisted");
   await ready(page);
   await expect(page.getByRole("button", { name: "Remove filter AI use: AI-assisted" })).toBeVisible();
+  await expect(page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" })).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
 });

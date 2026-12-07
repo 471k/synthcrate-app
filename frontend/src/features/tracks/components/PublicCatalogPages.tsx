@@ -51,7 +51,8 @@ export function PublicReleasePage() {
           {data.tracks.length === 0 ? (
             <ResourceEmptyState icon={<Disc3 className="h-10 w-10" />} heading="No tracks available" body="None of this release's tracks are public right now." />
           ) : (
-            // The release's tracks have no cover, creator, date or genre of their own: number, title and length only.
+            // The release's tracks have no cover, creator, date or genre of their own: number, title, the row tag
+            // ("Fully AI" / "AI-assisted", PD100: the payload carries `aiClassification` since D49) and length.
             <TrackList label="Tracks" variant="table" columns={["length"]} ordered>
               {data.tracks.map((t, i) => (
                 <TrackRow key={t.id} track={t} showCover={false} showCreator={false}

@@ -15,8 +15,10 @@ using SynthCrate.Application.Seo;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Domain.Provenance;
 using SynthCrate.Infrastructure.Jobs;
 using SynthCrate.Infrastructure.Persistence;
+using SynthCrate.Infrastructure.Persistence.Configurations;
 using SynthCrate.IntegrationTests.Infrastructure;
 
 namespace SynthCrate.IntegrationTests.Endpoints;
@@ -169,6 +171,61 @@ public class SeoEndpointTests(DatabaseFixture fixture)
         PublicReleaseResponse release = (await client.GetFromJsonAsync<PublicReleaseResponse>($"/api/v1/releases/{await ReleaseSlugAsync(track.ReleaseId)}"))!;
         release.Tracks.Select(t => t.Id).Should().Equal(track.Id);
         release.CreatorSlug.Should().Be((await ArtistAsync(artist.Id)).Slug);
+    }
+
+    /// <summary>One more published track on <paramref name="release"/>, with the seed's complete provenance (Fully AI).</summary>
+    private async Task<Track> TrackOnReleaseAsync(Release release, Artist artist)
+    {
+        DateTime now = DateTime.UtcNow;
+        await using AppDbContext db = fixture.CreateDbContext();
+        Track track = new(release.Id, artist.Id, "Seed Track", CatalogSeed.Unique("track"), null);
+        track.BeginProcessing(now);
+        track.MarkProcessed(now);
+        CatalogSeed.AttachProvenance(track, artist.UserId ?? Guid.NewGuid());
+        track.Publish(now, CatalogSeed.KnownVersions);
+        db.Tracks.Add(track);
+        await db.SaveChangesAsync();
+        return track;
+    }
+
+    // PD100 (D49): a release page's rows carry the same label as every other track row, so the row tag can show there.
+    [Fact]
+    public async Task TheReleasePage_CarriesEachTracksAiClassification_AndStillLeavesOutHiddenAndTakenDownTracks()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        (Release release, Track fullyAi) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        Track assisted = await TrackOnReleaseAsync(release, artist);
+        Track noProvenance = await TrackOnReleaseAsync(release, artist);
+        Track hidden = await TrackOnReleaseAsync(release, artist);
+        Track takenDown = await TrackOnReleaseAsync(release, artist);
+        await MutateAsync(async db =>
+        {
+            // Human vocals: a person performed part of it, so the label is AI-assisted (AS1).
+            (await db.TrackProvenances.SingleAsync(p => p.TrackId == assisted.Id)).Declare(
+                new ProvenanceDetails(AiGeneratorSeed.Suno, false, "v5", null,
+                    ProvenanceParts.FromV1(VocalsMode.HumanVocals, HumanEditing.None), "Pro", DownloadChannel.GeneratorWebsite, null),
+                DateTime.UtcNow);
+            db.TrackProvenances.Remove(await db.TrackProvenances.SingleAsync(p => p.TrackId == noProvenance.Id));
+            (await db.Tracks.SingleAsync(t => t.Id == hidden.Id)).Hide("x", DateTime.UtcNow);
+            (await db.Tracks.SingleAsync(t => t.Id == takenDown.Id)).TakeDown(Guid.NewGuid(), DateTime.UtcNow);
+        });
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        PublicReleaseResponse page = (await client.GetFromJsonAsync<PublicReleaseResponse>($"/api/v1/releases/{release.Slug}"))!;
+
+        page.Tracks.ToDictionary(t => t.Id, t => t.AiClassification).Should().BeEquivalentTo(new Dictionary<Guid, string?>
+        {
+            [fullyAi.Id] = nameof(AiClassification.FullyAi),
+            [assisted.Id] = nameof(AiClassification.AiAssisted),
+            [noProvenance.Id] = null,
+        });
+        page.Tracks.Single(t => t.Id == noProvenance.Id).GeneratorName.Should().BeNull();
+        page.Tracks.Select(t => t.Id).Should().NotContain([hidden.Id, takenDown.Id], "the visibility rule is unchanged");
+
+        // The wire name the frontend reads.
+        string json = await client.GetStringAsync($"/api/v1/releases/{release.Slug}");
+        json.Should().Contain("\"aiClassification\":\"FullyAi\"").And.Contain("\"aiClassification\":\"AiAssisted\"").And.Contain("\"aiClassification\":null");
     }
 
     // UX9 (2026-11-28): /features and /faq were deleted and /pricing is routed only while Billing is on.

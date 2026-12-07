@@ -11,7 +11,7 @@ import { COLUMN_CLASS, useTrackList, type TrackColumn, type TrackListVariant } f
 
 /**
  * What a row needs: a catalog row (`PublicCatalogTrack`) has every field; a release page's track has no creator, cover,
- * date or genre of its own, so those are optional.
+ * date or genre of its own, so those are optional. It does carry `aiClassification` (PD100, D49), so its row shows the tag.
  */
 export type TrackRowTrack = Pick<PublicCatalogTrack, "id" | "title" | "slug" | "generatorName">
   & Partial<Omit<PublicCatalogTrack, "id" | "title" | "slug" | "generatorName">>;
