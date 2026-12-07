@@ -40,9 +40,16 @@ public record AccountProof(string? Password, string? GoogleIdToken, string? Conf
 /// Accounts with a password never come here: their password check is unchanged (AS2).
 /// <para>
 /// A Google ID token holds only when all of these are true: it validates (signature, issuer, audience, lifetime); its
-/// email is verified and is the account's; it isn't from another Google account than the one stored for the account
-/// (PD112); it was issued in the last 5 minutes; and its nonce is one this app issued to this user for this action
-/// and hasn't been used (it is used up here, last, in one atomic step).
+/// email is verified; it is from the account's Google account (below); it was issued in the last 5 minutes; and its
+/// nonce is one this app issued to this user for this action and hasn't been used (it is used up here, last, in one
+/// atomic step).
+/// </para>
+/// <para>
+/// Whose Google account it is (PD117, AD1) goes by the stored Google account id, which never changes, not by the
+/// email, which can: a token from the Google account stored for the account holds whatever email it carries (the
+/// account may have changed its SynthCrate email since; PD112); a token from another Google account than the stored
+/// one is refused, even with the account's email; and for an account with no Google login stored yet, the token's
+/// email must be the account's.
 /// </para>
 /// <para>
 /// Every failure answers the same 422 and message, whichever check failed, and counts toward the lockout. A genuine
@@ -134,10 +141,13 @@ public class AccountProofVerifier(
         }
 
         if (!info.EmailVerified) return false;
-        if (!string.Equals(info.Email, accountEmail, StringComparison.OrdinalIgnoreCase)) return false;
 
+        // PD117 (AD1): the stored Google account id decides. The same Google account as the stored one needs no email
+        // match; another one is refused; with none stored yet, the token's email must be the account's.
         ExternalLoginMatch match = await identity.GetLoginMatchAsync(userId, GoogleProvider, info.ProviderUserId, ct);
         if (match == ExternalLoginMatch.Different) return false;
+        if (match == ExternalLoginMatch.None
+            && !string.Equals(info.Email, accountEmail, StringComparison.OrdinalIgnoreCase)) return false;
 
         if (info.IssuedAt is null) return false;
         DateTime now = clock.GetUtcNow().UtcDateTime;

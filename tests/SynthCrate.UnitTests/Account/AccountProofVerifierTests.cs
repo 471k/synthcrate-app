@@ -11,12 +11,19 @@ namespace SynthCrate.UnitTests.Account;
 /// <summary>
 /// D51 (AS3, AS4, AS10): what confirms an account action for an account without a password. Each check of the Google
 /// re-sign-in proof, on its own, refuses; every refusal reads the same and counts toward the lockout; nothing but the
-/// user id, the action and the method name is logged.
+/// user id, the action and the method name is logged. D52 (PD117, AD1): whose Google account a token is from goes by
+/// the stored Google account id; the email decides only while no Google login is stored.
 /// </summary>
 public class AccountProofVerifierTests
 {
     private const string AccountEmail = "gia@example.com";
     private const string Sub = "google-account-1";
+
+    /// <summary>A Google account no login is stored for (the constructor stores <see cref="Sub"/> for the user).</summary>
+    private const string UnstoredSub = "google-account-3";
+
+    /// <summary>What Google still calls the person after the account's address changed here.</summary>
+    private const string GoogleAddress = "gia.at.google@example.com";
     private const string Action = AccountActions.DeleteAccount;
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
@@ -59,6 +66,10 @@ public class AccountProofVerifierTests
     private async Task ShouldBeRefusedAsync(Func<Task> act) =>
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(AccountProofVerifier.FailureMessage);
 
+    /// <summary>The user has no Google login stored yet (an account from before D51 that hasn't signed in since).</summary>
+    private void NoGoogleLoginIsStored() =>
+        _identity.GetLoginMatchAsync(_user, "google", UnstoredSub, Arg.Any<CancellationToken>()).Returns(ExternalLoginMatch.None);
+
     // ── Google re-sign-in (AS3) ─────────────────────────────────────────────────
 
     [Fact]
@@ -92,8 +103,61 @@ public class AccountProofVerifierTests
         await ShouldBeRefusedAsync(async () => await VerifyAsync(Google(GoogleToken(await NonceAsync(), verified: false))));
 
     [Fact]
-    public async Task AnotherEmail_IsRefused() =>
-        await ShouldBeRefusedAsync(async () => await VerifyAsync(Google(GoogleToken(await NonceAsync(), email: "someone-else@example.com"))));
+    public async Task AnotherEmail_IsRefused_ForAnAccountWithNoStoredGoogleLogin()
+    {
+        NoGoogleLoginIsStored();
+
+        await ShouldBeRefusedAsync(async () =>
+            await VerifyAsync(Google(GoogleToken(await NonceAsync(), sub: UnstoredSub, email: "someone-else@example.com"))));
+    }
+
+    // PD117 (AD1): after the account changed its address here, Google still sends the old one. The stored Google
+    // account id says it is the same person.
+    [Fact]
+    public async Task TheStoredGoogleAccount_Holds_WhateverEmailItCarries()
+    {
+        await VerifyAsync(Google(GoogleToken(await NonceAsync(), email: GoogleAddress)));
+
+        await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
+        _logs.Entries.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("unverified")]
+    [InlineData("stale")]
+    [InlineData("no-iat")]
+    [InlineData("no-nonce")]
+    [InlineData("unknown-nonce")]
+    [InlineData("other-action-nonce")]
+    [InlineData("other-users-nonce")]
+    public async Task TheStoredGoogleAccount_WithAnotherEmail_StillNeedsEveryOtherCheck(string failure)
+    {
+        string nonce = await NonceAsync();
+        string token = failure switch
+        {
+            "unverified" => GoogleToken(nonce, email: GoogleAddress, verified: false),
+            "stale" => GoogleToken(nonce, email: GoogleAddress, issuedAt: Now.UtcDateTime.AddSeconds(-301)),
+            "no-iat" => GoogleToken(nonce, email: GoogleAddress, noIat: true),
+            "no-nonce" => GoogleToken(null, email: GoogleAddress),
+            "unknown-nonce" => GoogleToken("a-nonce-nobody-issued", email: GoogleAddress),
+            "other-action-nonce" => GoogleToken(await NonceAsync(AccountActions.ChangeEmail), email: GoogleAddress),
+            _ => GoogleToken(await NonceAsync(user: Guid.NewGuid()), email: GoogleAddress),
+        };
+
+        await ShouldBeRefusedAsync(() => VerifyAsync(Google(token)));
+
+        // The refusal used nothing up: the same Google account, with this user's nonce, then holds.
+        await VerifyAsync(Google(GoogleToken(nonce, email: GoogleAddress)));
+    }
+
+    [Fact]
+    public async Task TheStoredGoogleAccount_WithAnotherEmail_HoldsOnce()
+    {
+        string token = GoogleToken(await NonceAsync(), email: GoogleAddress);
+        await VerifyAsync(Google(token));
+
+        await ShouldBeRefusedAsync(() => VerifyAsync(Google(token)));
+    }
 
     [Fact]
     public async Task TheAccountsEmail_InAnotherCase_Holds() =>
@@ -110,24 +174,34 @@ public class AccountProofVerifierTests
     [Fact]
     public async Task AnAccountWithNoStoredGoogleLogin_IsConfirmedByItsVerifiedEmail()
     {
-        _identity.GetLoginMatchAsync(_user, "google", "google-account-3", Arg.Any<CancellationToken>()).Returns(ExternalLoginMatch.None);
-        _identity.AddLoginAsync(_user, "google", "google-account-3", Arg.Any<CancellationToken>()).Returns(true);
+        NoGoogleLoginIsStored();
+        _identity.AddLoginAsync(_user, "google", UnstoredSub, Arg.Any<CancellationToken>()).Returns(true);
 
-        await VerifyAsync(Google(GoogleToken(await NonceAsync(), sub: "google-account-3")));
+        await VerifyAsync(Google(GoogleToken(await NonceAsync(), sub: UnstoredSub)));
 
         // AC3: the Google account that just proved it owns the account's email becomes the account's Google login.
-        await _identity.Received(1).AddLoginAsync(_user, "google", "google-account-3", Arg.Any<CancellationToken>());
+        await _identity.Received(1).AddLoginAsync(_user, "google", UnstoredSub, Arg.Any<CancellationToken>());
         _logs.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnAccountWithNoStoredGoogleLogin_AndAnUnverifiedEmail_IsRefused_AndStoresNothing()
+    {
+        NoGoogleLoginIsStored();
+
+        await ShouldBeRefusedAsync(async () => await VerifyAsync(Google(GoogleToken(await NonceAsync(), sub: UnstoredSub, verified: false))));
+
+        await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
     }
 
     [Fact]
     public async Task ARefusedToken_NeverStoresALogin()
     {
-        _identity.GetLoginMatchAsync(_user, "google", "google-account-3", Arg.Any<CancellationToken>()).Returns(ExternalLoginMatch.None);
+        NoGoogleLoginIsStored();
 
         // Everything holds but the nonce: nothing may be linked.
-        await ShouldBeRefusedAsync(() => VerifyAsync(Google(GoogleToken("a-nonce-nobody-issued", sub: "google-account-3"))));
-        await ShouldBeRefusedAsync(async () => await VerifyAsync(Google(GoogleToken(await NonceAsync(), sub: "google-account-3", email: "someone-else@example.com"))));
+        await ShouldBeRefusedAsync(() => VerifyAsync(Google(GoogleToken("a-nonce-nobody-issued", sub: UnstoredSub))));
+        await ShouldBeRefusedAsync(async () => await VerifyAsync(Google(GoogleToken(await NonceAsync(), sub: UnstoredSub, email: "someone-else@example.com"))));
 
         await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
     }
@@ -198,7 +272,7 @@ public class AccountProofVerifierTests
     public async Task ARefusedToken_DoesNotUseUpItsNonce()
     {
         string nonce = await NonceAsync();
-        await ShouldBeRefusedAsync(() => VerifyAsync(Google(GoogleToken(nonce, email: "someone-else@example.com"))));
+        await ShouldBeRefusedAsync(() => VerifyAsync(Google(GoogleToken(nonce, verified: false))));
 
         await VerifyAsync(Google(GoogleToken(nonce)));
     }
@@ -308,7 +382,7 @@ public class AccountProofVerifierTests
     public async Task ARefusal_LogsTheUserIdTheActionAndTheMethod_AndNothingElse()
     {
         string nonce = await NonceAsync();
-        string idToken = GoogleToken(nonce, email: "someone-else@example.com");
+        string idToken = GoogleToken(nonce, email: "someone-else@example.com", verified: false);
         string link = await _proofs.IssueActionLinkAsync(_user, AccountActions.SetPassword, default);
 
         await ShouldBeRefusedAsync(() => VerifyAsync(Google(idToken)));

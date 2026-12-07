@@ -81,6 +81,16 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
         return new Account(id, email, sub);
     }
 
+    /// <summary>
+    /// An account without a password whose Google login isn't stored yet: signed up with Google before D51 and not
+    /// signed in since. <c>Sub</c> is the Google account it would sign in with.
+    /// </summary>
+    private static async Task<Account> UnlinkedGoogleAccountAsync(IHost host)
+    {
+        string address = AccountApiHost.NewEmail();
+        return new Account(await AccountApiHost.CreatePasswordlessAccountAsync(host, address), address, NewSub());
+    }
+
     private static async Task<Account> PasswordAccountAsync(IHost host)
     {
         string email = AccountApiHost.NewEmail();
@@ -230,7 +240,7 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
 
     public static TheoryData<string> As3Failures => new()
     {
-        "wrong-email", "unverified", "stale", "from-the-future", "no-iat", "no-nonce", "unknown-nonce", "other-action-nonce",
+        "unverified", "stale", "from-the-future", "no-iat", "no-nonce", "unknown-nonce", "other-action-nonce",
         "other-users-nonce", "other-google-account", "not-a-token",
     };
 
@@ -245,7 +255,6 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
         string nonce = await NonceAsync(client, account, "delete-account");
         string idToken = failure switch
         {
-            "wrong-email" => GoogleToken(account, nonce, email: AccountApiHost.NewEmail()),
             "unverified" => GoogleToken(account, nonce, verified: false),
             "stale" => GoogleToken(account, nonce, age: TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(1)),
             "from-the-future" => GoogleToken(account, nonce, age: -TimeSpan.FromMinutes(2)),
@@ -266,6 +275,27 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
 
         // The refusal didn't use up the nonce: the account's real re-sign-in with it still goes through.
         (await DeleteAsync(client, account, new DeleteMyAccountRequest(null, GoogleToken(account, nonce)))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    // PD117 (AD1): with no Google login stored yet, the email is all that ties a Google account to this one.
+    [Fact]
+    public async Task AnAccountWithNoStoredGoogleLogin_NeedsTheEmailMatch_AndARefusalStoresNoLogin()
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        Account account = await UnlinkedGoogleAccountAsync(host);
+        string nonce = await NonceAsync(client, account, "delete-account");
+
+        HttpResponseMessage refused = await DeleteAsync(
+            client, account, new DeleteMyAccountRequest(null, GoogleToken(account, nonce, email: AccountApiHost.NewEmail())));
+
+        await ShouldBe422Async(refused, GenericFailure);
+        (await ExistsAsync(account)).Should().BeTrue();
+        (await AccountApiHost.LoginsAsync(host, account.Id)).Should().BeEmpty();
+
+        // The same Google account with the account's own address holds, with the nonce the refusal left unused.
+        (await DeleteAsync(client, account, new DeleteMyAccountRequest(null, GoogleToken(account, nonce)))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ExistsAsync(account)).Should().BeFalse();
     }
 
     [Fact]
@@ -559,6 +589,58 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
         (await AccountApiHost.LoginsAsync(host, account.Id)).Should().ContainSingle(l => l.LoginProvider == "google" && l.ProviderKey == account.Sub);
     }
 
+    // PD117 (AD1): Google goes on sending the address the account had; the stored Google account id says who it is.
+    [Theory]
+    [InlineData("delete-account")]
+    [InlineData("change-email")]
+    [InlineData("set-password")]
+    public async Task AfterItsEmailChanged_AGoogleAccount_StillConfirmsWithTheSameGoogleAccount(string action)
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        Account account = await GoogleAccountAsync(host);
+        string movedTo = AccountApiHost.NewEmail();
+        string link = await LinkTokenAsync(host, client, account, "change-email");
+        (await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, movedTo, null, link))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await ConfirmNewEmailAsync(host, client, movedTo);
+        (await EmailOfAsync(host, account)).Should().Be(movedTo);
+
+        // Another Google account is refused, even one that carries the account's new address.
+        string nonce = await NonceAsync(client, account, action);
+        string strangersToken = GoogleToken(account, nonce, email: movedTo, sub: NewSub());
+        HttpResponseMessage refused = action switch
+        {
+            "delete-account" => await DeleteAsync(client, account, new DeleteMyAccountRequest(null, strangersToken)),
+            "change-email" => await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, AccountApiHost.NewEmail(), strangersToken)),
+            _ => await SetPasswordAsync(client, account, new SetPasswordRequest(NewPassword, strangersToken)),
+        };
+        await ShouldBe422Async(refused, GenericFailure);
+
+        // The account's own Google account holds, though its token still says the old address (account.Email).
+        string ownToken = GoogleToken(account, nonce);
+        HttpResponseMessage response = action switch
+        {
+            "delete-account" => await DeleteAsync(client, account, new DeleteMyAccountRequest(null, ownToken)),
+            "change-email" => await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, AccountApiHost.NewEmail(), ownToken)),
+            _ => await SetPasswordAsync(client, account, new SetPasswordRequest(NewPassword, ownToken)),
+        };
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ExistsAsync(account)).Should().Be(action != "delete-account");
+        if (action == "set-password") (await HasPasswordAsync(host, account)).Should().BeTrue();
+        string expectedAudit = action switch
+        {
+            "delete-account" => "account.deleted",
+            "change-email" => "account.email_change_requested",
+            _ => "account.password_set",
+        };
+        AuditLogEntry audit = (await AuditAsync(account)).Last();
+        (audit.Action, MethodOf(audit)).Should().Be((expectedAudit, "google"));
+        // Still one Google login, the same one.
+        if (action != "delete-account")
+            (await AccountApiHost.LoginsAsync(host, account.Id)).Should().ContainSingle(l => l.LoginProvider == "google" && l.ProviderKey == account.Sub);
+    }
+
     [Fact]
     public async Task ChangeEmail_WithARefusedProof_SendsNothing_AndChangesNothing()
     {
@@ -817,11 +899,11 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
 
         // Refusals of every kind, then each action going through.
         string nonce = await NonceAsync(client, account, "change-email");
-        string wrongEmailToken = GoogleToken(account, nonce, email: other.Email);
+        string unverifiedToken = GoogleToken(account, nonce, email: other.Email, verified: false);
         string otherSubToken = GoogleToken(account, nonce, sub: NewSub());
         string othersLink = await LinkTokenAsync(host, client, other, "change-email");
-        secrets.AddRange([nonce, wrongEmailToken, otherSubToken, othersLink]);
-        await ShouldBe422Async(await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, newEmail, wrongEmailToken)), GenericFailure);
+        secrets.AddRange([nonce, unverifiedToken, otherSubToken, othersLink]);
+        await ShouldBe422Async(await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, newEmail, unverifiedToken)), GenericFailure);
         await ShouldBe422Async(await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, newEmail, otherSubToken)), GenericFailure);
         (await ChangeEmailAsync(client, account, new RequestChangeEmailRequest(null, newEmail, null, othersLink))).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
