@@ -79,6 +79,26 @@ export async function mockApiFallback(page: Page) {
   });
 }
 
+/**
+ * The managed genre list as `GET /api/v1/catalog/genres` returns it (D50): families alphabetical, each with its
+ * sub-genres. A track page needs it to offer the genre field; without it the catch-all's `[]` reads as "no genres".
+ */
+export const GENRE_OPTIONS = {
+  items: [
+    { id: "g-house", name: "House", slug: "house", isActive: true, visibleTrackCount: 1, subGenres: [
+      { id: "sg-deep-house", name: "Deep House", slug: "house-deep-house", isActive: true },
+      { id: "sg-tech-house", name: "Tech House", slug: "house-tech-house", isActive: true },
+    ] },
+    { id: "g-techno", name: "Techno", slug: "techno", isActive: true, visibleTrackCount: 0, subGenres: [] },
+  ],
+};
+
+export async function mockGenreOptions(page: Page, options: unknown = GENRE_OPTIONS) {
+  await page.route("**/api/v1/catalog/genres", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(options) });
+  });
+}
+
 export async function loginAs(page: Page, token: string, email: string, landingUrlPattern: RegExp) {
   const { expect } = await import("@playwright/test");
   await mockAuthLogin(page, token);

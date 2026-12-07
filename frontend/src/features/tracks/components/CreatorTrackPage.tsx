@@ -7,6 +7,7 @@ import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { apiErrorMessage, useGetCreatorTrackQuery, usePublishTrackMutation } from "../tracksApi";
 import { STATUS_LABELS } from "../tracks.types";
 import { ProvenanceForm } from "./ProvenanceForm";
+import { TrackGenreForm } from "./TrackGenreForm";
 import { TrackAudioUpload } from "./TrackAudioUpload";
 import { CreatorAiDetectionPanel } from "./CreatorAiDetectionPanel";
 import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
@@ -17,12 +18,16 @@ import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspende
 import { TakenDownNotice } from "./TakenDownNotice";
 
 const TAKEN_DOWN_NOTICE_ID = "track-taken-down-notice";
+/** D50 GS6: the reason on the Publish button, and the line under it, while the track has no genre. */
+const GENRE_NEEDED = "Choose a genre to publish.";
 
 /**
  * One of the creator's tracks (risk-areas P2): its status, the AI provenance form, and publishing. Later phases add
  * the audio upload (P3), stats (P4) and moderation notices (P5) here, and the AI detection result (AI detection P5.3).
  * PD75: when the track or its release is taken down, the page is read-only: the provenance shows disabled, and the
  * audio upload and publishing aren't offered.
+ * D50: "Track details" holds the genre and the sub-genre. A track needs a genre to be published; the server decides
+ * (422), and the Publish button says so beforehand.
  */
 export function CreatorTrackPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -43,6 +48,8 @@ export function CreatorTrackPage() {
   }
 
   const locked = track.lockedByModeration === true;
+  // Only before the first publish: a track that is already out isn't told to choose a genre "to publish".
+  const needsGenre = track.genreId == null && track.publishedAt == null;
 
   async function onPublish() {
     setAnnouncement("");
@@ -95,13 +102,20 @@ export function CreatorTrackPage() {
           </CardContent>
         </Card>
 
+        <Card>
+          <CardHeader><CardTitle className="text-base">Track details</CardTitle></CardHeader>
+          <CardContent>
+            <TrackGenreForm track={track} suspended={suspended} locked={locked} lockedNoticeId={TAKEN_DOWN_NOTICE_ID} />
+          </CardContent>
+        </Card>
+
         {!locked && (
         <Card>
           <CardHeader><CardTitle className="text-base">Publish</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              A track can be published once its audio is processed and its AI provenance is saved with the attestation
-              accepted. Publishing a track also publishes its release if that is still a draft.
+              A track can be published once its audio is processed, it has a genre and its AI provenance is saved with
+              the attestation accepted. Publishing a track also publishes its release if that is still a draft.
             </p>
             {publishState.error && (
               <p className="text-sm text-destructive-text" role="alert">
@@ -109,10 +123,12 @@ export function CreatorTrackPage() {
               </p>
             )}
             <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}
+              {...(needsGenre ? { disabledReason: GENRE_NEEDED } : {})}
               {...suspendedButtonProps(suspended)}>
               {publishState.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               Publish track
             </Button>
+            {needsGenre && <p className="text-sm text-muted-foreground">{GENRE_NEEDED}</p>}
             {track.status !== "Processed" && track.status !== "Published" && (
               <p className="text-xs text-muted-foreground">Publishing unlocks when the track is ready ({STATUS_LABELS[track.status]} now).</p>
             )}

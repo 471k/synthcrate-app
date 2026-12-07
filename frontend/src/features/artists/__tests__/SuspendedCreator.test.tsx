@@ -43,7 +43,9 @@ const SCORED = {
 
 let suspended: boolean | null = true;
 let meCalls = 0;
+const GENRES = { items: [{ id: "g-house", name: "House", slug: "house", isActive: true, visibleTrackCount: 0, subGenres: [] }] };
 const server = setupServer(
+  http.get(`${API}/catalog/genres`, () => HttpResponse.json(GENRES)),
   http.get(`${API}/artists/me`, () => { meCalls++; return HttpResponse.json({ ...ME, isSuspended: suspended }); }),
   http.get(`${API}/artists/a1`, () => HttpResponse.json(ME)),
   http.get(`${API}/artists/a1/social`, () => HttpResponse.json([])),
@@ -153,6 +155,9 @@ describe("Suspended creator: track page", () => {
     expectLocked(fieldset);
     expect(screen.getByLabelText("AI generator")).toBeDisabled();
     expectLocked(screen.getByRole("button", { name: "Save provenance" }));
+    // D50: the genre field and its Save button are locked like the rest.
+    expectLocked(await screen.findByLabelText("Genre"));
+    expectLocked(screen.getByRole("button", { name: "Save genre" }));
     expectLocked(screen.getByRole("button", { name: "Publish track" }));
     expectLocked(screen.getByRole("button", { name: "Delete track" }));
     expectLocked(await screen.findByRole("button", { name: "Ask for a review" }));
@@ -164,6 +169,7 @@ describe("Suspended creator: track page", () => {
     await meAnswered();
     expect(await screen.findByLabelText("Choose an audio file")).toBeEnabled();
     expect(await screen.findByLabelText("AI generator")).toBeEnabled();
+    expect(await screen.findByLabelText("Genre")).toBeEnabled();
     expect(await screen.findByRole("button", { name: "Ask for a review" })).not.toHaveAttribute("aria-disabled");
     expect(screen.queryByText(/Your creator account is suspended/)).not.toBeInTheDocument();
   });

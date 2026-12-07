@@ -15,6 +15,7 @@ import type {
   CreatorTrack,
   CreatorTrackProvenance,
   DeletedCatalogPage,
+  GenreOptions,
   PublicGenre,
   PublicCreator,
   PublicGenreList,
@@ -25,13 +26,14 @@ import type {
   SaveTrackProvenanceRequest,
   StartOriginalUploadResponse,
   StartReleaseCoverUploadResponse,
+  UpdateTrackArgs,
 } from "./tracks.types";
 
 /** Tracks, releases and their AI provenance (risk-areas P2): the creator's editor, public pages, admin lists. */
 export const tracksApi = createApi({
   reducerPath: "tracksApi",
   baseQuery,
-  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans", "DeletedCatalog"],
+  tagTypes: ["MyCatalog", "Track", "Provenance", "Generators", "Wordings", "Quota", "AiDetection", "AiScans", "DeletedCatalog", "Genres"],
   endpoints: (builder) => ({
     getMyReleases: builder.query<CreatorReleasePage, { page?: number; pageSize?: number } | void>({
       query: (args) => ({ url: "creator/releases", params: { page: args?.page ?? 1, pageSize: args?.pageSize ?? 20 } }),
@@ -82,8 +84,9 @@ export const tracksApi = createApi({
       query: (id) => `creator/tracks/${id}`,
       providesTags: (_r, _e, id) => [{ type: "Track", id }],
     }),
-    updateTrack: builder.mutation<CreatorTrack, { id: string; title: string }>({
-      query: ({ id, title }) => ({ url: `creator/tracks/${id}`, method: "PUT", body: { title } }),
+    /** D50 GS7: the body always carries the genre and the sub-genre with the title; the API refuses one without them. */
+    updateTrack: builder.mutation<CreatorTrack, UpdateTrackArgs>({
+      query: ({ id, ...body }) => ({ url: `creator/tracks/${id}`, method: "PUT", body }),
       invalidatesTags: (_r, _e, { id }) => [{ type: "Track", id }, "MyCatalog"],
     }),
     getTrackProvenance: builder.query<CreatorTrackProvenance, string>({
@@ -189,6 +192,11 @@ export const tracksApi = createApi({
         },
       }),
     }),
+    /** The managed genre list (D50): every genre with its sub-genres. The creator's picker and Discover's filter read it. */
+    getGenreOptions: builder.query<GenreOptions, void>({
+      query: () => "catalog/genres",
+      providesTags: ["Genres"],
+    }),
     /** The catalog front page's "Genres" (UX2): only genres with enough visible tracks to be indexed. */
     getPublicGenreList: builder.query<PublicGenreList, void>({
       query: () => "genres",
@@ -247,6 +255,7 @@ export const {
   useGetPublicCreatorQuery,
   useGetPublicTrackListQuery,
   useGetPublicGenreListQuery,
+  useGetGenreOptionsQuery,
   useGetAdminAiGeneratorsQuery,
   useCreateAiGeneratorMutation,
   useUpdateAiGeneratorMutation,
