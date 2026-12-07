@@ -278,7 +278,7 @@ public class ModerationHandlerTests
         d.Statement.RedressInfo.Should().Contain("30 days");
 
         Track tracked = await _db.Tracks.SingleAsync(t => t.Id == track.Id);
-        tracked.Edit("Renamed later", null, Now);
+        tracked.Edit("Renamed later", null, null, Now);
         await _db.SaveChangesAsync();
         _options.AppealWindowDays = 10;
 

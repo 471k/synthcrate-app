@@ -21,9 +21,9 @@ public class ProvenanceDomainTests
         new(generatorId, isOther, "1", otherName, parts ?? ProvenanceParts.FromV1(VocalsMode.Instrumental, HumanEditing.None),
             "Free", DownloadChannel.GeneratorWebsite, null);
 
-    private static Track Processed()
+    private static Track Processed(bool withGenre = true)
     {
-        Track t = new(Guid.NewGuid(), Guid.NewGuid(), "T", "t", null);
+        Track t = new(Guid.NewGuid(), Guid.NewGuid(), "T", "t", withGenre ? Guid.NewGuid() : null);
         t.BeginProcessing(Now);
         t.MarkProcessed(Now);
         return t;
@@ -61,6 +61,59 @@ public class ProvenanceDomainTests
         Track t = Processed().WithAttestedProvenance(Now);
         t.Publish(Now, ProvenanceFakes.KnownVersions);
         t.Status.Should().Be(TrackStatus.Published);
+    }
+
+    // D50 GS6 (PD101): a genre is needed to publish; the rule is checked after the provenance rules.
+    [Fact]
+    public void Publish_WithoutAGenre_IsBlocked_AndTheTrackStaysProcessed()
+    {
+        Track t = Processed(withGenre: false).WithAttestedProvenance(Now);
+        t.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage("Before publishing, choose a genre.");
+        t.Status.Should().Be(TrackStatus.Processed);
+        t.PublishedAt.Should().BeNull();
+
+        t.Edit(t.Title, Guid.NewGuid(), null, Now);
+        t.Publish(Now, ProvenanceFakes.KnownVersions);
+        t.Status.Should().Be(TrackStatus.Published);
+    }
+
+    [Fact]
+    public void Publish_WithoutAGenreOrProvenance_NamesTheProvenanceFirst()
+    {
+        Track t = Processed(withGenre: false);
+        t.Invoking(x => x.Publish(Now, ProvenanceFakes.KnownVersions))
+            .Should().Throw<BusinessRuleViolationException>().WithMessage("*declare how this track was made*");
+    }
+
+    // PD101: a track published before the rule keeps its place; hiding and restoring it never asks for a genre.
+    [Fact]
+    public void ATrackPublishedWithoutAGenre_SurvivesHideAndRestore()
+    {
+        Track t = Processed(withGenre: false).WithAttestedProvenance(Now);
+        t.PublishAsSeeded(Now);
+        t.GenreId.Should().BeNull();
+        t.Status.Should().Be(TrackStatus.Published);
+
+        t.Hide("review", Now);
+        t.Restore(Now);
+        t.Status.Should().Be(TrackStatus.Published);
+
+        t.TakeDown(Guid.NewGuid(), Now);
+        t.RestoreTo(TrackStatus.Published, null, Now);
+        t.Status.Should().Be(TrackStatus.Published);
+    }
+
+    [Fact]
+    public void Edit_SetsTheGenreAndTheSubGenre()
+    {
+        Track t = Processed(withGenre: false);
+        Guid genre = Guid.NewGuid();
+        Guid sub = Guid.NewGuid();
+        t.Edit("Renamed", genre, sub, Now);
+        t.Title.Should().Be("Renamed");
+        t.GenreId.Should().Be(genre);
+        t.SubGenreId.Should().Be(sub);
     }
 
     [Fact]
@@ -277,7 +330,7 @@ public class PublishTrackHandlerTests
     {
         Artist artist = new() { UserId = _creator.UserId, FirstName = "A", LastName = "B", Email = "a@test.local" };
         Release release = new(artist.Id, "R", "r");
-        Track track = new(release.Id, artist.Id, "T", "t", null);
+        Track track = new(release.Id, artist.Id, "T", "t", Guid.NewGuid());
         track.BeginProcessing(DateTime.UtcNow);
         track.MarkProcessed(DateTime.UtcNow);
         track.WithAttestedProvenance(DateTime.UtcNow);
@@ -292,6 +345,28 @@ public class PublishTrackHandlerTests
 
         result.Status.Should().Be(nameof(TrackStatus.Published));
         _db.Releases.Single().Status.Should().Be(ReleaseStatus.Published);
+    }
+
+    [Fact]
+    public async Task Publish_WithoutAGenre_LeavesEverythingUnpublished()
+    {
+        Artist artist = new() { UserId = _creator.UserId, FirstName = "A", LastName = "B", Email = "a@test.local" };
+        Release release = new(artist.Id, "R", "r");
+        Track track = new(release.Id, artist.Id, "T", "t", null);
+        track.BeginProcessing(DateTime.UtcNow);
+        track.MarkProcessed(DateTime.UtcNow);
+        track.WithAttestedProvenance(DateTime.UtcNow);
+        _db.Artists.Add(artist);
+        _db.Releases.Add(release);
+        _db.Tracks.Add(track);
+        _db.AttestationWordings.Add(new AttestationWording(0, AttestationWording.PlaceholderText, true, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => new PublishTrackHandler(_db, _creator, TimeProvider.System).Handle(new PublishTrackCommand(track.Id), default);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>()).WithMessage(Track.GenreRequiredToPublishMessage);
+        _db.Tracks.Single().Status.Should().Be(TrackStatus.Processed);
+        _db.Releases.Single().Status.Should().Be(ReleaseStatus.Draft);
     }
 
     [Fact]

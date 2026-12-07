@@ -141,7 +141,7 @@ public class UpdateTrackHandler(IAppDbContext db, ICurrentUser currentUser, Time
         CatalogOwnershipGuard.EnsureNotSuspended(track.Artist, currentUser);
         CatalogModerationLock.EnsureNotTakenDown(track, currentUser); // PD75
         await CreateTrackHandler.EnsureGenreExistsAsync(db, command.Request.GenreId, ct);
-        track.Edit(command.Request.Title.Trim(), command.Request.GenreId, clock.GetUtcNow().UtcDateTime);
+        track.Edit(command.Request.Title.Trim(), command.Request.GenreId, track.SubGenreId, clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
         return CreatorCatalogMapping.Map(track);
     }

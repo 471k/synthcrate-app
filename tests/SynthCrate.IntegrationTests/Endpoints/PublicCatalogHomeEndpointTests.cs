@@ -61,7 +61,7 @@ public class PublicCatalogHomeEndpointTests(DatabaseFixture fixture)
         {
             Track row = await db.Tracks.SingleAsync(t => t.Id == track.Id);
             db.Entry(row).Property(t => t.PublishedAt).CurrentValue = publishedAt;
-            if (genreId is not null) row.Edit(row.Title, genreId, DateTime.UtcNow);
+            if (genreId is not null) row.Edit(row.Title, genreId, null, DateTime.UtcNow);
         });
         return track;
     }

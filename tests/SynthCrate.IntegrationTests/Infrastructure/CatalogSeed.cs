@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Provenance;
 using SynthCrate.Infrastructure.Persistence;
@@ -19,6 +20,18 @@ public static class CatalogSeed
         p.Declare(new ProvenanceDetails(AiGeneratorSeed.Suno, false, "v5", null,
             ProvenanceParts.FromV1(VocalsMode.SyntheticVocals, HumanEditing.Edited), "Pro", DownloadChannel.GeneratorWebsite, null), Now);
         p.Attest(0, attestedBy, Now);
+    }
+
+    /// <summary>
+    /// Publishes the track as it stands. A track with no genre ends up published without one, as tracks published
+    /// before the genre rule are (D50 GS6, PD101): the rule is part of the publish transition only.
+    /// </summary>
+    public static void Publish(Track track, DateTime now)
+    {
+        bool withoutGenre = track.GenreId is null;
+        if (withoutGenre) track.Edit(track.Title, GenreSeed.Electronica, null, now);
+        track.Publish(now, KnownVersions);
+        if (withoutGenre) track.Edit(track.Title, null, null, now);
     }
 
     public static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..30];
@@ -45,10 +58,19 @@ public static class CatalogSeed
         track.BeginProcessing(Now);
         track.MarkProcessed(Now);
         AttachProvenance(track, artist.UserId ?? Guid.NewGuid());
-        if (publishTrack) track.Publish(Now, KnownVersions);
+        if (publishTrack) Publish(track, Now);
         db.Releases.Add(release);
         db.Tracks.Add(track);
         await db.SaveChangesAsync();
         return (release, track);
+    }
+
+    /// <summary>Gives a seeded track a genre (a family) and, optionally, one of that family's sub-genres (D50).</summary>
+    public static async Task SetGenreAsync(DatabaseFixture fixture, Guid trackId, Guid? genreId, Guid? subGenreId = null)
+    {
+        await using AppDbContext db = fixture.CreateDbContext();
+        Track track = await db.Tracks.SingleAsync(t => t.Id == trackId);
+        track.Edit(track.Title, genreId, subGenreId, DateTime.UtcNow);
+        await db.SaveChangesAsync();
     }
 }

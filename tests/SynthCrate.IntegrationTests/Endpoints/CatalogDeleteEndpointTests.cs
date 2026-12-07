@@ -112,7 +112,7 @@ public class CatalogDeleteEndpointTests(DatabaseFixture fixture)
         track.BeginProcessing(DateTime.UtcNow);
         track.MarkProcessed(DateTime.UtcNow);
         CatalogSeed.AttachProvenance(track, userId);
-        track.Publish(DateTime.UtcNow, CatalogSeed.KnownVersions);
+        CatalogSeed.Publish(track, DateTime.UtcNow);
         await MutateAsync(async db =>
         {
             db.Tracks.Add(track);

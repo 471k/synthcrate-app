@@ -83,7 +83,7 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
         await using (AppDbContext db = fixture.CreateDbContext())
         {
             Track f = await db.Tracks.SingleAsync(t => t.Id == full.Id);
-            f.Edit(f.Title, child.Id, DateTime.UtcNow);
+            f.Edit(f.Title, child.Id, null, DateTime.UtcNow);
             db.Entry(f).Property(t => t.DurationMs).CurrentValue = Length;
             db.Entry(f).Property(t => t.PublishedAt).CurrentValue = Published;
             db.TrackProvenances.Remove(await db.TrackProvenances.SingleAsync(p => p.TrackId == bare.Id));

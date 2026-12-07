@@ -260,7 +260,7 @@ public class SeoPayloadTests
             t.BeginProcessing(Now);
             t.MarkProcessed(Now);
             t.WithAttestedProvenance(Now);
-            t.Publish(Now, ProvenanceFakes.KnownVersions);
+            t.PublishAsSeeded(Now);
             release.Publish(Now);
             _db.Releases.Add(release);
             _db.Tracks.Add(t);

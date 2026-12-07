@@ -93,6 +93,12 @@ public class ProvenanceEndpointTests(DatabaseFixture fixture)
         (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/tracks/{track.Slug}", null))
             .StatusCode.Should().Be(HttpStatusCode.NotFound, "an unpublished track is not public");
 
+        // D50 GS6: provenance alone no longer publishes; the track needs a genre too.
+        HttpResponseMessage noGenre = await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{track.Id}/publish", token);
+        ((int)noGenre.StatusCode).Should().Be(422);
+        (await ApiTestHost.ReadMessageAsync(noGenre)).Should().Be(Track.GenreRequiredToPublishMessage);
+        await CatalogSeed.SetGenreAsync(fixture, track.Id, GenreSeed.Electronica);
+
         (await ApiTestHost.SendAsync(client, HttpMethod.Post, $"/api/v1/creator/tracks/{track.Id}/publish", token))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 

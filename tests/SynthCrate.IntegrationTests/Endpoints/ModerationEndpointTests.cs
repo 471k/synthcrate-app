@@ -233,7 +233,7 @@ public class ModerationEndpointTests(DatabaseFixture fixture)
         await using (AppDbContext db = fixture.CreateDbContext())
         {
             Track t = await db.Tracks.SingleAsync(x => x.Id == track.Id);
-            t.Edit("Edited after the decision", null, DateTime.UtcNow);
+            t.Edit("Edited after the decision", null, null, DateTime.UtcNow);
             await db.SaveChangesAsync();
         }
         List<ModerationNoticeResponse> notices = (await (await ApiTestHost.SendAsync(client, HttpMethod.Get, "/api/v1/creator/moderation", owner))

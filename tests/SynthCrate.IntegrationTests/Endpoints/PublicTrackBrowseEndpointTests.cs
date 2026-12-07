@@ -68,7 +68,7 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
         (_, Track track) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
         await using AppDbContext db = fixture.CreateDbContext();
         Track row = await db.Tracks.SingleAsync(t => t.Id == track.Id);
-        row.Edit(row.Title, genreId, DateTime.UtcNow);
+        row.Edit(row.Title, genreId, null, DateTime.UtcNow);
         db.Entry(row).Property(t => t.PublishedAt).CurrentValue = publishedAt;
         TrackProvenance provenance = await db.TrackProvenances.SingleAsync(p => p.TrackId == track.Id);
         if (vocals is null)
@@ -175,7 +175,7 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
             foreach ((Track t, string title) in new[] { (charlie, "Charlie"), (alpha, "Alpha"), (bravo, "Bravo"), (bravo2, "Bravo") })
             {
                 Track row = await db.Tracks.SingleAsync(x => x.Id == t.Id);
-                row.Edit(title, genre.Id, DateTime.UtcNow);
+                row.Edit(title, genre.Id, null, DateTime.UtcNow);
             }
             await db.SaveChangesAsync();
         }

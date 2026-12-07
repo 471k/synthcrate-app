@@ -182,7 +182,7 @@ public class SeoEndpointTests(DatabaseFixture fixture)
         track.BeginProcessing(now);
         track.MarkProcessed(now);
         CatalogSeed.AttachProvenance(track, artist.UserId ?? Guid.NewGuid());
-        track.Publish(now, CatalogSeed.KnownVersions);
+        CatalogSeed.Publish(track, now);
         db.Tracks.Add(track);
         await db.SaveChangesAsync();
         return track;
