@@ -125,6 +125,21 @@ public interface IIdentityService
         Guid userId, string currentPassword, string newEmail, CancellationToken ct);
 
     /// <summary>
+    /// D51 (AS6): the change-email token for an account <b>without a password</b>, whose owner the caller has already
+    /// confirmed another way (Google re-sign-in or the emailed link). Refuses an account that has a password, so this
+    /// can never stand in for <see cref="GenerateChangeEmailTokenAsync"/>'s password check. The same rules for the
+    /// new address, and the token goes to the NEW address only.
+    /// </summary>
+    Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenForPasswordlessAsync(
+        Guid userId, string newEmail, CancellationToken ct);
+
+    /// <summary>D51 (PD113): what the password policy says about <paramref name="password"/> for this account. Empty when it passes.</summary>
+    Task<string[]> ValidatePasswordAsync(Guid userId, string password, CancellationToken ct);
+
+    /// <summary>D51 (PD113): gives an account that has no password one. Fails when it already has one or the policy refuses it.</summary>
+    Task<(bool Success, string[] Errors)> AddPasswordAsync(Guid userId, string newPassword, CancellationToken ct);
+
+    /// <summary>
     /// <paramref name="TokenInvalid"/> mirrors <see cref="ResetPasswordAsync"/> — true when
     /// the failure is the token itself (missing user, malformed, expired) rather than the
     /// new email having been claimed by someone else since the request was made

@@ -356,6 +356,24 @@ public class IdentityService(
         bool passwordValid = await userManager.CheckPasswordAsync(user, currentPassword);
         if (!passwordValid) return (false, null, ["Incorrect password."], false);
 
+        return await IssueChangeEmailTokenAsync(user, newEmail);
+    }
+
+    public async Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenForPasswordlessAsync(
+        Guid userId, string newEmail, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return (false, null, ["User not found."], false);
+
+        // An account with a password changes its email with that password, never through here.
+        if (await userManager.HasPasswordAsync(user)) return (false, null, ["Incorrect password."], false);
+
+        return await IssueChangeEmailTokenAsync(user, newEmail);
+    }
+
+    private async Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> IssueChangeEmailTokenAsync(
+        IdentityUser user, string newEmail)
+    {
         if (string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
             return (false, null, ["New email must be different from your current email."], false);
 
@@ -364,6 +382,32 @@ public class IdentityService(
 
         string token = await userManager.GenerateChangeEmailTokenAsync(user, newEmail);
         return (true, token, [], false);
+    }
+
+    public async Task<string[]> ValidatePasswordAsync(Guid userId, string password, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return ["User not found."];
+
+        List<string> errors = [];
+        foreach (IPasswordValidator<IdentityUser> validator in userManager.PasswordValidators)
+        {
+            IdentityResult result = await validator.ValidateAsync(userManager, user, password);
+            if (!result.Succeeded) errors.AddRange(result.Errors.Select(e => e.Description));
+        }
+        return errors.ToArray();
+    }
+
+    public async Task<(bool Success, string[] Errors)> AddPasswordAsync(Guid userId, string newPassword, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return (false, ["User not found."]);
+
+        // Identity refuses an account that already has a password (UserAlreadyHasPassword).
+        IdentityResult result = await userManager.AddPasswordAsync(user, newPassword);
+        return result.Succeeded
+            ? (true, [])
+            : (false, result.Errors.Select(e => e.Description).ToArray());
     }
 
     public async Task<(bool Success, string[] Errors, bool TokenInvalid, bool EmailTaken)> ConfirmChangeEmailAsync(

@@ -36,6 +36,17 @@ public static class AccountEndpoints
         group.MapPost("/action-links", RequestAccountActionLink)
              .RequireAuthorization("ListenerAndAbove")
              .RequireRateLimiting("auth");
+
+        // PD113: only for an account without a password, confirmed with Google or the emailed link.
+        group.MapPost("/set-password", SetPassword)
+             .RequireAuthorization("ListenerAndAbove")
+             .RequireRateLimiting("auth");
+    }
+
+    private static async Task<IResult> SetPassword(SetPasswordRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new SetPasswordCommand(request), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> GetMyAccount(ISender mediator, CancellationToken ct)

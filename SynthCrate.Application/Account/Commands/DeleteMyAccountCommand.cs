@@ -12,9 +12,10 @@ namespace SynthCrate.Application.Account.Commands;
 /// <summary>
 /// The caller deletes their own account (risk-areas P1.7; instructions §7.4: account deletion keeps the work).
 ///
-/// - Re-confirms the password first. An account with no password (OAuth sign-in only) can't confirm one; the "fresh
-///   OAuth sign-in" alternative needs an auth-time claim, which is Auth code and out of this run's scope (gap, in the
-///   run report).
+/// - Re-confirms it's the account's owner first (D51, AS5). An account with a password: that password, as before
+///   (same check, same message); Google or an emailed link is refused for it. An account without a password (Google
+///   or Apple sign-up): a fresh Google re-sign-in or the single-use emailed link (<see cref="IAccountProofVerifier"/>).
+///   The audit row records which (<c>password</c>, <c>google</c>, <c>email-link</c>), never the proof.
 /// - **Deleted:** the Identity user and the account's private rows: onboarding state, Help search history, in-app
 ///   notifications addressed to the account. Traffic events are unlinked from the account and kept for aggregates.
 ///   (Follows, playlists and notification preferences don't exist yet; saved images and reviews went with the
@@ -34,12 +35,16 @@ public record DeleteMyAccountCommand(DeleteMyAccountRequest Request) : IRequest,
     // Filled by the handler, read by AuditLogBehavior after it succeeds.
     public Guid DeletedUserId { get; set; }
 
+    /// <summary>How the deletion was confirmed (AS9): <c>password</c>, <c>google</c> or <c>email-link</c>.</summary>
+    public string Method { get; set; } = string.Empty;
+
     public string AuditAction => "account.deleted";
     public string AuditTargetType => "User";
     public Guid AuditTargetId => DeletedUserId;
 }
 
-public class DeleteMyAccountHandler(IAppDbContext db, ICurrentUser currentUser, IIdentityService identity, TimeProvider clock)
+public class DeleteMyAccountHandler(
+    IAppDbContext db, ICurrentUser currentUser, IIdentityService identity, IAccountProofVerifier proofVerifier, TimeProvider clock)
     : IRequestHandler<DeleteMyAccountCommand>
 {
     public const string WrongPasswordMessage = "That password isn't right, so your account was not deleted.";
@@ -51,8 +56,20 @@ public class DeleteMyAccountHandler(IAppDbContext db, ICurrentUser currentUser, 
 
         string? email = await identity.GetUserEmailAsync(userId, ct);
         if (email is null) throw new NotFoundException("User", userId);
-        (bool passwordOk, _, _) = await identity.LoginAsync(email, command.Request.Password);
-        if (!passwordOk) throw new BusinessRuleViolationException(WrongPasswordMessage);
+        AccountProof proof = new(command.Request.Password, command.Request.GoogleIdToken, command.Request.ConfirmationToken);
+        if (await identity.HasPasswordAsync(userId, ct))
+        {
+            if (string.IsNullOrEmpty(command.Request.Password))
+                throw new BusinessRuleViolationException(AccountProofVerifier.PasswordRequiredMessage);
+            (bool passwordOk, _, _) = await identity.LoginAsync(email, command.Request.Password);
+            if (!passwordOk) throw new BusinessRuleViolationException(WrongPasswordMessage);
+            command.Method = AccountProof.PasswordMethod;
+        }
+        else
+        {
+            await proofVerifier.VerifyPasswordlessAsync(userId, email, AccountActions.DeleteAccount, proof, ct);
+            command.Method = proof.Method;
+        }
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
 
@@ -79,5 +96,13 @@ public class DeleteMyAccountHandler(IAppDbContext db, ICurrentUser currentUser, 
 
 public class DeleteMyAccountValidator : AbstractValidator<DeleteMyAccountCommand>
 {
-    public DeleteMyAccountValidator() => RuleFor(x => x.Request.Password).NotEmpty().MaximumLength(200);
+    public DeleteMyAccountValidator()
+    {
+        RuleFor(x => x.Request)
+            .Must(r => new AccountProof(r.Password, r.GoogleIdToken, r.ConfirmationToken).Count == 1)
+            .WithMessage(AccountProof.ExactlyOneMessage);
+        RuleFor(x => x.Request.Password).MaximumLength(200);
+        RuleFor(x => x.Request.GoogleIdToken).MaximumLength(AccountProof.MaxGoogleIdTokenLength);
+        RuleFor(x => x.Request.ConfirmationToken).MaximumLength(AccountProof.MaxConfirmationTokenLength);
+    }
 }

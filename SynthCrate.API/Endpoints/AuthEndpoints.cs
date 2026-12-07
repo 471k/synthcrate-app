@@ -121,7 +121,8 @@ public static class AuthEndpoints
         CancellationToken ct)
     {
         Guid userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        await mediator.Send(new RequestChangeEmailCommand(userId, body.CurrentPassword, body.NewEmail), ct);
+        await mediator.Send(
+            new RequestChangeEmailCommand(userId, body.CurrentPassword, body.NewEmail, body.GoogleIdToken, body.ConfirmationToken), ct);
         return Results.NoContent();
     }
 

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using SynthCrate.Application.Account.Commands;
 using SynthCrate.Application.Artists.Images;
+using SynthCrate.Application.Auth.Commands;
 using SynthCrate.Application.Billing.Commands;
 using SynthCrate.Application.Catalog.Commands;
 using SynthCrate.Application.Catalog.Covers;
@@ -109,6 +111,11 @@ public static class AuditMetadataBuilder
             ["previousSubGenreId"] = c.PreviousSubGenreId,
             ["genreChanged"] = c.GenreChanged,
         },
+        // Account actions (D51 AS9): how the person confirmed it was them (password, google, email-link). Never the
+        // password, the ID token, the link token, a nonce or an email address.
+        DeleteMyAccountCommand c => new Dictionary<string, object?> { ["method"] = c.Method },
+        RequestChangeEmailCommand c => new Dictionary<string, object?> { ["method"] = c.Method },
+        SetPasswordCommand c => new Dictionary<string, object?> { ["method"] = c.Method },
         _ => new Dictionary<string, object?>(),
     });
 
