@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -26,8 +26,9 @@ const PAYLOAD: SeoPayload = {
 const RELEASE = {
   id: "r1", title: "Night Drive EP", slug: "night-drive-ep", creatorName: "Ana Kola", creatorSlug: "ana", publishedAt: "2026-11-27T00:00:00Z",
   tracks: [
-    { id: "t1", title: "Night Drive", slug: "night-drive", durationMs: 185000, generatorName: "Suno" },
-    { id: "t2", title: "Low Tide", slug: "low-tide", durationMs: null, generatorName: null },
+    { id: "t1", title: "Night Drive", slug: "night-drive", durationMs: 185000, generatorName: "Suno", aiClassification: "FullyAi" },
+    { id: "t2", title: "Low Tide", slug: "low-tide", durationMs: null, generatorName: null, aiClassification: null },
+    { id: "t3", title: "Paper Boats", slug: "paper-boats", durationMs: 201000, generatorName: "Udio", aiClassification: "AiAssisted" },
   ],
 };
 
@@ -81,6 +82,19 @@ describe("PublicReleasePage", () => {
     expect(screen.getByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
     expect(screen.getByRole("button", { name: "How Night Drive was made" })).toBeInTheDocument();
     expect(screen.getByText("3:05")).toBeInTheDocument();
+  });
+
+  // PD100 (D49): the release payload carries each track's classification, so the shared row shows its tag here too.
+  it("shows the row tag for a classified track and none for a track without a label", async () => {
+    renderAt("/release/night-drive-ep", "/release/:slug", <PublicReleasePage />);
+    await screen.findByRole("heading", { level: 1, name: "Night Drive EP" });
+    const row = (title: string) => screen.getByRole("link", { name: title }).closest("li")!;
+    expect(within(row("Night Drive")).getByTestId("row-ai-tag")).toHaveTextContent("Fully AI");
+    expect(within(row("Paper Boats")).getByTestId("row-ai-tag")).toHaveTextContent("AI-assisted");
+    expect(within(row("Low Tide")).queryByTestId("row-ai-tag")).not.toBeInTheDocument();
+    // The tag is not part of the row link's name, and the order of the release's tracks is unchanged.
+    expect(within(screen.getByRole("list", { name: "Tracks" })).getAllByRole("link").map((l) => l.textContent))
+      .toEqual(["Night Drive", "Low Tide", "Paper Boats"]);
   });
 
   it("shows the empty state when no track is public", async () => {

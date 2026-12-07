@@ -6,7 +6,8 @@ import { mockApiFallback } from "./helpers";
 // "AI-assisted"), and a column the list shows but the row has no value for shows a dash instead of a blank cell. The tag
 // must not change the row: 56 px plus the hairline at every width, the title truncating before the tag does. D48-C2: where
 // the row's text column is under 9.5rem (152 px), the tag gives way, so it never squeezes the title out. A chart row is
-// such a row at 360 (60 px) and from page-lg (128 px); so is a home rail row at 1280 (139 px).
+// such a row at 360 (60 px) and from page-lg (128 px); so is a home rail row at 1280 (139 px). D49 (PD100): release
+// pages carry the label too.
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
@@ -25,6 +26,15 @@ const CHART = {
   entries: TWENTY.slice(0, 6).map((track, i) => ({ rank: i + 1, previousRank: i === 0 ? 3 : null, track })),
 };
 const GENRE = { id: "g1", name: "Ambient", slug: "ambient", tracks: TWENTY.slice(0, 6) };
+// PD100 (D49): a release page's tracks carry the label too. The third has none (no provenance): title only.
+const RELEASE = {
+  id: "r1", title: "A Very Long Release Title For Narrow Screens", slug: "long-release", creatorName: "Maria Silva Hoxhaj", creatorSlug: "maria-silva",
+  publishedAt: "2026-11-27T00:00:00Z", coverUrl: null,
+  tracks: TWENTY.slice(0, 6).map((t, i) => ({
+    id: t.id, title: t.title, slug: t.slug, durationMs: t.durationMs, generatorName: t.generatorName,
+    aiClassification: i === 2 ? null : t.aiClassification,
+  })),
+};
 
 async function mocks(page: Page) {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
@@ -34,6 +44,7 @@ async function mocks(page: Page) {
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
   await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(CHART)));
   await page.route("**/api/v1/genres/ambient", (r) => r.fulfill(json(GENRE)));
+  await page.route("**/api/v1/releases/long-release", (r) => r.fulfill(json(RELEASE)));
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -122,6 +133,35 @@ test("a chart at 360 and 1280: the text column is too narrow for both, so the ti
   await expect(first.getByTestId("row-ai-tag")).toBeVisible();
 });
 
+// PD100 (D49). A release row has no cover and no creator line, so its text column is wide: 172 / 202 / 226 px at
+// 360 / 390 / 414, 580 px at 800 and 520 px from page-lg (the length column shows there). It is never under 9.5rem
+// (152 px), so the tag shows at every width measured (PD96's rule, unchanged).
+test("a release page shows the tag on each classified row at every width, and the rows keep their height", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/release/long-release");
+  const first = rowOf(page, TWENTY[0].title);
+  await expect(first.getByRole("link", { name: TWENTY[0].title, exact: true })).toBeVisible();
+  for (const width of [360, 390, 414, 800, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const column = await columnWidth(page, TWENTY[0].title);
+    expect(column, `the text column has room for the tag at ${width}`).toBeGreaterThanOrEqual(152);
+    await expect(first.getByTestId("row-ai-tag"), `tag at ${width}`).toBeVisible();
+    await expect(first.getByTestId("row-ai-tag")).toHaveText("AI-assisted");
+    await expect(rowOf(page, TWENTY[1].title).getByTestId("row-ai-tag")).toHaveText("Fully AI");
+    // A track without provenance has no label: the title alone.
+    await expect(rowOf(page, TWENTY[2].title).getByTestId("row-ai-tag")).toHaveCount(0);
+    const tag = (await first.getByTestId("row-ai-tag").boundingBox())!;
+    const title = (await first.getByRole("link", { name: TWENTY[0].title, exact: true }).boundingBox())!;
+    expect(title.width, `the title keeps room at ${width}`).toBeGreaterThanOrEqual(60);
+    expect(tag.x, "the tag follows the title").toBeGreaterThanOrEqual(title.x + title.width);
+    // Rows with a tag and the row without one share the pitch: the tag doesn't make a row taller.
+    const tops = await rows(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(new Set(tops.slice(1).map((t, i) => Math.round(t - tops[i]))), `56 px plus the hairline for every row at ${width}`).toEqual(new Set([57]));
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
 test("a click on the tag opens the track, like the rest of the row", async ({ page }) => {
   await mocks(page);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -135,14 +175,14 @@ test("a click on the tag opens the track, like the rest of the row", async ({ pa
   await expect(page).toHaveURL(/\/track\/long-form-0$/);
 });
 
-for (const [name, path] of [["Discover", "/discover"], ["a chart", "/charts/top-100"], ["a genre page", "/genre/ambient"]] as const) {
+for (const [name, path] of [["Discover", "/discover"], ["a chart", "/charts/top-100"], ["a genre page", "/genre/ambient"], ["a release page", "/release/long-release"]] as const) {
   test(`${name} with tags and empty cells passes axe at 1280 and 360`, async ({ page }) => {
     await mocks(page);
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       await expect(page.getByRole("link", { name: TWENTY[0].title })).toBeVisible();
-      // A chart row has no room for the tag at either width (D48-C2); Discover and a genre page show it at both.
+      // A chart row has no room for the tag at either width (D48-C2); Discover, a genre page and a release page show it at both.
       if (path !== "/charts/top-100") await expect(page.getByTestId("row-ai-tag").first()).toBeVisible();
       const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
       expect(results.violations, `${path} at ${width}\n` + results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);

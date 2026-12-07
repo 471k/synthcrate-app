@@ -375,8 +375,10 @@ page's lists. Never hand-build a track `<li>` again.
   text-muted-foreground`, no colour-only meaning). Title and tag share a `flex min-w-0 items-center gap-2` line: the
   title keeps `truncate` and shrinks first, the tag is `shrink-0`, so a long title never wraps and never hides the tag.
   The tag is plain text under the stretched link (no `z-10`): a click on it opens the track, and it is not part of the
-  link's name. It is 18 px tall on a 24 px line, so the row stays 56 px. Rows without the field (a release page's
-  tracks, whose payload has no `aiClassification`) show no tag. `RowProvenance` is unchanged.
+  link's name. It is 18 px tall on a 24 px line, so the row stays 56 px. A row whose track has no
+  classification (no provenance) shows no tag. **Release pages carry the label since D49 (PD100):**
+  `PublicRelease.tracks[].aiClassification` (the public release payload's `AiClassification`, mapped as on chart
+  rows), so their rows show the tag like every other list's. `RowProvenance` is unchanged.
 - **The tag gives way on a narrow row (D48-C2, a Code decision that narrows DA2's "on every surface").** The row's
   text column is a size container (`@container`), and the tag is `hidden @[9.5rem]:block`: it shows only when that
   column is at least 152 px (the widest tag, 81 px, its 8 px gap, and 63 px of title). Without this the `shrink-0`
@@ -384,7 +386,9 @@ page's lists. Never hand-build a track `<li>` again.
   name, had no width at all. Measured text columns: Discover, genre and creator rows 156 px at 360 (tag shown, also
   at every wider width); chart rows 60 / 90 / 114 px at 360 / 390 / 414 and 128 px from `page-lg` (no tag; shown
   between `page-md` and `page-lg`, 468 px); home rail rows 120 / 150 px at 360 / 390 and 121 / 139 px at 1100 / 1280
-  (no tag; shown at 414, 174 px, and at 800, 560 px). Where the tag is hidden the label is still the first line of
+  (no tag; shown at 414, 174 px, and at 800, 560 px); release page rows (no cover, no creator line) 172 / 202 /
+  226 px at 360 / 390 / 414, 580 px at 800 and 520 px from `page-lg` (tag shown at every width; D49,
+  `e2e/track-row-tag.spec.ts`). Where the tag is hidden the label is still the first line of
   the provenance toggletip. Browsers that still apply layout containment to `container-type` (before the 2024 spec
   change) make the text column the stretched link's containing block, so there a click opens the track only from
   the title's column; Chromium 159 and Firefox 159 were checked and cover the whole row.

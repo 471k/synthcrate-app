@@ -105,7 +105,8 @@ public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo, IR
             .Include(t => t.Provenance!).ThenInclude(p => p.Generator).OrderBy(t => t.CreatedAt).ToListAsync(ct);
         return new PublicReleaseResponse(r.Id, r.Title, r.Slug, PublicTrackMapping.CreatorName(r.Artist), r.Artist.Slug, r.PublishedAt,
             tracks.Select(t => new PublicReleaseTrackResponse(t.Id, t.Title, t.Slug, t.DurationMs,
-                t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty))).ToList(),
+                t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty),
+                AiClassification: t.Provenance?.AiClassification?.ToString())).ToList(), // PD100: the row tag, as ChartTracks.Map
             ReleaseCoverUrls.Of(r2, r.CoverObjectKey)); // the release passed the visibility rule above (CV6)
     }
 }
