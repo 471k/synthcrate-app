@@ -1,5 +1,6 @@
 using MediatR;
 using SynthCrate.Application.Catalog.Delete;
+using SynthCrate.Application.Catalog.Genres;
 using SynthCrate.Application.Seo;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
@@ -22,6 +23,8 @@ public static class CatalogEndpoints
         publicGroup.MapGet("/ai-generators", GetAiGenerators).AllowAnonymous().RequireRateLimiting("public-read");
         publicGroup.MapGet("/tracks", GetPublicTrackList).AllowAnonymous().RequireRateLimiting("public-read");
         publicGroup.MapGet("/tracks/{slug}", GetPublicTrack).AllowAnonymous().RequireRateLimiting("public-read");
+        // D50: the genre list every picker reads, families with their sub-genres. Names, slugs and visible counts only.
+        publicGroup.MapGet("/catalog/genres", GetGenreOptions).AllowAnonymous().RequireRateLimiting("public-read");
 
         RouteGroupBuilder admin = app.MapGroup("/api/v1/platform").RequireAuthorization("AdminOnly");
         admin.MapGet("/ai-generators", GetAdminAiGenerators);
@@ -36,7 +39,26 @@ public static class CatalogEndpoints
         admin.MapGet("/catalog/deleted", GetDeletedCatalog);
         admin.MapPost("/catalog/tracks/{id:guid}/restore", RestoreDeletedTrack);
         admin.MapPost("/catalog/releases/{id:guid}/restore", RestoreDeletedRelease);
+        // D50: the managed genre list (audited). No delete: a genre is switched off and keeps its tracks and its page.
+        admin.MapGet("/genres", GetAdminGenres);
+        admin.MapPost("/genres", CreateGenre);
+        admin.MapPut("/genres/{id:guid}", UpdateGenre);
     }
+
+    private static async Task<IResult> GetGenreOptions(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetGenreOptionsQuery(), ct));
+
+    private static async Task<IResult> GetAdminGenres(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetAdminGenresQuery(), ct));
+
+    private static async Task<IResult> CreateGenre(CreateGenreRequest request, ISender mediator, CancellationToken ct)
+    {
+        AdminGenreResponse result = await mediator.Send(new CreateGenreCommand(request), ct);
+        return Results.Created($"/api/v1/platform/genres/{result.Id}", result);
+    }
+
+    private static async Task<IResult> UpdateGenre(Guid id, UpdateGenreRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new UpdateGenreCommand(id, request), ct));
 
     private static async Task<IResult> GetDeletedCatalog(ISender mediator, CancellationToken ct, int page = 1, int pageSize = 25) =>
         Results.Ok(await mediator.Send(new GetDeletedCatalogQuery(page, pageSize), ct));

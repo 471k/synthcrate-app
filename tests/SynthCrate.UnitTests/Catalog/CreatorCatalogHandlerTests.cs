@@ -1,6 +1,8 @@
 using FluentAssertions;
 using NSubstitute;
+using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Catalog.Commands;
+using SynthCrate.Application.Catalog.Genres;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
@@ -16,6 +18,8 @@ public class CreatorCatalogHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly FakeCurrentUser _creator = FakeCurrentUser.Artist();
+
+    private CatalogChangeEffects Effects() => new(_db, Substitute.For<IJobScheduler>(), Substitute.For<ICatalogCache>());
 
     private async Task<Artist> SeedArtistAsync(Guid userId, bool suspended = false)
     {
@@ -82,8 +86,8 @@ public class CreatorCatalogHandlerTests
         [
             () => new CreateReleaseHandler(_db, _creator, TimeProvider.System).Handle(new CreateReleaseCommand(new CreateReleaseRequest("X")), default),
             () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System, Substitute.For<IR2Service>()).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
-            () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
-            () => new UpdateTrackHandler(_db, _creator, TimeProvider.System).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X")), default),
+            () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X", null, null)), default),
+            () => new UpdateTrackHandler(_db, _creator, TimeProvider.System, Effects()).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X", null, null)), default),
         ];
 
         foreach (Func<Task> write in writes)
@@ -101,8 +105,8 @@ public class CreatorCatalogHandlerTests
         _db.Tracks.Add(track);
         await _db.SaveChangesAsync();
 
-        CreatorTrackResponse result = await new UpdateTrackHandler(_db, FakeCurrentUser.Admin(), TimeProvider.System)
-            .Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("Fixed")), default);
+        CreatorTrackResponse result = await new UpdateTrackHandler(_db, FakeCurrentUser.Admin(), TimeProvider.System, Effects())
+            .Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("Fixed", null, null)), default);
 
         result.Title.Should().Be("Fixed");
     }
@@ -120,8 +124,8 @@ public class CreatorCatalogHandlerTests
         Func<Task>[] writes =
         [
             () => new UpdateReleaseHandler(_db, _creator, TimeProvider.System, Substitute.For<IR2Service>()).Handle(new UpdateReleaseCommand(release.Id, new UpdateReleaseRequest("X")), default),
-            () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X")), default),
-            () => new UpdateTrackHandler(_db, _creator, TimeProvider.System).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X")), default),
+            () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>()).Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X", null, null)), default),
+            () => new UpdateTrackHandler(_db, _creator, TimeProvider.System, Effects()).Handle(new UpdateTrackCommand(track.Id, new UpdateTrackRequest("X", null, null)), default),
         ];
 
         foreach (Func<Task> write in writes)
@@ -135,7 +139,7 @@ public class CreatorCatalogHandlerTests
         Release release = await SeedReleaseAsync(artist);
 
         CreatorTrackResponse result = await new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>())
-            .Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "First Light")), default);
+            .Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "First Light", null, null)), default);
 
         result.Status.Should().Be(nameof(TrackStatus.Uploaded));
         result.Slug.Should().Be("first-light");
@@ -149,9 +153,10 @@ public class CreatorCatalogHandlerTests
         Release release = await SeedReleaseAsync(artist);
 
         Func<Task> act = () => new CreateTrackHandler(_db, _creator, TimeProvider.System, Substitute.For<IPlanLimitService>())
-            .Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X", Guid.NewGuid())), default);
+            .Handle(new CreateTrackCommand(new CreateTrackRequest(release.Id, "X", Guid.NewGuid(), null)), default);
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>()).WithMessage(TrackGenreRules.UnknownGenreMessage);
+        _db.Tracks.Should().BeEmpty();
     }
 
     [Fact]
@@ -159,7 +164,7 @@ public class CreatorCatalogHandlerTests
     {
         new CreateReleaseValidator().ShouldFailOn(new CreateReleaseCommand(new CreateReleaseRequest("")), "Request.Title");
         new CreateTrackValidator().ShouldFailOn(
-            new CreateTrackCommand(new CreateTrackRequest(Guid.NewGuid(), new string('x', 201))), "Request.Title");
-        new UpdateTrackValidator().ShouldBeValid(new UpdateTrackCommand(Guid.NewGuid(), new UpdateTrackRequest("Ok")));
+            new CreateTrackCommand(new CreateTrackRequest(Guid.NewGuid(), new string('x', 201), null, null)), "Request.Title");
+        new UpdateTrackValidator().ShouldBeValid(new UpdateTrackCommand(Guid.NewGuid(), new UpdateTrackRequest("Ok", null, null)));
     }
 }

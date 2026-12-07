@@ -44,7 +44,10 @@ public record CreatorTrackProvenanceResponse(
     AttestationWordingResponse CurrentAttestation,
     bool AttestationIsCurrent);
 
-/// <summary>A publicly visible track (risk-areas P2.3), with its provenance shown to everyone.</summary>
+/// <summary>
+/// A publicly visible track (risk-areas P2.3), with its provenance shown to everyone. <c>GenreName</c> is the track's
+/// family and <c>SubGenreName</c> its sub-genre when it has one (D50): the page shows "House › Deep House".
+/// </summary>
 public record PublicTrackResponse(
     Guid Id,
     string Title,
@@ -58,7 +61,8 @@ public record PublicTrackResponse(
     DateTime? PublishedAt,
     PublicProvenanceResponse? Provenance,
     PublicAiDetectionResponse AiDetection,
-    string? CoverUrl = null);
+    string? CoverUrl = null,
+    string? SubGenreName = null);
 
 /// <summary>
 /// Provenance as listeners see it: no attestation details beyond the fact it was given, and no generator plan or

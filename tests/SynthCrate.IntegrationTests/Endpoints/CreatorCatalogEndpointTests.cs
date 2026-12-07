@@ -41,9 +41,9 @@ public class CreatorCatalogEndpointTests(DatabaseFixture fixture)
         (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/releases/{release.Id}", token,
             new UpdateReleaseRequest("Hijacked"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", token,
-            new CreateTrackRequest(release.Id, "Injected"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            new CreateTrackRequest(release.Id, "Injected", null, null))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}", token,
-            new UpdateTrackRequest("Hijacked"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            new UpdateTrackRequest("Hijacked", null, null))).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         await using AppDbContext db = fixture.CreateDbContext();
         (await db.Releases.SingleAsync(r => r.Id == release.Id)).Title.Should().Be("Seed Release");
@@ -66,12 +66,12 @@ public class CreatorCatalogEndpointTests(DatabaseFixture fixture)
         Guid releaseId = (await created.Content.ReadFromJsonAsync<IdOnly>())!.Id;
 
         HttpResponseMessage track = await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", token,
-            new CreateTrackRequest(releaseId, CatalogSeed.Unique("My Track")));
+            new CreateTrackRequest(releaseId, CatalogSeed.Unique("My Track"), null, null));
         track.StatusCode.Should().Be(HttpStatusCode.Created);
         Guid trackId = (await track.Content.ReadFromJsonAsync<IdOnly>())!.Id;
 
         (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{trackId}", token,
-            new UpdateTrackRequest("Renamed"))).StatusCode.Should().Be(HttpStatusCode.OK);
+            new UpdateTrackRequest("Renamed", null, null))).StatusCode.Should().Be(HttpStatusCode.OK);
         (await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/releases/{releaseId}",
             ApiTestHost.Token(Guid.NewGuid(), "admin"), new UpdateReleaseRequest("By admin"))).StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -97,8 +97,8 @@ public class CreatorCatalogEndpointTests(DatabaseFixture fixture)
         [
             await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/releases", token, new CreateReleaseRequest("New")),
             await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/releases/{release.Id}", token, new UpdateReleaseRequest("Edited")),
-            await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", token, new CreateTrackRequest(release.Id, "New")),
-            await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}", token, new UpdateTrackRequest("Edited")),
+            await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", token, new CreateTrackRequest(release.Id, "New", null, null)),
+            await ApiTestHost.SendAsync(client, HttpMethod.Put, $"/api/v1/creator/tracks/{track.Id}", token, new UpdateTrackRequest("Edited", null, null)),
             await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/files/presign", token, new PresignUploadRequest("portfolio/cover.png", "image/png")),
         ];
 

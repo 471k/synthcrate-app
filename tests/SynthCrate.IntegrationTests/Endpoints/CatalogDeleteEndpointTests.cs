@@ -298,11 +298,11 @@ public class CatalogDeleteEndpointTests(DatabaseFixture fixture)
         CreatorReleaseResponse release = (await (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/releases", token,
             new CreateReleaseRequest("R"))).Content.ReadFromJsonAsync<CreatorReleaseResponse>())!;
         CreatorTrackResponse first = (await (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", token,
-            new CreateTrackRequest(release.Id, title, null))).Content.ReadFromJsonAsync<CreatorTrackResponse>())!;
+            new CreateTrackRequest(release.Id, title, null, null))).Content.ReadFromJsonAsync<CreatorTrackResponse>())!;
 
         (await ApiTestHost.SendAsync(client, HttpMethod.Delete, TrackUrl(first.Id), token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         CreatorTrackResponse second = (await (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/creator/tracks", token,
-            new CreateTrackRequest(release.Id, title, null))).Content.ReadFromJsonAsync<CreatorTrackResponse>())!;
+            new CreateTrackRequest(release.Id, title, null, null))).Content.ReadFromJsonAsync<CreatorTrackResponse>())!;
 
         second.Slug.Should().NotBe(first.Slug);
     }

@@ -92,6 +92,10 @@ public static class ApiTestHost
                             };
                         });
                     services.AddApiAuthorization();
+                    // D50: a track edit drops cached pages when a published track's genre changes. A test that looks at
+                    // the cache registers its own after these (the last registration wins).
+                    services.AddSingleton(Substitute.For<SynthCrate.Application.Catalog.ICatalogCache>());
+                    services.AddScoped<SynthCrate.Application.Catalog.CatalogChangeEffects>();
                     configureServices?.Invoke(services);
                 });
                 webBuilder.Configure(app =>

@@ -230,7 +230,9 @@ public class SeoPayloadBuilder(IAppDbContext db, IAppSettings settings, ICatalog
 
     private async Task<SeoPayloadResponse> GenreAsync(string slug, CancellationToken ct)
     {
-        Genre genre = await db.Genres.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == slug, ct) ?? throw new NotFoundException(nameof(Genre), slug);
+        Genre? found = await db.Genres.AsNoTracking().FirstOrDefaultAsync(g => g.Slug == slug, ct);
+        // D50 GS5: a sub-genre has no page of its own, for a crawler as for the API.
+        Genre genre = found is { IsFamily: true } ? found : throw new NotFoundException(nameof(Genre), slug);
         var tracks = await db.Tracks.AsNoTracking().WherePubliclyVisible().Where(t => t.GenreId == genre.Id)
             .OrderByDescending(t => t.PublishedAt).Take(ListLimit).Select(t => new { t.Title, t.Slug }).ToListAsync(ct);
         string url = Abs(SeoPaths.Genre(slug));

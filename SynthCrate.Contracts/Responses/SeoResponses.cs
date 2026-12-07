@@ -35,8 +35,13 @@ public record PublicReleaseResponse(
 public record PublicReleaseTrackResponse(
     Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName, string? AiClassification = null);
 
-/// <summary>A public genre page (risk-areas P6): the genre and its most recent publicly visible tracks.</summary>
-public record PublicGenreResponse(Guid Id, string Name, string Slug, List<ChartTrackResponse> Tracks);
+/// <summary>
+/// A public genre page (risk-areas P6): the genre (a family, D50) and its most recent publicly visible tracks, all of
+/// them or those of the sub-genre asked for. <c>SubGenres</c> (D50 GS5) are the family's sub-genres, alphabetical, each
+/// with its count of visible tracks, for the page's filter.
+/// </summary>
+public record PublicGenreResponse(
+    Guid Id, string Name, string Slug, List<ChartTrackResponse> Tracks, List<PublicSubGenreResponse>? SubGenres = null);
 
 /// <summary>
 /// A public creator page (UX3; photo and header image since D16): who they are, their linked social accounts, their visible tracks (newest first, at most
