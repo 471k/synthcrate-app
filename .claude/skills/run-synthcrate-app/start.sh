@@ -25,10 +25,14 @@ src = open(".env.example", encoding="utf-8").read()
 preview_key = base64.b64encode(secrets.token_bytes(32)).decode()
 while preview_key.startswith("/"):
     preview_key = base64.b64encode(secrets.token_bytes(32)).decode()
+action_link_key = base64.b64encode(secrets.token_bytes(32)).decode()
+while action_link_key.startswith("/"):
+    action_link_key = base64.b64encode(secrets.token_bytes(32)).decode()
 vals = {
     "MYSQL_HOST_PORT": "13306", "REDIS_HOST_PORT": "6380",
     "JWT_SECRET_KEY": secrets.token_urlsafe(48),
     "NOTIFICATION_PREVIEW_LINK_KEY": preview_key,
+    "ACCOUNT_ACTION_LINK_KEY": action_link_key,
     "HANGFIRE_DASHBOARD_USERNAME": "sc-dev-" + secrets.token_hex(3),
     "HANGFIRE_DASHBOARD_PASSWORD": secrets.token_urlsafe(24),
     "GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
@@ -74,6 +78,8 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health/ready" || true)"
     export AiDetection__ShLabs__ApiKey="${SHLABS_API_KEY:-}"
     # Email preview links (D32); empty in an older .env, which keeps the simplified preview.
     export NotificationPreview__LinkKey="${NOTIFICATION_PREVIEW_LINK_KEY:-}"
+    # Account confirmation links (D51); empty in an older .env, and the API then generates a key for this run.
+    export AccountActionLink__Key="${ACCOUNT_ACTION_LINK_KEY:-}"
     # Dev auto sign-in: demo accounts (Password123, local only) and the dev sign-in endpoint (Development only).
     export Seeding__Enabled="$DEV_AUTO_SIGNIN" DevAuth__Enabled="$DEV_AUTO_SIGNIN"
     # SignalR connects from the page straight to the API with credentials (hubBaseUrl.ts), which CORS's

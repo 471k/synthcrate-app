@@ -63,6 +63,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             QuotaExceededException { RetryAfter: not null } => (StatusCodes.Status429TooManyRequests, ex.Message, "QUOTA_EXCEEDED"),
             QuotaExceededException => (StatusCodes.Status403Forbidden, ex.Message, "QUOTA_EXCEEDED"),
             PlanLimitExceededException => (StatusCodes.Status403Forbidden, ex.Message, "PLAN_LIMIT_EXCEEDED"),
+            // D51 (AS4, AS10): too many confirmation links asked for, or too many failed confirmations. 429 with Retry-After.
+            TooManyAttemptsException => (StatusCodes.Status429TooManyRequests, ex.Message, "TOO_MANY_ATTEMPTS"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
@@ -82,6 +84,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 
         if (ex is QuotaExceededException { RetryAfter: TimeSpan retryAfter })
             context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        if (ex is TooManyAttemptsException tooMany)
+            context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(tooMany.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";

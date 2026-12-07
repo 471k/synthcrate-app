@@ -109,6 +109,12 @@ public interface IIdentityService
     /// <summary>D51 (AC3): compares a provider account with the login the account has stored for that provider.</summary>
     Task<ExternalLoginMatch> GetLoginMatchAsync(Guid userId, string provider, string providerUserId, CancellationToken ct);
 
+    /// <summary>D51 (AS7): the providers (<c>google</c>, <c>apple</c>) the account has a stored login for. Never the provider's account id.</summary>
+    Task<IReadOnlyList<string>> GetLoginProvidersAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>D51 (AS2): whether the account has a password. False for an account created with Google or Apple that never set one, and when no such account exists.</summary>
+    Task<bool> HasPasswordAsync(Guid userId, CancellationToken ct);
+
     /// <summary>
     /// Verifies <paramref name="currentPassword"/> and that <paramref name="newEmail"/> is
     /// not already in use, then issues a change-email token. The token must only ever be

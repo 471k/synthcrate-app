@@ -159,6 +159,8 @@ services:
       Jwt__SecretKey: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (min 32 chars)}
       # Email preview links (D32, PD49). Empty: the app shows its simplified preview.
       NotificationPreview__LinkKey: ${NOTIFICATION_PREVIEW_LINK_KEY:-}
+      # Account confirmation links (D51, PD103). Empty in Development: a key per start. Required everywhere else.
+      AccountActionLink__Key: ${ACCOUNT_ACTION_LINK_KEY:-}
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
       Stripe__PublishableKey: ${STRIPE_PUBLISHABLE_KEY:-}
       Stripe__WebhookSecretBilling: ${STRIPE_WEBHOOK_SECRET_BILLING:-}

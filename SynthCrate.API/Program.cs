@@ -35,6 +35,9 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     // Private audio bucket (PD4, D9): refuses to start outside Development/Testing without CloudflareR2:AudioBucketName (PD20).
     builder.Services.AddAudioStorage(builder.Configuration, builder.Environment);
+    // Account confirmations without a password (D51): refuses to start outside Development/Testing without
+    // AccountActionLink:Key (AC1); there, a key generated for this process, with the Warning logged below.
+    builder.Services.AddAccountActionLinks(builder.Configuration, builder.Environment);
     // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
     builder.Services.AddAudioProcessing(builder.Environment);
     // AI detection (AI detection prompt 2026-11-28): the fake detector on the test environment only; SH Labs when its
@@ -79,6 +82,10 @@ try
 
     // Refuses to start with per-pod Data Protection keys (see DataProtectionExtensions).
     DataProtectionExtensions.EnsureSharedKeyRepository(app.Services);
+
+    // D51 (AC1): Development and the test environment only; everywhere else a missing key stopped the app above.
+    if (app.Services.GetRequiredService<SynthCrate.Application.Account.AccountActionLinkKey>().Ephemeral)
+        app.Logger.LogWarning(AccountActionLinkRegistration.EphemeralKeyWarning);
 
     // Gated behind Migrations:ApplyOnStartup (default true, so local dotnet run / docker
     // compose behavior is unchanged) — with 2+ K8s replicas rolling out simultaneously,
