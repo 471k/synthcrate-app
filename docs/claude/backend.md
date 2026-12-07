@@ -361,7 +361,8 @@ Tests: `GenreEndpointTests` (integration), `TrackGenreRulesTests`, `GenreTests` 
 
 ## Account actions and provider sign-in (D51, 2026-12-07)
 
-Decisions: `architecture.md` Decisions Log, AS1 to AS10, AC1, AC3 and D51-C1 to D51-C11.
+Decisions: `architecture.md` Decisions Log, AS1 to AS10, AC1, AC3 and D51-C1 to D51-C11; PD117 and AD1 (D52) for
+whose Google account a confirmation is from.
 
 ### Provider sign-in (Google, Apple)
 
@@ -388,7 +389,12 @@ one confirmation (validator): the password, a Google ID token, or the token of a
 - Actions are the strings in `AccountActions`: `delete-account`, `change-email`, `set-password`.
 - **Google:** `POST /api/v1/account/reauth/nonce { action }` issues a nonce (`ReauthProofService`: 32 bytes, 5
   minutes, one use, bound to user id and action). The verifier checks the token as sign-in does, then
-  `email_verified`, the email, the stored `sub` if any, the nonce, and `iat` (5 minutes).
+  `email_verified`, whose Google account it is, `iat` (5 minutes) and, last, the nonce.
+- **Whose Google account (PD117, AD1):** `GetLoginMatchAsync` comes before any email comparison. `Same` (the token's
+  `sub` is the account's stored Google login): it holds whatever email the token carries, so an account that changed
+  its SynthCrate email still confirms with Google. `Different`: refused, even with the account's email. `None` (no
+  Google login stored yet): the token's email must be the account's, and the login is stored when the confirmation
+  holds. Don't add an email comparison back in front of the login match.
 - **Emailed link:** `POST /api/v1/account/action-links { action }` always answers 202. `AccountActionLinkTokens`
   signs `{purpose, userId, action, issuedAt, tokenId}` with HMAC-SHA256; the token id is spent in Redis on first use, and
   a token older than 30 minutes is refused.
