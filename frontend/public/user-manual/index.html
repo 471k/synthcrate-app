@@ -316,6 +316,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-help-insights" data-nav-link>Review Help search insights</a></li>
           <li><a href="#admin-plans" data-nav-link>Manage plans</a></li>
           <li><a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a></li>
+          <li><a href="#admin-genres" data-nav-link>Manage genres and sub-genres</a></li>
           <li><a href="#admin-creator-upload-limits" data-nav-link>Change a creator&#x27;s upload limits, or suspend them</a></li>
           <li><a href="#admin-charts" data-nav-link>Staff picks and the play inspector</a></li>
           <li><a href="#admin-moderation-queue" data-nav-link>Work the moderation queue</a></li>
@@ -938,6 +939,27 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> Wording versions can&#x27;t be edited; a change is always a new version, so every track keeps a record of exactly what its creator accepted.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every change here is recorded in the audit log.</div>
 <p><strong>Related:</strong> <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
+</section>
+
+<section id="admin-genres" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Manage genres and sub-genres</h2>
+<p class="lede">Genres holds the list creators choose from: each genre and, under it, its sub-genres. You add, rename and deactivate them here; nothing is deleted.</p>
+<p><strong>For:</strong> Admin</p>
+<p><strong>Where:</strong> <code>/platform/genres</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open &quot;Genres&quot; in the menu. Each genre is followed by its sub-genres, with how many tracks have it and how many of those are public.</li>
+<li>To add a genre, choose &quot;Add genre&quot;, type its name and choose &quot;Add&quot;. The dialog shows the slug it will get.</li>
+<li>To add a sub-genre, choose &quot;Add sub-genre&quot; on the genre&#x27;s row.</li>
+<li>To change a name, choose &quot;Rename&quot;. The slug stays the same, so links keep working.</li>
+<li>To stop offering a genre or a sub-genre, choose &quot;Deactivate&quot; and confirm. Tracks that already have it keep it; &quot;Reactivate&quot; offers it again.</li>
+<li>To change a published track&#x27;s genre for its creator, open the track&#x27;s public page, choose &quot;Manage this track&quot;, and change Genre or Sub-genre under &quot;Track details&quot;.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> A slug is made once, when the genre is added, and never changes. A sub-genre&#x27;s slug starts with its genre&#x27;s.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A sub-genre belongs to one genre and can&#x27;t have sub-genres of its own.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Creators can&#x27;t change the genre of a track once it is published; they ask through Contact and you change it.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Every change here, and every change to a track&#x27;s genre, is recorded in the audit log.</div>
+<p><strong>Related:</strong> <a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a> · <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>
 
 <section id="admin-creator-upload-limits" data-role="admin">

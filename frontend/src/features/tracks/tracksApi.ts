@@ -2,6 +2,7 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type {
   AdminAiGenerator,
+  AdminGenre,
   AdminAiScan,
   AdminAiScanDetail,
   AdminAiScanPage,
@@ -201,6 +202,21 @@ export const tracksApi = createApi({
     getPublicGenreList: builder.query<PublicGenreList, void>({
       query: () => "genres",
     }),
+    /** Admin (D50): the whole genre list, sub-genres included, with track counts. */
+    getAdminGenres: builder.query<AdminGenre[], void>({
+      query: () => "platform/genres",
+      providesTags: ["Genres"],
+    }),
+    /** Admin: a new genre, or with `parentGenreId` a sub-genre of that genre. The server makes the slug. */
+    createGenre: builder.mutation<AdminGenre, { name: string; parentGenreId: string | null }>({
+      query: (body) => ({ url: "platform/genres", method: "POST", body }),
+      invalidatesTags: ["Genres"],
+    }),
+    /** Admin: rename, or switch on or off. Both values are always sent; the slug never changes. */
+    updateGenre: builder.mutation<AdminGenre, { id: string; name: string; isActive: boolean }>({
+      query: ({ id, ...body }) => ({ url: `platform/genres/${id}`, method: "PUT", body }),
+      invalidatesTags: ["Genres"],
+    }),
     getAdminAiGenerators: builder.query<AdminAiGenerator[], void>({
       query: () => "platform/ai-generators",
       providesTags: ["Generators"],
@@ -256,6 +272,9 @@ export const {
   useGetPublicTrackListQuery,
   useGetPublicGenreListQuery,
   useGetGenreOptionsQuery,
+  useGetAdminGenresQuery,
+  useCreateGenreMutation,
+  useUpdateGenreMutation,
   useGetAdminAiGeneratorsQuery,
   useCreateAiGeneratorMutation,
   useUpdateAiGeneratorMutation,

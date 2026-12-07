@@ -47,6 +47,11 @@ export const adminTourSteps: TourStep[] = [
     body: "The AI generator list creators choose from, and the attestation wording they accept before publishing.",
   },
   {
+    targetSelector: '[data-tour="admin-genres-nav"]',
+    title: "Genres",
+    body: "The genres and sub-genres creators choose from. Add, rename or deactivate them here; a track keeps a genre that is no longer offered.",
+  },
+  {
     targetSelector: '[data-tour="admin-ai-detection-nav"]',
     title: "AI detection",
     body: "Scan results for every track, quota and backlog, and controls to rescan or hide a disputed public score.",

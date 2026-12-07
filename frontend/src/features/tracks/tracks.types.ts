@@ -437,6 +437,20 @@ export interface GenreOptions {
   items: GenreOption[];
 }
 
+/**
+ * A genre as the admin page lists it (D50): a genre (`parentGenreId` null) or a sub-genre. `trackCount` is every track
+ * that has it, deleted ones left out; `visibleTrackCount` the publicly visible ones.
+ */
+export interface AdminGenre {
+  id: string;
+  name: string;
+  slug: string;
+  parentGenreId: string | null;
+  isActive: boolean;
+  trackCount: number;
+  visibleTrackCount: number;
+}
+
 /** What a track edit sends (D50 GS7): the title with the genre and the sub-genre, always, so neither is cleared by accident. */
 export interface UpdateTrackArgs {
   id: string;
