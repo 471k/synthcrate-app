@@ -64,6 +64,25 @@ public class EmailRenderer : IEmailRenderer
         </html>
         """;
 
+    public string RenderAccountActionLink(string actionPhrase, string confirmUrl) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Confirm it's you</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Confirm it's you</h1>
+          <p>You asked to {System.Net.WebUtility.HtmlEncode(actionPhrase)}. Open this link on the device where you're signed in to SynthCrate to continue. Nothing happens until you confirm on that page.</p>
+          <a href="{System.Net.WebUtility.HtmlEncode(confirmUrl)}" target="_top"
+             style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;margin:16px 0">
+            Continue
+          </a>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            This link works once and expires in 30 minutes. If you didn't ask for this, you can ignore this email: nothing changes on your account.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderEmailChangedNotice(string newEmail) =>
         $"""
         <!DOCTYPE html>

@@ -61,6 +61,29 @@ public class ExceptionMiddlewareTests
         body.Should().Contain("Error 2");
     }
 
+    // D51 (AS4, AS10): too many confirmation links, or too many failed confirmations.
+    [Theory]
+    [InlineData(900, "900")]
+    [InlineData(0.2, "1")]
+    [InlineData(59.01, "60")]
+    public async Task InvokeAsync_TooManyAttemptsException_Returns429_WithItsCode_AndRetryAfter(double seconds, string header)
+    {
+        DefaultHttpContext context = new();
+        context.Response.Body = new MemoryStream();
+        ExceptionMiddleware middleware = new(
+            _ => throw new TooManyAttemptsException("Too many attempts. Try again in 15 minutes.", TimeSpan.FromSeconds(seconds)),
+            NullLogger<ExceptionMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        context.Response.Headers.RetryAfter.ToString().Should().Be(header);
+        context.Response.Body.Position = 0;
+        using JsonDocument body = JsonDocument.Parse(await new StreamReader(context.Response.Body).ReadToEndAsync());
+        body.RootElement.GetProperty("message").GetString().Should().Be("Too many attempts. Try again in 15 minutes.");
+        body.RootElement.GetProperty("code").GetString().Should().Be("TOO_MANY_ATTEMPTS");
+    }
+
     [Fact]
     public async Task InvokeAsync_NotFoundException_Returns404()
     {

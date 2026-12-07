@@ -259,7 +259,8 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#navigation-sidebar" data-nav-link>Find your way around: the menu</a></li>
           <li><a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a></li>
           <li><a href="#account-verify-email" data-nav-link>Verify your email address</a></li>
-          <li><a href="#account-change-password" data-nav-link>Change your password</a></li>
+          <li><a href="#account-overview" data-nav-link>Your Account page</a></li>
+          <li><a href="#account-change-password" data-nav-link>Change your password, or set one</a></li>
           <li><a href="#account-change-email" data-nav-link>Change your email address</a></li>
           <li><a href="#account-delete" data-nav-link>Delete your account: what goes and what stays</a></li>
           <li><a href="#catalog-home" data-nav-link>Browse the home page</a></li>
@@ -376,7 +377,7 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> If a page sent you to sign in, you're taken back to it afterwards.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> If your session runs out while you're working, you're asked to sign in again and returned to the page you were on.</div>
-<p><strong>Related:</strong> <a href="#account-change-password" data-nav-link>Change your password</a></p>
+<p><strong>Related:</strong> <a href="#account-change-password" data-nav-link>Change your password, or set one</a></p>
 </section>
 
 <section id="account-verify-email" data-role="everyone">
@@ -393,18 +394,38 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
 </section>
 
+<section id="account-overview" data-role="everyone">
+<h2><span class="role-badge role-everyone">Everyone</span> Your Account page</h2>
+<p class="lede">The Account page shows your email and how you sign in, and links to changing your email, changing or setting your password, and deleting your account.</p>
+<p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
+<p><strong>Where:</strong> <code>/account</code></p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open your account menu (your initial or name, top right) and choose &quot;Account&quot;. Listeners also find it in the menu under Account, as &quot;Overview&quot;.</li>
+<li>&quot;Email&quot; is the address you sign in with and where we write to you.</li>
+<li>&quot;How you sign in&quot; lists your methods: email and password, Google, Apple, or several of them.</li>
+<li>Under &quot;Manage your account&quot;, choose &quot;Change email&quot;, &quot;Change password&quot; or &quot;Delete account&quot;. An account without a password shows &quot;Set a password&quot; where the others have &quot;Change password&quot;.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> Signed up with Google or Apple? Your account has no password. Before you change your email, set a password or delete your account, we ask you to confirm it&#39;s you with Google or with a link we email you.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> An older Google or Apple account can show &quot;Google or Apple, the one you signed up with&quot; until the next time you sign in with it.</div>
+<p><strong>Related:</strong> <a href="#account-change-email" data-nav-link>Change your email address</a> · <a href="#account-change-password" data-nav-link>Change your password, or set one</a> · <a href="#account-delete" data-nav-link>Delete your account: what goes and what stays</a></p>
+</section>
+
 <section id="account-change-password" data-role="everyone">
-<h2><span class="role-badge role-everyone">Everyone</span> Change your password</h2>
-<p class="lede">Change your password from your account menu.</p>
+<h2><span class="role-badge role-everyone">Everyone</span> Change your password, or set one</h2>
+<p class="lede">Change your password from your Account page. If you signed up with Google or Apple, set one there instead.</p>
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
 <p><strong>Where:</strong> <code>/account/change-password</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open your account menu (your initial or name, top right) and choose &quot;Change password&quot;. Listeners also find it in the menu under Account.</li>
+<li>Open your account menu (your initial or name, top right), choose &quot;Account&quot;, then &quot;Change password&quot;. The account menu and, for listeners, the menu under Account also link to it directly.</li>
 <li>Enter your current password, then the new one twice.</li>
 <li>Save. You stay signed in on this device.</li>
 </ol>
-<p><strong>Related:</strong> <a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a></p>
+<div class="callout callout-tip"><strong>Tip:</strong> Signed up with Google or Apple? You have no password yet, and your Account page shows &quot;Set a password&quot; instead. Choose it, then confirm it&#39;s you: choose &quot;Confirm with Google&quot; and continue with your Google account, or choose &quot;Email me a link instead&quot; and open the link we send to your address.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> After you confirm, enter the new password twice and choose &quot;Set password&quot;. From then on you can sign in with your email and password as well as with Google or Apple.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The emailed link works for 30 minutes and only once. Open it in the browser where you are signed in to this account.</div>
+<p><strong>Related:</strong> <a href="#sign-in" data-nav-link>Sign in, and reset a forgotten password</a> · <a href="#account-overview" data-nav-link>Your Account page</a></p>
 </section>
 
 <section id="account-change-email" data-role="everyone">
@@ -414,11 +435,16 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/account/change-email</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open your account menu and choose &quot;Change email&quot;. Listeners also find it in the menu under Account.</li>
-<li>Enter the new address and send the request.</li>
+<li>Open your account menu, choose &quot;Account&quot;, then &quot;Change email&quot;. The account menu and, for listeners, the menu under Account also link to it directly.</li>
+<li>With a password: enter your current password and the new address, and send the request.</li>
+<li>Without a password (you signed up with Google or Apple): first confirm it&#39;s you. Choose &quot;Confirm with Google&quot;, or choose &quot;Email me a link instead&quot; and open the link we send to your current address. Then enter the new address and send the request.</li>
 <li>We email a confirmation link to the new address. Your email changes only when you open that link.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Until you confirm, you keep signing in with your current address.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The link we send to your current address works for 30 minutes and only once. Open it in the browser where you are signed in to this account.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A Google account keeps signing in with the same Google account after the change.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If the page asks you to confirm with Google or set a password first, do that: it makes sure you can still sign in after the change.</div>
+<p><strong>Related:</strong> <a href="#account-overview" data-nav-link>Your Account page</a></p>
 </section>
 
 <section id="account-delete" data-role="everyone">
@@ -428,15 +454,17 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/account/delete</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open your account menu and choose &quot;Delete account&quot;. Listeners also find it in the menu under Account.</li>
-<li>Read what happens, enter your password and choose &quot;Delete my account&quot;.</li>
+<li>Open your account menu, choose &quot;Account&quot;, then &quot;Delete account&quot;. The account menu and, for listeners, the menu under Account also link to it directly.</li>
+<li>With a password: read what happens, enter your password and choose &quot;Delete my account&quot;.</li>
+<li>Without a password (you signed up with Google or Apple): read what happens, then confirm it&#39;s you. Choose &quot;Confirm with Google&quot;, or choose &quot;Email me a link instead&quot; and open the link we send to your address. Then choose &quot;Delete my account&quot;.</li>
 <li>Confirm in the dialog. You are signed out and can&#39;t sign in again.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Deleted: your sign-in, your tour progress and the notifications sent to you.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Stays: a creator&#39;s profile, tracks and releases, public under the same name. Only an admin can edit them afterwards.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Stays without your name: reports you wrote, and support conversations.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> Signed in with Google or Apple only? You need a password to confirm; contact support instead.</div>
-<p><strong>Related:</strong> <a href="#contact-support" data-nav-link>Contact support</a></p>
+<div class="callout callout-tip"><strong>Tip:</strong> The emailed link works for 30 minutes and only once. Open it in the browser where you are signed in to this account. Nothing is deleted until you confirm in the dialog.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> After several confirmations that fail, we pause them for 15 minutes.</div>
+<p><strong>Related:</strong> <a href="#account-overview" data-nav-link>Your Account page</a> · <a href="#contact-support" data-nav-link>Contact support</a></p>
 </section>
 
 <section id="catalog-home" data-role="everyone">
@@ -959,6 +987,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> A slug is made once, when the genre is added, and never changes. A sub-genre&#x27;s slug starts with its genre&#x27;s.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> A sub-genre belongs to one genre and can&#x27;t have sub-genres of its own.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Creators can&#x27;t change the genre of a track once it is published; they ask through Contact and you change it.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> A published track always keeps a genre: you can change it, not remove it. Its sub-genre can still be removed.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Every change here, and every change to a track&#x27;s genre, is recorded in the audit log.</div>
 <p><strong>Related:</strong> <a href="#admin-ai-provenance" data-nav-link>Manage the AI generator list and attestation wording</a> · <a href="#admin-audit-log" data-nav-link>Review the audit log</a></p>
 </section>

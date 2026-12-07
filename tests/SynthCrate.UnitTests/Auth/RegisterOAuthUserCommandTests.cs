@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using SynthCrate.Application.Auth.Commands;
 using SynthCrate.Contracts.Requests;
@@ -13,11 +14,15 @@ public class RegisterOAuthUserCommandTests
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly Guid _userId = Guid.NewGuid();
 
-    private RegisterOAuthUserHandler CreateSut() => new(_validator, _identity);
+    private RegisterOAuthUserHandler CreateSut() =>
+        new(_validator, _identity, Substitute.For<ILogger<RegisterOAuthUserHandler>>());
 
-    private void ValidatorReturns(string email, string? firstName = "Rui") =>
+    private void ValidatorReturns(string email, string? firstName = "Rui", bool verified = true) =>
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo(email, "sub-1", firstName));
+            .Returns(new OAuthUserInfo(email, "sub-1", firstName, verified, DateTime.UtcNow, null));
+
+    private Task SignUpAsync() => CreateSut().Handle(
+        new RegisterOAuthUserCommand(new RegisterOAuthUserRequest("google", "google-token", "listener")), default);
 
     private void IdentitySucceeds() =>
         _identity.CreateOAuthUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>())
@@ -61,4 +66,41 @@ public class RegisterOAuthUserCommandTests
         await act.Should().ThrowAsync<BusinessRuleViolationException>();
     }
 
+    // ── D51 (AS1, PD112) ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_UnverifiedEmail_IsRefused_AndNoAccountIsCreated()
+    {
+        ValidatorReturns("listener@example.com", verified: false);
+        IdentitySucceeds();
+
+        Func<Task> act = SignUpAsync;
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
+        await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_NewAccount_StoresTheProviderLogin()
+    {
+        ValidatorReturns("listener@example.com");
+        IdentitySucceeds();
+
+        await SignUpAsync();
+
+        await _identity.Received(1).AddLoginAsync(_userId, "google", "sub-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_AProviderAccountThatAlreadyHasAnAccount_IsToldToSignIn_AndNoSecondAccountIsCreated()
+    {
+        ValidatorReturns("address-google-knows@example.com");
+        _identity.FindUserIdByLoginAsync("google", "sub-1", Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        IdentitySucceeds();
+
+        Func<Task> act = SignUpAsync;
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
+        await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
+    }
 }

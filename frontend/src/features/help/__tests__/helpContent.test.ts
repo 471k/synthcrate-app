@@ -53,6 +53,56 @@ describe("helpContent", () => {
   });
 });
 
+// D51 (AS8): the Account page and the account actions for an account without a password (Google or Apple sign-up).
+describe("account Help covers accounts without a password (D51)", () => {
+  const article = (id: string) => HELP_ARTICLES.find((a) => a.id === id)!;
+  const text = (id: string) => [article(id).summary, ...article(id).steps, ...(article(id).tips ?? [])].join(" ");
+
+  it("has an article for the Account page, for every role, on /account", () => {
+    expect(article("account-overview")).toBeDefined();
+    expect(article("account-overview").route).toBe("/account");
+    expect(article("account-overview").roles).toHaveLength(4);
+    expect(text("account-overview")).toMatch(/How you sign in/);
+    expect(text("account-overview")).toMatch(/Set a password/);
+  });
+
+  it.each(["account-delete", "account-change-email", "account-change-password"])("%s explains both confirmations", (id) => {
+    expect(text(id)).toMatch(/Confirm with Google/);
+    expect(text(id)).toMatch(/Email me a link instead/);
+    expect(text(id)).toMatch(/30 minutes/);
+  });
+
+  it("no longer sends Google and Apple accounts to support to delete their account", () => {
+    expect(text("account-delete")).not.toMatch(/You need a password to confirm/);
+  });
+
+  it("answers the Google deletion question in the FAQ", () => {
+    const faq = FAQ_ITEMS.find((f) => f.question === "I signed up with Google: how do I delete my account?");
+    expect(faq).toBeDefined();
+    expect(faq!.answer).toMatch(/confirm it's you with Google or with a link we email you/);
+    expect(faq!.relatedArticleIds).toContain("account-delete");
+  });
+
+  it("has the same sections in the manual, with the menu entry for the Account page", () => {
+    expect(userManualHtml).toContain('<li><a href="#account-overview" data-nav-link>Your Account page</a></li>');
+    expect(userManualHtml).toContain('<section id="account-overview" data-role="everyone">');
+    for (const id of ["account-delete", "account-change-email", "account-change-password"]) {
+      const start = userManualHtml.indexOf(`<section id="${id}" data-role="everyone">`);
+      const section = userManualHtml.slice(start, userManualHtml.indexOf("</section>", start));
+      expect(section, id).toContain("Confirm with Google");
+      expect(section, id).toContain("Email me a link instead");
+    }
+    expect(userManualHtml).not.toContain("You need a password to confirm; contact support instead.");
+  });
+
+  // AC2 (D51 P5): the admin genre rule.
+  it("tells admins a published track keeps a genre, in the app and in the manual", () => {
+    const tips = (article("admin-genres").tips ?? []).join(" ");
+    expect(tips).toContain("A published track always keeps a genre: you can change it, not remove it.");
+    expect(userManualHtml).toContain("A published track always keeps a genre: you can change it, not remove it.");
+  });
+});
+
 // PD98, DB3 (D49): the classification article is named after the labels it explains, not "the AI label" (in a
 // Beatport-style store "label" means the record label, PD91). Its id, and so the manual's anchor, did not change.
 describe("the classification article (listener-ai-labels)", () => {

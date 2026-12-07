@@ -1,5 +1,18 @@
 namespace SynthCrate.Domain.Interfaces;
 
+/// <summary>How a provider account compares with the one stored for a SynthCrate account (D51, PD112, AC3).</summary>
+public enum ExternalLoginMatch
+{
+    /// <summary>The account has no login stored for that provider.</summary>
+    None,
+
+    /// <summary>The account's stored login for that provider is this provider account.</summary>
+    Same,
+
+    /// <summary>The account is linked to another account of that provider.</summary>
+    Different,
+}
+
 public interface IIdentityService
 {
     /// <summary>Creates an Identity user in <paramref name="role"/>, with the given name as a claim when provided.</summary>
@@ -82,6 +95,27 @@ public interface IIdentityService
         string email, string role, string? firstName);
 
     /// <summary>
+    /// D51 (PD112): the account a provider login (<c>google</c> or <c>apple</c>, and the provider's account id, the ID
+    /// token's <c>sub</c>) is stored for, or null. The provider account id is never logged and never returned to a client.
+    /// </summary>
+    Task<Guid?> FindUserIdByLoginAsync(string provider, string providerUserId, CancellationToken ct);
+
+    /// <summary>
+    /// D51 (PD112): stores a provider login for the account. False when the account doesn't exist or that provider
+    /// account is already stored (for this account or another one).
+    /// </summary>
+    Task<bool> AddLoginAsync(Guid userId, string provider, string providerUserId, CancellationToken ct);
+
+    /// <summary>D51 (AC3): compares a provider account with the login the account has stored for that provider.</summary>
+    Task<ExternalLoginMatch> GetLoginMatchAsync(Guid userId, string provider, string providerUserId, CancellationToken ct);
+
+    /// <summary>D51 (AS7): the providers (<c>google</c>, <c>apple</c>) the account has a stored login for. Never the provider's account id.</summary>
+    Task<IReadOnlyList<string>> GetLoginProvidersAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>D51 (AS2): whether the account has a password. False for an account created with Google or Apple that never set one, and when no such account exists.</summary>
+    Task<bool> HasPasswordAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
     /// Verifies <paramref name="currentPassword"/> and that <paramref name="newEmail"/> is
     /// not already in use, then issues a change-email token. The token must only ever be
     /// delivered to the NEW address — it is the proof that the account owner controls it,
@@ -89,6 +123,21 @@ public interface IIdentityService
     /// </summary>
     Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenAsync(
         Guid userId, string currentPassword, string newEmail, CancellationToken ct);
+
+    /// <summary>
+    /// D51 (AS6): the change-email token for an account <b>without a password</b>, whose owner the caller has already
+    /// confirmed another way (Google re-sign-in or the emailed link). Refuses an account that has a password, so this
+    /// can never stand in for <see cref="GenerateChangeEmailTokenAsync"/>'s password check. The same rules for the
+    /// new address, and the token goes to the NEW address only.
+    /// </summary>
+    Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenForPasswordlessAsync(
+        Guid userId, string newEmail, CancellationToken ct);
+
+    /// <summary>D51 (PD113): what the password policy says about <paramref name="password"/> for this account. Empty when it passes.</summary>
+    Task<string[]> ValidatePasswordAsync(Guid userId, string password, CancellationToken ct);
+
+    /// <summary>D51 (PD113): gives an account that has no password one. Fails when it already has one or the policy refuses it.</summary>
+    Task<(bool Success, string[] Errors)> AddPasswordAsync(Guid userId, string newPassword, CancellationToken ct);
 
     /// <summary>
     /// <paramref name="TokenInvalid"/> mirrors <see cref="ResetPasswordAsync"/> — true when

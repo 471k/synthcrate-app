@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -80,8 +81,25 @@ public sealed class OAuthTokenValidator(
         string? given = principal.FindFirst(ClaimTypes.GivenName)?.Value
                      ?? principal.FindFirst("given_name")?.Value;
 
-        return new OAuthUserInfo(email.ToLowerInvariant(), sub, given);
+        // D51 (AS1): Google sends email_verified as a JSON boolean, Apple as a boolean or the string "true".
+        // The handler turns both into a claim whose value reads "true" (in either case); anything else is unverified.
+        bool emailVerified = string.Equals(
+            principal.FindFirst("email_verified")?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+        // D51 (AS3): iat (seconds since the Unix epoch) and nonce, for the re-sign-in check. Absent or malformed: null.
+        DateTime? issuedAt = long.TryParse(
+                principal.FindFirst("iat")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out long iat)
+            && iat >= 0 && iat <= MaxUnixSeconds
+            ? DateTimeOffset.FromUnixTimeSeconds(iat).UtcDateTime
+            : null;
+        string? nonce = principal.FindFirst("nonce")?.Value;
+
+        return new OAuthUserInfo(
+            email.ToLowerInvariant(), sub, given, emailVerified, issuedAt, string.IsNullOrEmpty(nonce) ? null : nonce);
     }
+
+    /// <summary>The last second <see cref="DateTimeOffset.FromUnixTimeSeconds"/> accepts (9999-12-31T23:59:59Z).</summary>
+    private const long MaxUnixSeconds = 253_402_300_799;
 
     /// <summary>
     /// Fetches the JWKS from the provider and caches it in Redis for 1 hour.

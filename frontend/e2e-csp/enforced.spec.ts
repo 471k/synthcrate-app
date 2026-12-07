@@ -1,5 +1,7 @@
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import { ADMIN_TOKEN, ARTIST_ID, CREATOR_TOKEN, LANDING, artistFixture, loginAs, mockApiFallback } from "../e2e/helpers";
+import {
+  ADMIN_TOKEN, ARTIST_ID, CREATOR_TOKEN, GOOGLE_ACCOUNT, LANDING, LISTENER_TOKEN, artistFixture, loginAs, mockApiFallback, mockMyAccount,
+} from "../e2e/helpers";
 
 // CE5 (D21): the app under the ENFORCED policy (playwright.csp.config.ts serves the production build behind nginx with
 // the committed report-only policy switched to enforcing). Every test fails on a Content-Security-Policy violation that
@@ -149,6 +151,34 @@ test("sign-in renders the Google and Apple buttons under the enforced policy", a
   await expect(page.getByTestId("google-signin-button").locator("iframe")).toBeVisible();
   await expect(page.getByRole("button", { name: /Apple/ })).toBeVisible();
   await expect(page.getByText(/Google Sign-In is unavailable/)).toHaveCount(0);
+});
+
+// D51 (AS8, spec A8: no policy change): the Account page and its three action pages for an account without a password.
+// Each action page loads Google's script when "Confirm with Google" is chosen, as the sign-in page does.
+test("the Account page and the passwordless action pages run under the enforced policy, with Google loaded", async ({ page }) => {
+  await publicMocks(page);
+  await mockMyAccount(page, GOOGLE_ACCOUNT);
+  await page.route("**/api/v1/account/reauth/nonce", (r) => r.fulfill(json({ nonce: "csp-nonce", expiresAt: NOW })));
+  await page.route("**/api/v1/account/action-links", (r) => r.fulfill({ status: 202, body: "" }));
+  await loginAs(page, LISTENER_TOKEN, "lena@example.com", LANDING.listener);
+
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Manage your account" }).getByRole("link", { name: /^Set a password/ })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  for (const path of ["/account/delete", "/account/change-email", "/account/set-password"]) {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Confirm with Google" }).click();
+    await expect(page.getByTestId("google-signin-button").locator("iframe"), `Google's button on ${path}`).toBeVisible();
+    await expect(page.getByText(/Google Sign-In is unavailable/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Email me a link instead" }).click();
+    await expect(page.getByText("Check your inbox: the link works for 30 minutes.")).toBeVisible();
+    // The step the emailed link opens.
+    await page.goto(`${path}?confirm=csp-link-token`);
+    await expect(page.getByText("You opened the link from your email.")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
 });
 
 test("a creator frames and uploads a profile photo: crop dialog, presigned PUT, image shown", async ({ page }) => {

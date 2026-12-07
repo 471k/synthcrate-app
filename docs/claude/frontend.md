@@ -583,3 +583,36 @@ three), `getPublicGenre({ slug, sub? })`. The admin mutations invalidate `Genres
 
 e2e mocks: `mockGenreOptions(page)` and `genreOptionsOf([...])` in `e2e/helpers.ts`. A spec that opens a creator track
 page or Discover needs the list; the catch-all's `[]` reads as "no genres".
+
+## Account pages (D51, 2026-12-07)
+
+Decisions: `architecture.md` Decisions Log, AS8 and D51-C12 to D51-C16.
+
+| Route | Page | For an account with a password | Without one (Google or Apple sign-up) |
+|---|---|---|---|
+| `/account` | `features/account/components/AccountPage` | email, "How you sign in", links: Change email, Change password, Delete account | the same, with "Set a password" in place of "Change password" |
+| `/account/delete` | `features/account/components/DeleteAccountPage` | password, then the final dialog | confirm, then the final dialog |
+| `/account/change-email` | `features/auth/components/RequestChangeEmailPage` | current password and the new address | confirm, then the new address |
+| `/account/set-password` | `features/account/components/SetPasswordPage` | "already has a password", link to Change password | confirm, then the new password twice |
+| `/account/change-password` | `features/auth/components/ChangePasswordPage` | unchanged | a pointer to Set a password |
+
+All five sit behind the same `RoleGuard` (every role). `LISTENER_ACCOUNT_PATH` is `/account`; every role's `UserMenu`
+has "Account" first; the listener sidebar's Account section has "Overview".
+
+- **Data:** `accountApi` (`getMyAccount`, `issueReauthNonce`, `requestAccountActionLink`, `setPassword`,
+  `deleteMyAccount`); the change-email mutation stays in `authApi`. The pages branch on `getMyAccount().hasPassword`.
+- **The confirmation step:** `PasswordlessProofStep` (shared by the three action pages). "Confirm with Google" asks
+  for a nonce for the page's action, then renders `GoogleSignInButton` with it (`loadGoogleIdentity()` loads Google's
+  script only then; no CSP change). "Email me a link instead" asks for a link and shows "Check your inbox: the link
+  works for 30 minutes." An account known to be Apple-only is offered the link alone.
+- **`useAccountProof`** (`features/account/accountProof.ts`) holds the confirmation: the link's token from
+  `?confirm=`, or the Google ID token in component state. Never write either to storage or a log. `clear()` takes
+  the token out of the address. `proofErrorMessage` and `proofWasRefused` decide what a refusal says and whether the
+  confirmation is spent (the generic 422 and a 404 are; the lockout 429 and other refusals are not).
+- **Signed out:** the guard sends an emailed link to `/login?redirect=…`, token included, and sign-in comes back to
+  it (`loginPathFor`).
+- **Delete:** after the 204 the page navigates home, then signs out (D51-C14).
+- **Tests:** Vitest per page (both branches, Google mocked at `GoogleSignInButton`, link states, each refusal);
+  `e2e/account-actions.spec.ts` (mock stand-in with single-use nonces and links, `stubGoogleSignIn` and
+  `mockMyAccount` in `e2e/helpers.ts`, axe at 1280 and 360); `e2e-csp/enforced.spec.ts` covers the four pages with
+  Google loaded. `mockApiFallback` answers `account/me` with an account that has a password.

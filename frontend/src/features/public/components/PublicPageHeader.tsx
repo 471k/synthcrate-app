@@ -35,8 +35,8 @@ export function BrandMark() {
   );
 }
 
-/** Where a listener's "Account" item goes (DA6): the first account page a listener can open. */
-export const LISTENER_ACCOUNT_PATH = "/account/change-password";
+/** Where a listener's "Account" item goes (DA6): the Account page (D51, AS8; it was the Change password page before). */
+export const LISTENER_ACCOUNT_PATH = "/account";
 
 // ── AuthenticatedNav ────────────────────────────────────────────────────────────
 // Single source of truth — shared by DiscoverPage and PublicPageHeader.
@@ -80,7 +80,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
     .join("") || "?";
 
   // DA6 (D48): a listener's home is /discover, the page they are usually on already, so their menu offers "Account"
-  // (the first account page; the signed-in layout's sidebar lists the others) where the other roles have "Dashboard".
+  // (the Account page, D51) where the other roles have "Dashboard".
   const homeItem = role === Role.Listener
     ? { label: "Account", to: LISTENER_ACCOUNT_PATH }
     : { label: "Dashboard", to: role ? getRoleRedirectPath(role) : "/" };

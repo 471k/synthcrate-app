@@ -276,10 +276,10 @@ describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", (
     expect(help).toHaveAttribute("href", "/user-manual/index.html");
   });
 
-  it("offers a listener Account, to the first account page, instead of Dashboard (DA6)", () => {
+  it("offers a listener Account, to the Account page, instead of Dashboard (DA6; D51 closes N7)", () => {
     renderHeader("fake-token", Role.Listener, "/discover");
     const menu = openMenu();
-    expect(within(menu).getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/account/change-password");
+    expect(within(menu).getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/account");
     expect(within(menu).queryByRole("menuitem", { name: "Dashboard" })).not.toBeInTheDocument();
     expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Account", "Help", "Sign out"]);
   });

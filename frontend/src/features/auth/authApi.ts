@@ -53,9 +53,15 @@ interface ChangePasswordRequest {
   newPassword:     string;
 }
 
+/**
+ * Exactly one confirmation (D51): the current password for an account that has one; otherwise a fresh Google ID
+ * token or the token of the emailed link.
+ */
 interface RequestChangeEmailRequest {
-  currentPassword: string;
-  newEmail:        string;
+  currentPassword?:   string;
+  googleIdToken?:     string;
+  confirmationToken?: string;
+  newEmail:           string;
 }
 
 export const authApi = createApi({

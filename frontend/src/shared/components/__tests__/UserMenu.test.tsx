@@ -112,6 +112,15 @@ describe("UserMenu", () => {
     expect(onLogout).toHaveBeenCalledOnce();
   });
 
+  // D51 (AS8): every role's menu opens the Account page first; the three actions stay one click away.
+  it("links to the Account page, first in the menu", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(screen.getByRole("button", { name: /user menu/i }));
+    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Account", "Change password", "Change email", "Delete account"]);
+  });
+
   it("links to /account/change-password", async () => {
     const user = userEvent.setup();
     renderMenu();
