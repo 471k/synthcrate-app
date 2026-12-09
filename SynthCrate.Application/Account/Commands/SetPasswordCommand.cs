@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
@@ -12,6 +13,11 @@ namespace SynthCrate.Application.Account.Commands;
 /// in with its email and this password; its Google or Apple sign-in keeps working. An account that already has a
 /// password is refused: it uses Change password, with its current password. The password is never logged or audited;
 /// the audit row records how the request was confirmed.
+/// <para>
+/// D53 (A1): once the password is set, a notice goes to the account's address ("A password was added to your SynthCrate
+/// account. If this wasn't you, contact us."), with no link and no password. A failure to send is logged with the user
+/// id and doesn't undo the password.
+/// </para>
 /// </summary>
 public record SetPasswordCommand(SetPasswordRequest Request) : IRequest, IAuditableCommand
 {
@@ -26,10 +32,19 @@ public record SetPasswordCommand(SetPasswordRequest Request) : IRequest, IAudita
     public Guid AuditTargetId => UserId;
 }
 
-public class SetPasswordHandler(ICurrentUser currentUser, IIdentityService identity, IAccountProofVerifier proofVerifier)
+public class SetPasswordHandler(
+    ICurrentUser currentUser,
+    IIdentityService identity,
+    IAccountProofVerifier proofVerifier,
+    IEmailRenderer emailRenderer,
+    INotificationService notifications,
+    ILogger<SetPasswordHandler> logger)
     : IRequestHandler<SetPasswordCommand>
 {
     public const string AlreadyHasPasswordMessage = "Your account already has a password. Use Change password instead.";
+
+    /// <summary>The notice's subject (A1).</summary>
+    public const string NoticeSubject = "A password was added to your SynthCrate account";
 
     public async Task Handle(SetPasswordCommand command, CancellationToken ct)
     {
@@ -50,6 +65,15 @@ public class SetPasswordHandler(ICurrentUser currentUser, IIdentityService ident
         (bool success, string[] errors) = await identity.AddPasswordAsync(userId, command.Request.NewPassword, ct);
         if (!success) throw new BusinessRuleViolationException(string.Join("; ", errors));
         command.Method = proof.Method;
+
+        try
+        {
+            await notifications.SendEmailAsync(email, NoticeSubject, emailRenderer.RenderPasswordAddedNotice(), ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the sign-in change notice for user {UserId}", userId);
+        }
     }
 }
 
