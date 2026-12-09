@@ -19,6 +19,9 @@ const PUBLIC_INDEXABLE: ReadonlySet<string> = new Set([
   "terms",
   "refund-policy",
   "discover",
+  // D53 (PD85): catalog search. Public; its page sets "noindex,follow" itself (like a filtered /discover), so it
+  // follows its results without being indexed. Not in the sitemap.
+  "search",
   "map",
   "s",
   "artist",

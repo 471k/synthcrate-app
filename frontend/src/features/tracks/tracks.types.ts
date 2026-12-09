@@ -489,3 +489,50 @@ export interface PublicGenre {
   tracks: PublicCatalogTrack[];
   subGenres?: PublicSubGenre[] | null;
 }
+
+/** D53 (DS1): the search types, the text's length and the last page (the API's validator says the same). */
+export const SEARCH_TYPES = ["all", "tracks", "releases", "creators"] as const;
+export type CatalogSearchType = (typeof SEARCH_TYPES)[number];
+export const SEARCH_MIN_LENGTH = 2;
+export const SEARCH_MAX_LENGTH = 100;
+export const SEARCH_MAX_PAGE = 10;
+
+/** One group of results (DS4): `count` is capped at 50, `countCapped` means "50+"; `hasMore`: another page exists. */
+export interface CatalogSearchGroup<T> {
+  items: T[];
+  count: number;
+  countCapped: boolean;
+  hasMore: boolean;
+}
+
+export interface CatalogSearchReleaseItem {
+  id: string;
+  title: string;
+  slug: string;
+  creatorName: string;
+  creatorSlug: string | null;
+  coverUrl: string | null;
+  publishedAt: string | null;
+}
+
+export interface CatalogSearchCreatorItem {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string | null;
+}
+
+/** `GET /api/v1/search` (D53, PD85): a group is null when the type leaves it out. */
+export interface CatalogSearchResponse {
+  type: CatalogSearchType;
+  page: number;
+  tracks: CatalogSearchGroup<PublicCatalogTrack> | null;
+  releases: CatalogSearchGroup<CatalogSearchReleaseItem> | null;
+  creators: CatalogSearchGroup<CatalogSearchCreatorItem> | null;
+}
+
+export interface CatalogSearchArgs {
+  q: string;
+  type: CatalogSearchType;
+  page: number;
+}
