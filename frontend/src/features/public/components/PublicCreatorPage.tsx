@@ -113,7 +113,7 @@ export function PublicCreatorPage() {
               <ul className="divide-y rounded-md border" aria-label={`Releases by ${data.name}`}>
                 {data.releases.map((r) => (
                   <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                    <CoverArt url={r.coverUrl} size="md" />
+                    <CoverArt url={r.coverUrl} size="md" placeholderKey={r.slug} />
                     <Link to={`/release/${r.slug}`} className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{r.title}</Link>
                     <span className="tabular-nums text-muted-foreground">
                       {r.publishedAt && <>{new Date(r.publishedAt).getFullYear()} · </>}

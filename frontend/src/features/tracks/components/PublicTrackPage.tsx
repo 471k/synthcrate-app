@@ -41,7 +41,7 @@ export function PublicTrackPage() {
           <header className="flex items-start gap-4">
             {/* D18: the release's cover, linking to the release (a public track's release is always public). */}
             <Link to={`/release/${track.releaseSlug}`} className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <CoverArt url={track.coverUrl} size="md" releaseTitle={track.releaseTitle} loading="eager" />
+              <CoverArt url={track.coverUrl} size="md" releaseTitle={track.releaseTitle} placeholderKey={track.releaseSlug} loading="eager" />
             </Link>
             <div className="min-w-0 space-y-2">
               <h1 className="break-words text-2xl font-semibold">{track.title}</h1>

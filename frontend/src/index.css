@@ -119,6 +119,25 @@
   --breakpoint-page-sm: 26.25rem;
   --breakpoint-page-md: 50rem;
   --breakpoint-page-lg: 68.75rem;
+  /* D53 (L6, DX2): the generated cover placeholders, eight two-colour pairs (violet, indigo, teal, green, amber,
+     coral, rose, slate), picked per release by CoverArt. Decorative only: never text, never a boundary. Dark values
+     in the dark blocks below. */
+  --color-cover-1-from: #E4D9FB;
+  --color-cover-1-to: #C9B5F5;
+  --color-cover-2-from: #D9DFFA;
+  --color-cover-2-to: #B3BEF0;
+  --color-cover-3-from: #D2EEEA;
+  --color-cover-3-to: #A6DAD2;
+  --color-cover-4-from: #DCEFD5;
+  --color-cover-4-to: #B9DDAB;
+  --color-cover-5-from: #F6E7C8;
+  --color-cover-5-to: #EBCB8E;
+  --color-cover-6-from: #F7DCD3;
+  --color-cover-6-to: #EDB4A3;
+  --color-cover-7-from: #F5D6E3;
+  --color-cover-7-to: #E8AFC7;
+  --color-cover-8-from: #E1DFE6;
+  --color-cover-8-to: #BFBAC9;
 }
 
 /* `@theme` only registers the DEFAULT (light) token values above and generates the
@@ -170,6 +189,22 @@
     --color-success-text: hsl(142 69% 58%);
     --color-warning-text: hsl(43 96% 56%);
     --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
+    --color-cover-1-from: #3A2A5C;
+    --color-cover-1-to: #241A3A;
+    --color-cover-2-from: #2B3260;
+    --color-cover-2-to: #1A1F3D;
+    --color-cover-3-from: #1F4A46;
+    --color-cover-3-to: #13302D;
+    --color-cover-4-from: #2C4A27;
+    --color-cover-4-to: #1B2F18;
+    --color-cover-5-from: #5A4520;
+    --color-cover-5-to: #382A12;
+    --color-cover-6-from: #5A3026;
+    --color-cover-6-to: #391D17;
+    --color-cover-7-from: #57283E;
+    --color-cover-7-to: #371927;
+    --color-cover-8-from: #3A3644;
+    --color-cover-8-to: #24212B;
   }
 }
 
@@ -258,6 +293,23 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
     --color-muted-foreground: #BBB3C4;    /* 8.82 canvas, 8.17 surface, 7.07 muted, 6.70 accent */
     --color-accent: #332A40;
     --color-accent-foreground: #F5F1E8;   /* 12.05:1 */
+    /* D53 (L6): the cover placeholders' dark pairs. */
+    --color-cover-1-from: #3A2A5C;
+    --color-cover-1-to: #241A3A;
+    --color-cover-2-from: #2B3260;
+    --color-cover-2-to: #1A1F3D;
+    --color-cover-3-from: #1F4A46;
+    --color-cover-3-to: #13302D;
+    --color-cover-4-from: #2C4A27;
+    --color-cover-4-to: #1B2F18;
+    --color-cover-5-from: #5A4520;
+    --color-cover-5-to: #382A12;
+    --color-cover-6-from: #5A3026;
+    --color-cover-6-to: #391D17;
+    --color-cover-7-from: #57283E;
+    --color-cover-7-to: #371927;
+    --color-cover-8-from: #3A3644;
+    --color-cover-8-to: #24212B;
     --color-destructive-text: #FFB7BD;    /* 10.87 canvas, 10.06 surface */
     --color-border: #877A93;              /* 4.46 canvas, 4.13 surface, 3.57 muted */
     --color-input: #877A93;

@@ -104,7 +104,7 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
       className,
     )}>
       {leading}
-      {showCover && <CoverArt url={track.coverUrl} size="sm" />}
+      {showCover && <CoverArt url={track.coverUrl} size="sm" placeholderKey={track.id} />}
       <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
         aiClassification={track.aiClassification} />
       <div className="@container min-w-0 flex-1">
