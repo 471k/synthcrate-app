@@ -32,13 +32,7 @@ public class OAuthLoginHandler(
     public async Task<AuthResponse> Handle(OAuthLoginCommand command, CancellationToken ct)
     {
         string provider = command.Request.Provider;
-        OAuthUserInfo info = provider switch
-        {
-            "google" => await validator.ValidateGoogleTokenAsync(command.Request.IdToken, ct),
-            "apple" => await validator.ValidateAppleTokenAsync(command.Request.IdToken, ct),
-            _ => throw new BusinessRuleViolationException(
-                             $"Unsupported OAuth provider: {command.Request.Provider}"),
-        };
+        OAuthUserInfo info = await ValidateAsync(validator, provider, command.Request.IdToken, ct);
 
         if (!info.EmailVerified) throw new BusinessRuleViolationException(GenericFailureMessage);
 
@@ -77,5 +71,28 @@ public class OAuthLoginHandler(
 
         string refreshToken = await identity.CreateRefreshTokenAsync(accountEmail);
         return new AuthResponse(accessToken!, refreshToken);
+    }
+
+    /// <summary>
+    /// The provider's validator on the ID token. D53 (A2): a token it refuses (bad signature, wrong audience or issuer,
+    /// expired, malformed: <see cref="InvalidOperationException"/>, logged by the validator without the token) answers
+    /// the generic 422, not 500, at sign-in and at sign-up alike.
+    /// </summary>
+    internal static async Task<OAuthUserInfo> ValidateAsync(
+        IOAuthTokenValidator validator, string provider, string idToken, CancellationToken ct)
+    {
+        try
+        {
+            return provider switch
+            {
+                "google" => await validator.ValidateGoogleTokenAsync(idToken, ct),
+                "apple" => await validator.ValidateAppleTokenAsync(idToken, ct),
+                _ => throw new BusinessRuleViolationException($"Unsupported OAuth provider: {provider}"),
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            throw new BusinessRuleViolationException(GenericFailureMessage);
+        }
     }
 }
