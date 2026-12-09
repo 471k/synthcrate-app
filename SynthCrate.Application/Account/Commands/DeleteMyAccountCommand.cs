@@ -61,8 +61,13 @@ public class DeleteMyAccountHandler(
         {
             if (string.IsNullOrEmpty(command.Request.Password))
                 throw new BusinessRuleViolationException(AccountProofVerifier.PasswordRequiredMessage);
-            (bool passwordOk, _, _) = await identity.LoginAsync(email, command.Request.Password);
-            if (!passwordOk) throw new BusinessRuleViolationException(WrongPasswordMessage);
+            // D53 (A4): a wrong password counts toward the account's lockout (AS10); a right one clears it.
+            string given = command.Request.Password;
+            await proofVerifier.ConfirmWithPasswordAsync(
+                userId,
+                async _ => (await identity.LoginAsync(email, given)).Success,
+                WrongPasswordMessage,
+                ct);
             command.Method = AccountProof.PasswordMethod;
         }
         else

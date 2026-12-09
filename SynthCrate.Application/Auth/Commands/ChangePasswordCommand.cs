@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using SynthCrate.Application.Account;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
 
@@ -26,13 +27,22 @@ public class ChangePasswordValidator : AbstractValidator<ChangePasswordCommand>
     }
 }
 
-public class ChangePasswordHandler(IIdentityService identity)
+/// <summary>
+/// Changes the caller's password. D53 (A4): the current password is checked first under the account's lockout (AS10:
+/// 5 wrong in 15 minutes lock the account actions for 15 minutes, 429 <c>TOO_MANY_ATTEMPTS</c>), with the same
+/// "Incorrect password." as before; then the new one goes through the password policy.
+/// </summary>
+public class ChangePasswordHandler(IIdentityService identity, IAccountProofVerifier proofVerifier)
     : IRequestHandler<ChangePasswordCommand>
 {
     public async Task Handle(ChangePasswordCommand command, CancellationToken ct)
     {
+        string given = command.CurrentPassword;
+        await proofVerifier.ConfirmWithPasswordAsync(
+            command.UserId, c => identity.CheckPasswordAsync(command.UserId, given, c), AccountProofVerifier.IncorrectCredentialMessage, ct);
+
         (bool success, string[] errors) =
-            await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword, ct);
+            await identity.ChangePasswordAsync(command.UserId, given, command.NewPassword, ct);
 
         if (!success)
             throw new BusinessRuleViolationException(string.Join("; ", errors));

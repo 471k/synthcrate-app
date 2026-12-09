@@ -27,6 +27,13 @@ public class DeleteMyAccountHandlerTests
         _identity.HasPasswordAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(true);
         _identity.LoginAsync(Email, "right").Returns((true, "jwt", (string?)null));
         _identity.LoginAsync(Email, "wrong").Returns((false, (string?)null, "Invalid credentials."));
+        // The substitute verifier runs the password check it is given, as the real one does when not locked out (D53, A4).
+        _verifier.ConfirmWithPasswordAsync(default, default!, default!, default)
+            .ReturnsForAnyArgs(async call =>
+            {
+                if (!await call.ArgAt<Func<CancellationToken, Task<bool>>>(1)(default))
+                    throw new BusinessRuleViolationException(call.ArgAt<string>(2));
+            });
     }
 
     private DeleteMyAccountHandler CreateSut() => new(_db, _user, _identity, _verifier, TimeProvider.System);
@@ -58,6 +65,22 @@ public class DeleteMyAccountHandlerTests
         Func<Task> act = () => CreateSut().Handle(new DeleteMyAccountCommand(new DeleteMyAccountRequest("wrong")), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(DeleteMyAccountHandler.WrongPasswordMessage);
+        await ShouldHaveDeletedNothingAsync();
+        // D53 (A4): through the lockout, with this action's own sentence.
+        await _verifier.Received(1).ConfirmWithPasswordAsync(
+            _user.UserId, Arg.Any<Func<CancellationToken, Task<bool>>>(), DeleteMyAccountHandler.WrongPasswordMessage, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task APasswordAccount_LockedOut_Gets429_AndDeletesNothing()
+    {
+        await SeedProfileAsync();
+        _verifier.ConfirmWithPasswordAsync(default, default!, default!, default)
+            .ThrowsAsyncForAnyArgs(new TooManyAttemptsException(AccountProofVerifier.LockedOutMessage, TimeSpan.FromMinutes(15)));
+
+        Func<Task> act = () => CreateSut().Handle(new DeleteMyAccountCommand(new DeleteMyAccountRequest("right")), default);
+
+        await act.Should().ThrowAsync<TooManyAttemptsException>();
         await ShouldHaveDeletedNothingAsync();
     }
 

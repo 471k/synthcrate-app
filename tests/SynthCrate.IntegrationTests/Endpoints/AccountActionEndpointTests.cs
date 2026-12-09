@@ -873,7 +873,7 @@ public class AccountActionEndpointTests(DatabaseFixture fixture, RedisContainerF
     }
 
     [Fact]
-    public async Task AnAccountWithAPassword_IsNeverLockedOutByThis_ItsPasswordCheckIsUnchanged()
+    public async Task AnAccountWithAPassword_ThatSendsGoogleProofs_IsNotLockedOut_ItConfirmsWithItsPassword()
     {
         using IHost host = await StartAsync();
         using HttpClient client = host.GetTestServer().CreateClient();

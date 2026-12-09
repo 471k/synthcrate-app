@@ -28,6 +28,14 @@ public class RequestChangeEmailHandlerTests
         _appSettings.BaseUrl.Returns("https://synthcrate.test");
         // The tests written before D51 are about an account with a password.
         _identity.HasPasswordAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+        _identity.CheckPasswordAsync(_userId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        // The substitute verifier runs the password check it is given, as the real one does when not locked out (D53, A4).
+        _verifier.ConfirmWithPasswordAsync(default, default!, default!, default)
+            .ReturnsForAnyArgs(async call =>
+            {
+                if (!await call.ArgAt<Func<CancellationToken, Task<bool>>>(1)(default))
+                    throw new BusinessRuleViolationException(call.ArgAt<string>(2));
+            });
     }
 
     private RequestChangeEmailHandler CreateSut() =>
@@ -248,14 +256,31 @@ public class RequestChangeEmailHandlerTests
     [Fact]
     public async Task Handle_WrongPassword_ThrowsBusinessRuleViolationException()
     {
-        _identity.GenerateChangeEmailTokenAsync(_userId, "Wrong!", "new@test.com", Arg.Any<CancellationToken>())
-                 .Returns((false, (string?)null, new[] { "Incorrect password." }, false));
+        _identity.CheckPasswordAsync(_userId, "Wrong!", Arg.Any<CancellationToken>()).Returns(false);
 
         Func<Task> act = () => CreateSut().Handle(
             new RequestChangeEmailCommand(_userId, "Wrong!", "new@test.com"), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>()
             .WithMessage("Incorrect password.");
+        // D53 (A4): checked through the lockout, before any token is issued.
+        await _verifier.Received(1).ConfirmWithPasswordAsync(
+            _userId, Arg.Any<Func<CancellationToken, Task<bool>>>(), "Incorrect password.", Arg.Any<CancellationToken>());
+        await _identity.DidNotReceiveWithAnyArgs().GenerateChangeEmailTokenAsync(default, default!, default!, default);
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Handle_PasswordAccount_LockedOut_Gets429_AndSendsNothing()
+    {
+        _verifier.ConfirmWithPasswordAsync(default, default!, default!, default)
+            .ThrowsAsyncForAnyArgs(new TooManyAttemptsException(AccountProofVerifier.LockedOutMessage, TimeSpan.FromMinutes(15)));
+
+        Func<Task> act = () => CreateSut().Handle(new RequestChangeEmailCommand(_userId, "Password1!", "new@test.com"), default);
+
+        await act.Should().ThrowAsync<TooManyAttemptsException>();
+        await _identity.DidNotReceiveWithAnyArgs().GenerateChangeEmailTokenAsync(default, default!, default!, default);
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
     }
 
     [Fact]

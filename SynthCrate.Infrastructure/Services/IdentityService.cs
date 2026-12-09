@@ -347,6 +347,12 @@ public class IdentityService(
         return user is not null && await userManager.HasPasswordAsync(user);
     }
 
+    public async Task<bool> CheckPasswordAsync(Guid userId, string password, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        return user is not null && await userManager.CheckPasswordAsync(user, password);
+    }
+
     public async Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> GenerateChangeEmailTokenAsync(
         Guid userId, string currentPassword, string newEmail, CancellationToken ct)
     {

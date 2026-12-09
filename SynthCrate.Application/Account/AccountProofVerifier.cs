@@ -37,7 +37,8 @@ public record AccountProof(string? Password, string? GoogleIdToken, string? Conf
 
 /// <summary>
 /// D51 (AS3, AS4, AS10): checks the proof an account <b>without a password</b> confirms an account action with.
-/// Accounts with a password never come here: their password check is unchanged (AS2).
+/// Accounts with a password never come here: they confirm with their password (AS2), through
+/// <see cref="ConfirmWithPasswordAsync"/>, which shares the same lockout since D53 (A4).
 /// <para>
 /// A Google ID token holds only when all of these are true: it validates (signature, issuer, audience, lifetime); its
 /// email is verified; it is from the account's Google account (below); it was issued in the last 5 minutes; and its
@@ -68,6 +69,20 @@ public interface IAccountProofVerifier
     /// (422, <see cref="AccountProofVerifier.FailureMessage"/>) for everything else.
     /// </summary>
     Task VerifyPasswordlessAsync(Guid userId, string accountEmail, string action, AccountProof proof, CancellationToken ct);
+
+    /// <summary>
+    /// D53 (A4): an account <b>with a password</b> confirms an account action (delete the account, change its email,
+    /// change its password) with it, under the same per-account lockout as AS10: while locked out it throws
+    /// <see cref="TooManyAttemptsException"/> (429) without checking anything; a wrong password counts one failure
+    /// (the fifth within 15 minutes locks the account's actions for 15 minutes) and throws
+    /// <see cref="BusinessRuleViolationException"/> (422) with <paramref name="refusalMessage"/>, the action's own
+    /// sentence; a right one clears the count. Ordinary sign-in doesn't come here: it keeps its own rate limit.
+    /// </summary>
+    /// <param name="userId">The signed-in account.</param>
+    /// <param name="holds">Checks the password the request sent; true when it is the account's.</param>
+    /// <param name="refusalMessage">The 422's message when it isn't.</param>
+    /// <param name="ct">Cancellation.</param>
+    Task ConfirmWithPasswordAsync(Guid userId, Func<CancellationToken, Task<bool>> holds, string refusalMessage, CancellationToken ct);
 }
 
 /// <inheritdoc cref="IAccountProofVerifier"/>
@@ -83,6 +98,12 @@ public class AccountProofVerifier(
 
     /// <summary>An account that has a password confirms with it, never with Google or an emailed link (AS2).</summary>
     public const string PasswordRequiredMessage = "Enter your password to confirm.";
+
+    /// <summary>
+    /// D53 (A4): the sentence for a wrong current password on change email and change password, as the identity service
+    /// worded it before. (Named without "password": CodeQL treats such names as secrets wherever they flow.)
+    /// </summary>
+    public const string IncorrectCredentialMessage = "Incorrect password.";
 
     public const string GoogleProvider = "google";
 
@@ -124,6 +145,24 @@ public class AccountProofVerifier(
             action, userId, proof.Method);
         if (otherUsersLink) throw new NotFoundException("Confirmation link", "this account");
         throw new BusinessRuleViolationException(FailureMessage);
+    }
+
+    public async Task ConfirmWithPasswordAsync(
+        Guid userId, Func<CancellationToken, Task<bool>> holds, string refusalMessage, CancellationToken ct)
+    {
+        TimeSpan? lockedFor = await proofs.LockoutRemainingAsync(userId, ct);
+        if (lockedFor is not null) throw new TooManyAttemptsException(LockedOutMessage, lockedFor.Value);
+
+        if (await holds(ct))
+        {
+            await proofs.ClearFailuresAsync(userId, ct);
+            return;
+        }
+
+        await proofs.RecordFailureAsync(userId, ct);
+        // The user id only: nothing the request sent, and no name that reads as a secret (CodeQL goes by names).
+        logger.LogWarning("An account action was not confirmed for user {UserId} (wrong current credential)", userId);
+        throw new BusinessRuleViolationException(refusalMessage);
     }
 
     private async Task<bool> GoogleTokenHoldsAsync(
