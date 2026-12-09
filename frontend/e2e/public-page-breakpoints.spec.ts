@@ -75,8 +75,9 @@ test("release page: the cover sits above the title below 800 and beside it from 
 });
 
 // D24 P4 replaced "the filter bar wraps below 800": below page-md the filters now live in a bottom sheet behind a
-// "Filters" button. D37 (AI4) added the fourth filter, "AI use" since D48 (PD91): from 800 to 1099 the five selects sit
-// in three columns (Genre, Made with and Vocals, then AI use and Sort); from 1100 the four filters share one row and Sort
+// "Filters" button. D37 (AI4) added the fourth filter, "AI use" since D48 (PD91), and D53 (L5) the fifth, Released: from
+// 800 to 1099 the six selects sit in three columns (Genre, Made with and Vocals, then AI use, Released and Sort); from
+// 1100 the five filters share one row and Sort
 // is in the list's header, filtered or not (PD88, PD97, e2e/discover-ai-use.spec.ts).
 test("Discover: a Filters button below 800, three columns of selects from 800, nothing scrolls sideways at 320", async ({ page }) => {
   await mocks(page);
@@ -91,9 +92,9 @@ test("Discover: a Filters button below 800, three columns of selects from 800, n
       await expect(page.getByRole("button", { name: "Filters" })).toBeHidden();
       const top = async (name: string) => Math.round((await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1);
       const first = await Promise.all(["Genre", "Made with", "Vocals"].map(top));
-      const second = await Promise.all(["AI use", "Sort"].map(top));
+      const second = await Promise.all(["AI use", "Released", "Sort"].map(top));
       expect(new Set(first).size, `Genre, Made with and Vocals in one row at ${width}`).toBe(1);
-      expect(new Set(second).size, `AI use and Sort in one row at ${width}`).toBe(1);
+      expect(new Set(second).size, `AI use, Released and Sort in one row at ${width}`).toBe(1);
       expect(second[0], `the second row sits below the first at ${width}`).toBeGreaterThan(first[0]);
     }
     expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
@@ -173,10 +174,10 @@ test("Discover at 1280: unfiltered, the count is in the list's header row; with 
   await expect(page.getByRole("button", { name: "Remove filter Genre: Ambient" })).toBeVisible();
   await expect(page.getByText("20 tracks match", { exact: true })).toBeVisible();
   await expect(header.getByText("Title", { exact: true })).toBeVisible();
-  // PD97 (D49): the filtered header row holds Sort too, and the filter row above it holds only the four filters.
+  // PD97 (D49): the filtered header row holds Sort too, and the filter row above it holds only the five filters (D53 added Released).
   await expect(header.getByRole("combobox", { name: "Sort" })).toBeVisible();
   await expect(header.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-sort");
-  await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(4);
+  await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(5);
 });
 
 const ROUTES = ["/artist/maria-silva", "/discover", "/release/long-release"] as const;

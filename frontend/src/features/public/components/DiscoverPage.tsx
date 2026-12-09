@@ -14,7 +14,7 @@ import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { useResultCountAnnouncement } from "@/shared/hooks/useResultCountAnnouncement";
 import { cn } from "@/shared/utils/cn";
 import { useGetAiGeneratorsQuery, useGetGenreOptionsQuery, useGetPublicTrackListQuery } from "@/features/tracks/tracksApi";
-import { VOCALS_LABELS, type AiClassification, type PublicTrackSort, type VocalsMode } from "@/features/tracks/tracks.types";
+import { VOCALS_LABELS, type AiClassification, type PublicTrackSort, type ReleasedWindow, type VocalsMode } from "@/features/tracks/tracks.types";
 import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
 import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
@@ -37,6 +37,9 @@ const CLASSIFICATION_HINT =
  */
 const CLASSIFICATION_HINT_INLINE = "From the creator's declaration.";
 const SORTS: [string, string][] = [[NEWEST, "Newest first"], ["oldest", "Oldest first"], ["title", "Title A–Z"]];
+/** D53 (L5, DX1): the release-date filter. The length filter waits for durations (F12 audio worker). */
+const RELEASED: [ReleasedWindow, string][] = [["7d", "Past week"], ["30d", "Past month"], ["365d", "Past year"]];
+const RELEASED_LABELS: Record<ReleasedWindow, string> = { "7d": "Past week", "30d": "Past month", "365d": "Past year" };
 /** How many page numbers either side of the current page the pagination shows. */
 const PAGE_WINDOW = 2;
 const COUNT = new Intl.NumberFormat("en-GB");
@@ -53,18 +56,24 @@ function isClassification(value: string): value is AiClassification {
   return (CLASSIFICATIONS as string[]).includes(value);
 }
 
+function isReleased(value: string): value is ReleasedWindow {
+  return value === "7d" || value === "30d" || value === "365d";
+}
+
 function isSort(value: string): value is PublicTrackSort {
   return value === "oldest" || value === "title";
 }
 
 type OptionsState = { isLoading: boolean; isError: boolean; refetch: () => unknown };
 
-function FilterSelect({ id, label, value, onChange, options, state, hint }: {
+function FilterSelect({ id, label, value, onChange, options, state, hint, allLabel = "All" }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: [string, string][];
+  /** The "no filter" item's name ("Any time" for Released). */
+  allLabel?: string;
   /** The read behind the options; a failed read disables the select and offers a retry. */
   state?: OptionsState & { errorText: string };
   hint?: string;
@@ -84,7 +93,7 @@ function FilterSelect({ id, label, value, onChange, options, state, hint }: {
           <SelectValue placeholder={state?.isError ? "Unavailable" : "Loading…"} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>All</SelectItem>
+          <SelectItem value={ALL}>{allLabel}</SelectItem>
           {options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
         </SelectContent>
       </Select>
@@ -127,12 +136,13 @@ function SortSelect({ id, value, onChange, inline = false }: {
 
 /**
  * `/discover`, the music browse page (UX4, 2026-11-28; widened and sortable in D24): every visible track, filtered by
- * genre, by the AI that made it, by its vocals or by its AI use (D37; called "AI label" under PD63 and "AI use" since PD91,
- * D48: Fully AI or AI-assisted), sorted newest first (default), oldest first or by title, with numbered pages of 20 or 50.
+ * genre, by the AI that made it, by its vocals, by its AI use (D37; called "AI label" under PD63 and "AI use" since PD91,
+ * D48: Fully AI or AI-assisted) or by its release date (D53, L5: the past week, month or year), sorted newest first
+ * (default), oldest first or by title, with numbered pages of 20 or 50.
  * From `page-lg` the Sort control sits in the list's header row whenever the list has tracks (PD88; PD97, D49: also
- * with a filter set, beside "Title"), and the filter row is always the four filters; with no tracks there is no Sort
+ * with a filter set, beside "Title"), and the filter row is always the five filters; with no tracks there is no Sort
  * from `page-lg` (DB2). Below that width Sort is in the filter grid, and on a phone in the Filters sheet. All state lives in the URL
- * (`?genre=&generator=&vocals=&classification=&sort=&perPage=&page=`; an unknown value counts as none); changing
+ * (`?genre=&generator=&vocals=&classification=&released=&sort=&perPage=&page=`; an unknown value counts as none); changing
  * a filter, the sort or the page size resets the page. Filtered, re-sorted or resized views are `noindex,follow`;
  * the canonical keeps only the page, so the whole catalog stays crawlable from one entry point.
  * Rows show the release cover, length, release date and genre (D18, D24). No BPM, key, play or price yet (ui-reference §16).
@@ -146,11 +156,13 @@ export function DiscoverPage() {
   const vocals = isVocals(vocalsParam) ? vocalsParam : undefined;
   const classificationParam = params.get("classification") ?? "";
   const classification = isClassification(classificationParam) ? classificationParam : undefined;
+  const releasedParam = params.get("released") ?? "";
+  const released = isReleased(releasedParam) ? releasedParam : undefined;
   const sortParam = params.get("sort") ?? "";
   const sort = isSort(sortParam) ? sortParam : undefined;
   const perPage = params.get("perPage") === "50" ? 50 : DISCOVER_PAGE_SIZE;
   const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
-  const filtered = Boolean(genre || generator || vocals || classification);
+  const filtered = Boolean(genre || generator || vocals || classification || released);
 
   useDocumentMeta({
     title: ROUTE_META["/discover"].title,
@@ -163,7 +175,7 @@ export function DiscoverPage() {
   const genres = useGetGenreOptionsQuery();
   const generators = useGetAiGeneratorsQuery();
   const list = useGetPublicTrackListQuery({
-    page, pageSize: perPage, genre: genre || undefined, generator: generator || undefined, vocals, classification, sort,
+    page, pageSize: perPage, genre: genre || undefined, generator: generator || undefined, vocals, classification, sort, released,
   });
 
   const genreOptions: [string, string][] = (genres.data?.items ?? []).filter((g) => g.visibleTrackCount >= 1).map((g) => [g.slug, g.name]);
@@ -179,7 +191,7 @@ export function DiscoverPage() {
   }
 
   function clearFilters() {
-    update({ genre: "", generator: "", vocals: "", classification: "" });
+    update({ genre: "", generator: "", vocals: "", classification: "", released: "" });
   }
 
   function pageHref(n: number): string {
@@ -200,16 +212,17 @@ export function DiscoverPage() {
     <Button variant="outline" className="min-h-11" onClick={clearFilters}>Clear filters</Button>
   );
 
-  const chips: { key: "genre" | "generator" | "vocals" | "classification"; label: string }[] = [
+  const chips: { key: "genre" | "generator" | "vocals" | "classification" | "released"; label: string }[] = [
     ...(genre ? [{ key: "genre" as const, label: `Genre: ${genreOptions.find(([s]) => s === genre)?.[1] ?? genre}` }] : []),
     ...(generator ? [{ key: "generator" as const, label: `Made with: ${generatorOptions.find(([s]) => s === generator)?.[1] ?? generator}` }] : []),
     ...(vocals ? [{ key: "vocals" as const, label: `Vocals: ${VOCALS_LABELS[vocals]}` }] : []),
     ...(classification ? [{ key: "classification" as const, label: `AI use: ${CLASSIFICATION_LABELS[classification]}` }] : []),
+    ...(released ? [{ key: "released" as const, label: `Released: ${RELEASED_LABELS[released]}` }] : []),
   ];
   const countText = total === 1 ? (filtered ? "1 track matches" : "1 track") : `${COUNT.format(total)} tracks${filtered ? " match" : ""}`;
   // Only a change the visitor made (filters, sort, page size) is announced; the first load is not (frontend.md).
   const announcement = useResultCountAnnouncement({
-    queryKey: [genre, generator, vocals ?? "", classification ?? "", sort ?? "", perPage].join("|"),
+    queryKey: [genre, generator, vocals ?? "", classification ?? "", released ?? "", sort ?? "", perPage].join("|"),
     count: total,
     settled: list.isSuccess && !list.isFetching,
     noun: { one: "track", many: "tracks" },
@@ -218,7 +231,7 @@ export function DiscoverPage() {
   const hasTracks = Boolean(data && data.tracks.length > 0);
   // PD97 (D49), which extends PD88 and DA3: whenever the list has tracks, filtered or not, its header row carries the
   // Sort control from page-lg, so Sort no longer moves when a filter is set or cleared. From page-lg the filter grid is
-  // therefore always four columns with its own Sort hidden: while loading it already has its final shape (D48-C1, now
+  // therefore always five columns (four before D53's Released) with its own Sort hidden: while loading it already has its final shape (D48-C1, now
   // for filtered loads too), and with no tracks (empty, error) there is nothing to sort (DB2).
   const sortInHeader = hasTracks;
   // D26 DP13: unfiltered, the header row also carries the count; filtered, the count stays on the line with the chips.
@@ -238,6 +251,8 @@ export function DiscoverPage() {
         onChange={(v) => update({ classification: v })}
         options={CLASSIFICATIONS.map((c) => [c, CLASSIFICATION_LABELS[c]])}
         hint={prefix === "discover-sheet" ? CLASSIFICATION_HINT : CLASSIFICATION_HINT_INLINE} />
+      <FilterSelect id={`${prefix}-released`} label="Released" value={released ?? ""} allLabel="Any time"
+        onChange={(v) => update({ released: v })} options={RELEASED} />
     </>
   );
 
@@ -252,12 +267,12 @@ export function DiscoverPage() {
           </p>
         </header>
 
-        {/* From page-md to page-lg three columns (two rows: the four filters, then Sort). From page-lg one row of the
-            four filters spanning the content width, so its right edge meets the list's; Sort is in the list's header
-            there (PD88, PD97; D37 AI4's row of five is gone).
+        {/* From page-md to page-lg three columns (two rows: the five filters, then Sort). From page-lg one row of the
+            five filters (D53 added Released) spanning the content width, so its right edge meets the list's; Sort is in
+            the list's header there (PD88, PD97).
             D48 step 3 (F5): from page-lg the lede's text sits 24 px above the filter labels' (20 px with mt-3). */}
         <div role="group" aria-label="Filters"
-          className="mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:mt-4 page-lg:grid-cols-4">
+          className="mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:mt-4 page-lg:grid-cols-5">
           {filters("discover")}
           {/* Visibility class last: from page-lg this copy gives way to the one in the list's header. */}
           <div data-testid="discover-grid-sort-cell" className="min-w-0 page-lg:hidden">
