@@ -105,6 +105,11 @@ async function publicMocks(page: Page) {
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TRACKS, page: 1, pageSize: 20, totalCount: TRACKS.length })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Ambient", slug: "ambient" }] })));
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
+  // D53 (PD85): catalog search.
+  await page.route("**/api/v1/search?*", (r) => r.fulfill(json({ type: "all", page: 1,
+    tracks: { items: TRACKS, count: TRACKS.length, countCapped: false, hasMore: false },
+    releases: { items: [], count: 0, countCapped: false, hasMore: false },
+    creators: { items: [], count: 0, countCapped: false, hasMore: false } })));
   await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({ chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23",
     periodEnd: "2026-11-29", version: 1, computedAt: NOW, nextCursor: null,
     entries: [{ rank: 1, previousRank: null, track: { id: "t-0", title: "Piece 0", slug: "piece-0", creatorName: "Maria Silva", creatorSlug: "maria-silva", generatorName: "Suno" } }] })));
@@ -117,6 +122,7 @@ const PUBLIC_PAGES: [string, string, RegExp][] = [
   ["a release page", "/release/tidal", /Tidal/],
   ["a track page", "/track/piece-0", /Piece 0/],
   ["the Top 100 chart", "/charts/top-100", /./],
+  ["the search page (D53)", "/search?q=piece", /^Search$/],
 ];
 
 for (const [name, path, heading] of PUBLIC_PAGES) {

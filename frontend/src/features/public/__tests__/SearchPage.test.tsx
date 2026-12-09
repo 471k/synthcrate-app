@@ -73,6 +73,8 @@ describe("SearchPage (D53, PD85)", () => {
     expect(within(main()).getByRole("button", { name: "Search" })).toBeDisabled();
     expect(screen.queryByRole("navigation", { name: "Result types" })).not.toBeInTheDocument();
     expect(requests).toBe(0);
+    // Empty, the box has the focus (DS8).
+    expect(within(main()).getByRole("searchbox")).toHaveFocus();
   });
 
   it("is noindex,follow and canonical to /search", () => {
@@ -88,8 +90,8 @@ describe("SearchPage (D53, PD85)", () => {
     expect(screen.getByRole("heading", { name: "Tracks 50+ tracks" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Releases 1 release" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Creators 1 creator" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See all tracks for nebula" })).toHaveAttribute("href", "/search?q=nebula&type=tracks");
-    expect(screen.queryByRole("link", { name: "See all releases for nebula" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View all tracks for nebula" })).toHaveAttribute("href", "/search?q=nebula&type=tracks");
+    expect(screen.queryByRole("link", { name: "View all releases for nebula" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nebula Sessions" })).toHaveAttribute("href", "/release/nebula-sessions");
     expect(screen.getByRole("link", { name: "Nebula Kid" })).toHaveAttribute("href", "/artist/nebula-kid");
     const tabs = screen.getByRole("navigation", { name: "Result types" });

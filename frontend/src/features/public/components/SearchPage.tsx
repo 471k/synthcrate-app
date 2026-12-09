@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Search, SearchX, UserRound } from "lucide-react";
 import { PublicCatalogLayout } from "./PublicCatalogLayout";
@@ -50,6 +50,13 @@ export function SearchPage() {
   const ready = q.length >= SEARCH_MIN_LENGTH;
   const [draft, setDraft] = useState(q);
   const [draftFor, setDraftFor] = useState(q);
+  const box = useRef<HTMLInputElement>(null);
+  // DS8: with no search yet (under two characters), the box has the focus. Approved useEffect: focus, not data fetching. Only on arrival,
+  // so a search typed later keeps the focus where the person put it.
+  const arrivedEmpty = useRef(q.length < SEARCH_MIN_LENGTH);
+  useEffect(() => {
+    if (arrivedEmpty.current) box.current?.focus();
+  }, []);
   // A new search from the header replaces what is typed here (render-time sync, not an effect).
   if (draftFor !== q) {
     setDraftFor(q);
@@ -96,7 +103,7 @@ export function SearchPage() {
           <form role="search" aria-label="Search the catalog" onSubmit={submit} className="flex max-w-2xl gap-2">
             <Input type="search" name="q" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={SEARCH_MAX_LENGTH}
               aria-label="Search tracks, releases and creators" placeholder="Search tracks, releases and creators"
-              className="min-h-11" autoComplete="off" />
+              className="min-h-11" autoComplete="off" ref={box} />
             <Button type="submit" className="min-h-11 shrink-0" disabled={draft.trim().length < SEARCH_MIN_LENGTH}>
               <Search className="mr-2 h-4 w-4" aria-hidden="true" />
               Search
@@ -142,7 +149,7 @@ export function SearchPage() {
             {data.tracks && data.tracks.items.length > 0 && (
               <section aria-labelledby="search-tracks" className="space-y-2">
                 <GroupHeading id="search-tracks" title="Tracks" count={countLabel("tracks", data.tracks)}
-                  more={data.tracks.hasMore ? { to: href({ type: "tracks" }), label: `See all tracks for ${q}` } : undefined} />
+                  more={data.tracks.hasMore ? { to: href({ type: "tracks" }), label: `View all tracks for ${q}` } : undefined} />
                 <TrackList label="Tracks" variant="compact">
                   {data.tracks.items.map((t) => <TrackRow key={t.id} track={t} />)}
                 </TrackList>
@@ -151,14 +158,14 @@ export function SearchPage() {
             {data.releases && data.releases.items.length > 0 && (
               <section aria-labelledby="search-releases" className="space-y-2">
                 <GroupHeading id="search-releases" title="Releases" count={countLabel("releases", data.releases)}
-                  more={data.releases.hasMore ? { to: href({ type: "releases" }), label: `See all releases for ${q}` } : undefined} />
+                  more={data.releases.hasMore ? { to: href({ type: "releases" }), label: `View all releases for ${q}` } : undefined} />
                 <ReleaseGrid group={data.releases} />
               </section>
             )}
             {data.creators && data.creators.items.length > 0 && (
               <section aria-labelledby="search-creators" className="space-y-2">
                 <GroupHeading id="search-creators" title="Creators" count={countLabel("creators", data.creators)}
-                  more={data.creators.hasMore ? { to: href({ type: "creators" }), label: `See all creators for ${q}` } : undefined} />
+                  more={data.creators.hasMore ? { to: href({ type: "creators" }), label: `View all creators for ${q}` } : undefined} />
                 <CreatorList group={data.creators} />
               </section>
             )}
@@ -198,7 +205,7 @@ function GroupHeading({ id, title, count, more }: { id: string; title: string; c
       {more && (
         <Link to={more.to} aria-label={more.label}
           className="inline-flex min-h-11 items-center text-sm text-link underline-offset-4 hover:underline">
-          See all
+          View all
         </Link>
       )}
     </div>

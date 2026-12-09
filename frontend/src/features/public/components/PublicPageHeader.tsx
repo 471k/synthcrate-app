@@ -310,7 +310,7 @@ function HeaderSearch() {
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         {/* key: a new search elsewhere refills the box. */}
         <input key={current} type="search" name="q" defaultValue={current} maxLength={SEARCH_MAX} autoComplete="off"
-          aria-label="Search tracks, releases and creators" placeholder="Search music"
+          aria-label="Search" placeholder="Search music"
           className="h-11 w-56 rounded-md border border-input bg-background pl-9 pr-3 text-sm placeholder:text-muted-foreground
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       </form>

@@ -228,7 +228,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "On a computer, type in the search box at the top of a catalog page and press Enter. In a narrow window or on a phone, select the magnifying glass first.",
       "Type at least 2 characters. Every word you type has to match, and the start of a word is enough: \"neb\" finds \"Nebula\".",
       "\"All\" shows up to five tracks, releases and creators, with how many there are (\"50+\" means more than 50). Choose Tracks, Releases or Creators to see them all, 20 at a time, with Next and Previous.",
-      "Tracks whose genre or AI tool starts with what you typed come after the tracks whose title matches.",
+      "Tracks whose title matches come first, then tracks by a creator whose name matches, then tracks whose genre or AI tool starts with one of your words.",
     ],
     tips: ["Only music anyone can see is found: a hidden track, a draft release or a suspended creator never shows up."],
     relatedArticleIds: ["discover-browse", "catalog-home", "creator-page"],

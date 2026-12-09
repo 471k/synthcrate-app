@@ -381,7 +381,7 @@ describe("PublicPageHeader search (D53, PD85)", () => {
     const form = screen.getByRole("search", { name: "Site search" });
     expect(anchor).toContainElement(form);
     expect(form).toHaveClass("hidden", "page-lg:block");
-    const box = within(form).getByRole("searchbox", { name: "Search tracks, releases and creators" });
+    const box = within(form).getByRole("searchbox", { name: "Search" });
     expect(box).toHaveClass("h-11");
     expect(box).toHaveAttribute("maxLength", "100");
     const link = screen.getByRole("link", { name: "Search" });
