@@ -7,7 +7,13 @@ D53-C9 to D53-C14 (Code). GitHub: PD119.
 This report is in the branch's records commit, so it is written before the pull request exists. The PR number, the
 checks and the merge commit are in `claude-shared\handoffs\code-instructions-desktop-2026-12-09.md`.
 
-**No STOP.** DS1–DS8 are built as written. One migration (`AddCatalogSearchIndexes`, FULLTEXT DDL only, SQL below), no
+**STOP (PD65), not pushed.** DS1–DS8 are built as written and every suite is green except one Playwright test outside
+this part: `account-actions.spec.ts:300` ("the Account page and the action pages pass axe at 1280 and 360"), the
+flake recorded in Part A's report. It failed in the full run on `e20eb04` (with `:134` in light, which passed on the
+rerun) and again, dark only, in PD65's one full Playwright rerun (325 passed, 1 failed). Alone it took 29–31 s against
+its 30 s timeout on this branch and 23–30 s on `main` (`bc7adbe`), where it also timed out twice in light: the test is
+too close to its timeout on this machine this evening, not broken by this part. PD65 allows one rerun, so Part C stops:
+the branch stays local and unpushed, finished, for Phi to land (see §5). DS1–DS8 are built as written. One migration (`AddCatalogSearchIndexes`, FULLTEXT DDL only, SQL below), no
 new package, no CSP or nginx change. One new anonymous endpoint with its AllowAnonymous Exceptions row in the same
 commit.
 
@@ -77,7 +83,7 @@ the table; with today's row counts that is seconds, but it takes a lock on a lar
 | Unit | 2385 | 2414 (+29) |
 | Integration | 649 | 672 (+23) |
 | Vitest | 1885 | 1897 (+12, 174 files) |
-| Playwright | 320 | 326 (+6) PWRESULT |
+| Playwright | 320 | 326 (+6): 323 passed, 3 failed (`account-actions.spec.ts:300` light and dark, `:134` light); PD65 rerun 325 passed, 1 failed (`:300` dark) |
 | `test:csp` | 15 | 16 (+1, `/search`) |
 | Lint | 0 / 7 | 0 / 7, raw-palette ok |
 | Entry chunk | 299.1 KB | 299.7 KB of 325 KB |
@@ -86,6 +92,12 @@ The first full run on `170aae1` caught six `public-page-breakpoints` failures (t
 the search link; fixed in `e20eb04` (D53-C14). The numbers above are the second full run, on `e20eb04`.
 
 ## 5. Open items
+
+- **To land this part (needs Phi):** the branch `feat/catalog-search-2026-12-09` is local only, at the records commit,
+  rebased on `bc7adbe`. Either a go-ahead to push and merge it on the 7 checks as it is (CI has run
+  `account-actions.spec.ts:300` green on every PR so far), or first a change to that test: one 30 s test runs axe 16 times (the Account page, three action pages before and after the link, and the
+  delete dialog, at 1280 and 360); splitting it per width or giving it `test.setTimeout(60_000)` would take it off the
+  edge.
 
 - **Question for Phi (DS7):** nginx's default access log records the query string, so `/api/v1/search?q=…` reaches
   nginx's log with the search text. The app's own logs never hold it (tested). Dropping it means a `log_format` without
