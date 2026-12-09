@@ -216,10 +216,12 @@ describe("LoginPage", () => {
     await screen.findByTestId("client-home");
   });
 
-  it("shows server error message on 401 with body", async () => {
+  // D53 (A5): the API answers a wrong password with 422 "Invalid credentials.", never 401 (401 means the session
+  // expired, and baseQuery signs the user out on it).
+  it("shows server error message on 422 with body", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
-        HttpResponse.json({ message: "Invalid credentials." }, { status: 401 }),
+        HttpResponse.json({ message: "Invalid credentials." }, { status: 422 }),
       ),
     );
 
@@ -233,10 +235,10 @@ describe("LoginPage", () => {
     expect(await screen.findByText("Invalid credentials.")).toBeInTheDocument();
   });
 
-  it("falls back to generic message when 401 body has no message", async () => {
+  it("falls back to generic message when 422 body has no message", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
-        HttpResponse.json({}, { status: 401 }),
+        HttpResponse.json({}, { status: 422 }),
       ),
     );
 
@@ -306,7 +308,7 @@ describe("LoginPage", () => {
   it("server error is rendered inside an Alert with role=alert", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
-        HttpResponse.json({ message: "Invalid credentials." }, { status: 401 }),
+        HttpResponse.json({ message: "Invalid credentials." }, { status: 422 }),
       ),
     );
 
@@ -575,6 +577,55 @@ describe("LoginPage — OAuth", () => {
 
     await user.click(screen.getByRole("button", { name: /continue with google/i }));
 
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sign-in failed. Please try again.");
+  });
+
+  // D53 (A3): a refused provider sign-in shows the server's own sentence; other failures keep the fixed one.
+  it("shows the server's sentence when the provider sign-in is refused with 422", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/oauth/login", () =>
+        HttpResponse.json(
+          { message: "We couldn't sign you in with that account. Try again, or sign in another way." },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: /continue with google/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't sign you in with that account. Try again, or sign in another way.",
+    );
+    expect(screen.queryByText("Sign-in failed. Please try again.")).not.toBeInTheDocument();
+  });
+
+  it("keeps the fixed sentence for a server error", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/oauth/login", () =>
+        HttpResponse.json({ message: "Something internal" }, { status: 500 }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: /continue with google/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sign-in failed. Please try again.");
+    expect(screen.queryByText("Something internal")).not.toBeInTheDocument();
+  });
+
+  it("keeps the fixed sentence when the server can't be reached", async () => {
+    server.use(http.post("http://localhost/api/v1/auth/oauth/login", () => HttpResponse.error()));
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: /continue with google/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sign-in failed. Please try again.");
   });
 });
