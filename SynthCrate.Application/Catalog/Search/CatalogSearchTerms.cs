@@ -8,7 +8,11 @@ namespace SynthCrate.Application.Catalog.Search;
 /// are left out of it; when no word is left the search is a prefix <c>LIKE</c> on the whole text, with
 /// <c>%</c>, <c>_</c> and <c>\</c> escaped. The text is never logged or stored.
 /// </summary>
-public sealed record CatalogSearchTerms(string? BooleanQuery, string LikePrefix, string LikeWordPrefix)
+/// <remarks>
+/// <c>Words</c> (DS3): the text's words after the operators are taken out, two characters or more, at most
+/// <see cref="MaxWords"/>; a genre, sub-genre or generator whose name starts with one of them matches.
+/// </remarks>
+public sealed record CatalogSearchTerms(string? BooleanQuery, string LikePrefix, string LikeWordPrefix, IReadOnlyList<string> Words)
 {
     public const char LikeEscape = '\\';
 
@@ -30,15 +34,15 @@ public sealed record CatalogSearchTerms(string? BooleanQuery, string LikePrefix,
     {
         string trimmed = text.Trim();
         char[] cleaned = trimmed.Select(c => Array.IndexOf(Operators, c) >= 0 ? ' ' : c).ToArray();
-        List<string> words = new string(cleaned)
+        List<string> all = new string(cleaned)
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(w => w.Length >= 3 && !Stopwords.Contains(w))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(MaxWords)
             .ToList();
-        string? booleanQuery = words.Count == 0 ? null : string.Join(' ', words.Select(w => $"+{w}*"));
+        List<string> indexed = all.Where(w => w.Length >= 3 && !Stopwords.Contains(w)).Take(MaxWords).ToList();
+        string? booleanQuery = indexed.Count == 0 ? null : string.Join(' ', indexed.Select(w => $"+{w}*"));
+        List<string> words = all.Where(w => w.Length >= 2).Take(MaxWords).ToList();
         string escaped = EscapeLike(trimmed);
-        return new CatalogSearchTerms(booleanQuery, escaped + "%", "% " + escaped + "%");
+        return new CatalogSearchTerms(booleanQuery, escaped + "%", "% " + escaped + "%", words);
     }
 
     public static string EscapeLike(string value) =>

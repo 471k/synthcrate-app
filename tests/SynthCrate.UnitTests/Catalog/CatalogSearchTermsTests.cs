@@ -43,6 +43,13 @@ public class CatalogSearchTermsTests
     }
 
     [Fact]
+    public void Words_AreEveryWordOfTwoOrMore_ForTheGenreAndGeneratorNames()
+    {
+        CatalogSearchTerms.Parse("+lo -fi a (synthwave)").Words.Should().Equal("lo", "fi", "synthwave");
+        CatalogSearchTerms.Parse("the").Words.Should().Equal("the");
+    }
+
+    [Fact]
     public void AtMostEightWords_AreKept()
     {
         string text = string.Join(' ', Enumerable.Range(0, 12).Select(i => $"word{i}"));

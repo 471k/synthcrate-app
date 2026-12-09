@@ -21,4 +21,7 @@ public interface ICatalogTextMatch
 
     /// <summary>Creators whose first or last name matches (never the email).</summary>
     IOrderedQueryable<Artist> Creators(IQueryable<Artist> source, CatalogSearchTerms terms);
+
+    /// <summary>The ids of those creators, unordered: the tracks whose creator matches (DS6) rank after title matches.</summary>
+    IQueryable<Guid> CreatorIdsMatching(IQueryable<Artist> source, CatalogSearchTerms terms);
 }

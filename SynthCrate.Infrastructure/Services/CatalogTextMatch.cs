@@ -45,6 +45,13 @@ public class CatalogTextMatch : ICatalogTextMatch
             .OrderByDescending(r => r.PublishedAt).ThenByDescending(r => r.Id);
     }
 
+    public IQueryable<Guid> CreatorIdsMatching(IQueryable<Artist> source, CatalogSearchTerms terms) =>
+        (terms.BooleanQuery is string b
+            ? source.Where(a => EF.Functions.Match(new[] { a.FirstName, a.LastName }, b, MySqlMatchSearchMode.Boolean) > 0)
+            : source.Where(a => EF.Functions.Like(a.FirstName, terms.LikePrefix, Escape) || EF.Functions.Like(a.LastName, terms.LikePrefix, Escape)
+                             || EF.Functions.Like(a.FirstName, terms.LikeWordPrefix, Escape) || EF.Functions.Like(a.LastName, terms.LikeWordPrefix, Escape)))
+        .Select(a => a.Id);
+
     public IOrderedQueryable<Artist> Creators(IQueryable<Artist> source, CatalogSearchTerms terms)
     {
         if (terms.BooleanQuery is string b)

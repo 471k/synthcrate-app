@@ -182,7 +182,7 @@ public class CatalogSearchEndpointTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task GenreAndGeneratorMatches_RankAfterTitleMatches()
+    public async Task CreatorMatches_RankAfterTitleMatches_AndGenreAndGeneratorMatchesAfterThose()
     {
         string word = Word("gq");
         Genre genre = new($"{word} Wave", $"{word}-wave");
@@ -196,6 +196,8 @@ public class CatalogSearchEndpointTests(DatabaseFixture fixture)
         Artist creator = await CreatorAsync("Facet", "Creator");
         (_, List<Track> tracks) = await ReleaseAsync(creator, "Facet Release", true,
             ($"{word} Title Match", Base), ("Newer Genre Match", Base.AddDays(2)), ("Newest Generator Match", Base.AddDays(3)));
+        Artist named = await CreatorAsync(word, "Maker");
+        (_, List<Track> byCreator) = await ReleaseAsync(named, "Plain Release", true, ("Plain Title", Base.AddDays(4)));
         await CatalogSeed.SetGenreAsync(fixture, tracks[1].Id, genre.Id);
         await using (AppDbContext db = fixture.CreateDbContext())
         {
@@ -209,8 +211,11 @@ public class CatalogSearchEndpointTests(DatabaseFixture fixture)
 
         CatalogSearchResponse result = await SearchAsync(client, $"q={word}&type=tracks");
 
-        result.Tracks!.Items.Select(t => t.Id).Should().Equal(tracks[0].Id, tracks[2].Id, tracks[1].Id);
-        result.Tracks.Count.Should().Be(3);
+        // Title, then the creator's name, then generator and genre (newest first), even though each later tier is newer.
+        result.Tracks!.Items.Select(t => t.Id).Should().Equal(tracks[0].Id, byCreator[0].Id, tracks[2].Id, tracks[1].Id);
+        result.Tracks.Count.Should().Be(4);
+        // A genre matches on any word that starts its name, not only the whole text.
+        (await SearchAsync(client, $"q=nomatchword+{word}&type=tracks")).Tracks!.Items.Select(t => t.Id).Should().Contain(tracks[1].Id);
         result.Releases.Should().BeNull();
         result.Creators.Should().BeNull();
     }
