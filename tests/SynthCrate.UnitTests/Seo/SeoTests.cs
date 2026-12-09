@@ -312,6 +312,20 @@ public class PublicCatalogValidatorTests
     public void PublicTrackList_AcceptsOnlyTheThreeLowerCaseSorts(string? sort, bool valid) =>
         new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(1, 12, null, null, null, sort)).IsValid.Should().Be(valid);
 
+    // D53 (L5): the release-date filter takes 7d, 30d or 365d, exactly; anything else is 422 (empty means none, like the other filters).
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("7d", true)]
+    [InlineData("30d", true)]
+    [InlineData("365d", true)]
+    [InlineData("", true)]
+    [InlineData("7D", false)]
+    [InlineData("1d", false)]
+    [InlineData("week", false)]
+    [InlineData("-7d", false)]
+    public void PublicTrackList_Released_TakesTheThreePeriodsOnly(string? released, bool valid) =>
+        new GetPublicTrackListValidator().Validate(new GetPublicTrackListQuery(1, 12, null, null, null, null, null, released)).IsValid.Should().Be(valid);
+
     [Theory]
     [InlineData("ana-kola", true)]
     [InlineData("", false)]

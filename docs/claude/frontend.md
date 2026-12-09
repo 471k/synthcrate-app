@@ -448,6 +448,33 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
 - **Select chevron (F12).** `ui/select.tsx`'s trigger chevron is `text-muted-foreground`, not `opacity-50`, on every
   select in the app.
 
+## Accent (D53, L7, 2026-12-09)
+
+**The brand accent is `primary`** (After Hours violet), not the `accent` token. `accent` is shadcn's name for the
+quiet hover surface (`hover:bg-accent`), a naming trap: never use it to make something stand out.
+
+| Need | Use | Never |
+|---|---|---|
+| A primary action, a selected state, a focus or current-section line | `bg-primary` / `text-primary-foreground`, `border-primary`, `bg-primary/15` tints | `bg-violet-600`, `bg-purple-*` |
+| Accent-coloured text, links, the initials | `text-link`, the accent's text colour in both schemes | `text-primary` for text (4.30:1 light, 3.07:1 dark), `text-violet-*` |
+| Status text | `text-success-text`, `text-warning-text`, `text-info-text`, `text-destructive-text` | `text-green-600`, `text-amber-500`, `text-blue-600`, `text-red-600` |
+| Quiet text and hairlines | `text-muted-foreground`, `border-rule` (decorative), `border-border`/`border-input` (controls) | `text-gray-*`, `border-slate-*` |
+| Hover surfaces | `hover:bg-accent`, `hover:bg-muted/40` | raw greys |
+| Decorative colour (cover placeholders, D53 L6) | `from-cover-N-from to-cover-N-to` (eight pairs, light and dark) | raw palette gradients |
+
+Every token has a light and a dark value (`index.css`); a raw palette class has one, which is why it fails in the
+other scheme.
+
+**The guard.** `scripts/check-raw-palette.mjs` (run by `pnpm lint`, alone as `pnpm lint:palette`; no package) fails on
+a raw Tailwind palette class (`bg|text|border|ring|fill|stroke|from|via|to|outline|divide|placeholder` with
+`slate…rose` and a shade, with or without `/opacity`) in `src/features/**` or `src/layouts/**`, tests excluded,
+unless the file and class are in `scripts/raw-palette-allowlist.json`. The allowlist holds the uses that predate the
+rule; an entry whose class is gone is reported so the list only shrinks. To migrate a file, swap its classes for
+tokens (table above) and delete its entries. `src/shared/**` is not scanned: the design system's own primitives may
+need raw values, reviewed there. Test: `scripts/__tests__/checkRawPalette.test.ts`.
+
+**Counts on 2026-12-09:** see the D53 Part B run report (allowlisted at the start, migrated 0).
+
 ---
 
 ## Images: covers, cropping and uploads (D16, D18)

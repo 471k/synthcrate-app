@@ -400,6 +400,9 @@ export interface PublicTrackList {
 /** `/discover`'s non-default orders (D24 DP4); no value means newest first. */
 export type PublicTrackSort = "oldest" | "title";
 
+/** D53 (L5): `/discover`'s release-date filter, the past week, month or year; no value means any time. */
+export type ReleasedWindow = "7d" | "30d" | "365d";
+
 /**
  * The `/discover` filters (UX4): slugs for genre and generator, a `VocalsMode` name for vocals, an `AiClassification`
  * name for the AI use filter (D37; "AI use" since PD91, D48); and the sort (D24).
@@ -412,6 +415,7 @@ export interface PublicTrackListArgs {
   vocals?: VocalsMode;
   classification?: AiClassification;
   sort?: PublicTrackSort;
+  released?: ReleasedWindow;
 }
 
 /** A sub-genre in the managed genre list (D50). */

@@ -45,7 +45,7 @@ export function PublicReleasePage() {
         <article className="space-y-4">
           {/* D18: the cover above the title on small screens, beside it from the md breakpoint. */}
           <header className="flex flex-col gap-4 page-md:flex-row page-md:items-end">
-            <CoverArt url={data.coverUrl} size="lg" releaseTitle={data.title} loading="eager" className="page-md:w-64" />
+            <CoverArt url={data.coverUrl} size="lg" releaseTitle={data.title} placeholderKey={data.slug} loading="eager" className="page-md:w-64" />
             <div className="min-w-0 space-y-1">
               <h1 className="break-words text-2xl font-semibold">{data.title}</h1>
               <p className="text-sm text-muted-foreground">

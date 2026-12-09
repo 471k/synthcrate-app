@@ -46,7 +46,7 @@ export function ReleaseCoverEditor({ releaseId, releaseTitle, coverUrl, suspende
   if (locked) {
     return (
       <div className="flex flex-wrap items-start gap-3">
-        <CoverArt url={coverUrl} size="md" releaseTitle={releaseTitle} />
+        <CoverArt url={coverUrl} size="md" releaseTitle={releaseTitle} placeholderKey={releaseId} />
         {!coverUrl && <p className="text-sm text-muted-foreground">No cover</p>}
       </div>
     );
@@ -74,7 +74,7 @@ function ReleaseCoverControls({ releaseId, releaseTitle, coverUrl, suspended }: 
 
   return (
     <div className="flex flex-wrap items-start gap-3">
-      <CoverArt url={coverUrl} size="md" releaseTitle={releaseTitle} />
+      <CoverArt url={coverUrl} size="md" releaseTitle={releaseTitle} placeholderKey={releaseId} />
       <div className="min-w-0 flex-1 space-y-2">
         {!coverUrl && <p className="text-sm text-muted-foreground">No cover yet</p>}
         <div className="flex flex-wrap items-center gap-2">

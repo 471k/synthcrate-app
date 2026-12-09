@@ -30,7 +30,8 @@ export function BrandMark() {
           reflow) and still 16px past a 360px one (AI detection run, 2026-11-28). The monogram shows only there, so
           the brand is never shown twice; the link keeps its aria-label either way. */}
       <Wordmark variant="monogram" className="text-lg leading-none min-[400px]:hidden" />
-      <Wordmark className="text-sm max-[399px]:hidden" />
+      {/* D53 (P4, DX3): one type step larger from page-md (14 to 16 px); the 57 px header and the 44 px links are unchanged. */}
+      <Wordmark className="text-sm page-md:text-base max-[399px]:hidden" />
     </Link>
   );
 }

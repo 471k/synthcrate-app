@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Disc3 } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
+import { coverGradientClass } from "@/shared/utils/coverPlaceholder";
 
 export type CoverArtSize = "sm" | "md" | "lg";
 
@@ -20,16 +21,22 @@ interface CoverArtProps {
    * and the image is decorative: the image then gets `alt=""`.
    */
   releaseTitle?: string;
+  /**
+   * D53 (L6): what picks the placeholder's gradient, so one release always looks the same: the release's slug where the
+   * page knows its release, else the track's id (a catalog row carries no release).
+   */
+  placeholderKey?: string | null;
   className?: string;
   /** Rows load their images lazily; the release page's large cover loads at once. */
   loading?: "lazy" | "eager";
 }
 
 /**
- * A release's square cover (D18 CV6), or the `Disc3` placeholder on a muted square when there is none or the image
- * fails to load. Explicit width and height keep rows from shifting while images arrive.
+ * A release's square cover (D18 CV6), or a generated placeholder when there is none or the image fails to load: one of
+ * eight two-colour gradients picked by `placeholderKey` (D53, L6), with the `Disc3` icon at reduced opacity. Explicit
+ * width and height keep rows from shifting while images arrive; the placeholder has the same box.
  */
-export function CoverArt({ url, size, releaseTitle, className, loading = "lazy" }: CoverArtProps) {
+export function CoverArt({ url, size, releaseTitle, placeholderKey, className, loading = "lazy" }: CoverArtProps) {
   const [failed, setFailed] = useState(false);
   const { px, box, icon } = SIZES[size];
   const alt = releaseTitle ? `Cover of ${releaseTitle}` : "";
@@ -37,13 +44,19 @@ export function CoverArt({ url, size, releaseTitle, className, loading = "lazy" 
   if (!url || failed) {
     return (
       <div
-        // D24 DP12: a decorative-rule edge and a full-strength icon (measured: edge 1.95 light / 2.04 dark on the canvas,
-        // icon 5.18 / 7.07 on the tile; the old borderless tile was 1.11 / 1.25 and its /60 icon 2.42 / 3.52).
-        className={cn("flex shrink-0 items-center justify-center rounded-md border border-rule bg-muted text-muted-foreground", box, className)}
+        // D24 DP12 kept the decorative-rule edge. D53 (L6): a two-colour gradient from the theme's eight cover pairs
+        // (bg-muted underneath, for a browser without gradients), and the icon at reduced opacity: the tile is decorative,
+        // its name (when it has one) is the aria-label.
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-md border border-rule bg-muted bg-linear-to-br text-foreground",
+          coverGradientClass(placeholderKey),
+          box,
+          className,
+        )}
         {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}
         data-testid="cover-placeholder"
       >
-        <Disc3 className={icon} />
+        <Disc3 className={cn(icon, "opacity-40")} aria-hidden="true" />
       </div>
     );
   }

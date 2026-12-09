@@ -220,11 +220,16 @@ public class GetPublicCreatorValidator : AbstractValidator<GetPublicCreatorQuery
 /// (D24 DP4): <c>newest</c> (default, publish date descending), <c>oldest</c> (ascending) or <c>title</c> (A–Z), each
 /// with the id as the tie-break, so paging is stable.
 /// </summary>
+/// <remarks>
+/// D53 (L5, DX1): <c>Released</c> is <c>7d</c>, <c>30d</c> or <c>365d</c> and keeps the tracks published in that many
+/// days up to now (UTC, the app's <see cref="TimeProvider"/>): <c>PublishedAt &gt;= now - period</c>.
+/// </remarks>
 public record GetPublicTrackListQuery(
-    int Page, int PageSize, string? Genre, string? Generator, string? Vocals, string? Sort = null, string? Classification = null)
+    int Page, int PageSize, string? Genre, string? Generator, string? Vocals, string? Sort = null, string? Classification = null,
+    string? Released = null)
     : IRequest<PublicTrackListResponse>;
 
-public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
+public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2, TimeProvider clock) : IRequestHandler<GetPublicTrackListQuery, PublicTrackListResponse>
 {
     public async Task<PublicTrackListResponse> Handle(GetPublicTrackListQuery q, CancellationToken ct)
     {
@@ -254,6 +259,11 @@ public class GetPublicTrackListHandler(IAppDbContext db, IR2Service r2) : IReque
             AiClassification classification = Enum.Parse<AiClassification>(q.Classification, ignoreCase: true);
             tracks = tracks.Where(t => t.Provenance != null && t.Provenance.AiClassification == classification);
         }
+        if (GetPublicTrackListValidator.ReleasedWindows.TryGetValue(q.Released ?? string.Empty, out TimeSpan window))
+        {
+            DateTime since = clock.GetUtcNow().UtcDateTime - window;
+            tracks = tracks.Where(t => t.PublishedAt != null && t.PublishedAt >= since);
+        }
 
         int total = await tracks.CountAsync(ct);
         IQueryable<Track> withRows = tracks
@@ -275,6 +285,14 @@ public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQ
     public const string SortOldest = "oldest";
     public const string SortTitle = "title";
 
+    /// <summary>D53 (L5): the release-date filter's values, case-sensitive like the sort, and the period each keeps.</summary>
+    public static readonly IReadOnlyDictionary<string, TimeSpan> ReleasedWindows = new Dictionary<string, TimeSpan>
+    {
+        ["7d"] = TimeSpan.FromDays(7),
+        ["30d"] = TimeSpan.FromDays(30),
+        ["365d"] = TimeSpan.FromDays(365),
+    };
+
     public GetPublicTrackListValidator()
     {
         // Case-sensitive, lower case (D24 DP4); null means newest.
@@ -288,6 +306,8 @@ public class GetPublicTrackListValidator : AbstractValidator<GetPublicTrackListQ
         // D37 AI1: enum names, ignore-case, like vocals. The filter is called "AI use" (PD91, D48; "AI label" under PD63).
         RuleFor(x => x.Classification).Must(c => string.IsNullOrWhiteSpace(c) || Enum.TryParse(c, ignoreCase: true, out AiClassification _))
             .WithMessage("Unknown AI use filter.");
+        RuleFor(x => x.Released).Must(r => string.IsNullOrEmpty(r) || ReleasedWindows.ContainsKey(r))
+            .WithMessage("Unknown release date filter.");
     }
 }
 

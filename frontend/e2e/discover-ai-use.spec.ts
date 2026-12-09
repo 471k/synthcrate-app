@@ -16,8 +16,9 @@ const TRACKS = Array.from({ length: 20 }, (_, i) => ({
   generatorName: "Suno", coverUrl: null, durationMs: 200000 + i * 1000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Ambient",
   genreSlug: "ambient", vocalsMode: i % 2 === 0 ? "SyntheticVocals" : "Instrumental", aiClassification: i % 3 === 0 ? "AiAssisted" : "FullyAi",
 }));
-const FOUR = ["Genre", "Made with", "Vocals", "AI use"];
-const FIVE = [...FOUR, "Sort"];
+// D53 (L5) added the fifth filter, Released.
+const FILTERS = ["Genre", "Made with", "Vocals", "AI use", "Released"];
+const ALL_SIX = [...FILTERS, "Sort"];
 
 let lastQuery = "";
 async function mocks(page: Page) {
@@ -36,21 +37,21 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 const top = async (page: Page, name: string) => Math.round((await page.getByRole("combobox", { name }).boundingBox())?.y ?? -1);
 const ready = (page: Page) => expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
 
-test("at 1100, 1280 and 1920 the four filters share one row, and Sort sits in the list's header row beside the count", async ({ page }) => {
+test("at 1100, 1280 and 1920 the five filters share one row, and Sort sits in the list's header row beside the count", async ({ page }) => {
   await mocks(page);
   for (const width of [1100, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/discover");
     await ready(page);
-    const tops = await Promise.all(FOUR.map((name) => top(page, name)));
-    expect(new Set(tops).size, `one row of four at ${width}`).toBe(1);
+    const tops = await Promise.all(FILTERS.map((name) => top(page, name)));
+    expect(new Set(tops).size, `one row of five at ${width}`).toBe(1);
     await expect(page.getByRole("combobox", { name: "AI use" })).toHaveAccessibleDescription("From the creator's declaration.");
 
     // One Sort on the page (the grid's copy is hidden here), and it is the list header's.
     const sort = page.getByRole("combobox", { name: "Sort" });
     await expect(sort, `one Sort at ${width}`).toHaveCount(1);
     await expect(sort).toHaveAttribute("id", "discover-sort");
-    await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(4);
+    await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(5);
     const header = page.getByTestId("track-list-header");
     await expect(header.getByRole("combobox", { name: "Sort" })).toBeVisible();
     await expect(header.locator("label", { hasText: "Sort" })).toBeVisible();
@@ -100,15 +101,15 @@ test("choosing a sort in the list header updates the URL and the request, and So
 });
 
 // PD97 (D49): a filter no longer moves Sort. DB1: the filtered header row says "Title", then Sort, right-aligned.
-test("with a filter set at 1100 and 1280, Sort stays in the list's header row beside Title, and the filter row is four controls", async ({ page }) => {
+test("with a filter set at 1100 and 1280, Sort stays in the list's header row beside Title, and the filter row is five controls", async ({ page }) => {
   await mocks(page);
   for (const width of [1100, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/discover?genre=ambient");
     await ready(page);
-    const tops = await Promise.all(FOUR.map((name) => top(page, name)));
-    expect(new Set(tops).size, `one row of four at ${width}`).toBe(1);
-    await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(4);
+    const tops = await Promise.all(FILTERS.map((name) => top(page, name)));
+    expect(new Set(tops).size, `one row of five at ${width}`).toBe(1);
+    await expect(page.getByRole("group", { name: "Filters" }).getByRole("combobox")).toHaveCount(5);
     const sort = page.getByRole("combobox", { name: "Sort" });
     await expect(sort, `one Sort at ${width}`).toHaveCount(1);
     await expect(sort).toHaveAttribute("id", "discover-sort");
@@ -157,7 +158,7 @@ test("with a filter set at 1000, Sort is in the grid's second line, as without o
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.goto("/discover?genre=ambient");
   await ready(page);
-  const tops = await Promise.all(FIVE.map((name) => top(page, name)));
+  const tops = await Promise.all(ALL_SIX.map((name) => top(page, name)));
   expect(new Set(tops).size).toBe(2);
   await expect(page.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -168,22 +169,22 @@ test("at 1000 the row wraps to two lines, Sort in the second, with nothing scrol
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.goto("/discover");
   await ready(page);
-  const tops = await Promise.all(FIVE.map((name) => top(page, name)));
+  const tops = await Promise.all(ALL_SIX.map((name) => top(page, name)));
   expect(new Set(tops).size).toBe(2);
   await expect(page.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
   await expect(page.getByTestId("track-list-header")).toBeHidden();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("at 360 the Filters sheet holds all five, AI use with its full hint, and choosing one filters the list", async ({ page }) => {
+test("at 360 the Filters sheet holds all six, AI use with its full hint, and choosing one filters the list", async ({ page }) => {
   await mocks(page);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/discover");
   await ready(page);
   await page.getByRole("button", { name: "Filters" }).click();
   const sheet = page.getByRole("dialog", { name: "Filter tracks" });
-  for (const name of FIVE) await expect(sheet.getByRole("combobox", { name }), name).toBeVisible();
-  await expect(sheet.getByRole("combobox")).toHaveCount(5);
+  for (const name of ALL_SIX) await expect(sheet.getByRole("combobox", { name }), name).toBeVisible();
+  await expect(sheet.getByRole("combobox")).toHaveCount(6);
   await expect(sheet.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-sheet-sort");
   const select = sheet.getByRole("combobox", { name: "AI use" });
   await expect(select).toHaveAccessibleDescription(
@@ -214,4 +215,22 @@ test("unfiltered at 1280, with Sort in the list header, Discover passes axe", as
   await expect(page.getByTestId("track-list-header").getByRole("combobox", { name: "Sort" })).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+});
+
+// D53 (L5, DX1): the Released filter, from the URL and from the control, at the three widths that change its layout.
+test("Released: choosing Past week filters the list, shows its chip, and passes axe at 800, 1100 and 1280", async ({ page }) => {
+  await mocks(page);
+  for (const width of [800, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await ready(page);
+    await page.getByRole("combobox", { name: "Released" }).click();
+    await page.getByRole("option", { name: "Past week" }).click();
+    await expect(page).toHaveURL(/\/discover\?released=7d$/);
+    await expect.poll(() => lastQuery).toContain("released=7d");
+    await expect(page.getByRole("button", { name: "Remove filter Released: Past week" })).toBeVisible();
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+  }
 });

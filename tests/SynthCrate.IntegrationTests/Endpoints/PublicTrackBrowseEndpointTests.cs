@@ -32,12 +32,13 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
 {
     private static readonly DateTime Far = new(2098, 3, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    private async Task<IHost> StartAsync() =>
+    private async Task<IHost> StartAsync(TimeProvider? clock = null) =>
         await ApiTestHost.StartAsync(fixture, e => e.MapCatalogEndpoints(), services =>
         {
             services.AddSingleton<ICatalogCache>(new RecordingCatalogCache());
             services.AddOptions<SeoOptions>();
             services.AddOptions<AiDetectionOptions>();
+            if (clock is not null) services.AddSingleton(clock);
         });
 
     private sealed record World(Genre Parent, Genre Child, AiGenerator Generator, Track SynthX, Track InstrumentalChild, Track HumanX, Track NoProvenance);
@@ -134,6 +135,62 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
         new[] { first, second, beyond }.Should().OnlyContain(p => p.TotalCount == 4 && p.PageSize == 3);
         (first.Page, second.Page).Should().Be((1, 2));
         first.Tracks.Concat(second.Tracks).Select(t => t.Id).Should().Equal(w.SynthX.Id, w.InstrumentalChild.Id, w.HumanX.Id, w.NoProvenance.Id);
+    }
+
+    // ── D53 (L5): the release-date filter ───────────────────────────────────────
+
+    [Fact]
+    public async Task Released_KeepsTheTracksPublishedInThePeriod_BoundariesIncluded()
+    {
+        string tag = Guid.NewGuid().ToString("N")[..8];
+        Genre genre = new($"Released {tag}", $"released-{tag}");
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            db.Genres.Add(genre);
+            await db.SaveChangesAsync();
+        }
+        DateTime now = Far.AddDays(400);
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        Track today = await TrackAsync(artist, genre.Id, now.AddHours(-1), null, VocalsMode.Instrumental);
+        Track weekEdge = await TrackAsync(artist, genre.Id, now.AddDays(-7), null, VocalsMode.Instrumental);
+        Track pastWeek = await TrackAsync(artist, genre.Id, now.AddDays(-7).AddSeconds(-1), null, VocalsMode.Instrumental);
+        Track monthEdge = await TrackAsync(artist, genre.Id, now.AddDays(-30), null, VocalsMode.Instrumental);
+        Track pastMonth = await TrackAsync(artist, genre.Id, now.AddDays(-30).AddSeconds(-1), null, VocalsMode.Instrumental);
+        Track yearEdge = await TrackAsync(artist, genre.Id, now.AddDays(-365), null, VocalsMode.Instrumental);
+        Track pastYear = await TrackAsync(artist, genre.Id, now.AddDays(-365).AddSeconds(-1), null, VocalsMode.Instrumental);
+        using IHost host = await StartAsync(new FixedClock(new DateTimeOffset(now)));
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        async Task<Guid[]> IdsAsync(string released)
+        {
+            PublicTrackListResponse list = await ListAsync(client, $"genre={genre.Slug}&pageSize=50{released}");
+            list.TotalCount.Should().Be(list.Tracks.Count);
+            return list.Tracks.Select(t => t.Id).ToArray();
+        }
+
+        (await IdsAsync("&released=7d")).Should().Equal(today.Id, weekEdge.Id);
+        (await IdsAsync("&released=30d")).Should().Equal(today.Id, weekEdge.Id, pastWeek.Id, monthEdge.Id);
+        (await IdsAsync("&released=365d")).Should().Equal(today.Id, weekEdge.Id, pastWeek.Id, monthEdge.Id, pastMonth.Id, yearEdge.Id);
+        (await IdsAsync("")).Should().Equal(today.Id, weekEdge.Id, pastWeek.Id, monthEdge.Id, pastMonth.Id, yearEdge.Id, pastYear.Id);
+        (await IdsAsync("&released=30d&sort=oldest")).Should().Equal(monthEdge.Id, pastWeek.Id, weekEdge.Id, today.Id);
+    }
+
+    [Theory]
+    [InlineData("1d")]
+    [InlineData("7D")]
+    [InlineData("week")]
+    [InlineData("-7d")]
+    public async Task Released_IsA422_ForAnythingButTheThreePeriods(string released)
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        (await client.GetAsync($"/api/v1/tracks?released={released}")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     [Fact]

@@ -373,17 +373,17 @@ describe("DiscoverPage (D48 and D49: Sort in the list header, PD88, DA3 and PD97
     expect(cell).toHaveClass("flex", "items-center", "justify-between");
     expect(cell).toContainElement(sort);
     expect(within(header).getByText("45 tracks").compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The filter grid is four columns from page-lg and its own Sort gives way there (visibility class last).
-    expect(filterGrid()).toHaveClass("page-md:grid-cols-3", "page-lg:grid-cols-4");
+    // The filter grid is five columns from page-lg (D53 added Released) and its own Sort gives way there (visibility class last).
+    expect(filterGrid()).toHaveClass("page-md:grid-cols-3", "page-lg:grid-cols-5");
     expect(filterGrid()).not.toHaveClass(FIVE_IN_A_ROW);
     expect(gridSortCell().className).toMatch(/page-lg:hidden$/);
     expect(within(gridSortCell()).getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
     expect(within(filterGrid()).getAllByRole("combobox").map((c) => c.id)).toEqual(
-      ["discover-genre", "discover-generator", "discover-vocals", "discover-classification", "discover-grid-sort"]);
+      ["discover-genre", "discover-generator", "discover-vocals", "discover-classification", "discover-released", "discover-grid-sort"]);
   });
 
   // PD97 (D49): Sort no longer moves when a filter is set. DB1: the filtered header says "Title", then Sort.
-  it("with a filter set, keeps Sort in the header row beside Title, and the grid stays four columns", async () => {
+  it("with a filter set, keeps Sort in the header row beside Title, and the grid stays five columns", async () => {
     renderAt("/discover?vocals=Instrumental&sort=oldest&page=3");
     await screen.findByRole("link", { name: "Night Drive" });
     const header = screen.getByTestId("track-list-header");
@@ -399,7 +399,7 @@ describe("DiscoverPage (D48 and D49: Sort in the list header, PD88, DA3 and PD97
     expect(title.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(header).queryByText(/tracks/)).not.toBeInTheDocument();
     expect(screen.getByText("45 tracks match").parentElement).not.toHaveClass("page-lg:hidden");
-    expect(filterGrid()).toHaveClass("page-md:grid-cols-3", "page-lg:grid-cols-4");
+    expect(filterGrid()).toHaveClass("page-md:grid-cols-3", "page-lg:grid-cols-5");
     expect(filterGrid()).not.toHaveClass(FIVE_IN_A_ROW);
     expect(gridSortCell().className).toMatch(/page-lg:hidden$/);
     // Changing it there keeps the filter, updates ?sort= and resets the page.
@@ -417,7 +417,7 @@ describe("DiscoverPage (D48 and D49: Sort in the list header, PD88, DA3 and PD97
     const noHeaderSort = () => {
       expect(screen.queryByTestId("track-list-header")).not.toBeInTheDocument();
       expect(document.getElementById("discover-sort")).toBeNull();
-      expect(filterGrid()).toHaveClass("page-lg:grid-cols-4");
+      expect(filterGrid()).toHaveClass("page-lg:grid-cols-5");
       expect(filterGrid()).not.toHaveClass(FIVE_IN_A_ROW);
       expect(gridSortCell().className).toMatch(/page-lg:hidden$/);
       expect(screen.getByRole("combobox", { name: "Sort" })).toHaveAttribute("id", "discover-grid-sort");
@@ -438,11 +438,11 @@ describe("DiscoverPage (D48 and D49: Sort in the list header, PD88, DA3 and PD97
   });
 
   // D48-C1, extended by DB2 to filtered loads: the filter row has its final shape from the first frame.
-  it("lays the grid out as four columns while a list first loads, filtered or not", () => {
+  it("lays the grid out as five columns while a list first loads, filtered or not", () => {
     server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
     for (const path of ["/discover", "/discover?genre=synthwave"]) {
       renderAt(path);
-      expect(filterGrid(), path).toHaveClass("page-lg:grid-cols-4");
+      expect(filterGrid(), path).toHaveClass("page-lg:grid-cols-5");
       expect(filterGrid(), path).not.toHaveClass(FIVE_IN_A_ROW);
       expect(gridSortCell(), path).toHaveClass("page-lg:hidden");
       cleanup();
@@ -456,7 +456,7 @@ describe("DiscoverPage (D48 and D49: Sort in the list header, PD88, DA3 and PD97
     await user.click(screen.getByRole("button", { name: "Filters" }));
     const sheet = await screen.findByRole("dialog", { name: "Filter tracks" });
     expect(within(sheet).getAllByRole("combobox").map((c) => c.id)).toEqual(
-      ["discover-sheet-genre", "discover-sheet-generator", "discover-sheet-vocals", "discover-sheet-classification", "discover-sheet-sort"]);
+      ["discover-sheet-genre", "discover-sheet-generator", "discover-sheet-vocals", "discover-sheet-classification", "discover-sheet-released", "discover-sheet-sort"]);
     for (const id of ["discover-sort", "discover-grid-sort", "discover-sheet-sort"]) {
       expect(document.querySelectorAll(`[id="${id}"]`), id).toHaveLength(1);
       expect(document.querySelectorAll(`label[for="${id}"]`), `label for ${id}`).toHaveLength(1);
@@ -549,5 +549,50 @@ describe("DiscoverPage (D37: the AI use filter; renamed from AI label by PD91)",
     await user.click(await screen.findByRole("option", { name: "AI-assisted" }));
     expect(screen.getByTestId("search")).toHaveTextContent("?classification=AiAssisted");
     expect(screen.getByRole("button", { name: "Filters (1)", hidden: true })).toBeInTheDocument();
+  });
+});
+
+describe("DiscoverPage (D53, L5: the Released filter)", () => {
+  it("offers Any time and the three windows", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Released" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Any time", "Past week", "Past month", "Past year"]);
+  });
+
+  it("writes the window to the URL, resets the page, passes it to the API, and Any time clears it", async () => {
+    renderAt("/discover?page=3");
+    await screen.findByRole("link", { name: "Night Drive" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Released" }));
+    await user.click(await screen.findByRole("option", { name: "Past week" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^\?released=7d$/);
+    await waitFor(() => expect(lastQuery).toContain("released=7d"));
+    expect(screen.getByRole("combobox", { name: "Released" })).toHaveAttribute("data-active", "true");
+    await user.click(screen.getByRole("combobox", { name: "Released" }));
+    await user.click(await screen.findByRole("option", { name: "Any time" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^$/);
+  });
+
+  it("shows a removable chip, counts toward Clear all, and sets noindex", async () => {
+    renderAt("/discover?released=365d&genre=synthwave&sort=title");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.getByRole("button", { name: "Remove filter Released: Past year" })).toBeInTheDocument();
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    await userEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^\?sort=title$/);
+    cleanup();
+    renderAt("/discover?released=30d");
+    await screen.findByRole("link", { name: "Night Drive" });
+    await userEvent.click(screen.getByRole("button", { name: "Remove filter Released: Past month" }));
+    expect(screen.getByTestId("search")).toHaveTextContent(/^$/);
+  });
+
+  it("ignores a window it doesn't know, sending nothing to the API", async () => {
+    renderAt("/discover?released=2d");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(lastQuery).not.toContain("released");
+    expect(screen.queryByRole("button", { name: /Remove filter Released/ })).not.toBeInTheDocument();
   });
 });

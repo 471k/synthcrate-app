@@ -1,0 +1,995 @@
+{
+  "description": "Raw Tailwind palette classes allowed in src/features and src/layouts (frontend.md, \"Accent\"). One entry per file and class. New code uses theme tokens; check-raw-palette.mjs fails on anything not listed and reports listed entries that are no longer used.",
+  "entries": [
+    {
+      "file": "src/features/artists/components/SuspendedCreatorBanner.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/artists/components/SuspendedCreatorBanner.tsx",
+      "class": "border-amber-500/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ClientRegisterPage.tsx",
+      "class": "bg-violet-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ClientRegisterPage.tsx",
+      "class": "bg-violet-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ClientRegisterPage.tsx",
+      "class": "bg-zinc-900/80",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ClientRegisterPage.tsx",
+      "class": "border-zinc-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ClientRegisterPage.tsx",
+      "class": "ring-violet-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ConfirmChangeEmailPage.tsx",
+      "class": "text-emerald-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
+      "class": "bg-violet-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
+      "class": "bg-violet-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
+      "class": "bg-zinc-900/80",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
+      "class": "border-zinc-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
+      "class": "ring-violet-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ForgotPasswordPage.tsx",
+      "class": "text-green-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "bg-violet-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "bg-violet-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "bg-zinc-900/80",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "border-amber-500/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "border-zinc-700/60",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "ring-violet-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "text-violet-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "text-violet-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "text-violet-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/LoginPage.tsx",
+      "class": "text-violet-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/ResetPasswordPage.tsx",
+      "class": "text-green-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/auth/components/VerifyEmailPage.tsx",
+      "class": "text-emerald-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "bg-amber-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "bg-blue-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "bg-green-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "bg-red-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "border-amber-500/20",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "border-amber-500/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "border-blue-500/20",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "border-green-500/20",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "border-red-500/20",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "border-red-500/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "text-blue-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "text-blue-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "text-red-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/BillingPage.tsx",
+      "class": "text-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/SubscribePage.tsx",
+      "class": "bg-green-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/billing/components/SubscribePage.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackDialog.tsx",
+      "class": "text-green-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-blue-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-emerald-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-green-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-purple-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-red-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "bg-sky-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-emerald-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-emerald-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-purple-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-purple-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-red-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-sky-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
+      "class": "text-sky-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/SupportTicketThread.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/SupportTicketThread.tsx",
+      "class": "bg-blue-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/feedback/components/SupportTicketThread.tsx",
+      "class": "bg-green-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "bg-blue-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "bg-purple-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "text-amber-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "text-blue-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "text-blue-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "text-purple-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/ChannelBadge.tsx",
+      "class": "text-purple-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/NotificationDetailModal.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/notifications/components/NotificationLogListPage.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/ActionReceipt.tsx",
+      "class": "bg-green-50",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/ActionReceipt.tsx",
+      "class": "bg-green-950/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/ActionReceipt.tsx",
+      "class": "border-green-200",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/ActionReceipt.tsx",
+      "class": "border-green-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/ActionReceipt.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/ActionReceipt.tsx",
+      "class": "text-green-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "bg-amber-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "bg-amber-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "bg-red-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "bg-red-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "text-amber-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "text-amber-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "text-red-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "text-red-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AdminDashboardPage.tsx",
+      "class": "text-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/AudioCostBanner.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/DataMaintenanceCard.tsx",
+      "class": "text-emerald-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/DataMaintenanceCard.tsx",
+      "class": "text-emerald-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/HelpInsightsPage.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-emerald-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-emerald-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-emerald-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-emerald-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-emerald-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-red-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-red-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "bg-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-emerald-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-emerald-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-emerald-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-emerald-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-emerald-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-red-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-red-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/MrrMovementsChart.tsx",
+      "class": "fill-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "bg-emerald-50",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "bg-emerald-900/20",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "bg-purple-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "bg-purple-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "bg-red-50",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "bg-red-900/20",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "text-emerald-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "text-purple-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "text-purple-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "text-red-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlanManagementPage.tsx",
+      "class": "text-red-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlatformReferralPage.tsx",
+      "class": "bg-green-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlatformReferralPage.tsx",
+      "class": "bg-green-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlatformReferralPage.tsx",
+      "class": "text-amber-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlatformReferralPage.tsx",
+      "class": "text-green-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/PlatformReferralPage.tsx",
+      "class": "text-green-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "bg-amber-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "bg-amber-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "bg-green-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "bg-green-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "bg-red-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "bg-red-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "text-amber-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "text-amber-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "text-green-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "text-green-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "text-red-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/RefundInvestigation.tsx",
+      "class": "text-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-amber-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-amber-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-blue-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-blue-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-green-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-green-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-orange-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-orange-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-red-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-red-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-yellow-100",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "bg-yellow-900/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "border-amber-400/40",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "border-amber-600/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-amber-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-amber-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-blue-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-blue-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-green-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-green-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-orange-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-orange-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-red-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-red-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-yellow-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/platform/components/SubscriptionOversightPage.tsx",
+      "class": "text-yellow-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "bg-blue-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "bg-green-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "bg-purple-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "text-blue-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "text-green-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeCard.tsx",
+      "class": "text-purple-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "bg-blue-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "bg-green-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "bg-purple-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "text-blue-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "text-green-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "text-green-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/promo-codes/components/PromoCodeDetailPage.tsx",
+      "class": "text-purple-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/LawyerReviewBanner.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/LawyerReviewBanner.tsx",
+      "class": "border-amber-500/40",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/LawyerReviewBanner.tsx",
+      "class": "text-amber-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "bg-violet-500/15",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "bg-violet-500/5",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "bg-violet-600",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "bg-violet-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "border-violet-500",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "text-violet-300",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "text-violet-400",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "text-violet-700",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/public/components/MarketingCtaRow.tsx",
+      "class": "text-violet-800",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/tracks/components/TakenDownNotice.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/tracks/components/TakenDownNotice.tsx",
+      "class": "border-amber-500/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/tracks/components/TrackGenreForm.tsx",
+      "class": "bg-amber-500/10",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    },
+    {
+      "file": "src/features/tracks/components/TrackGenreForm.tsx",
+      "class": "border-amber-500/30",
+      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
+    }
+  ]
+}

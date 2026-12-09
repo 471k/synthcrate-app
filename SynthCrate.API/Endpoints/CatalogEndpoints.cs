@@ -80,13 +80,13 @@ public static class CatalogEndpoints
 
     /// <summary>
     /// Every publicly visible track, paged, filtered and sorted (UX2 home page, UX4 `/discover`, D24 sort, D37 AI
-    /// involvement). Not cached,
+    /// involvement, D53 release date). Not cached,
     /// so a takedown shows at once.
     /// </summary>
     private static async Task<IResult> GetPublicTrackList(
         ISender mediator, CancellationToken ct, int page = 1, int pageSize = 12, string? genre = null, string? generator = null, string? vocals = null,
-        string? sort = null, string? classification = null) =>
-        Results.Ok(await mediator.Send(new GetPublicTrackListQuery(page, pageSize, genre, generator, vocals, sort, classification), ct));
+        string? sort = null, string? classification = null, string? released = null) =>
+        Results.Ok(await mediator.Send(new GetPublicTrackListQuery(page, pageSize, genre, generator, vocals, sort, classification, released), ct));
 
     private static async Task<IResult> GetPublicTrack(string slug, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPublicTrackQuery(slug), ct));
