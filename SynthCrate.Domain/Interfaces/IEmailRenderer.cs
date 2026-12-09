@@ -15,4 +15,10 @@ public interface IEmailRenderer
     /// <paramref name="actionPhrase"/> completes "You asked to …" (for example "delete your SynthCrate account").
     /// </summary>
     string RenderAccountActionLink(string actionPhrase, string confirmUrl);
+
+    /// <summary>
+    /// D53 (A1): the notice sent to the account's address after a password was set on an account that had none. Holds
+    /// no link with a token and never the password.
+    /// </summary>
+    string RenderPasswordAddedNotice();
 }

@@ -64,7 +64,8 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
         ICurrentUser caller = Substitute.For<ICurrentUser>();
         caller.UserId.Returns(userId);
         caller.Role.Returns(role);
-        // These accounts have a password: the proof verifier for accounts without one is never reached.
+        // These accounts have a password. Its check runs inside the verifier since D53 (A4); this test is about what
+        // the deletion removes and keeps, so a substitute lets the confirmation through.
         await new DeleteMyAccountHandler(db, caller, identity, Substitute.For<SynthCrate.Application.Account.IAccountProofVerifier>(), TimeProvider.System)
             .Handle(new DeleteMyAccountCommand(new DeleteMyAccountRequest(Password)), default);
     }

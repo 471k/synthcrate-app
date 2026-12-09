@@ -22,7 +22,8 @@ public static class AuthEndpoints
         group.MapPost("/reset-password", ResetPassword).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPatch("/change-password", ChangePassword).RequireAuthorization("ListenerAndAbove");
-        group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ListenerAndAbove");
+        // D53 (A4): the auth limiter too, beside the per-account lockout on a wrong password.
+        group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ListenerAndAbove").RequireRateLimiting("auth");
         group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous();
         group.MapGet("/verify-email", VerifyEmail).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ListenerAndAbove");

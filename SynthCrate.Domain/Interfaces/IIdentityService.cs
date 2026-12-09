@@ -116,6 +116,12 @@ public interface IIdentityService
     Task<bool> HasPasswordAsync(Guid userId, CancellationToken ct);
 
     /// <summary>
+    /// D53 (A4): whether <paramref name="password"/> is the account's password. False when the account has none or
+    /// doesn't exist. Changes nothing and counts nothing: the lockout around it is the caller's.
+    /// </summary>
+    Task<bool> CheckPasswordAsync(Guid userId, string password, CancellationToken ct);
+
+    /// <summary>
     /// Verifies <paramref name="currentPassword"/> and that <paramref name="newEmail"/> is
     /// not already in use, then issues a change-email token. The token must only ever be
     /// delivered to the NEW address — it is the proof that the account owner controls it,

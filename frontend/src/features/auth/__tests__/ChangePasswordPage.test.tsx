@@ -73,6 +73,20 @@ describe("ChangePasswordPage", () => {
       expect(toast.error).toHaveBeenCalledWith("Failed to change password. Check your current password."));
   });
 
+  // D53 (A4): five wrong passwords lock the account's actions for 15 minutes.
+  it("says how long to wait when the account is locked out", async () => {
+    server.use(http.patch(`${API}/auth/change-password`, () => refusal(429, "Too many attempts. Try again in 15 minutes.")));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText("Current password"), "OldPassword1");
+    await user.type(screen.getByLabelText("New password"), "NewPassword1");
+    await user.type(screen.getByLabelText("Confirm new password"), "NewPassword1");
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Too many attempts. Try again in 15 minutes."));
+  });
+
   // D51: a Google or Apple account has no current password to type.
   it("points an account without a password to Set a password instead of the form", async () => {
     server.use(myAccount(GOOGLE_ACCOUNT));

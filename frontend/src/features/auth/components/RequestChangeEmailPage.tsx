@@ -54,10 +54,13 @@ function ChangeEmailWithPassword() {
     const result = await requestChangeEmail(values);
     if ("error" in result) {
       const err = result.error;
+      // D53 (A4): a 429 (the lockout after five wrong passwords, or the rate limit) shows the server's sentence.
       const message =
         err && "status" in err && err.status === 409
           ? EMAIL_TAKEN
-          : "Failed to start email change. Check your current password.";
+          : errorStatus(err) === 429
+            ? proofErrorMessage(err, "Too many attempts. Try again in 15 minutes.")
+            : "Failed to start email change. Check your current password.";
       toast.error(message);
     } else {
       toast.success("Check your new inbox for a confirmation link.");

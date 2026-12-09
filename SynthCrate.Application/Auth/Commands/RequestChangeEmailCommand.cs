@@ -103,8 +103,12 @@ public class RequestChangeEmailHandler(
     {
         if (string.IsNullOrEmpty(command.CurrentPassword))
             throw new BusinessRuleViolationException(AccountProofVerifier.PasswordRequiredMessage);
+        // D53 (A4): the password is checked under the account's lockout (AS10) first, with the same message as before.
+        string given = command.CurrentPassword;
+        await proofVerifier.ConfirmWithPasswordAsync(
+            command.UserId, c => identity.CheckPasswordAsync(command.UserId, given, c), AccountProofVerifier.IncorrectCredentialMessage, ct);
         command.Method = AccountProof.PasswordMethod;
-        return await identity.GenerateChangeEmailTokenAsync(command.UserId, command.CurrentPassword, command.NewEmail, ct);
+        return await identity.GenerateChangeEmailTokenAsync(command.UserId, given, command.NewEmail, ct);
     }
 
     private async Task<(bool Success, string? Token, string[] Errors, bool EmailTaken)> WithoutPasswordAsync(

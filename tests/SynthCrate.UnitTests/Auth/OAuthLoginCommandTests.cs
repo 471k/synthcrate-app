@@ -86,16 +86,22 @@ public class OAuthLoginCommandTests
             .WithMessage("*No account found*");
     }
 
-    [Fact]
-    public async Task Handle_InvalidIdToken_PropagatesException()
+    // D53 (A2): a token the validator refuses is the generic 422, not a 500.
+    [Theory]
+    [InlineData("google")]
+    [InlineData("apple")]
+    public async Task Handle_InvalidIdToken_IsTheGeneric422(string provider)
     {
         _validator.ValidateGoogleTokenAsync("bad-token", Arg.Any<CancellationToken>())
             .Returns<Task<OAuthUserInfo>>(_ => throw new InvalidOperationException("Invalid Google ID token."));
+        _validator.ValidateAppleTokenAsync("bad-token", Arg.Any<CancellationToken>())
+            .Returns<Task<OAuthUserInfo>>(_ => throw new InvalidOperationException("Invalid Apple ID token."));
 
         Func<Task> act = () => CreateSut().Handle(
-            new OAuthLoginCommand(new OAuthLoginRequest("google", "bad-token")), default);
+            new OAuthLoginCommand(new OAuthLoginRequest(provider, "bad-token")), default);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
+        await _identity.DidNotReceiveWithAnyArgs().FindUserIdByLoginAsync(default!, default!, default);
     }
 
     // ── D51 (AS1): the email is trusted only when the provider verified it ──────

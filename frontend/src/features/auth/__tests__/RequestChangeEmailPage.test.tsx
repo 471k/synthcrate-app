@@ -139,6 +139,23 @@ describe("RequestChangeEmailPage", () => {
     await vi.waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Failed to start email change. Check your current password."));
   });
+
+  // D53 (A4): five wrong passwords lock the account's actions for 15 minutes.
+  it("says how long to wait when a password account is locked out", async () => {
+    server.use(
+      http.post(`${API}/auth/change-email`, () =>
+        HttpResponse.json({ status: 429, code: "TOO_MANY_ATTEMPTS", message: "Too many attempts. Try again in 15 minutes." }, { status: 429 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(await screen.findByLabelText(/current password/i), "Password1!");
+    await user.type(screen.getByLabelText(/new email address/i), "new@test.com");
+    await user.click(screen.getByRole("button", { name: /send confirmation link/i }));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Too many attempts. Try again in 15 minutes."));
+  });
 });
 
 describe("RequestChangeEmailPage, an account without a password (D51, AS6)", () => {

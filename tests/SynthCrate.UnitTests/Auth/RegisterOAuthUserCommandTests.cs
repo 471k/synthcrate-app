@@ -41,6 +41,24 @@ public class RegisterOAuthUserCommandTests
         await act.Should().NotThrowAsync();
     }
 
+    // D53 (A2): a token the validator refuses is the generic 422, not a 500, and creates nothing.
+    [Theory]
+    [InlineData("google")]
+    [InlineData("apple")]
+    public async Task Handle_InvalidIdToken_IsTheGeneric422_AndCreatesNoAccount(string provider)
+    {
+        _validator.ValidateGoogleTokenAsync("bad-token", Arg.Any<CancellationToken>())
+            .Returns<Task<OAuthUserInfo>>(_ => throw new InvalidOperationException("Invalid Google ID token."));
+        _validator.ValidateAppleTokenAsync("bad-token", Arg.Any<CancellationToken>())
+            .Returns<Task<OAuthUserInfo>>(_ => throw new InvalidOperationException("Invalid Apple ID token."));
+
+        Func<Task> act = () => CreateSut().Handle(
+            new RegisterOAuthUserCommand(new RegisterOAuthUserRequest(provider, "bad-token", "listener")), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
+        await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
+    }
+
     [Fact]
     public async Task Handle_IdentityFailure_ThrowsBusinessRuleViolationException()
     {

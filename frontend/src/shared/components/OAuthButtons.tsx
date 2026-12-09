@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { GoogleSignInButton } from "@/shared/components/GoogleSignInButton";
 import { useAppleSignIn }     from "@/shared/hooks/useAppleSignIn";
+import { oauthErrorMessage }  from "@/shared/utils/oauthErrorMessage";
 
 interface OAuthButtonsProps {
   onToken: (result: { provider: "google" | "apple"; idToken: string }) => Promise<void>;
@@ -27,8 +28,7 @@ export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
     try {
       await onToken({ provider: "google", idToken });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign-in failed. Please try again.";
-      setError(msg);
+      setError(oauthErrorMessage(err));
     } finally {
       setLoadingProvider(null);
     }
@@ -41,7 +41,7 @@ export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
       const idToken = await signInWithApple();
       await onToken({ provider: "apple", idToken });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign-in failed. Please try again.";
+      const msg = oauthErrorMessage(err);
       // User-cancelled prompts produce an error we don't surface as an error to the user.
       if (!msg.toLowerCase().includes("dismiss") && !msg.toLowerCase().includes("cancel")) {
         setError(msg);

@@ -376,6 +376,68 @@ public class AccountProofVerifierTests
         (await _proofs.LockoutRemainingAsync(_user, default)).Should().NotBeNull();
     }
 
+    // ── A password account's confirmation (D53, A4) ─────────────────────────────
+
+    private Task ConfirmWithPasswordAsync(bool holds) =>
+        CreateSut().ConfirmWithPasswordAsync(_user, _ => Task.FromResult(holds), "That password isn't right.", default);
+
+    [Fact]
+    public async Task APasswordThatHolds_Returns_AndLogsNothing()
+    {
+        await ConfirmWithPasswordAsync(true);
+
+        _logs.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AWrongPassword_Is422_WithTheActionsSentence_AndLogsTheUserIdOnly()
+    {
+        Func<Task> act = () => ConfirmWithPasswordAsync(false);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("That password isn't right.");
+        _logs.Entries.Should().ContainSingle().Which.Message.Should().Contain(_user.ToString()).And.Contain("was not confirmed");
+    }
+
+    [Fact]
+    public async Task FiveWrongPasswords_LockOut_AndThenNotEvenTheRightOneIsChecked()
+    {
+        for (int i = 0; i < 5; i++)
+            await ShouldBeRefusedWithAsync(() => ConfirmWithPasswordAsync(false));
+        bool checkedIt = false;
+
+        Func<Task> act = () => CreateSut().ConfirmWithPasswordAsync(
+            _user, _ => { checkedIt = true; return Task.FromResult(true); }, "x", default);
+
+        (await act.Should().ThrowAsync<TooManyAttemptsException>()).Which.RetryAfter.Should().Be(TimeSpan.FromMinutes(15));
+        checkedIt.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PasswordAndPasswordlessFailures_ShareTheOneLockout()
+    {
+        for (int i = 0; i < 3; i++)
+            await ShouldBeRefusedAsync(() => VerifyAsync(Link("not-a-token")));
+        for (int i = 0; i < 2; i++)
+            await ShouldBeRefusedWithAsync(() => ConfirmWithPasswordAsync(false));
+
+        (await _proofs.LockoutRemainingAsync(_user, default)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ARightPassword_ClearsTheFailuresBeforeIt()
+    {
+        for (int i = 0; i < 4; i++)
+            await ShouldBeRefusedWithAsync(() => ConfirmWithPasswordAsync(false));
+        await ConfirmWithPasswordAsync(true);
+        for (int i = 0; i < 4; i++)
+            await ShouldBeRefusedWithAsync(() => ConfirmWithPasswordAsync(false));
+
+        (await _proofs.LockoutRemainingAsync(_user, default)).Should().BeNull();
+    }
+
+    private static async Task ShouldBeRefusedWithAsync(Func<Task> act) =>
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+
     // ── Logs (AS9) ──────────────────────────────────────────────────────────────
 
     [Fact]

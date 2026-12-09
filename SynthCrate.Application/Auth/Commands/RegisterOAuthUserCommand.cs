@@ -24,13 +24,8 @@ public class RegisterOAuthUserHandler(
     {
         RegisterOAuthUserRequest req = command.Request;
 
-        OAuthUserInfo info = req.Provider switch
-        {
-            "google" => await validator.ValidateGoogleTokenAsync(req.IdToken, ct),
-            "apple" => await validator.ValidateAppleTokenAsync(req.IdToken, ct),
-            _ => throw new BusinessRuleViolationException(
-                             $"Unsupported OAuth provider: {req.Provider}"),
-        };
+        // D53 (A2): a token the validator refuses answers the generic 422 (OAuthLoginHandler.GenericFailureMessage).
+        OAuthUserInfo info = await OAuthLoginHandler.ValidateAsync(validator, req.Provider, req.IdToken, ct);
 
         if (!info.EmailVerified) throw new BusinessRuleViolationException(OAuthLoginHandler.GenericFailureMessage);
 

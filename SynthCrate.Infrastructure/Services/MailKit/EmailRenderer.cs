@@ -83,6 +83,21 @@ public class EmailRenderer : IEmailRenderer
         </html>
         """;
 
+    public string RenderPasswordAddedNotice() =>
+        """
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>A password was added to your account</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">A password was added to your account</h1>
+          <p>A password was added to your SynthCrate account. You can now sign in with your email and that password, as well as the way you signed in before.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If this wasn't you, contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderEmailChangedNotice(string newEmail) =>
         $"""
         <!DOCTYPE html>

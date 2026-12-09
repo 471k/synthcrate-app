@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SynthCrate.Application.Account;
@@ -23,6 +24,8 @@ public class SetPasswordHandlerTests
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly IAccountProofVerifier _verifier = Substitute.For<IAccountProofVerifier>();
     private readonly FakeCurrentUser _user = FakeCurrentUser.Client();
+    private readonly IEmailRenderer _renderer = Substitute.For<IEmailRenderer>();
+    private readonly INotificationService _notifications = Substitute.For<INotificationService>();
 
     public SetPasswordHandlerTests()
     {
@@ -30,9 +33,11 @@ public class SetPasswordHandlerTests
         _identity.HasPasswordAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(false);
         _identity.ValidatePasswordAsync(_user.UserId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<string>());
         _identity.AddPasswordAsync(_user.UserId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((true, Array.Empty<string>()));
+        _renderer.RenderPasswordAddedNotice().Returns("<p>notice</p>");
     }
 
-    private SetPasswordHandler CreateSut() => new(_user, _identity, _verifier);
+    private SetPasswordHandler CreateSut() =>
+        new(_user, _identity, _verifier, _renderer, _notifications, NullLogger<SetPasswordHandler>.Instance);
 
     private static SetPasswordCommand WithGoogle(string password = NewPassword) => new(new SetPasswordRequest(password, "google-id-token"));
 
@@ -123,6 +128,46 @@ public class SetPasswordHandlerTests
         Func<Task> act = () => CreateSut().Handle(WithGoogle(), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // ── The notice (D53, A1) ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task OnceThePasswordIsSet_ANoticeGoesToTheAccountsAddress_Once()
+    {
+        await CreateSut().Handle(WithGoogle(), default);
+
+        Received.InOrder(() =>
+        {
+            _identity.AddPasswordAsync(_user.UserId, NewPassword, Arg.Any<CancellationToken>());
+            _notifications.SendEmailAsync(Email, SetPasswordHandler.NoticeSubject, "<p>notice</p>", Arg.Any<CancellationToken>());
+        });
+        await _notifications.ReceivedWithAnyArgs(1).SendEmailAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task WhenTheNoticeCannotBeSent_ThePasswordStaysSet_AndNothingIsThrown()
+    {
+        _notifications.SendEmailAsync(default!, default!, default!, default)
+            .ThrowsAsyncForAnyArgs(new InvalidOperationException("mail down"));
+        SetPasswordCommand command = WithLink();
+
+        await CreateSut().Handle(command, default);
+
+        await _identity.Received(1).AddPasswordAsync(_user.UserId, NewPassword, Arg.Any<CancellationToken>());
+        command.Method.Should().Be("email-link");
+    }
+
+    [Fact]
+    public async Task NoNotice_WhenThePasswordWasNotSet()
+    {
+        _identity.AddPasswordAsync(_user.UserId, NewPassword, Arg.Any<CancellationToken>())
+            .Returns((false, new[] { "User already has a password set." }));
+
+        Func<Task> act = () => CreateSut().Handle(WithGoogle(), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
     }
 
     // ── Validator ───────────────────────────────────────────────────────────────

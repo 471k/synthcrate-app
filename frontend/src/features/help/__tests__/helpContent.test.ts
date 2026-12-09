@@ -95,6 +95,16 @@ describe("account Help covers accounts without a password (D51)", () => {
     expect(userManualHtml).not.toContain("You need a password to confirm; contact support instead.");
   });
 
+  // D53 (A1, A4): the notice after Set a password, and the lockout, in the app and in the manual.
+  it("says a password added is emailed about, and how long a lockout lasts", () => {
+    expect((article("account-change-password").tips ?? []).join(" ")).toContain("We'll email you to say a password was added.");
+    expect(userManualHtml).toContain("We&#39;ll email you to say a password was added.");
+    const faq = FAQ_ITEMS.find((f) => f.id === "faq-too-many-attempts");
+    expect(faq?.answer).toMatch(/^Wait 15 minutes/);
+    expect((article("account-overview").tips ?? []).join(" ")).toContain("for 15 minutes. Wait 15 minutes, then try again.");
+    expect(userManualHtml).toContain("for 15 minutes. Wait 15 minutes, then try again. Signing in still works.");
+  });
+
   // AC2 (D51 P5): the admin genre rule.
   it("tells admins a published track keeps a genre, in the app and in the manual", () => {
     const tips = (article("admin-genres").tips ?? []).join(" ");

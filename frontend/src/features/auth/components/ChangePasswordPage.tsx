@@ -12,7 +12,11 @@ import { FieldHint } from "@/shared/components/ui/field-hint";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { PasswordMatchIndicator } from "@/shared/components/ui/password-match-indicator";
 import { useGetMyAccountQuery } from "@/features/account/accountApi";
+import { errorStatus } from "@/features/account/accountProof";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { useChangePasswordMutation } from "../authApi";
+
+const LOCKED_OUT = "Too many attempts. Try again in 15 minutes.";
 
 const schema = z
   .object({
@@ -59,7 +63,12 @@ export function ChangePasswordPage() {
       newPassword:     values.newPassword,
     });
     if ("error" in result) {
-      toast.error("Failed to change password. Check your current password.");
+      // D53 (A4): five wrong passwords lock the account's actions for 15 minutes; say so instead of "check it".
+      toast.error(
+        errorStatus(result.error) === 429
+          ? extractErrorMessage(result.error, LOCKED_OUT)
+          : "Failed to change password. Check your current password.",
+      );
     } else {
       toast.success("Password changed.");
       goBack();
