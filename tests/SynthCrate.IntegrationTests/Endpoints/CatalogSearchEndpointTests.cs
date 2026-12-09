@@ -13,6 +13,7 @@ using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Catalog.Search;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Provenance;
 using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Infrastructure.Services;
@@ -131,16 +132,30 @@ public class CatalogSearchEndpointTests(DatabaseFixture fixture)
         Artist visible = await CreatorAsync("Visible", word);
         Artist suspended = await CreatorAsync("Suspended", word, suspended: true);
         Artist noTracks = await CreatorAsync("Empty", word);
+        Artist deletedCreator = await CreatorAsync("Deleted", word);
+        Artist noSlug = await CreatorAsync("Slugless", word);
+        await ReleaseAsync(deletedCreator, $"{word} Of A Deleted Creator", true, ($"{word} Deleted Creator Track", Base));
+        (_, List<Track> sluglessTracks) = await ReleaseAsync(noSlug, "Plain Release", true, ("Plain Track", Base));
+        (Release deletedRelease, _) = await ReleaseAsync(visible, $"{word} Deleted Release", true, ($"{word} On A Deleted Release", Base));
         (_, List<Track> shown) = await ReleaseAsync(visible, $"{word} Shown", true, ($"{word} Shown", Base));
         (Release draft, _) = await ReleaseAsync(visible, $"{word} Draft", false, ($"{word} On A Draft Release", Base));
         await ReleaseAsync(suspended, $"{word} Of A Suspended Creator", true, ($"{word} Suspended Track", Base));
-        (_, List<Track> toHide) = await ReleaseAsync(visible, $"{word} Partly Hidden", true, ($"{word} Hidden Track", Base), ($"{word} Deleted Track", Base));
+        (_, List<Track> toHide) = await ReleaseAsync(visible, $"{word} Partly Hidden", true,
+            ($"{word} Hidden Track", Base), ($"{word} Deleted Track", Base), ($"{word} Taken Down Track", Base));
         await using (AppDbContext db = fixture.CreateDbContext())
         {
             Track hidden = await db.Tracks.SingleAsync(t => t.Id == toHide[0].Id);
             hidden.Hide("test", Now);
             Track deleted = await db.Tracks.SingleAsync(t => t.Id == toHide[1].Id);
             db.Entry(deleted).Property(t => t.DeletedAt).CurrentValue = Now;
+            Track takenDown = await db.Tracks.SingleAsync(t => t.Id == toHide[2].Id);
+            db.Entry(takenDown).Property(t => t.Status).CurrentValue = TrackStatus.TakenDown;
+            Release goneRelease = await db.Releases.SingleAsync(r => r.Id == deletedRelease.Id);
+            db.Entry(goneRelease).Property(r => r.DeletedAt).CurrentValue = Now;
+            Artist goneCreator = await db.Artists.SingleAsync(a => a.Id == deletedCreator.Id);
+            db.Entry(goneCreator).Property(a => a.DeletedAt).CurrentValue = Now;
+            Artist slugless = await db.Artists.SingleAsync(a => a.Id == noSlug.Id);
+            db.Entry(slugless).Property(a => a.Slug).CurrentValue = null;
             await db.SaveChangesAsync();
         }
         using IHost host = await StartAsync();
@@ -148,21 +163,23 @@ public class CatalogSearchEndpointTests(DatabaseFixture fixture)
 
         CatalogSearchResponse all = await SearchAsync(client, $"q={word}");
 
-        all.Tracks!.Items.Select(t => t.Id).Should().Equal(shown[0].Id);
-        all.Tracks.Count.Should().Be(1);
+        // The slugless creator's track is public; it matches through its creator's name (DS6), after the title match.
+        all.Tracks!.Items.Select(t => t.Id).Should().Equal(shown[0].Id, sluglessTracks[0].Id);
+        all.Tracks.Count.Should().Be(2);
         all.Releases!.Items.Select(r => r.Title).Should().BeEquivalentTo($"{word} Shown", $"{word} Partly Hidden");
         all.Releases.Items.Select(r => r.Id).Should().NotContain(draft.Id);
         all.Releases.Count.Should().Be(2);
-        // Suspended: hidden. No visible track: nothing to show yet.
+        // Suspended or soft-deleted: hidden. No slug: no page to open. No visible track: nothing to show yet.
+        all.Releases.Items.Select(r => r.Id).Should().NotContain(deletedRelease.Id);
         all.Creators!.Items.Select(c => c.Id).Should().Equal(visible.Id);
         all.Creators.Count.Should().Be(1);
-        all.Creators.Items.Select(c => c.Id).Should().NotContain([suspended.Id, noTracks.Id]);
+        all.Creators.Items.Select(c => c.Id).Should().NotContain([suspended.Id, noTracks.Id, deletedCreator.Id, noSlug.Id]);
 
         foreach (string type in new[] { "tracks", "releases", "creators" })
         {
             CatalogSearchResponse one = await SearchAsync(client, $"q={word}&type={type}");
             (one.Tracks?.Count ?? 0, one.Releases?.Count ?? 0, one.Creators?.Count ?? 0).Should()
-                .Be(type switch { "tracks" => (1, 0, 0), "releases" => (0, 2, 0), _ => (0, 0, 1) });
+                .Be(type switch { "tracks" => (2, 0, 0), "releases" => (0, 2, 0), _ => (0, 0, 1) });
         }
     }
 

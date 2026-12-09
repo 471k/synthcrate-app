@@ -271,7 +271,7 @@ describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", (
   });
 
   it("gives the current section a 2 px line in the primary colour, inside its 44 px link, and no other link (DA7)", () => {
-    const INDICATOR = ["relative", "after:absolute", "after:inset-x-3", "after:bottom-1.5", "after:h-0.5", "after:bg-primary"];
+    const INDICATOR = ["relative", "after:absolute", "after:inset-x-2", "min-[400px]:after:inset-x-3", "after:bottom-1.5", "after:h-0.5", "after:bg-primary"];
     renderHeader(null, null, "/discover");
     const discover = screen.getByRole("link", { name: "Discover" });
     expect(discover).toHaveAttribute("aria-current", "page");
