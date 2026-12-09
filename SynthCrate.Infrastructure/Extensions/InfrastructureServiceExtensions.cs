@@ -245,6 +245,8 @@ public static class InfrastructureServiceExtensions
         // Moderation (risk-areas P5). Signals' thresholds are unset by default (F14); AutoSuspend has no code path.
         services.Configure<SynthCrate.Application.Moderation.ModerationOptions>(configuration.GetSection(SynthCrate.Application.Moderation.ModerationOptions.SectionName));
         services.AddScoped<SynthCrate.Application.Catalog.ICatalogCache, DistributedCatalogCache>();
+        // D53 (DS3): catalog search's MySQL full-text match.
+        services.AddScoped<SynthCrate.Application.Catalog.Search.ICatalogTextMatch, CatalogTextMatch>();
         services.AddScoped<SynthCrate.Application.Moderation.ModerationPropagation>();
         // D19 DL6: the same side effects for the delete flow and restores.
         services.AddScoped<SynthCrate.Application.Catalog.CatalogChangeEffects>();

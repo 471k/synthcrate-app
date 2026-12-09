@@ -44,6 +44,8 @@ public class TrackConfiguration : AuditedEntityConfiguration<Track>
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(t => t.Slug).IsUnique().HasDatabaseName("ix_tracks_slug");
+        // D53 (DS2): catalog search by title.
+        builder.HasIndex(t => t.Title).IsFullText().HasDatabaseName("ftx_tracks_title");
         builder.HasIndex(t => t.ReleaseId).HasDatabaseName("ix_tracks_release_id");
         builder.HasIndex(t => t.ArtistId).HasDatabaseName("ix_tracks_artist_id");
         builder.HasIndex(t => t.GenreId).HasDatabaseName("ix_tracks_genre_id");

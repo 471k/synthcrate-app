@@ -550,6 +550,10 @@ namespace SynthCrate.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_artists_user_id");
 
+                    b.HasIndex("FirstName", "LastName")
+                        .HasDatabaseName("ftx_artists_name")
+                        .HasAnnotation("MySql:FullTextIndex", true);
+
                     b.ToTable("artists", (string)null);
                 });
 
@@ -1728,6 +1732,10 @@ namespace SynthCrate.Infrastructure.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_releases_status");
 
+                    b.HasIndex("Title")
+                        .HasDatabaseName("ftx_releases_title")
+                        .HasAnnotation("MySql:FullTextIndex", true);
+
                     b.ToTable("releases", (string)null);
                 });
 
@@ -2439,6 +2447,10 @@ namespace SynthCrate.Infrastructure.Migrations
 
                     b.HasIndex("SubGenreId")
                         .HasDatabaseName("ix_tracks_sub_genre_id");
+
+                    b.HasIndex("Title")
+                        .HasDatabaseName("ftx_tracks_title")
+                        .HasAnnotation("MySql:FullTextIndex", true);
 
                     b.ToTable("tracks", (string)null);
                 });
