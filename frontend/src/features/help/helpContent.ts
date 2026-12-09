@@ -105,7 +105,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Your Account page",
     route: "/account",
-    keywords: ["account", "account page", "my account", "settings", "email", "sign-in method", "how I sign in", "google", "apple", "set a password"],
+    keywords: ["account", "account page", "my account", "settings", "email", "sign-in method", "how I sign in", "google", "apple", "set a password", "too many attempts", "locked", "locked out"],
     summary: "The Account page shows your email and how you sign in, and links to changing your email, changing or setting your password, and deleting your account.",
     steps: [
       "Open your account menu (your initial or name, top right) and choose \"Account\". Listeners also find it in the menu under Account, as \"Overview\".",
@@ -116,6 +116,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Signed up with Google or Apple? Your account has no password. Before you change your email, set a password or delete your account, we ask you to confirm it's you with Google or with a link we email you.",
       "An older Google or Apple account can show \"Google or Apple, the one you signed up with\" until the next time you sign in with it.",
+      "Too many wrong tries at confirming it's you (5 within 15 minutes, with your password, Google or an emailed link) lock deleting your account, changing your email and changing your password for 15 minutes. Wait 15 minutes, then try again. Signing in still works.",
     ],
     relatedArticleIds: ["account-change-email", "account-change-password", "account-delete"],
   },
@@ -133,7 +134,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Signed up with Google or Apple? You have no password yet, and your Account page shows \"Set a password\" instead. Choose it, then confirm it's you: choose \"Confirm with Google\" and continue with your Google account, or choose \"Email me a link instead\" and open the link we send to your address.",
-      "After you confirm, enter the new password twice and choose \"Set password\". From then on you can sign in with your email and password as well as with Google or Apple.",
+      "After you confirm, enter the new password twice and choose \"Set password\". From then on you can sign in with your email and password as well as with Google or Apple. We'll email you to say a password was added.",
       "The emailed link works for 30 minutes and only once. Open it in the browser where you are signed in to this account.",
     ],
     relatedArticleIds: ["sign-in", "account-overview"],
@@ -930,8 +931,15 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-google-set-password",
     roles: EVERYONE,
     question: "I signed up with Google or Apple: can I add a password?",
-    answer: "Yes. Open Account and choose \"Set a password\". After you confirm with Google or with a link we email you, choose the password. You can then sign in either way.",
+    answer: "Yes. Open Account and choose \"Set a password\". After you confirm with Google or with a link we email you, choose the password. You can then sign in either way. We'll email you to say a password was added.",
     relatedArticleIds: ["account-change-password"],
+  },
+  {
+    id: "faq-too-many-attempts",
+    roles: EVERYONE,
+    question: "It says \"Too many attempts\". What do I do?",
+    answer: "Wait 15 minutes, then try again. After 5 wrong tries within 15 minutes at confirming it's you (your password, Google or an emailed link), deleting your account, changing your email and changing your password are locked for 15 minutes. Signing in still works.",
+    relatedArticleIds: ["account-overview", "account-change-password"],
   },
   {
     id: "faq-no-verification-email",
