@@ -98,10 +98,15 @@ One after another, `PLAYWRIGHT_PORT=5098`. Build, format and tsc clean.
 | Unit | 2361 | 2376 (+15) |
 | Integration | 632 | 644 (+12) |
 | Vitest | 1857 | 1871 (+14, 171 files) |
-| Playwright | 318 | PW |
+| Playwright | 318 | 318 (first run 317 + 1 timeout, see below; PD65 full rerun 318) |
 | `test:csp` | 15 | 15 |
 | Lint | 0 / 7 | 0 / 7 |
 | Entry chunk | 298.7 KB | 299.0 KB of 325 KB |
+
+PD65: the first full Playwright run had one red test, `e2e/account-actions.spec.ts:300` in `chromium-dark` (test
+timeout of 30 s while waiting for "Confirm with Google"). Alone it passed 3 of 3 at 22.7 to 24.5 s, close to its 30 s
+budget, the pattern recorded for `accessibility.spec.ts:232`; the one full rerun passed 318 of 318. Recorded as a
+timing flake, not a regression (it loops over three pages at two widths with axe on each).
 
 ## 6. Open items
 
