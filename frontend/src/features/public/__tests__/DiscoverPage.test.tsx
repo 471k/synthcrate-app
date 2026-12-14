@@ -344,6 +344,41 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
     expect(screen.getByRole("combobox", { name: "Genre" })).not.toHaveAttribute("data-active");
   });
 
+  // D54 (PD122): in the grid the facet's name sits inside the trigger; the real label still names the control.
+  it("names each grid filter inside its trigger, with no visible label row, and keeps the accessible names", async () => {
+    renderAt("/discover?vocals=Instrumental");
+    await screen.findByRole("link", { name: "Night Drive" });
+    for (const [name, value] of [["Genre", "All"], ["Made with", "All"], ["Vocals", "Instrumental (no vocals)"], ["AI use", "All"], ["Released", "Any time"]]) {
+      const trigger = within(filterGrid()).getByRole("combobox", { name });
+      const prefix = within(trigger).getByText(name);
+      expect(prefix, name).toHaveAttribute("aria-hidden", "true");
+      expect(prefix, name).toHaveClass("shrink-0", "text-muted-foreground");
+      await waitFor(() => expect(trigger, name).toHaveTextContent(`${name}${value}`));
+      expect(filterGrid().querySelector(`label[for="${trigger.id}"]`), name).toHaveClass("sr-only");
+      expect(trigger, name).toHaveClass("min-h-11");
+    }
+    const active = within(filterGrid()).getByRole("combobox", { name: "Vocals" });
+    expect(active).toHaveAttribute("data-active", "true");
+    expect(active).toHaveClass("border-primary", "font-medium");
+    expect(active).not.toHaveClass("font-normal");
+    // The boundary token stays: no lighter border on a filter that isn't set.
+    expect(within(filterGrid()).getByRole("combobox", { name: "Genre" })).toHaveClass("border-input", "font-normal");
+    // Sort is not a filter: it keeps its visible label (PD97).
+    expect(within(gridSortCell()).getByText("Sort", { selector: "label" })).not.toHaveClass("sr-only");
+  });
+
+  it("keeps the visible labels above the filters in the phone sheet", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filter tracks" });
+    for (const name of ["Genre", "Made with", "Vocals", "AI use", "Released"]) {
+      const trigger = within(sheet).getByRole("combobox", { name });
+      expect(sheet.querySelector(`label[for="${trigger.id}"]`), name).not.toHaveClass("sr-only");
+      expect(within(trigger).queryByText(name), name).not.toBeInTheDocument();
+    }
+  });
+
   it("on a phone, opens the filter sheet, applies a filter and shows the count", async () => {
     renderAt();
     await screen.findByRole("link", { name: "Night Drive" });

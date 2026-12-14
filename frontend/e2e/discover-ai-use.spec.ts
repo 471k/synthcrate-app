@@ -234,3 +234,69 @@ test("Released: choosing Past week filters the list, shows its chip, and passes 
     expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
   }
 });
+
+// D54 (PD122): the compact filter bar. Each facet's name sits inside its trigger; the label is for screen readers only.
+const LONG_GENRE = "Melodic House & Techno and Progressive";
+
+test("the filter bar is one control high at 800, 1100 and 1280, and a long genre name truncates instead of wrapping", async ({ page }) => {
+  await mocks(page);
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Ambient", slug: "ambient" }, { id: "g2", name: LONG_GENRE, slug: "long" }]));
+  for (const width of [800, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover?genre=long&vocals=SyntheticVocals");
+    await ready(page);
+    const group = page.getByRole("group", { name: "Filters" });
+    await expect(group.getByRole("combobox", { name: "Genre" })).toContainText(LONG_GENRE);
+    for (const name of FILTERS) {
+      const trigger = group.getByRole("combobox", { name });
+      const prefix = trigger.locator("> span").nth(0);
+      const value = trigger.locator("> span").nth(1);
+      await expect(prefix, `${name} inside its trigger at ${width}`).toHaveText(name);
+      expect(Math.round((await trigger.boundingBox())!.height), `${name} is 44 px high at ${width}`).toBe(44);
+      expect((await prefix.boundingBox())!.height, `${name}'s prefix is one line at ${width}`).toBeLessThanOrEqual(21);
+      expect((await value.boundingBox())!.height, `${name}'s value is one line at ${width}`).toBeLessThanOrEqual(21);
+      expect(await prefix.evaluate((el) => el.scrollWidth - el.clientWidth), `${name}'s prefix is whole at ${width}`).toBeLessThanOrEqual(0);
+    }
+    const long = group.getByRole("combobox", { name: "Genre" }).locator("> span").nth(1);
+    expect(await long.evaluate((el) => el.scrollWidth - el.clientWidth), `truncated at ${width}`).toBeGreaterThan(0);
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+// D54-C1: from 800 to 1099 Sort keeps its label above, lifted into the gap, so its trigger lines up with its row.
+test("at 800 Sort's trigger lines up with AI use and Released, and its label overlaps nothing above it", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  expect(await top(page, "Sort")).toBe(await top(page, "AI use"));
+  const label = (await page.getByTestId("discover-grid-sort-cell").locator("label").boundingBox())!;
+  const vocals = (await page.getByRole("combobox", { name: "Vocals" }).boundingBox())!;
+  expect(label.y).toBeGreaterThanOrEqual(vocals.y + vocals.height);
+});
+
+test("unfiltered, the compact grid passes axe at 800 and 1280, and the page does at 768, where the sheet takes over", async ({ page }) => {
+  await mocks(page);
+  for (const width of [768, 800, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await ready(page);
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(results.violations, `at ${width}: ` + results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+  }
+});
+
+test("at 390 the Filters sheet keeps its visible labels above the filters", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/discover");
+  await ready(page);
+  await page.getByRole("button", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter tracks" });
+  for (const name of ALL_SIX) {
+    const trigger = (await sheet.getByRole("combobox", { name }).boundingBox())!;
+    const label = (await sheet.locator("label").filter({ hasText: new RegExp(`^${name}$`) }).boundingBox())!;
+    expect(label.width, `${name}'s label is visible`).toBeGreaterThan(10);
+    expect(label.y + label.height, `${name}'s label sits above its control`).toBeLessThanOrEqual(trigger.y);
+  }
+});

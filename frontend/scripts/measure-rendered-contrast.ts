@@ -22,8 +22,8 @@
  */
 import { chromium, type Browser, type Page } from "@playwright/test";
 import {
-  ARTIST_ID, STUDIO_ID, OWNER_TOKEN,
-  mockApiFallback, loginAs,
+  ADMIN_TOKEN, ARTIST_ID,
+  genreOptionsOf, mockApiFallback, mockGenreOptions, loginAs,
 } from "../e2e/helpers.ts";
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
@@ -42,7 +42,7 @@ interface Target {
   /** Human label for the report. */
   name: string;
   /** Page the target lives on. */
-  page: "artist-social" | "artist-profile";
+  page: "artist-social" | "artist-profile" | "discover" | "discover-filtered";
   selector: string;
   /** Measure a pseudo-element's colour instead (e.g. "::placeholder"). */
   pseudo?: string;
@@ -52,13 +52,14 @@ interface Target {
    * fill is the SOLE indicator of the state it shows.
    */
   boundary?: boolean;
+  /** WCAG 1.4.11 for an outlined control: its border colour against the surface behind the control (D54, PD122). */
+  border?: boolean;
   /** Prepare the page before measuring (open a dialog, ...). */
   prepare?: (page: Page) => Promise<void>;
 }
 
 const ARTIST = {
   id: ARTIST_ID,
-  studioId: STUDIO_ID,
   firstName: "Rafaela",
   lastName: "Costa",
   email: "rafaela@tinta-alma.com",
@@ -113,6 +114,11 @@ const TARGETS: Target[] = [
       await page.getByRole("dialog").waitFor();
     },
   },
+  { name: "Discover filter border (1.4.11)", page: "discover", selector: "#discover-genre", border: true },
+  { name: "Discover filter's facet name", page: "discover", selector: "#discover-genre > span[aria-hidden]" },
+  { name: "Discover filter's value", page: "discover", selector: "#discover-genre > span:not([aria-hidden])" },
+  { name: "Discover filter border, active (1.4.11)", page: "discover-filtered", selector: "#discover-vocals", border: true },
+  { name: "Discover filter's facet name, active", page: "discover-filtered", selector: "#discover-vocals > span[aria-hidden]" },
 ];
 
 function srgbToLinear(c: number): number {
@@ -131,7 +137,7 @@ function ratio(a: Rgb, b: Rgb): number {
 
 /** Runs in the browser. Returns null when nothing matches or the element isn't visible. */
 async function sample(page: Page, target: Target): Promise<Sample | null> {
-  return page.evaluate(({ selector, pseudo, boundary }) => {
+  return page.evaluate(({ selector, pseudo, boundary, border }) => {
     const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((candidate) => {
       const rect = candidate.getBoundingClientRect();
       const visible = rect.width > 0 && rect.height > 0;
@@ -180,6 +186,22 @@ async function sample(page: Page, target: Target): Promise<Sample | null> {
     }
     const base = effectiveBackground(el);
 
+    if (border) {
+      const line = toRgba(style.borderTopColor);
+      const behind = effectiveBackground(el.parentElement ?? el);
+      return {
+        text: (el.textContent ?? "").trim().slice(0, 40),
+        fontSizePx: parseFloat(style.fontSize),
+        fontWeight: Number(style.fontWeight) || 400,
+        fg: [
+          line[0] * line[3] + behind[0] * (1 - line[3]),
+          line[1] * line[3] + behind[1] * (1 - line[3]),
+          line[2] * line[3] + behind[2] * (1 - line[3]),
+        ],
+        bg: behind,
+      };
+    }
+
     if (boundary) {
       return {
         text: (el.textContent ?? "").trim().slice(0, 40),
@@ -209,7 +231,7 @@ async function sample(page: Page, target: Target): Promise<Sample | null> {
       fg: effectiveFg,
       bg: base,
     };
-  }, { selector: target.selector, pseudo: target.pseudo, boundary: target.boundary === true });
+  }, { selector: target.selector, pseudo: target.pseudo, boundary: target.boundary === true, border: target.border === true });
 }
 
 async function mockAll(page: Page): Promise<void> {
@@ -221,6 +243,10 @@ async function mockAll(page: Page): Promise<void> {
   await page.route(`**/api/v1/artists/${ARTIST_ID}/instagram/status`, (route) =>
     route.fulfill(json({ isConnected: false, username: null, lastSyncedAt: null, postCount: 0 })));
   await page.route(`**/api/v1/artists/${ARTIST_ID}/social`, (route) => route.fulfill(json(SOCIAL)));
+  // Discover (D54): an empty catalog is enough, the filters don't depend on it.
+  await page.route("**/api/v1/tracks?*", (route) => route.fulfill(json({ tracks: [], page: 1, pageSize: 20, totalCount: 0 })));
+  await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Ambient", slug: "ambient" }]));
+  await page.route("**/api/v1/ai-generators", (route) => route.fulfill(json([])));
 }
 
 interface Row {
@@ -237,12 +263,17 @@ async function measureTheme(browser: Browser, theme: "light" | "dark"): Promise<
   const context = await browser.newContext({ baseURL: BASE_URL, colorScheme: theme, viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await mockAll(page);
-  await loginAs(page, OWNER_TOKEN, "owner@tinta-alma.com", /^(?!.*\/login).+/);
+  await loginAs(page, ADMIN_TOKEN, "admin@synthcrate.test", /^(?!.*\/login).+/);
 
   const rows: Row[] = [];
-  for (const pageName of ["artist-profile", "artist-social"] as const) {
-    await page.goto(`/artists/${ARTIST_ID}${pageName === "artist-social" ? "?tab=social" : ""}`);
-    await page.getByRole("heading", { level: 1, name: "Rafaela Costa" }).waitFor();
+  for (const pageName of ["artist-profile", "artist-social", "discover", "discover-filtered"] as const) {
+    if (pageName === "discover" || pageName === "discover-filtered") {
+      await page.goto(pageName === "discover" ? "/discover" : "/discover?vocals=Instrumental");
+      await page.getByRole("heading", { level: 1, name: "Discover" }).waitFor();
+    } else {
+      await page.goto(`/artists/${ARTIST_ID}${pageName === "artist-social" ? "?tab=social" : ""}`);
+      await page.getByRole("heading", { level: 1, name: "Rafaela Costa" }).waitFor();
+    }
     if (pageName === "artist-social") await page.getByRole("list", { name: "Connected accounts" }).waitFor();
     await page.waitForTimeout(300);
 
@@ -254,7 +285,7 @@ async function measureTheme(browser: Browser, theme: "light" | "dark"): Promise<
         continue;
       }
       const large = s.fontSizePx >= 24 || (s.fontSizePx >= 18.66 && s.fontWeight >= 700);
-      const required = target.boundary || large ? 3 : 4.5;
+      const required = target.boundary || target.border || large ? 3 : 4.5;
       const r = ratio(s.fg, s.bg);
       rows.push({
         theme, name: target.name, text: s.text,

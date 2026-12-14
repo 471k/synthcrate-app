@@ -66,7 +66,12 @@ function isSort(value: string): value is PublicTrackSort {
 
 type OptionsState = { isLoading: boolean; isError: boolean; refetch: () => unknown };
 
-function FilterSelect({ id, label, value, onChange, options, state, hint, allLabel = "All" }: {
+/**
+ * One filter. `compact` (D54, PD122; the grid from `page-md`): the facet's name sits inside the trigger, before the
+ * value ("Genre  All"), and the real label is for screen readers only, so the row is one control high. The boundary
+ * stays the 3:1 `--color-input` border. The Filters sheet keeps the visible label above.
+ */
+function FilterSelect({ id, label, value, onChange, options, state, hint, allLabel = "All", compact = false }: {
   id: string;
   label: string;
   value: string;
@@ -77,27 +82,36 @@ function FilterSelect({ id, label, value, onChange, options, state, hint, allLab
   /** The read behind the options; a failed read disables the select and offers a retry. */
   state?: OptionsState & { errorText: string };
   hint?: string;
+  compact?: boolean;
 }) {
   const unavailable = state?.isLoading || state?.isError;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = state?.isError ? `${id}-error` : undefined;
   const active = Boolean(value);
+  const selectValue = <SelectValue placeholder={state?.isError ? "Unavailable" : "Loading…"} />;
   return (
-    <div className="w-full min-w-0 space-y-1">
-      <Label htmlFor={id} className="leading-5">{label}</Label>
+    <div className={cn("w-full min-w-0", !compact && "space-y-1")}>
+      <Label htmlFor={id} className={compact ? "sr-only" : "leading-5"}>{label}</Label>
       <Select value={unavailable ? "" : (value || ALL)} disabled={unavailable}
         onValueChange={(v) => onChange(v === ALL ? "" : v)}>
         <SelectTrigger id={id} data-active={active ? "true" : undefined}
           aria-describedby={[hintId, errorId].filter(Boolean).join(" ") || undefined}
-          className={cn("min-h-11", active && "border-primary font-medium")}>
-          <SelectValue placeholder={state?.isError ? "Unavailable" : "Loading…"} />
+          className={cn("min-h-11", compact && "gap-2 font-normal", active && "border-primary font-medium")}>
+          {compact ? (
+            <>
+              {/* The label above already names the control; this copy is for the eye. */}
+              <span aria-hidden="true" className="shrink-0 font-normal text-muted-foreground">{label}</span>
+              {/* Radix's SelectValue takes no className, so its wrapper does the truncating. */}
+              <span className="min-w-0 flex-1 truncate text-left">{selectValue}</span>
+            </>
+          ) : selectValue}
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{allLabel}</SelectItem>
           {options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
         </SelectContent>
       </Select>
-      {hint && <FieldHint id={hintId}>{hint}</FieldHint>}
+      {hint && <FieldHint id={hintId} className={compact ? "mt-1" : undefined}>{hint}</FieldHint>}
       {state?.isError && (
         <p id={errorId} className="flex flex-wrap items-center gap-x-2 text-xs text-destructive-text">
           {state.errorText}
@@ -238,20 +252,20 @@ export function DiscoverPage() {
   const countInHeader = !filtered && hasTracks;
   const setSort = (v: string) => update({ sort: v });
 
-  const filters = (prefix: string) => (
+  const filters = (prefix: "discover" | "discover-sheet", compact = false) => (
     <>
-      <FilterSelect id={`${prefix}-genre`} label="Genre" value={genre} onChange={(v) => update({ genre: v })}
+      <FilterSelect id={`${prefix}-genre`} compact={compact} label="Genre" value={genre} onChange={(v) => update({ genre: v })}
         options={genreOptions} state={{ ...genres, errorText: "Couldn't load genres." }} />
-      <FilterSelect id={`${prefix}-generator`} label="Made with" value={generator} onChange={(v) => update({ generator: v })}
+      <FilterSelect id={`${prefix}-generator`} compact={compact} label="Made with" value={generator} onChange={(v) => update({ generator: v })}
         options={generatorOptions} state={{ ...generators, errorText: "Couldn't load generators." }}
         hint="The AI tool the creator used." />
-      <FilterSelect id={`${prefix}-vocals`} label="Vocals" value={vocals ?? ""} onChange={(v) => update({ vocals: v })}
+      <FilterSelect id={`${prefix}-vocals`} compact={compact} label="Vocals" value={vocals ?? ""} onChange={(v) => update({ vocals: v })}
         options={VOCALS.map((v) => [v, VOCALS_LABELS[v]])} />
-      <FilterSelect id={`${prefix}-classification`} label="AI use" value={classification ?? ""}
+      <FilterSelect id={`${prefix}-classification`} compact={compact} label="AI use" value={classification ?? ""}
         onChange={(v) => update({ classification: v })}
         options={CLASSIFICATIONS.map((c) => [c, CLASSIFICATION_LABELS[c]])}
         hint={prefix === "discover-sheet" ? CLASSIFICATION_HINT : CLASSIFICATION_HINT_INLINE} />
-      <FilterSelect id={`${prefix}-released`} label="Released" value={released ?? ""} allLabel="Any time"
+      <FilterSelect id={`${prefix}-released`} compact={compact} label="Released" value={released ?? ""} allLabel="Any time"
         onChange={(v) => update({ released: v })} options={RELEASED} />
     </>
   );
@@ -270,12 +284,14 @@ export function DiscoverPage() {
         {/* From page-md to page-lg three columns (two rows: the five filters, then Sort). From page-lg one row of the
             five filters (D53 added Released) spanning the content width, so its right edge meets the list's; Sort is in
             the list's header there (PD88, PD97).
-            D48 step 3 (F5): from page-lg the lede's text sits 24 px above the filter labels' (20 px with mt-3). */}
+            D54 (PD122): the filters are compact here, each facet's name inside its trigger, so the row has no label line. */}
         <div role="group" aria-label="Filters"
           className="mt-3 hidden items-start gap-3 page-md:grid page-md:grid-cols-3 page-lg:mt-4 page-lg:grid-cols-5">
-          {filters("discover")}
-          {/* Visibility class last: from page-lg this copy gives way to the one in the list's header. */}
-          <div data-testid="discover-grid-sort-cell" className="min-w-0 page-lg:hidden">
+          {filters("discover", true)}
+          {/* Sort keeps its label above (PD97). -mt-6 is that label's 24 px: it lifts the label into the gap under
+              Vocals, so Sort's trigger lines up with the compact filters in its row (D54-C1).
+              Visibility class last: from page-lg this copy gives way to the one in the list's header. */}
+          <div data-testid="discover-grid-sort-cell" className="-mt-6 min-w-0 page-lg:hidden">
             <SortSelect id="discover-grid-sort" value={sort ?? ""} onChange={setSort} />
           </div>
         </div>

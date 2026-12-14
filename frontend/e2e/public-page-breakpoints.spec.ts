@@ -137,24 +137,26 @@ async function discoverDensity(page: Page, path = "/discover") {
 // 11 rows fit whole. 56 px rows plus a 1 px hairline, nothing taller crept in.
 // D48 (PD88, DA3, DA4) measured at 1280x900: Sort moved into the list's header row, whose 44 px control makes that row
 // 53 px instead of 25 (list top 298); the list wrapper's page-lg:mt-3 (302) and the filter row's page-lg:mt-4 (306) put
-// the spacing on the grid. The list starts at y = 306 and 10 rows fit whole (306 + 10 x 57 = 876; an eleventh needs the
-// list to start at 273 or higher, which a 44 px control in the header row rules out). PD40 allows 10, recorded.
+// the spacing on the grid, and 10 rows fit whole. PD40 allows 10, recorded.
+// D54 (PD122) measured at 1280x900: the facet names moved inside the filter triggers, so the 24 px label line is gone
+// (306 - 24 = 282). 10 rows fit whole (282 + 10 x 57 = 852); an eleventh needs the list to start at 273 or higher.
 test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 20 sit above the fold", async ({ page }) => {
   const { pitch, above, top } = await discoverDensity(page);
   expect(pitch).toBe(57);
   expect(above).toBeGreaterThanOrEqual(10);
-  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(306);
+  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(282);
 });
 
 // D49 (PD97, DB1) measured at 1280x900 with a filter set (one chip or two, the same): Sort is in the header row there
 // too, so that row is 53 px instead of 25 (list top 342 in D48, 370 now), and the list wrapper takes page-lg:mt-3 (374).
-// The list starts at y = 374 and 9 rows fit whole, as before D49 (374 + 9 x 57 = 887; a tenth needs the list to start
-// at 330 or higher, and the line with the chips alone is 44 px plus its margins).
+// D54 (PD122): without the filters' label line the list starts 24 px higher (374 - 24 = 350). 9 rows fit whole, as
+// before (350 + 9 x 57 = 863; a tenth needs the list to start at 330 or higher, and the line with the chips alone is
+// 44 px plus its margins).
 test("Discover: at 1280x900 with a filter set at least 9 of 20 rows sit above the fold", async ({ page }) => {
   const { pitch, above, top } = await discoverDensity(page, "/discover?genre=ambient");
   expect(pitch).toBe(57);
   expect(above).toBeGreaterThanOrEqual(9);
-  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(374);
+  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(350);
 });
 
 test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title, then Sort", async ({ page }) => {
