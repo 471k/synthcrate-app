@@ -28,10 +28,12 @@ export function BrandMark() {
       {/* UX6: a neutral "S" monogram replaced the tattoo-era pen icon (a placeholder pending a real logo). The full
           wordmark hides below 400px: signed out, the header's links ran 39px past a 320px screen (slice 6e; 1.4.10
           reflow) and still 16px past a 360px one (AI detection run, 2026-11-28). The monogram shows only there, so
-          the brand is never shown twice; the link keeps its aria-label either way. */}
+          the brand is never shown twice; the link keeps its aria-label either way. Both breakpoints are 400:
+          max-[400px] means narrower than 400, so exactly one mark shows at every width (N27: max-[399px] left both
+          showing from 399 to 400). */}
       <Wordmark variant="monogram" className="text-lg leading-none min-[400px]:hidden" />
       {/* D53 (P4, DX3): one type step larger from page-md (14 to 16 px); the 57 px header and the 44 px links are unchanged. */}
-      <Wordmark className="text-sm page-md:text-base max-[399px]:hidden" />
+      <Wordmark className="text-sm page-md:text-base max-[400px]:hidden" />
     </Link>
   );
 }

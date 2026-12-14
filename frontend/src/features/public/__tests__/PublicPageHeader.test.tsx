@@ -84,6 +84,16 @@ describe("PublicPageHeader", () => {
       expect(monogram).toHaveAttribute("aria-hidden", "true");
     });
 
+    it("switches from the monogram to the wordmark at one breakpoint, so one mark shows at every width (N27)", () => {
+      renderHeader(null);
+      const brand = screen.getByRole("link", { name: "SynthCrate home" });
+      const [monogram, wordmark] = Array.from(brand.querySelectorAll("span"));
+      expect(monogram).toHaveTextContent(/^S$/);
+      expect(monogram).toHaveClass("min-[400px]:hidden");
+      expect(wordmark).toHaveTextContent(/^SynthCrate$/);
+      expect(wordmark).toHaveClass("max-[400px]:hidden");
+    });
+
     it("renders 'Sign in' link pointing to /login", () => {
       renderHeader(null);
       expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");

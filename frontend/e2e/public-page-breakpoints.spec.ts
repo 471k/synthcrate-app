@@ -290,3 +290,16 @@ test("Discover on the dev server: no service worker is registered", async ({ pag
   const registrations = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
   expect(registrations).toBe(0);
 });
+
+// N27 (D54): at 399 px both marks showed, because the wordmark hid below 399 and the monogram from 400.
+test("the header shows exactly one brand mark at 398, 399, 400 and 401", async ({ page }) => {
+  await mocks(page);
+  for (const [width, mark] of [[398, "S"], [399, "S"], [400, "SynthCrate"], [401, "SynthCrate"]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/discover");
+    const brand = page.getByRole("link", { name: "SynthCrate home" }).first();
+    await expect(brand).toBeVisible();
+    await expect(brand.locator("span").filter({ visible: true }), `one mark at ${width}`).toHaveText([mark]);
+    expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
