@@ -338,14 +338,21 @@ any first load show the four filters and no Sort control from `page-lg` (there i
 sort); the grid already has its final shape while loading, so the row never reflows (D48-C1, now for filtered loads
 too). jsdom applies no CSS, so in Vitest both the grid's and the header's Sort are in the DOM: scope queries with
 `within(track-list-header)`.
+**The compact filter bar (D54, PD122):** in the grid (`page-md` up) `FilterSelect` is `compact`: the facet's name sits
+inside the trigger as an `aria-hidden` muted prefix ("Genre  All"), the `Label` stays for the accessible name with
+`sr-only`, and the trigger keeps `border-input` (3.99:1 light, 4.46:1 dark: never a fainter border). The value
+truncates in its own wrapper, because Radix's `SelectValue` drops `className`. The Filters sheet keeps the visible
+label above. Sort is not a filter and keeps its label: in the grid its cell takes `-mt-6`, so its trigger lines up with
+the filters beside it (D54-C1).
 **Spacing (DA4, F5):** with Sort in the header, the list wrapper is `page-lg:mt-3` and the filter grid
 `page-lg:mt-4`: the column labels' text box starts 26 px under the filter row, hints included (8 px before D48),
-and the lede's text is 24 px above the filter labels'. Filtered, the line with the chips sits between them (94 px
+and the lede's text was 24 px above the filter labels' until D54; the filters' triggers start there now. Filtered, the line with the chips sits between them (94 px
 from the filter row to the column labels). **Density:** the header row is 53 px with the 44 px control
-(25 px before), the list starts at y = 306 at 1280×900 and 10 rows fit whole (PD40 allows 10; the guard in
-`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 306). **Filtered (D49):** the list starts at
-y = 374 (342 before PD97: +28 for the header row, +4 for `page-lg:mt-3`) and 9 rows fit whole, as before; the same
-spec guards "at least 9", with the list top at most 374. A hint under a select still gets one
+(25 px before), the list starts at y = 282 at 1280×900 (306 before D54 took out the
+filters' label line) and 10 rows fit whole (PD40 allows 10; the guard in
+`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 282). **Filtered (D49):** the list starts at
+y = 350 (374 before D54) and 9 rows fit whole, as before; the same
+spec guards "at least 9", with the list top at most 350. A hint under a select still gets one
 line inline (D37-C1); longer text goes in the sheet or Help. The count in the header row keeps `text-foreground`:
 it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
 uses `PublicCatalogLayout`** rather than building its own header/main/footer.
