@@ -32,6 +32,14 @@ map $http_user_agent $seo_bot {
 # (CLAUDE.md: no IP in clear in logs). Used only by the preview location below.
 log_format preview_no_query '[$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent $request_time';
 
+# D54 (PD121, PD124): nginx's access log records the path only. No client address (CLAUDE.md: no IP in clear in
+# logs), no query string (search text, filters, tokens), no referrer or user agent. $request_uri, not $uri: SPA
+# routes go through try_files ... /index.html, which rewrites $uri before the log line is written.
+map $request_uri $request_path {
+    ~^(?<path>[^?]*)  $path;
+}
+log_format path_only '[$time_local] "$request_method $request_path $server_protocol" $status $body_bytes_sent $request_time';
+
 server {
     listen 8080;
     server_name _;
@@ -45,6 +53,13 @@ server {
     gzip_types text/plain text/css text/xml application/json application/javascript
         application/xml+rss application/atom+xml image/svg+xml font/ttf font/otf
         font/woff font/woff2;
+
+    # D54 (PD121, PD124): path-only lines for every location; replaces the image's http-level "main" format, which
+    # records the client address, the query, the referrer and the user agent.
+    access_log /var/log/nginx/access.log path_only;
+    # D54 (PD125): nginx's error lines always carry "client: <address>" and the request line with its query, and their
+    # format can't be changed, so this server logs only crit. A gateway failure still shows in the access log (502/504).
+    error_log /var/log/nginx/error.log crit;
 
     # Hashed build assets (Vite) — safe to cache forever.
     location /assets/ {
