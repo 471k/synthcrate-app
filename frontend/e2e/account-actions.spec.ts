@@ -297,12 +297,12 @@ test("an account with a password keeps its password fields on every account page
 });
 
 // axe on the Account page and each action page, in each state a person sees, at a desktop and a phone width.
-test("the Account page and the action pages pass axe at 1280 and 360", async ({ page }) => {
-  const server = await accountServer(page);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await signInWithGoogle(page);
-
-  for (const width of [1280, 360]) {
+// One test per width: each runs axe eight times, and both widths in one test sat on the 30 s timeout (PD120).
+for (const width of [1280, 360]) {
+  test(`the Account page and the action pages pass axe at ${width}`, async ({ page }) => {
+    const server = await accountServer(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await signInWithGoogle(page);
     await page.setViewportSize({ width, height: 800 });
 
     await page.goto("/account");
@@ -334,5 +334,5 @@ test("the Account page and the action pages pass axe at 1280 and 360", async ({ 
     // No sideways scroll on a phone.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
-  }
-});
+  });
+}
