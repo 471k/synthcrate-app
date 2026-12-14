@@ -21,7 +21,7 @@ checks and the merge commit are in `claude-shared\handoffs\code-instructions-des
   gone, its trigger would sit 24 px lower than AI use and Released beside it. Its grid cell now takes `-mt-6`, which
   lifts the label into the gap under Vocals. Sort's own control is untouched (PD97).
 - **D54-C2.** `scripts/measure-rendered-contrast.ts` didn't run: it imported test helpers the extraction had removed.
-  It now signs in as the admin, has a `border` mode and covers Discover's filters. 10 of its 48 older rows say "Not
+  It now signs in as the admin, has a `border` mode and covers Discover's filters. 10 of its 38 older rows say "Not
   found" (template elements that no longer exist); they were left as they are.
 
 ## 2. Measurements (B1)
