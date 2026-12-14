@@ -426,3 +426,26 @@ Unit: `OAuthLoginCommandTests`, `RegisterOAuthUserCommandTests`, `OAuthTokenVali
 `AccountActionLinkRegistrationTests`. Integration (MySQL and Redis containers): `OAuthSignInHardeningTests`,
 `RedisReauthProofStoreTests`, `AccountProofEndpointTests`, `AccountActionEndpointTests`. `AccountProofHost` wires the
 production registration with a movable clock; `LogCapture` collects log lines for the PII assertions.
+
+## Catalog search (D53, PD85, 2026-12-09)
+
+`GET /api/v1/search?q=&type=all|tracks|releases|creators&page=` (`SearchCatalogQuery`, `Application/Catalog/Search/`).
+Anonymous with the `public-read` limiter (AllowAnonymous Exceptions row). Validator: `q` 2–100 characters after
+trimming, `type` in the set (default all), `page` 1–10.
+
+- **Text match.** `CatalogSearchTerms.Parse` strips `+ - < > ( ) ~ * " @`; each remaining word of 3+ characters that
+  is not an InnoDB stopword becomes `+word*` (MySQL boolean mode). No such word: an escaped prefix `LIKE` on the whole
+  text, at the start of the column or of a word in it. `MATCH … AGAINST` is MySQL's, so the Application layer asks
+  `ICatalogTextMatch`, implemented in Infrastructure (`CatalogTextMatch`, EF Core's `EF.Functions.Match`) on the
+  FULLTEXT indexes of migration `AddCatalogSearchIndexes`: `tracks(Title)`, `releases(Title)`,
+  `artists(FirstName, LastName)`. A `MATCH` must name exactly an index's columns. Never the email.
+- **Tracks** rank in three tiers: title matches (relevance, then newest), then tracks whose creator's name matches,
+  then tracks whose genre, sub-genre or generator name starts with one of the words (matched in memory: small managed
+  tables). Paging takes one window across the tiers.
+- **Visibility.** Every group and count composes `WherePubliclyVisible()`; a creator also needs a slug and at least
+  one publicly visible track.
+- **Shape.** `all`: 5 per group, counts capped at 50 (`CountCapped`); one type: 20 a page and `HasMore`. Track items
+  are `ChartTrackResponse` (the frontend's `PublicCatalogTrack`).
+- **Privacy.** The text is never logged or stored; Serilog's request log records the path without the query string
+  (tested); the validator's messages never repeat it. nginx logs the path only
+  too, for every request, with no IP (`log_format path_only`, errors at `crit`: PD121, PD124, PD125, D54).

@@ -199,7 +199,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Help is linked at the bottom of every page and in your account menu.",
       "A track's page shows its genre and, when it has one, its sub-genre, for example \"House › Deep House\".",
     ],
-    relatedArticleIds: ["listener-charts", "listener-ai-labels", "creator-page"],
+    relatedArticleIds: ["catalog-search", "listener-charts", "listener-ai-labels", "creator-page"],
   },
   {
     id: "discover-browse",
@@ -215,7 +215,23 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The small AI icon before a title shows how the track was made. \"More actions\" (…) lets you share the track, copy its link or report it.",
       "Use the page numbers at the bottom for more tracks, and \"Per page\" to show 20 or 50 at a time.",
     ],
-    relatedArticleIds: ["catalog-home", "listener-charts", "listener-ai-labels"],
+    relatedArticleIds: ["catalog-search", "catalog-home", "listener-charts", "listener-ai-labels"],
+  },
+  {
+    id: "catalog-search",
+    roles: EVERYONE,
+    title: "Search for music",
+    route: "/search",
+    keywords: ["search", "find", "look up", "find a track", "find a creator", "title", "track name", "release name", "creator name", "artist name", "genre name", "ai tool"],
+    summary: "Search finds tracks and releases by their title, and creators by their name. You don't need an account.",
+    steps: [
+      "On a computer, type in the search box at the top of a catalog page and press Enter. In a narrow window or on a phone, select the magnifying glass first.",
+      "Type at least 2 characters. Every word you type has to match, and the start of a word is enough: \"neb\" finds \"Nebula\".",
+      "\"All\" shows up to five tracks, releases and creators, with how many there are (\"50+\" means more than 50). Choose Tracks, Releases or Creators to see them all, 20 at a time, with Next and Previous.",
+      "Tracks whose title matches come first, then tracks by a creator whose name matches, then tracks whose genre or AI tool starts with one of your words.",
+    ],
+    tips: ["Only music anyone can see is found: a hidden track, a draft release or a suspended creator never shows up."],
+    relatedArticleIds: ["discover-browse", "catalog-home", "creator-page"],
   },
   {
     id: "creator-page",

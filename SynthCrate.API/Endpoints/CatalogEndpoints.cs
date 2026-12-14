@@ -1,6 +1,7 @@
 using MediatR;
 using SynthCrate.Application.Catalog.Delete;
 using SynthCrate.Application.Catalog.Genres;
+using SynthCrate.Application.Catalog.Search;
 using SynthCrate.Application.Seo;
 using SynthCrate.Application.Tracks;
 using SynthCrate.Application.Tracks.Commands;
@@ -25,6 +26,8 @@ public static class CatalogEndpoints
         publicGroup.MapGet("/tracks/{slug}", GetPublicTrack).AllowAnonymous().RequireRateLimiting("public-read");
         // D50: the genre list every picker reads, families with their sub-genres. Names, slugs and visible counts only.
         publicGroup.MapGet("/catalog/genres", GetGenreOptions).AllowAnonymous().RequireRateLimiting("public-read");
+        // D53 (PD85, DS1): catalog search. The text is never logged or stored (the request log has the path only).
+        publicGroup.MapGet("/search", SearchCatalog).AllowAnonymous().RequireRateLimiting("public-read");
 
         RouteGroupBuilder admin = app.MapGroup("/api/v1/platform").RequireAuthorization("AdminOnly");
         admin.MapGet("/ai-generators", GetAdminAiGenerators);
@@ -44,6 +47,9 @@ public static class CatalogEndpoints
         admin.MapPost("/genres", CreateGenre);
         admin.MapPut("/genres/{id:guid}", UpdateGenre);
     }
+
+    private static async Task<IResult> SearchCatalog(ISender mediator, CancellationToken ct, string? q = null, string? type = null, int page = 1) =>
+        Results.Ok(await mediator.Send(new SearchCatalogQuery(q, type, page), ct));
 
     private static async Task<IResult> GetGenreOptions(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetGenreOptionsQuery(), ct));

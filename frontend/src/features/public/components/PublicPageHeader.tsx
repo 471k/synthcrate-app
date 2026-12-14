@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { logout }                        from "@/features/auth/authSlice";
 import { Role }                          from "@/shared/types/roles";
 import { USER_MANUAL_HREF }              from "@/shared/constants/help";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -170,8 +170,12 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
  * below (the wordmark's break): at 390 px with 200 % text, 14 px made the signed-out header overflow 218 px against
  * 169 px before D24 (12 px: 171 px). That remaining overflow predates D24; recorded in the D24 run report.
  */
+/* D53 (PD85): 8 px side padding below 400 px (12 px from 400): with the search link the signed-out header must still fit
+ * 320 px inline at 100 % text (D26 DP15); there, as before, a two-word link may wrap onto two lines inside its 44 px.
+ * From 400 px link text never wraps, so a row that doesn't fit overflows and folds (useHeaderFold) instead of squeezing
+ * its links to a 1 px overflow the fold check tolerates (found at 420 px after a resize from 390). */
 const HEADER_LINK =
-  "inline-flex min-h-11 items-center rounded-md px-3 text-xs min-[400px]:text-sm transition-colors " +
+  "inline-flex min-h-11 items-center rounded-md px-2 min-[400px]:px-3 text-xs min-[400px]:text-sm min-[400px]:whitespace-nowrap transition-colors " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const QUIET_LINK = "text-muted-foreground hover:text-foreground hover:bg-muted/40";
 /**
@@ -179,7 +183,7 @@ const QUIET_LINK = "text-muted-foreground hover:text-foreground hover:bg-muted/4
  * so it isn't told apart by weight and colour alone.
  */
 const ACTIVE_LINK =
-  "relative font-medium text-foreground after:absolute after:inset-x-3 after:bottom-1.5 after:h-0.5 " +
+  "relative font-medium text-foreground after:absolute after:inset-x-2 min-[400px]:after:inset-x-3 after:bottom-1.5 after:h-0.5 " +
   "after:rounded-full after:bg-primary after:content-['']";
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -210,7 +214,11 @@ export function PublicPageHeader() {
       <div ref={ref} data-testid="public-header-row" className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-1.5">
         <BrandMark />
 
-        <nav className="flex items-center gap-1" aria-label="Site navigation">
+        {/* D53: below 400 px, and whenever the row is narrow (folded, or signed in at 200 % text), the links sit without
+            the 4 px gaps (each has its own padding), so the search link fits 320 px inline and a 390 px phone at 200 %
+            text, signed in or out. */}
+        <nav className={cn("flex items-center", narrow ? "gap-0" : "gap-0 min-[400px]:gap-1")} aria-label="Site navigation">
+          <HeaderSearch />
           {/* NavLink sets aria-current="page" on the current section. */}
           <NavLink to="/discover" end className={navClass}>
             Discover
@@ -273,6 +281,49 @@ function SiteMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The search text's limits (the API's validator; tracks.types.ts has the same, kept out of the entry chunk's imports). */
+const SEARCH_MIN = 2;
+const SEARCH_MAX = 100;
+
+/**
+ * D53 (PD85, DS6): catalog search in the header. From page-lg a search box (Enter opens `/search?q=`); below it a 44 px
+ * magnifying-glass link to the search page, so the folded header gains one target only. One wrapper carries the tour's
+ * anchor at every width. On `/search` the box shows the current text.
+ */
+function HeaderSearch() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const onSearch = pathname === "/search";
+  const current = onSearch ? (new URLSearchParams(search).get("q") ?? "") : "";
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const text = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+    if (text.length < SEARCH_MIN) {
+      navigate("/search");
+      return;
+    }
+    navigate(`/search?${new URLSearchParams({ q: text }).toString()}`);
+  }
+
+  return (
+    <div data-tour="public-search" className="flex items-center">
+      <form role="search" aria-label="Site search" onSubmit={submit} className="relative mr-2 hidden page-lg:block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        {/* key: a new search elsewhere refills the box. */}
+        <input key={current} type="search" name="q" defaultValue={current} maxLength={SEARCH_MAX} autoComplete="off"
+          aria-label="Search" placeholder="Search music"
+          className="h-11 w-56 rounded-md border border-input bg-background pl-9 pr-3 text-sm placeholder:text-muted-foreground
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+      </form>
+      <Link to="/search" aria-label="Search" aria-current={onSearch ? "page" : undefined}
+        className={cn(HEADER_LINK, QUIET_LINK, "min-w-11 shrink-0 justify-center px-0 min-[400px]:px-0 page-lg:hidden")}>
+        <Search className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </div>
   );
 }
 

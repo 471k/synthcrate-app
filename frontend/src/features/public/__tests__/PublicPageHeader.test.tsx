@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 
 import authReducer from "@/features/auth/authSlice";
@@ -41,6 +41,25 @@ function renderHeader(token: string | null = null, role: Role | null = null, pat
     <Provider store={makeStore(token, role)}>
       <MemoryRouter initialEntries={[path]}>
         <PublicPageHeader />
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+/** A link's accessible name: its aria-label (the icon-only search link) or its text. */
+const linkName = (a: HTMLAnchorElement) => a.getAttribute("aria-label") ?? a.textContent;
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{location.pathname + location.search}</p>;
+}
+
+function renderHeaderWithProbe(path: string) {
+  render(
+    <Provider store={makeStore(null, null)}>
+      <MemoryRouter initialEntries={[path]}>
+        <PublicPageHeader />
+        <LocationProbe />
       </MemoryRouter>
     </Provider>,
   );
@@ -210,7 +229,7 @@ describe("PublicPageHeader", () => {
     it("gives every header link a 44 px target, 14 px text from 400 px (12 px below) and the focus ring", () => {
       renderHeader(null, null, "/discover");
       const links = Array.from(nav().querySelectorAll("a"));
-      expect(links.map((a) => a.textContent)).toEqual(["Discover", "Charts", "Sign in", "Sign up", "For creators"]);
+      expect(links.map(linkName)).toEqual(["Search", "Discover", "Charts", "Sign in", "Sign up", "For creators"]);
       for (const a of links) {
         expect(a, a.textContent ?? "").toHaveClass("min-h-11", "text-xs", "min-[400px]:text-sm", "focus-visible:ring-2", "focus-visible:ring-ring", "focus-visible:outline-none");
       }
@@ -252,7 +271,7 @@ describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", (
   });
 
   it("gives the current section a 2 px line in the primary colour, inside its 44 px link, and no other link (DA7)", () => {
-    const INDICATOR = ["relative", "after:absolute", "after:inset-x-3", "after:bottom-1.5", "after:h-0.5", "after:bg-primary"];
+    const INDICATOR = ["relative", "after:absolute", "after:inset-x-2", "min-[400px]:after:inset-x-3", "after:bottom-1.5", "after:h-0.5", "after:bg-primary"];
     renderHeader(null, null, "/discover");
     const discover = screen.getByRole("link", { name: "Discover" });
     expect(discover).toHaveAttribute("aria-current", "page");
@@ -316,14 +335,15 @@ describe("PublicPageHeader fold (D26 DP15)", () => {
   it("unfolded, keeps every link inline and shows no menu", () => {
     renderHeader(null, null, "/discover");
     expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
-    expect(Array.from(nav().querySelectorAll("a")).map((a) => a.textContent)).toEqual(["Discover", "Charts", "Sign in", "Sign up", "For creators"]);
+    expect(Array.from(nav().querySelectorAll("a")).map(linkName)).toEqual(["Search", "Discover", "Charts", "Sign in", "Sign up", "For creators"]);
   });
 
   it("folded and signed out, keeps the brand and Discover, and moves Charts, Sign in, Sign up and For creators into Menu", async () => {
     fold.folded = true;
     renderHeader(null, null, "/discover");
     expect(screen.getByRole("link", { name: "SynthCrate home" })).toBeInTheDocument();
-    expect(Array.from(nav().querySelectorAll("a")).map((a) => a.textContent)).toEqual(["Discover"]);
+    // D53: the search link (a 44 px icon) stays too: folding saves Charts and the sign-in links, never search.
+    expect(Array.from(nav().querySelectorAll("a")).map(linkName)).toEqual(["Search", "Discover"]);
     const trigger = screen.getByRole("button", { name: "Site menu" });
     expect(trigger).toHaveClass("min-h-11", "min-w-11");
     expect(trigger).toHaveTextContent("Menu");
@@ -350,5 +370,48 @@ describe("PublicPageHeader fold (D26 DP15)", () => {
     expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Charts" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
+  });
+});
+
+describe("PublicPageHeader search (D53, PD85)", () => {
+  it("has a search box from page-lg and a 44 px search link below it, in one tour anchor", () => {
+    renderHeader(null, null, "/discover");
+    const anchor = document.querySelector('[data-tour="public-search"]');
+    expect(anchor).not.toBeNull();
+    const form = screen.getByRole("search", { name: "Site search" });
+    expect(anchor).toContainElement(form);
+    expect(form).toHaveClass("hidden", "page-lg:block");
+    const box = within(form).getByRole("searchbox", { name: "Search" });
+    expect(box).toHaveClass("h-11");
+    expect(box).toHaveAttribute("maxLength", "100");
+    const link = screen.getByRole("link", { name: "Search" });
+    expect(anchor).toContainElement(link);
+    expect(link).toHaveAttribute("href", "/search");
+    expect(link).toHaveClass("min-h-11", "min-w-11");
+    // Visibility class last.
+    expect(link.className).toMatch(/page-lg:hidden$/);
+  });
+
+  it("opens /search with the trimmed text on Enter, and the empty search page for less than two characters", async () => {
+    const user = userEvent.setup();
+    renderHeaderWithProbe("/discover");
+    await user.type(screen.getByRole("searchbox"), "  night drive {Enter}");
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/search\?q=night\+drive$/);
+    cleanup();
+    renderHeaderWithProbe("/discover");
+    await user.type(screen.getByRole("searchbox"), "n{Enter}");
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/search$/);
+  });
+
+  it("shows the current text on /search and marks the link as the current page", () => {
+    renderHeader(null, null, "/search?q=nebula&type=tracks");
+    expect(screen.getByRole("searchbox")).toHaveValue("nebula");
+    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("leaves the box empty elsewhere", () => {
+    renderHeader(null, null, "/discover?q=nebula");
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("link", { name: "Search" })).not.toHaveAttribute("aria-current");
   });
 });

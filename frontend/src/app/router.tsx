@@ -139,6 +139,8 @@ export const routes: RouteObject[] = [
   // Direct creator sign-up (P2, Phi 2026-11-25).
   { path: "/creator-register", lazy: publicPage(() => import("@/features/auth/components/CreatorRegisterPage").then((m) => m.CreatorRegisterPage)) },
   { path: "/discover",        lazy: publicPage(() => PUBLIC_PAGE_LOADERS.discover().then((m) => m.DiscoverPage)) },
+  // D53 (PD85): catalog search; noindex,follow from the page's meta, never in the sitemap.
+  { path: "/search",          lazy: publicPage(() => import("@/features/public/components/SearchPage").then((m) => m.SearchPage)) },
   { path: "/artist/:slug",            lazy: publicPage(() => PUBLIC_PAGE_LOADERS.creator().then((m) => m.PublicCreatorPage)) },
   { path: "/track/:slug",             lazy: publicPage(() => PUBLIC_PAGE_LOADERS.track().then((m) => m.PublicTrackPage)) },
   { path: "/release/:slug",           lazy: publicPage(() => PUBLIC_PAGE_LOADERS.catalog().then((m) => m.PublicReleasePage)) },

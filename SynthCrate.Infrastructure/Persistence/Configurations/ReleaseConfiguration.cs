@@ -26,6 +26,8 @@ public class ReleaseConfiguration : AuditedEntityConfiguration<Release>
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(r => r.Slug).IsUnique().HasDatabaseName("ix_releases_slug");
+        // D53 (DS2): catalog search by title.
+        builder.HasIndex(r => r.Title).IsFullText().HasDatabaseName("ftx_releases_title");
         builder.HasIndex(r => r.ArtistId).HasDatabaseName("ix_releases_artist_id");
         builder.HasIndex(r => r.Status).HasDatabaseName("ix_releases_status");
     }

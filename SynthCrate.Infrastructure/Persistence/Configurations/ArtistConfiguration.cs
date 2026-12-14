@@ -48,5 +48,8 @@ public class ArtistConfiguration : AuditedEntityConfiguration<Artist>
         builder.HasIndex(a => a.Slug)
                .IsUnique()
                .HasDatabaseName(ArtistSlugHelper.SlugIndexName);
+
+        // D53 (DS2): catalog search by name. Never the email.
+        builder.HasIndex(a => new { a.FirstName, a.LastName }).IsFullText().HasDatabaseName("ftx_artists_name");
     }
 }

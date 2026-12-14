@@ -28,6 +28,8 @@ import type {
   StartOriginalUploadResponse,
   StartReleaseCoverUploadResponse,
   UpdateTrackArgs,
+  CatalogSearchArgs,
+  CatalogSearchResponse,
 } from "./tracks.types";
 
 /** Tracks, releases and their AI provenance (risk-areas P2): the creator's editor, public pages, admin lists. */
@@ -204,6 +206,13 @@ export const tracksApi = createApi({
     getPublicGenreList: builder.query<PublicGenreList, void>({
       query: () => "genres",
     }),
+    /** D53 (PD85): catalog search. "all" leaves the page out (always the first). */
+    searchCatalog: builder.query<CatalogSearchResponse, CatalogSearchArgs>({
+      query: ({ q, type, page }) => ({
+        url: "search",
+        params: { q, ...(type !== "all" ? { type } : {}), ...(type !== "all" && page > 1 ? { page } : {}) },
+      }),
+    }),
     /** Admin (D50): the whole genre list, sub-genres included, with track counts. */
     getAdminGenres: builder.query<AdminGenre[], void>({
       query: () => "platform/genres",
@@ -273,6 +282,7 @@ export const {
   useGetPublicCreatorQuery,
   useGetPublicTrackListQuery,
   useGetPublicGenreListQuery,
+  useSearchCatalogQuery,
   useGetGenreOptionsQuery,
   useGetAdminGenresQuery,
   useCreateGenreMutation,

@@ -10,6 +10,12 @@ export const listenerTourSteps: TourStep[] = [
     body: "Browse every track here. Filter by genre, the AI that made it, vocals, AI use or release date, and sort by newest, oldest or title.",
   },
   {
+    // D53 (PD85): the catalog header's search (a box on a computer, a magnifying glass on a phone).
+    targetSelector: '[data-tour="public-search"]',
+    title: "Search",
+    body: "Find a track or a release by its title, or a creator by name. On a phone, select the magnifying glass.",
+  },
+  {
     targetSelector: '[data-tour="listener-charts-nav"]',
     title: "Charts",
     body: "This week's Top 100, Hype and Staff picks, ranked by how many different listeners played each track. Your plays count toward charts while you're signed in.",
