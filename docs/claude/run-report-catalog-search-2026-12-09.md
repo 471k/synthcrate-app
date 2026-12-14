@@ -1,5 +1,9 @@
 # Run report: catalog search (D53 Part C, 2026-12-09)
 
+> **Landed in D54** (2026-12-14) on this same branch, with the slow axe test split (PD120) and nginx's logs without
+> IPs or queries (PD121, PD124, PD125): `run-report-land-search-2026-12-10.md`. The STOP and the nginx question below
+> are the state on 2026-12-09.
+
 Prompt: `docs/claude/overnight-prompt-remaining-audit-work-2026-12-09.md` (Desktop's D53), Part C. Run by Claude Code,
 autonomously, on 2026-12-09 from about 15:40 (Europe/Paris). Decisions: PD85 carried out, DS1–DS8 (Desktop spec),
 D53-C9 to D53-C14 (Code). GitHub: PD119.

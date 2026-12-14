@@ -447,5 +447,5 @@ trimming, `type` in the set (default all), `page` 1–10.
 - **Shape.** `all`: 5 per group, counts capped at 50 (`CountCapped`); one type: 20 a page and `HasMore`. Track items
   are `ChartTrackResponse` (the frontend's `PublicCatalogTrack`).
 - **Privacy.** The text is never logged or stored; Serilog's request log records the path without the query string
-  (tested); the validator's messages never repeat it. nginx's default access log still records query strings: see
-  the D53 Part C run report.
+  (tested); the validator's messages never repeat it. nginx logs the path only
+  too, for every request, with no IP (`log_format path_only`, errors at `crit`: PD121, PD124, PD125, D54).
