@@ -12,8 +12,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           "ring-offset-background placeholder:text-muted-foreground",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           "disabled:cursor-not-allowed disabled:opacity-50",
-          // Error state by construction: a field marked aria-invalid looks invalid (slice 6a).
-          "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive",
+          // Error state by construction: a field marked aria-invalid looks invalid (slice 6a). Its border stays
+          // border-input: since D55 border colours paint, and the dark destructive token measured 1.77:1 (WCAG 1.4.11).
+          "aria-invalid:focus-visible:ring-destructive",
           className
         )}
         ref={ref}

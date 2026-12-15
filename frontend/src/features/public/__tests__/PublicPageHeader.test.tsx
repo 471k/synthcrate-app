@@ -334,8 +334,10 @@ describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", (
   it("paints the initials circle from the theme's tokens, not raw violet", () => {
     renderHeader("fake-token", Role.Listener, "/discover");
     const circle = screen.getByRole("button", { name: "Account menu" }).querySelector("span");
-    expect(circle).toHaveClass("bg-primary/15", "border-primary/40", "text-link", "group-hover:bg-primary/25", "h-8", "w-8");
+    expect(circle).toHaveClass("bg-primary/15", "border", "text-link", "group-hover:bg-primary/25", "h-8", "w-8");
     expect(circle?.className).not.toMatch(/violet/);
+    // D55: its border keeps the default --color-border; border-primary/40 measured 1.99:1 (light) once colours painted.
+    expect(circle?.className).not.toMatch(/border-primary/);
   });
 });
 

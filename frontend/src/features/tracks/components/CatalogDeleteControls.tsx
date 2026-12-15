@@ -50,7 +50,7 @@ export function TrackDeleteSection({ track, suspended = false }: { track: Creato
               ? "Deleting removes it from its public page, your profile, charts and search results."
               : "Deleting removes it from your catalog."}
           </p>
-          <Button type="button" variant="outline" className="min-h-11 gap-1.5 border-destructive/60 text-destructive-text"
+          <Button type="button" variant="outline" className="min-h-11 gap-1.5 text-destructive-text"
             disabled={isLoading} {...suspendedButtonProps(suspended)} onClick={() => setOpen(true)}>
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
             Delete track

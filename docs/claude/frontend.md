@@ -438,8 +438,9 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
   2 px line in `bg-primary` under its text (`ACTIVE_LINK`: an `after:` pseudo-element at `inset-x-3 bottom-1.5`,
   inside the 44 px link). The line is a non-text indicator: primary on the canvas is 5.49:1 in light and 3.48:1 in
   dark (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
-- **Initials circle.** Theme tokens, not raw `violet-*`: `bg-primary/15 border-primary/40 text-link`, hover
-  `bg-primary/25`. Initials on the circle: 5.77:1 at rest and 4.86:1 on hover in light, 8.67:1 and 7.79:1 in dark
+- **Initials circle.** Theme tokens, not raw `violet-*`: `bg-primary/15 border text-link`, hover
+  `bg-primary/25`. Its border is the default `--color-border`: `border-primary/40` measured 1.99:1 light and 1.52:1
+  dark once border colours painted (D55). Initials on the circle: 5.77:1 at rest and 4.86:1 on hover in light, 8.67:1 and 7.79:1 in dark
   (alpha composited on the canvas first). `text-primary` would not do: 4.30:1 in light, 3.07:1 in dark.
 - **Account menu (DA5, DA6).** The email, then one home item, "Help", "Sign out". The home item is "Dashboard"
   (`getRoleRedirectPath(role)`) for a creator, label manager or admin, and "Account" for a listener
@@ -468,6 +469,15 @@ quiet hover surface (`hover:bg-accent`), a naming trap: never use it to make som
 | Quiet text and hairlines | `text-muted-foreground`, `border-rule` (decorative), `border-border`/`border-input` (controls) | `text-gray-*`, `border-slate-*` |
 | Hover surfaces | `hover:bg-accent`, `hover:bg-muted/40` | raw greys |
 | Decorative colour (cover placeholders, D53 L6) | `from-cover-N-from to-cover-N-to` (eight pairs, light and dark) | raw palette gradients |
+
+**Border colours paint (D55, PD126).** The default `* { border-color: var(--color-border) }` is in `@layer base`, so
+a `border-<colour>` class on an element overrides it (before D55 the rule was unlayered and cancelled every one). A
+control's boundary (input, textarea, select trigger, outlined button, checkbox, switch) keeps 3:1 against what is
+behind it in both schemes: measure it (`scripts/measure-rendered-contrast.ts`, `border` mode) before giving it a colour
+or an opacity. `border-destructive` is not a field boundary: dark `--color-destructive` is a fill (#7F1D1D, 1.77:1 on
+the canvas), so an invalid field keeps `border-input` and shows its error in text and with the red focus ring. Tabs
+underline the current item with `border-primary` over `border-transparent`; decorative lines and containers may use
+`border-rule`, `/40`-style opacities and status tints.
 
 Every token has a light and a dark value (`index.css`); a raw palette class has one, which is why it fails in the
 other scheme.
