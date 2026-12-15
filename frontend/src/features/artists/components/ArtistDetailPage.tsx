@@ -266,7 +266,6 @@ export function ArtistDetailPage() {
                 <Input
                   id="firstName"
                   {...register("firstName")}
-                  className={cn(errors.firstName && "border-destructive")}
                 />
                 {errors.firstName && (
                   <p className="text-xs text-destructive-text">{errors.firstName.message}</p>
@@ -278,7 +277,6 @@ export function ArtistDetailPage() {
                 <Input
                   id="lastName"
                   {...register("lastName")}
-                  className={cn(errors.lastName && "border-destructive")}
                 />
                 {errors.lastName && (
                   <p className="text-xs text-destructive-text">{errors.lastName.message}</p>
@@ -292,7 +290,6 @@ export function ArtistDetailPage() {
                 id="email"
                 type="email"
                 {...register("email")}
-                className={cn(errors.email && "border-destructive")}
               />
               {errors.email && (
                 <p className="text-xs text-destructive-text">{errors.email.message}</p>

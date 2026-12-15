@@ -261,7 +261,7 @@ export function PlanManagementPage() {
             {/* Ghost tile — always last; CSS grid handles wrapping at every breakpoint */}
             <Link
               to="/platform/plans/new"
-              className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border/40 p-8 text-muted-foreground hover:border-border/70 hover:text-muted-foreground transition-colors cursor-pointer min-h-[100px]"
+              className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 text-muted-foreground hover:text-muted-foreground transition-colors cursor-pointer min-h-[100px]"
               aria-label="Add a new plan"
             >
               <Plus className="h-5 w-5" />

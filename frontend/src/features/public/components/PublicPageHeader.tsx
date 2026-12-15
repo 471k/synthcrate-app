@@ -108,7 +108,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
       >
         <span
           aria-hidden="true"
-          className="h-8 w-8 rounded-full bg-primary/15 border border-primary/40
+          className="h-8 w-8 rounded-full bg-primary/15 border
                      text-link text-xs font-semibold flex items-center justify-center
                      group-hover:bg-primary/25 transition-colors"
         >
