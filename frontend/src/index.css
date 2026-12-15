@@ -87,7 +87,8 @@
      because a violet that carries white text cannot also pass as text on dark charcoal. */
   --color-link: hsl(240 5.9% 10%);
   /* Decorative dividers ONLY. Never a control boundary — that is --color-border, which the
-     global `* { border-color }` rule below puts on every element. */
+     `* { border-color }` rule below (in `@layer base`, D55) gives every element by default;
+     a border-<colour> utility on an element overrides it. */
   --color-rule: hsl(240 5.9% 90%);
   /* Semantic status text/icons only, not fills. */
   --color-success-text: hsl(142 72% 29%);
@@ -336,6 +337,17 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
   }
 }
 
+/* D55 (PD126): in `@layer base`, not unlayered. Unlayered CSS beats every layer, so the old unlayered rule silently
+   overrode every border-<colour> utility (border-destructive, border-primary, …) since the extraction. Inside the base
+   layer it is still the default for every element, and utilities override it. It comes after Tailwind's preflight
+   (`@import "tailwindcss"` above), so it wins over preflight's `border: 0 solid` colour. The selector stays `*`:
+   ::before, ::after, ::backdrop and ::file-selector-button keep preflight's currentColor, as they always have. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+}
+
 /* ── Toasts (Sonner 2.0.8) — themed through Sonner's own custom properties (2026-11-04) ──
    Why not Tailwind classes: Sonner injects its stylesheet at runtime with NO @layer, and
    unlayered CSS beats every cascade layer — including all of Tailwind v4's utilities —
@@ -382,10 +394,6 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
   /* Height of the AdminLayout sticky global nav.
      Must be kept in sync if the nav's py or content height changes. */
   --admin-nav-height: 64px;
-}
-
-* {
-  border-color: var(--color-border);
 }
 
 /* Live Traffic map pin (D21): a class, not a style="" attribute, which the enforced CSP refuses. */
