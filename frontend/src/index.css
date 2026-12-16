@@ -97,6 +97,12 @@
      hard-coded blue-500/600/700 status text colours, which measured 3.34:1 (blue-500 on white)
      and 2.42-3.16:1 in dark mode. 7.95:1 on white; 6.65:1 on the blue-500/15 badge tint. */
   --color-info-text: hsl(221 83% 40%);
+  /* D58 (PD133): the five lines' strokes, never text. Colour is one of three cues (weight and shape are the others:
+     AI thin and straight, person heavy and hand-drawn), so the pair need not differ from each other, only from the
+     ground: WCAG 1.4.11 non-text 3:1, measured rendered (Step 1). Unscoped light: 6.52 / 5.79 on background, card and
+     popover, 5.93 / 5.27 on muted and accent. */
+  --color-line-ai: #0B57C9;
+  --color-line-person: #B93800;
   /* Radius baseline 3px (docs/03). `--radius` alone only reaches the bare `rounded` utility
      and the toast variable below; every rounded-sm/-md/-lg/-xl in the app reads Tailwind's
      own scale, so the scale is set to the same baseline. --radius-xs stays Tailwind's 2px:
@@ -190,6 +196,8 @@
     --color-success-text: hsl(142 69% 58%);
     --color-warning-text: hsl(43 96% 56%);
     --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
+    --color-line-ai: #5AA9FF;               /* D58 strokes: 8.10 background, 6.07 muted */
+    --color-line-person: #FF8A4D;           /* 8.52 background, 6.38 muted */
     --color-cover-1-from: #3A2A5C;
     --color-cover-1-to: #241A3A;
     --color-cover-2-from: #2B3260;
@@ -271,6 +279,10 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
   --color-success-text: #285A2D;          /* 7.19 canvas, 7.97 surface */
   --color-warning-text: #785017;          /* 6.30 canvas, 6.98 surface */
   --color-info-text: #2B4C7E;             /* 7.64 canvas, 8.47 surface (added 2026-11-04) */
+  /* D58 (PD133): the five lines' strokes (1.4.11 non-text, 3:1). Measured rendered on canvas, surface, muted, accent and
+     a hovered row (bg-muted/40). Weight and shape carry origin too: the pair's own lightness is close (L* 40 vs 46). */
+  --color-line-ai: #0B57C9;               /* 5.78 canvas, 6.41 surface, 5.20 muted, 5.42 accent, 5.56 row hover */
+  --color-line-person: #B93800;           /* 5.13 canvas, 5.69 surface, 4.61 muted, 4.81 accent, 4.93 row hover */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -323,6 +335,10 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
     --color-success-text: #C3DFBF;        /* 12.46 canvas, 11.53 surface */
     --color-warning-text: #E8C994;        /* 11.26 canvas, 10.42 surface */
     --color-info-text: #BCCFEF;           /* 11.34 canvas, 10.49 surface (added 2026-11-04) */
+    /* D58 (PD133): the five lines' strokes; the pair's lightness is nearly equal (L* 68 vs 69), so weight and shape
+       carry origin. */
+    --color-line-ai: #5AA9FF;             /* 7.29 canvas, 6.74 surface, 5.84 muted, 5.53 accent, 6.73 row hover */
+    --color-line-person: #FF8A4D;         /* 7.66 canvas, 7.09 surface, 6.14 muted, 5.82 accent, 7.08 row hover */
   }
 }
 
