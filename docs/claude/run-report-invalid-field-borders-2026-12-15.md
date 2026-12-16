@@ -188,3 +188,39 @@ PLAYWRIGHT_PORT=5180 node node_modules/@playwright/test/cli.js test e2e/border-c
 # By hand: /login, press Sign in with both fields empty; both borders turn red (light and dark); fill the email and press
 # again: the email border goes back to grey.
 ```
+
+## 10. Landing (D57, PD129)
+
+Prompt: `docs/claude/overnight-prompt-land-invalid-field-borders-2026-12-16.md` (Desktop's D57). Run by Claude Code on
+2026-12-16 from 15:45 (Europe/Paris), fully autonomous. Live state matched (`main` = `origin/main` = `6bbbc17`, branch
+`11a9a06`, never pushed, Dependabot PRs only, 0 code-scanning alerts). D56's four commits are unchanged; two commits on
+top.
+
+**The fix** (`f51dd91`, test only): in "says loading, then offers a retry…", the `GET /catalog/genres` handler awaits a
+promise before answering 500, and the test releases it right after `findByText("Loading genres…")` succeeds. The loading
+state now lasts until it has been seen. An instrumented copy of the test (not committed) counted the requests held by
+the gate: **one** in 3 of 3 runs, also after a further 300 ms; RTK Query sends no second request before the error. The
+rest of the test is unchanged; no retry, timeout, source or config change. No Help change (test only). Testing
+Library's async page (https://testing-library.com/docs/dom-testing-library/api-async/): `findBy*` is `getBy` plus
+`waitFor`, which "runs your callback immediately before starting the intervals" (50 ms) and re-runs on DOM mutations, so
+a state that ends before the first check is missed; holding the mock is the way to make it observable.
+
+**The 30-run loop:** the file alone, 30 times in a row:
+```bash
+for i in $(seq 1 30); do corepack pnpm exec vitest run src/features/tracks/__tests__/TrackGenre.test.tsx; done
+```
+30 passed, 0 failed (19 tests each). Before the fix: 1 failure in 15 on this branch.
+
+**Full suite** (15:49 to 16:20, on `f51dd91`; the records commit changes docs only): build and `dotnet format
+--verify-no-changes` ok; unit 2414, integration 672; `tsc -b` ok; lint 0 errors / 7 warnings; raw-palette ok; **Vitest
+1931 passed of 1931**; Vite build ok, entry 299.7 KB of 325 KB; Playwright 348 passed (both projects, no retries);
+`test:csp` 16 passed. Green on the first run, so PD65's rerun was not used.
+
+**The before/after border check was not redone:** no source file changed since D56; results stay in
+`claude-shared\handoffs\d56-border-check\`.
+
+**PR and merge:** pushed after this commit, one PR, merged with a merge commit on the 7 required checks. The PR number,
+the merge commit and the post-merge CI and CodeQL runs are in `claude-shared\handoffs\code-instructions-desktop-2026-12-16.md`
+(this report is part of the merged branch, so it can't name its own merge commit).
+
+No D57 Code decision.
