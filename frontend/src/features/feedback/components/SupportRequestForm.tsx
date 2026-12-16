@@ -51,6 +51,7 @@ export function SupportRequestForm() {
           placeholder="Brief summary"
           disabled={isLoading}
           {...register("title")}
+          aria-invalid={Boolean(errors.title)}
         />
         {errors.title && <p className="text-xs text-destructive-text">{errors.title.message}</p>}
       </div>
@@ -63,6 +64,7 @@ export function SupportRequestForm() {
           placeholder="Describe what you need help with…"
           disabled={isLoading}
           {...register("body")}
+          aria-invalid={Boolean(errors.body)}
           className="resize-none"
         />
         {errors.body && <p className="text-xs text-destructive-text">{errors.body.message}</p>}

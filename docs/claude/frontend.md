@@ -475,7 +475,9 @@ a `border-<colour>` class on an element overrides it (before D55 the rule was un
 control's boundary (input, textarea, select trigger, outlined button, checkbox, switch) keeps 3:1 against what is
 behind it in both schemes: measure it (`scripts/measure-rendered-contrast.ts`, `border` mode) before giving it a colour
 or an opacity. `border-destructive` is not a field boundary: dark `--color-destructive` is a fill (#7F1D1D, 1.77:1 on
-the canvas), so an invalid field keeps `border-input` and shows its error in text and with the red focus ring. Tabs
+the canvas). Invalid fields use `border-destructive-text` instead: Input, SelectTrigger and Textarea carry
+`aria-invalid:border-destructive-text` (D56, PD127; 3:1 or more on every surface a field renders on), so a field gets
+the red border by setting `aria-invalid`, never by a class of its own, beside its error text and red focus ring. Tabs
 underline the current item with `border-primary` over `border-transparent`; decorative lines and containers may use
 `border-rule`, `/40`-style opacities and status tints.
 

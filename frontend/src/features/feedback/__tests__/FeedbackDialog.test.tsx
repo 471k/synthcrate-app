@@ -111,6 +111,21 @@ describe("FeedbackDialog", () => {
     expect(await screen.findByText(/at least 10 characters/i)).toBeInTheDocument();
   });
 
+  it("marks the invalid fields aria-invalid on an empty submit, so they get the invalid border (D56, PD127)", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const title = screen.getByLabelText(/title/i);
+    const body = screen.getByLabelText(/description/i);
+    expect(title).toHaveAttribute("aria-invalid", "false");
+    expect(body).toHaveAttribute("aria-invalid", "false");
+
+    await user.click(screen.getByRole("button", { name: /send feedback/i }));
+
+    expect(await screen.findByText(/title is required/i)).toBeInTheDocument();
+    expect(title).toHaveAttribute("aria-invalid", "true");
+    expect(body).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("valid form submission calls submitFeedback mutation", async () => {
     const user = userEvent.setup();
     let captured: unknown = null;

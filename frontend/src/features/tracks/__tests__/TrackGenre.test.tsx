@@ -227,10 +227,17 @@ describe("Track details: the genre and sub-genre of a track that isn't published
   it("says loading, then offers a retry when the list can't be loaded, and says when there are no genres", async () => {
     const user = userEvent.setup();
     let fail = true;
-    server.use(http.get(`${API}/catalog/genres`, () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(GENRES))));
+    let releaseError!: () => void;
+    const errorGate = new Promise<void>((resolve) => { releaseError = resolve; });
+    server.use(http.get(`${API}/catalog/genres`, async () => {
+      if (!fail) return HttpResponse.json(GENRES);
+      await errorGate;
+      return new HttpResponse(null, { status: 500 });
+    }));
     renderAt("/creator/tracks/t1");
 
     expect(await screen.findByText("Loading genres…")).toBeInTheDocument();
+    releaseError();
     expect(await screen.findByText("The genres could not be loaded.")).toBeInTheDocument();
     fail = false;
     const alert = screen.getByText("The genres could not be loaded.").closest("[role='alert']") as HTMLElement;

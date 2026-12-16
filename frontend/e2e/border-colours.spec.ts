@@ -1,5 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { genreOptionsOf, mockApiFallback, mockGenreOptions } from "./helpers";
+import {
+  ARTIST_ID, CREATOR_TOKEN, LANDING, artistFixture, genreOptionsOf, loginAs, mockApiFallback, mockGenreOptions,
+} from "./helpers";
 
 // D55 (PD126): border colour utilities paint. Until D55 an unlayered `* { border-color }` in index.css beat every
 // Tailwind utility (they live in a cascade layer), so border-primary, border-destructive, ... never showed. The rule is
@@ -47,23 +49,61 @@ test("Discover with a genre filter: the active trigger paints border-primary, an
   expect(await borderColour(inactive)).toBe(border);
 });
 
-test("/login submitted empty: an invalid field's border is the colour its own class names", async ({ page }) => {
+// D56 (PD127): an invalid field (aria-invalid="true") paints --color-destructive-text, the red made for text on the
+// page (3:1 or more as a boundary in every scheme and scope); a valid field beside it keeps --color-border.
+async function expectInvalid(field: Locator) {
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  const red = await tokenColour(field, "destructive-text");
+  expect(red, "the two tokens differ, so the test can tell them apart").not.toBe(await tokenColour(field, "border"));
+  await expect.poll(() => borderColour(field)).toBe(red);
+}
+async function expectValid(field: Locator) {
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await expect.poll(() => borderColour(field)).toBe(await tokenColour(field, "border"));
+}
+
+test("/login submitted empty: invalid fields paint --color-destructive-text; a field made valid goes back to --color-border", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await mockApiFallback(page);
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const email = page.getByLabel("Email");
-  await expect(email).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText("Email is required")).toBeVisible();
+  const email = page.getByLabel("Email");
+  const password = page.getByLabel("Password", { exact: true });
+  await expectInvalid(email);
+  await expectInvalid(password);
 
-  // Read the class, don't guess: the unprefixed border-<token> class, or an aria-invalid: one, which applies here.
-  const cls = (await classes(email)).split(/\s+/);
-  const tokens = cls
-    .map((c) => /^(?:aria-invalid:)?border-([a-z]+)$/.exec(c)?.[1])
-    .filter((t): t is string => t !== undefined && !["solid", "dashed", "none", "0", "2"].includes(t));
-  const named = tokens[tokens.length - 1];
-  expect(named, `a border colour class on the field: ${cls.join(" ")}`).toBeDefined();
-  expect(await borderColour(email)).toBe(await tokenColour(email, named!));
+  await email.fill("lena@example.com");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expectValid(email);
+  await expectInvalid(password);
+});
+
+test("the sign-up page submitted with a name only: the empty fields are red, the filled one isn't", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockApiFallback(page);
+  await page.goto("/register");
+  await page.locator("#firstName").fill("Dee");
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expectInvalid(page.locator("#email"));
+  await expectInvalid(page.locator("#password"));
+  await expectValid(page.locator("#firstName"));
+});
+
+test("FeedbackDialog submitted empty: title and description are red, the Type select isn't", async ({ page }) => {
+  const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockApiFallback(page);
+  await page.route(`**/api/v1/artists/${ARTIST_ID}`, (r) => r.fulfill(json(artistFixture())));
+  await page.route("**/api/v1/artists/me", (r) => r.fulfill(json(artistFixture())));
+  await loginAs(page, CREATOR_TOKEN, "rafaela@example.com", LANDING.creator);
+  await page.getByRole("button", { name: "Send feedback", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Send Feedback" });
+  await dialog.getByRole("button", { name: "Send Feedback", exact: true }).click();
+  await expect(dialog.getByText("Title is required")).toBeVisible();
+  await expectInvalid(dialog.getByLabel("Title"));
+  await expectInvalid(dialog.getByLabel("Description"));
+  await expectValid(dialog.getByRole("combobox", { name: "Type" }));
 });
 
 test("an element with a border and no colour class still computes --color-border (the base-layer default)", async ({ page }) => {

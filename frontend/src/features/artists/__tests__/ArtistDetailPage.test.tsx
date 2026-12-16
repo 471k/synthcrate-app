@@ -94,6 +94,26 @@ describe("ArtistDetailPage", () => {
     expect(toastMock.success).toHaveBeenCalledWith("Profile updated.");
   });
 
+  it("marks the edit form's invalid fields aria-invalid, and leaves a valid one unmarked (D56, PD127)", async () => {
+    const user = userEvent.setup();
+    renderPage("creator", "u-maria");
+    await screen.findByRole("heading", { level: 1, name: "Maria Silva" });
+    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.clear(screen.getByLabelText("First name"));
+    await user.clear(screen.getByLabelText("Last name"));
+    const email = screen.getByLabelText("Email");
+    await user.clear(email);
+    await user.type(email, "maria@localhost");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    expect(await screen.findByText("First name is required")).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Last name")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/public profile slug/i)).toHaveAttribute("aria-invalid", "false");
+    expect(lastPut).toBeNull();
+  });
+
   it("another creator sees the profile without any management control", async () => {
     renderPage("creator", "u-someone-else");
     expect(await screen.findByRole("heading", { level: 1, name: "Maria Silva" })).toBeInTheDocument();
