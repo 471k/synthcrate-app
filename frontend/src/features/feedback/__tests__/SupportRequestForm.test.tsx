@@ -59,6 +59,16 @@ describe("SupportRequestForm", () => {
     expect(await screen.findByText(/at least 10 characters/i)).toBeInTheDocument();
   });
 
+  it("marks the invalid fields aria-invalid on an empty submit, so they get the invalid border (D56, PD127)", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole("button", { name: /send message/i }));
+
+    expect(await screen.findByText(/subject is required/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/subject/i)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/message/i)).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("submits with type SupportRequest and clears the form on success", async () => {
     const user = userEvent.setup();
     let captured: unknown = null;
