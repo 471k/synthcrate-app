@@ -70,6 +70,13 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                 x.Track.PublishedAt,
                 Vocals = x.Track.Provenance != null ? (VocalsMode?)x.Track.Provenance.VocalsMode : null,
                 Classification = x.Track.Provenance != null ? x.Track.Provenance.AiClassification : null,
+                // D58 (PD132): the five part origins, composed into the row's code below (same query, no extra trip).
+                HasProvenance = x.Track.Provenance != null,
+                Composition = x.Track.Provenance != null ? x.Track.Provenance.CompositionOrigin : PartOrigin.NotApplicable,
+                Lyrics = x.Track.Provenance != null ? x.Track.Provenance.LyricsOrigin : PartOrigin.NotApplicable,
+                VocalsPart = x.Track.Provenance != null ? x.Track.Provenance.VocalsOrigin : PartOrigin.NotApplicable,
+                Instrumentation = x.Track.Provenance != null ? x.Track.Provenance.InstrumentationOrigin : PartOrigin.NotApplicable,
+                PostProduction = x.Track.Provenance != null ? x.Track.Provenance.PostProductionOrigin : PartOrigin.NotApplicable,
             })
             .ToListAsync(ct);
 
@@ -84,7 +91,10 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                     GenreName: ChartTracks.GenreOf(genres, r.GenreId)?.Name,
                     GenreSlug: ChartTracks.GenreOf(genres, r.GenreId)?.Slug,
                     VocalsMode: r.Vocals?.ToString(),
-                    AiClassification: r.Classification?.ToString())))
+                    AiClassification: r.Classification?.ToString(),
+                    PartOrigins: r.HasProvenance
+                        ? ProvenanceOriginCode.Of(r.Composition, r.Lyrics, r.VocalsPart, r.Instrumentation, r.PostProduction)
+                        : null)))
             .ToList();
         int? next = rows.Count > query.Limit ? entries[^1].Rank : null;
         return new ChartResponse(query.ChartType.ToString(), query.GenreSlug, snapshot.PeriodStart, snapshot.PeriodEnd,
@@ -129,7 +139,8 @@ internal static class ChartTracks
             GenreName: genre?.Name,
             GenreSlug: genre?.Slug,
             VocalsMode: t.Provenance?.VocalsMode.ToString(),
-            AiClassification: t.Provenance?.AiClassification?.ToString());
+            AiClassification: t.Provenance?.AiClassification?.ToString(),
+            PartOrigins: ProvenanceOriginCode.Of(t.Provenance));
     }
 
     /// <summary>Maps a page of tracks with one genre query for the whole page (D24 DP3).</summary>

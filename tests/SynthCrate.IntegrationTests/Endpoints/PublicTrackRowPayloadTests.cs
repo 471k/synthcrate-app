@@ -20,6 +20,7 @@ using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.Domain.Provenance;
 using SynthCrate.Infrastructure.Persistence;
+using SynthCrate.Infrastructure.Persistence.Configurations;
 using SynthCrate.Infrastructure.Services;
 using SynthCrate.IntegrationTests.Infrastructure;
 
@@ -30,7 +31,9 @@ namespace SynthCrate.IntegrationTests.Endpoints;
 /// picks, public and admin) carries the row's length, publish date, own genre, declared vocals and (D37 AI2) the AI
 /// involvement label, and nulls for a track
 /// with no genre and no provenance. A track's genre is a family (D50 GS1): its rows name the family, also when the track
-/// has one of the family's sub-genres and when the genre page is narrowed to that sub-genre.
+/// has one of the family's sub-genres and when the genre page is narrowed to that sub-genre. D58 (PD132): every row
+/// surface, the release page's included, also carries the five part origins as one code in the parts' declared order,
+/// and null for a track with no provenance.
 /// </summary>
 [Collection("Database")]
 public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
@@ -62,7 +65,15 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
             services.AddSingleton(new InMemoryPlayTokenReplayStore());
         });
 
-    private sealed record World(Artist Artist, Genre Parent, Genre Child, Track Full, Track Bare);
+    private sealed record World(Artist Artist, Genre Parent, Genre Child, Track Full, Track Bare, Track Mixed, Release MixedRelease,
+        Release BareRelease);
+
+    /// <summary>D58: the code of the seed's declaration (AI vocals, edited by a person: post-production Human).</summary>
+    private const string FullCode = "AAAAH";
+
+    /// <summary>D58: a valid declaration whose five parts use all four origins: composition AI, lyrics person, vocals
+    /// AI-assisted, no instruments, mixing by a person.</summary>
+    private const string MixedCode = "AHSNH";
 
     /// <summary>
     /// One creator with two published tracks: <c>Full</c> in a genre and one of its sub-genres, with a length, a set publish date and declared
@@ -80,7 +91,8 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
         }
         Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
         (_, Track full) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
-        (_, Track bare) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        (Release bareRelease, Track bare) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        (Release mixedRelease, Track mixed) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
         await using (AppDbContext db = fixture.CreateDbContext())
         {
             Track f = await db.Tracks.SingleAsync(t => t.Id == full.Id);
@@ -88,9 +100,16 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
             db.Entry(f).Property(t => t.DurationMs).CurrentValue = Length;
             db.Entry(f).Property(t => t.PublishedAt).CurrentValue = Published;
             db.TrackProvenances.Remove(await db.TrackProvenances.SingleAsync(p => p.TrackId == bare.Id));
+            Track m = await db.Tracks.SingleAsync(t => t.Id == mixed.Id);
+            m.Edit(m.Title, parent.Id, null, DateTime.UtcNow);
+            TrackProvenance mp = await db.TrackProvenances.SingleAsync(p => p.TrackId == mixed.Id);
+            mp.Declare(new ProvenanceDetails(AiGeneratorSeed.Suno, false, "v5", null,
+                new ProvenanceParts(new(PartOrigin.AiGenerated), new(PartOrigin.Human), new(PartOrigin.AiAssisted),
+                    new(PartOrigin.NotApplicable), new(PartOrigin.Human)),
+                "Pro", DownloadChannel.GeneratorWebsite, null), DateTime.UtcNow);
             await db.SaveChangesAsync();
         }
-        return new World(artist, parent, child, full, bare);
+        return new World(artist, parent, child, full, bare, mixed, mixedRelease, bareRelease);
     }
 
     private static void ShouldBeFull(ChartTrackResponse row, World w)
@@ -102,6 +121,7 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
         row.VocalsMode.Should().Be(nameof(VocalsMode.SyntheticVocals));
         row.AiClassification.Should().Be(nameof(AiClassification.FullyAi));
         row.GeneratorName.Should().NotBeNull();
+        row.PartOrigins.Should().Be(FullCode);
     }
 
     [Fact]
@@ -126,7 +146,45 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
         ChartTrackResponse bare = creator.Tracks.Single(t => t.Id == w.Bare.Id);
         (bare.DurationMs, bare.GenreName, bare.GenreSlug, bare.VocalsMode, bare.GeneratorName).Should().Be(((int?)null, (string?)null, (string?)null, (string?)null, (string?)null));
         bare.AiClassification.Should().BeNull();
+        bare.PartOrigins.Should().BeNull();
         bare.PublishedAt.Should().NotBeNull(); // published by the seed
+    }
+
+    [Fact]
+    public async Task TheFivePartOrigins_ReachEveryRowSurface_InTheirDeclaredOrder_AndAreNullWithoutProvenance()
+    {
+        World w = await SeedAsync();
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            ChartSnapshot snapshot = new(ChartType.GenreTop100, w.Parent.Id, ChartPeriodType.Weekly,
+                new DateOnly(2097, 6, 9), new DateOnly(2097, 6, 15), 1, DateTime.UtcNow);
+            db.ChartSnapshots.Add(snapshot);
+            db.ChartSnapshotEntries.Add(new ChartSnapshotEntry(snapshot.Id, 1, w.Mixed.Id, 10m, 10, null));
+            db.ChartSnapshotEntries.Add(new ChartSnapshotEntry(snapshot.Id, 2, w.Full.Id, 9m, 9, null));
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        PublicTrackListResponse list = (await client.GetFromJsonAsync<PublicTrackListResponse>($"/api/v1/tracks?genre={w.Parent.Slug}&pageSize=50"))!;
+        list.Tracks.Single(t => t.Id == w.Mixed.Id).PartOrigins.Should().Be(MixedCode);
+        list.Tracks.Single(t => t.Id == w.Full.Id).PartOrigins.Should().Be(FullCode);
+
+        PublicGenreResponse genre = (await client.GetFromJsonAsync<PublicGenreResponse>($"/api/v1/genres/{w.Parent.Slug}"))!;
+        genre.Tracks.Single(t => t.Id == w.Mixed.Id).PartOrigins.Should().Be(MixedCode);
+
+        PublicCreatorResponse creator = (await client.GetFromJsonAsync<PublicCreatorResponse>($"/api/v1/creators/{w.Artist.Slug}"))!;
+        creator.Tracks.Single(t => t.Id == w.Mixed.Id).PartOrigins.Should().Be(MixedCode);
+        creator.Tracks.Single(t => t.Id == w.Bare.Id).PartOrigins.Should().BeNull();
+
+        // The chart reads its rows through its own projection, not ChartTracks.Map: same code, same order.
+        ChartResponse chart = (await client.GetFromJsonAsync<ChartResponse>($"/api/v1/charts/genre-top-100?genre={w.Parent.Slug}"))!;
+        chart.Entries.Select(e => (e.Track.Id, e.Track.PartOrigins)).Should().Equal((w.Mixed.Id, MixedCode), (w.Full.Id, FullCode));
+
+        PublicReleaseResponse release = (await client.GetFromJsonAsync<PublicReleaseResponse>($"/api/v1/releases/{w.MixedRelease.Slug}"))!;
+        release.Tracks.Single().PartOrigins.Should().Be(MixedCode);
+        PublicReleaseResponse bareRelease = (await client.GetFromJsonAsync<PublicReleaseResponse>($"/api/v1/releases/{w.BareRelease.Slug}"))!;
+        bareRelease.Tracks.Single().PartOrigins.Should().BeNull();
     }
 
     [Fact]

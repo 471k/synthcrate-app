@@ -30,10 +30,12 @@ public record PublicReleaseResponse(
 
 /// <summary>
 /// A track on a public release page. <c>AiClassification</c> (PD100, D49) is the AS1 label, "FullyAi" or "AiAssisted",
-/// as on every other track row (<see cref="ChartTrackResponse"/>); null without provenance.
+/// as on every other track row (<see cref="ChartTrackResponse"/>); null without provenance. D58 (PD132):
+/// <c>PartOrigins</c> is the row's five-letter part code, as on <see cref="ChartTrackResponse"/>; null without provenance.
 /// </summary>
 public record PublicReleaseTrackResponse(
-    Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName, string? AiClassification = null);
+    Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName, string? AiClassification = null,
+    string? PartOrigins = null);
 
 /// <summary>
 /// A public genre page (risk-areas P6): the genre (a family, D50) and its most recent publicly visible tracks, all of

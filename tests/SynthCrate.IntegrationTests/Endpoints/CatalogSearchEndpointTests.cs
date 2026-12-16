@@ -110,6 +110,8 @@ public class CatalogSearchEndpointTests(DatabaseFixture fixture)
         all.Tracks.HasMore.Should().BeTrue();
         // Equal relevance: newest first.
         all.Tracks.Items.Select(t => t.Id).Should().Equal(tracks.OrderByDescending(t => t.PublishedAt).Take(5).Select(t => t.Id));
+        // D58 (PD132): search rows carry the five part origins (the seed's AI vocals, mixed by a person).
+        all.Tracks.Items.Should().AllSatisfy(t => t.PartOrigins.Should().Be("AAAAH"));
         all.Releases!.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             release.Id,
