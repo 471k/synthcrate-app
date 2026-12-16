@@ -6,6 +6,7 @@ import { useGetPublicCreatorQuery } from "@/features/tracks/tracksApi";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
 import { CoverArt } from "@/shared/components/CoverArt";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
+import { COLUMNS_WITHOUT_PARTS } from "@/features/tracks/components/catalog/trackListContext";
 import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
 import { ShowMoreText } from "@/shared/components/ShowMoreText";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
@@ -101,7 +102,7 @@ export function PublicCreatorPage() {
             {data.tracks.length === 0 ? (
               <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body={`${data.name} hasn't published any tracks yet.`} />
             ) : (
-              <TrackList label={`Tracks by ${data.name}`} variant="table">
+              <TrackList label={`Tracks by ${data.name}`} variant="table" columns={COLUMNS_WITHOUT_PARTS}>
                 {data.tracks.map((t) => <TrackRow key={t.id} track={t} showCreator={false} />)}
               </TrackList>
             )}

@@ -231,7 +231,7 @@ describe("TrackList header (D26 DP13)", () => {
     const header = screen.getByTestId("track-list-header");
     expect(header).not.toHaveAttribute("aria-hidden");
     const cells = Array.from(header.children);
-    expect(cells.map((c) => c.textContent)).toEqual(["Title", "Genre", "Released", "Length", ""]);
+    expect(cells.map((c) => c.textContent)).toEqual(["Title", "Parts", "Genre", "Released", "Length", ""]);
     for (const c of cells) expect(c).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -381,5 +381,119 @@ describe("TrackRowSkeleton (D24 DP11)", () => {
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(row.className).toContain("min-h-14");
     expect(rows[0].parentElement).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("TrackRow five lines (D58 PD131)", () => {
+  const MIXED_ROW: TrackRowTrack = { ...FULL, partOrigins: "AHSNH" };
+
+  it("draws the strip in the parts column and under the creator line when partOrigins parses", () => {
+    renderRow(<TrackRow track={MIXED_ROW} />);
+    const row = screen.getByRole("listitem");
+    const strips = within(row).getAllByTestId("provenance-lines");
+    expect(strips).toHaveLength(2);
+    // The column's strip: pitch 8, five lanes (40 px) by 96 px, in a w-24 cell.
+    const cell = within(row).getByTestId("row-parts-cell");
+    expect(cell).toHaveClass("w-24");
+    expect(within(cell).getByTestId("provenance-lines")).toHaveAttribute("viewBox", "0 0 96 40");
+    // The stacked strip under the creator: pitch 7, 35 px, full width; hidden from page-lg where the column draws it.
+    const stacked = strips.find((s) => !cell.contains(s))!;
+    expect(stacked).toHaveAttribute("viewBox", "0 0 160 35");
+    expect(stacked).toHaveClass("h-[35px]", "w-full", "page-lg:hidden");
+    expect(stacked.previousElementSibling).toHaveTextContent("Ana Kola");
+  });
+
+  it("keeps the stacked strip at every width in a compact row, and in a table list without the parts column", () => {
+    renderRow(<TrackRow track={MIXED_ROW} />, { variant: "compact" });
+    let strips = within(screen.getByRole("listitem")).getAllByTestId("provenance-lines");
+    expect(strips).toHaveLength(1);
+    expect(strips[0]).not.toHaveClass("page-lg:hidden");
+    cleanup();
+    renderRow(<TrackRow track={MIXED_ROW} />, { columns: ["length"] });
+    strips = within(screen.getByRole("listitem")).getAllByTestId("provenance-lines");
+    expect(strips).toHaveLength(1);
+    expect(strips[0]).not.toHaveClass("page-lg:hidden");
+    expect(screen.queryByTestId("row-parts-cell")).not.toBeInTheDocument();
+  });
+
+  it("draws no strip and no placeholder when partOrigins is null, missing or malformed", () => {
+    for (const partOrigins of [null, undefined, "AAH", "XXXXX"]) {
+      cleanup();
+      renderRow(<TrackRow track={{ ...FULL, partOrigins }} />);
+      const row = screen.getByRole("listitem");
+      expect(within(row).queryByTestId("provenance-lines")).not.toBeInTheDocument();
+      // The column keeps its width so the row lines up with the header, and says nothing (D58: no placeholder).
+      expect(within(row).getByTestId("row-parts-cell")).toBeEmptyDOMElement();
+    }
+  });
+
+  it("hides the strips from screen readers, so nothing is read twice, and leaves the row link's name alone", () => {
+    renderRow(<TrackRow track={MIXED_ROW} />);
+    for (const strip of screen.getAllByTestId("provenance-lines")) {
+      expect(strip).toHaveAttribute("aria-hidden", "true");
+      expect(strip).toHaveAttribute("focusable", "false");
+      expect(strip.textContent).toBe("");
+    }
+    expect(screen.getByRole("link", { name: "Night Drive" })).toBeInTheDocument();
+  });
+
+  it("lists the five parts in the provenance panel, with the track page's labels", async () => {
+    const user = userEvent.setup();
+    renderRow(<TrackRow track={{ ...MIXED_ROW, aiClassification: "AiAssisted" }} />);
+    await user.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    const panel = screen.getByRole("group", { name: "How this track was made" });
+    const parts = within(panel).getByTestId("row-provenance-parts");
+    expect(Array.from(parts.querySelectorAll("dt")).map((d) => d.textContent))
+      .toEqual(["Composition", "Lyrics", "Vocals", "Instruments", "Mixing and mastering"]);
+    expect(Array.from(parts.querySelectorAll("dd")).map((d) => d.textContent))
+      .toEqual(["Made by AI", "Made by a person", "AI-assisted", "None", "Made by a person"]);
+    // Under the classification.
+    expect(parts.previousElementSibling).toHaveTextContent("AI-assisted");
+  });
+
+  it("leaves the panel's parts list out when partOrigins doesn't parse", async () => {
+    const user = userEvent.setup();
+    renderRow(<TrackRow track={{ ...FULL, partOrigins: "AAH" }} />);
+    await user.click(screen.getByRole("button", { name: "How Night Drive was made" }));
+    expect(screen.queryByTestId("row-provenance-parts")).not.toBeInTheDocument();
+  });
+
+  it("shows Parts first in the table header", () => {
+    renderRow(<TrackRow track={MIXED_ROW} />);
+    const cells = Array.from(screen.getByTestId("track-list-header").children);
+    expect(cells.map((c) => c.textContent)).toEqual(["Title", "Parts", "Genre", "Released", "Length", ""]);
+  });
+});
+
+describe("TrackRowSkeleton five lines (D58)", () => {
+  it("reserves the strip under the creator in both variants, and the parts column in a table from page-lg", () => {
+    render(<TrackRowSkeleton rows={1} />);
+    let strip = screen.getByTestId("track-row-skeleton-strip");
+    expect(strip).toHaveClass("mt-1", "h-[35px]", "w-full", "page-lg:hidden");
+    // The text column's lines take the real row's heights: the 24 px title line and the 16 px creator line.
+    expect(strip.parentElement?.children[0]).toHaveClass("h-6");
+    expect(strip.parentElement?.children[1]).toHaveClass("h-4");
+    const row = screen.getByTestId("track-row-skeleton-row");
+    expect(row.querySelector(".w-24.h-10")).not.toBeNull();
+    cleanup();
+    render(<TrackRowSkeleton rows={1} variant="compact" />);
+    strip = screen.getByTestId("track-row-skeleton-strip");
+    expect(strip).toHaveClass("h-[35px]", "w-full");
+    expect(strip).not.toHaveClass("page-lg:hidden");
+    cleanup();
+    render(<TrackRowSkeleton rows={1} columns={["length"]} />);
+    expect(screen.getByTestId("track-row-skeleton-strip")).not.toHaveClass("page-lg:hidden");
+  });
+
+  it("matches the real row's strip classes, so the list doesn't shift when the tracks arrive", () => {
+    render(<TrackRowSkeleton rows={1} />);
+    const skeletonStrip = screen.getByTestId("track-row-skeleton-strip");
+    cleanup();
+    renderRow(<TrackRow track={{ ...FULL, partOrigins: "AAAAH" }} />);
+    const stacked = screen.getAllByTestId("provenance-lines").find((s) => !screen.getByTestId("row-parts-cell").contains(s))!;
+    for (const cls of ["mt-1", "h-[35px]", "w-full", "page-lg:hidden"]) {
+      expect(stacked).toHaveClass(cls);
+      expect(skeletonStrip).toHaveClass(cls);
+    }
   });
 });

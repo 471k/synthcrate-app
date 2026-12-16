@@ -2,10 +2,14 @@ import { cn } from "@/shared/utils/cn";
 import { PART_ORDER, type PartOrigins } from "@/features/tracks/provenanceParts";
 import { laneSeed, laneStrokes, type LaneStroke, type StrokeKind } from "./provenanceLinePaths";
 
-/** The token class of each stroke: AI blue, person orange; a tick takes the inherited ink (`currentColor`). */
+/**
+ * The token class of each stroke: AI blue, person orange; a tick takes the inherited ink (`currentColor`). Under forced
+ * colours the strokes take the system text colour (Chromium doesn't force `color` inside an SVG); weight and shape
+ * still tell AI from a person there (PD133).
+ */
 const KIND_CLASS: Record<StrokeKind, string | undefined> = {
-  ai: "text-line-ai",
-  person: "text-line-person",
+  ai: "text-line-ai forced-colors:text-[CanvasText]",
+  person: "text-line-person forced-colors:text-[CanvasText]",
   tick: undefined,
 };
 

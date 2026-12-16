@@ -8,6 +8,8 @@ import { SeoHead } from "@/features/seo/SeoHead";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
 import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
 import { TrackRowSkeleton } from "@/features/tracks/components/catalog/TrackRowSkeleton";
+import { COLUMNS_WITHOUT_PARTS } from "@/features/tracks/components/catalog/trackListContext";
+import { ProvenanceLinesKey } from "@/features/tracks/components/ProvenanceLinesKey";
 import { useSeoHead } from "@/features/seo/useSeoHead";
 import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
 import type { SeoPayload } from "@/features/seo/seoApi";
@@ -98,7 +100,7 @@ export function ChartPage() {
         </header>
 
         {needsGenre && <p className="text-sm text-muted-foreground">Open a genre's chart from that genre's page.</p>}
-        {isLoading && <TrackRowSkeleton rows={10} leading label="Loading the chart" />}
+        {isLoading && <TrackRowSkeleton rows={10} leading columns={COLUMNS_WITHOUT_PARTS} label="Loading the chart" />}
         {isError && (
           <div role="alert" className="space-y-2 text-sm">
             <p className="text-destructive-text">This chart could not be loaded.</p>
@@ -118,16 +120,20 @@ export function ChartPage() {
                 {type === "staff-picks" ? "No staff picks yet." : "No tracks have charted yet this week. Check back soon."}
               </p>
             ) : (
-              <TrackList label={`${title} entries`} variant="table" ordered>
-                {data.entries.map((entry) => (
-                  <TrackRow key={entry.track.id} track={entry.track} leading={
-                    <>
-                      <span className="w-8 shrink-0 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
-                      {type !== "staff-picks" && <span className="w-10 shrink-0"><Movement entry={entry} /></span>}
-                    </>
-                  } />
-                ))}
-              </TrackList>
+              <>
+                {/* D58 (PD131): the key to the five lines, once, before the list. */}
+                <ProvenanceLinesKey />
+                <TrackList label={`${title} entries`} variant="table" columns={COLUMNS_WITHOUT_PARTS} ordered>
+                  {data.entries.map((entry) => (
+                    <TrackRow key={entry.track.id} track={entry.track} leading={
+                      <>
+                        <span className="w-8 shrink-0 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
+                        {type !== "staff-picks" && <span className="w-10 shrink-0"><Movement entry={entry} /></span>}
+                      </>
+                    } />
+                  ))}
+                </TrackList>
+              </>
             )}
             {type !== "staff-picks" && (
               <p className="text-xs text-muted-foreground">

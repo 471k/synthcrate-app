@@ -350,6 +350,8 @@ export interface PublicRelease {
   tracks: {
     id: string; title: string; slug: string; durationMs: number | null; generatorName: string | null;
     aiClassification: AiClassification | null;
+    /** D58 (PD132): the row's five part origins, as on a catalog row. */
+    partOrigins?: string | null;
   }[];
   /** The release cover (D18); null when there is none. */
   coverUrl: string | null;
@@ -373,6 +375,11 @@ export interface PublicCatalogTrack {
   vocalsMode: VocalsMode | null;
   /** D37 (AI2): the AS1 label, "FullyAi" or "AiAssisted"; null without provenance. */
   aiClassification?: AiClassification | null;
+  /**
+   * D58 (PD132): the five part origins in `PART_ORDER`, one letter each: A = AI, S = AI-assisted, H = person, N = none;
+   * null without provenance. Read it with `parsePartOrigins`; anything that isn't five of those letters draws no lines.
+   */
+  partOrigins?: string | null;
 }
 
 /** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */
