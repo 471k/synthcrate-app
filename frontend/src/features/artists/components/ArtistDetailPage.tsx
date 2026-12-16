@@ -266,6 +266,7 @@ export function ArtistDetailPage() {
                 <Input
                   id="firstName"
                   {...register("firstName")}
+                  aria-invalid={Boolean(errors.firstName)}
                 />
                 {errors.firstName && (
                   <p className="text-xs text-destructive-text">{errors.firstName.message}</p>
@@ -277,6 +278,7 @@ export function ArtistDetailPage() {
                 <Input
                   id="lastName"
                   {...register("lastName")}
+                  aria-invalid={Boolean(errors.lastName)}
                 />
                 {errors.lastName && (
                   <p className="text-xs text-destructive-text">{errors.lastName.message}</p>
@@ -290,6 +292,7 @@ export function ArtistDetailPage() {
                 id="email"
                 type="email"
                 {...register("email")}
+                aria-invalid={Boolean(errors.email)}
               />
               {errors.email && (
                 <p className="text-xs text-destructive-text">{errors.email.message}</p>
@@ -302,6 +305,7 @@ export function ArtistDetailPage() {
                 id="slug"
                 placeholder="e.g. elena-martins"
                 {...register("slug")}
+                aria-invalid={Boolean(errors.slug)}
               />
               <p className="text-xs text-muted-foreground">
                 Used in the public portfolio URL: /artist/your-slug
