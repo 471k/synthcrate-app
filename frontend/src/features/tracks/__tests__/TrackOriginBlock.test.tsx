@@ -81,3 +81,64 @@ describe("TrackOriginBlock (D39 LD1, LD2)", () => {
     expect(within(detected()).getByText("75% AI involvement")).toBeInTheDocument();
   });
 });
+
+describe("TrackOriginBlock five lines (D58 PD131)", () => {
+  const MIXED: PublicProvenance = {
+    ...PROVENANCE,
+    classification: "AiAssisted",
+    parts: [
+      { part: "PostProduction", origin: "Human", toolName: null },
+      { part: "Composition", origin: "AiGenerated", toolName: "Udio" },
+      { part: "Lyrics", origin: "Human", toolName: null },
+      { part: "Vocals", origin: "AiAssisted", toolName: null },
+      { part: "Instrumentation", origin: "NotApplicable", toolName: null },
+    ],
+  };
+
+  function declaredList() {
+    return screen.getByRole("group", { name: "Declared by the creator" }).querySelector("dl")!;
+  }
+
+  it("draws five lanes, one per part in order, each matching its declared origin", () => {
+    render(<TrackOriginBlock provenance={MIXED} detection={EMPTY} seed="t1" />);
+    const lines = screen.getAllByTestId("provenance-line");
+    expect(lines.map((l) => l.getAttribute("data-origin"))).toEqual(["AiGenerated", "Human", "AiAssisted", "NotApplicable", "Human"]);
+    for (const line of lines) {
+      expect(line).toHaveAttribute("aria-hidden", "true");
+      expect(line.parentElement?.tagName).toBe("DD");
+      expect(line.parentElement).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
+  it("keeps the text rows as they were: the label and the tool's name in parentheses", () => {
+    render(<TrackOriginBlock provenance={MIXED} detection={EMPTY} seed="t1" />);
+    const dl = declaredList();
+    expect(dl).toHaveAttribute("data-tour", "listener-provenance-lines");
+    const texts = Array.from(dl.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+    expect(texts).toEqual([
+      ["Generator", "Suno (v5)"],
+      ["Composition", "Made by AI (Udio)"],
+      ["Lyrics", "Made by a person"],
+      ["Vocals", "AI-assisted"],
+      ["Instruments", "None"],
+      ["Mixing and mastering", "Made by a person"],
+    ]);
+    // A screen reader hears only the text: every line's cell is hidden.
+    const visibleDds = Array.from(dl.querySelectorAll("dd")).filter((dd) => dd.getAttribute("aria-hidden") !== "true");
+    expect(visibleDds).toHaveLength(6);
+  });
+
+  it("uses three columns from sm (the line beside the value) and two below it (the line under the value)", () => {
+    render(<TrackOriginBlock provenance={MIXED} detection={EMPTY} seed="t1" />);
+    const dl = declaredList();
+    expect(dl).toHaveClass("grid-cols-[auto_1fr]", "sm:grid-cols-[auto_1fr_auto]");
+    expect(dl.querySelector("dd")).toHaveClass("sm:col-span-2");
+    for (const line of screen.getAllByTestId("provenance-line")) expect(line.parentElement).toHaveClass("col-start-2", "sm:col-start-auto");
+  });
+
+  it("leaves the detected part unchanged", () => {
+    render(<TrackOriginBlock provenance={MIXED} detection={SCORED} seed="t1" />);
+    expect(within(detected()).queryByTestId("provenance-line")).not.toBeInTheDocument();
+    expect(within(detected()).getByText("75% AI involvement")).toBeInTheDocument();
+  });
+});

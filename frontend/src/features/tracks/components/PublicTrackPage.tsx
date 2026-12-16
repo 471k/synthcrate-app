@@ -61,7 +61,7 @@ export function PublicTrackPage() {
             </div>
           </header>
           {/* D39 LD1: the declared label and the detection result in one block. */}
-          <TrackOriginBlock provenance={track.provenance} detection={track.aiDetection} />
+          <TrackOriginBlock provenance={track.provenance} detection={track.aiDetection} seed={track.id} />
           <div className="flex flex-wrap items-center justify-end gap-3">
             {isAdmin && (
               <Link to={`/creator/tracks/${track.id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-link underline underline-offset-4">
