@@ -688,3 +688,27 @@ has "Account" first; the listener sidebar's Account section has "Overview".
   `e2e/account-actions.spec.ts` (mock stand-in with single-use nonces and links, `stubGoogleSignIn` and
   `mockMyAccount` in `e2e/helpers.ts`, axe at 1280 and 360); `e2e-csp/enforced.spec.ts` covers the four pages with
   Google loaded. `mockApiFallback` answers `account/me` with an account that has a password.
+
+## Player (D60, PD86, 2026-12-17)
+
+- **One slice, one element.** `features/player/playerSlice.ts` (status idle, loading, playing, paused, error; the queue
+  and index; the clip window; position; volume and mute; `previewsOff` and `unavailable` for controls that must hide;
+  `attempt`, part of the preview query's argument, so every start, retry and re-resolve asks for a fresh 5-minute link).
+  `PlayerHost` owns the only `<audio>` and is mounted in the router's root element (`ScrollRestorationRoot`), so it
+  survives every route change, public catalog pages included (they are siblings of `AppRoot`, PD151). Logout clears it.
+- **Data:** `previewApi` (`getTrackPreview`, `getCreatorTrackPreview`); its `onQueryStarted` writes the clip window, a 404
+  (`unavailable`, or `previewsOff` on the `PREVIEWS_OFF` code) or a failure into the slice. No fetching in effects; the
+  one approved effect syncs the element and the Media Session (`conventions.md`).
+- **Row control:** `PlayButton` over the 40 px cover (`overlay`, a 44 px target, shown on hover, focus and touch) or a
+  visible button (`standalone`: release rows with no cover, the track page, the creator's audition on
+  `/creator/tracks/:id`). Rendered only for `hasPreview` tracks. The queue is the list's (`TrackList tracks=…`, through
+  `TrackListContext`); the first queued row carries `data-tour="listener-play-button"`.
+- **Bar:** `PlayerBar`, lazy-loaded (not in the entry chunk), fixed at the bottom, one row from `page-md`, two rows below;
+  volume hidden on touch; "Close player"; a spacer after the page keeps content clear of it. States: loading
+  (`aria-busy`, spinner `motion-safe:animate-spin`), error ("Couldn't load this preview." and "Try again").
+- **Never autoplays:** the element has no `src` until a listener presses play; a refused `play()` leaves it paused.
+- **Counting plays (P4):** `listening.ts` measures time actually played (seeks, scrubs, pauses and gaps over 5 s add
+  nothing). One `startPlay` per play session (the slice's `session`: a new track, not a resume or a re-resolved link),
+  one `completePlay` once the session reaches the link's `minListenMs`. Errors are ignored; an audition never counts.
+- **Tests:** `features/player/__tests__`, `e2e/preview-player.spec.ts`, and two media-src cases in `e2e-csp/enforced.spec.ts`.
+

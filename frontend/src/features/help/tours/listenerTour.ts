@@ -21,6 +21,12 @@ export const listenerTourSteps: TourStep[] = [
     body: "This week's Top 100, Hype and Staff picks, ranked by how many different listeners played each track. Your plays count toward charts while you're signed in.",
   },
   {
+    // D60. On a list of tracks with a preview (the first one's play button); elsewhere the tour skips this step.
+    targetSelector: '[data-tour="listener-play-button"]',
+    title: "Play a preview",
+    body: "Select play on a track's cover to hear 2 minutes from the middle. The player stays at the bottom of the screen while you browse.",
+  },
+  {
     // On a track page only; elsewhere the tour skips this step.
     targetSelector: '[data-tour="listener-report-button"]',
     title: "Report a problem",

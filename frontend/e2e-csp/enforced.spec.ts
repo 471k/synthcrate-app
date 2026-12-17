@@ -304,3 +304,47 @@ test("without a preview link key, the simplified preview shows with its note", a
   await expect(page.getByText("Showing a simplified preview.")).toBeVisible();
   await expect(page.frameLocator('[title="Email body"]').getByText("Night Drive is published.")).toBeVisible();
 });
+
+// D60 (PD141): preview audio plays from the audio bucket's presigned host (CSP_MEDIA_ORIGINS in serve.mjs, the R2 S3
+// wildcard), and media from any other origin is refused by media-src.
+const MEDIA_HOST = "https://acct.r2.cloudflarestorage.com";
+function wavClip(seconds: number): Buffer {
+  const rate = 8000, n = rate * seconds, b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  return b;
+}
+
+test("a preview plays from the audio host under the enforced policy", async ({ page }) => {
+  await publicMocks(page);
+  const withPreview = { ...TRACKS[0], hasPreview: true };
+  await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({ chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23",
+    periodEnd: "2026-11-29", version: 1, computedAt: NOW, nextCursor: null, entries: [{ rank: 1, previousRank: null, track: withPreview }] })));
+  await page.route("**/api/v1/tracks/piece-0/preview", (r) => r.fulfill(json({ url: `${MEDIA_HOST}/synthcrate-audio/audio/preview/t/clip.m4a?X-Amz-Signature=x`,
+    expiresAt: new Date(Date.now() + 300_000).toISOString(), startMs: 0, durationMs: 20000, trackDurationMs: 200000 })));
+  await page.route(`${MEDIA_HOST}/**`, (r) => r.fulfill({ status: 200, contentType: "audio/wav", body: wavClip(20) }));
+  await page.goto("/charts/top-100");
+  await page.getByRole("button", { name: "Play Piece 0 by Maria Silva" }).click();
+  await expect(page.getByRole("region", { name: "Player" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const a = document.querySelector<HTMLAudioElement>('[data-testid="player-audio"]')!;
+    return !a.paused && a.currentTime > 0;
+  })).toBe(true);
+});
+
+test("media from any other origin is refused (media-src)", async ({ page, csp }) => {
+  csp.allow(/media\.example\.org/);
+  await publicMocks(page);
+  await page.route("https://media.example.org/**", (r) => r.fulfill({ status: 200, contentType: "audio/wav", body: wavClip(1) }));
+  await page.goto("/charts/top-100");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  const refused = await page.evaluate(() => new Promise<string>((resolve) => {
+    document.addEventListener("securitypolicyviolation", (e) => resolve(e.effectiveDirective), { once: true });
+    const a = document.createElement("audio");
+    a.src = "https://media.example.org/clip.wav";
+    a.load();
+    setTimeout(() => resolve("none"), 3000);
+  }));
+  expect(refused).toBe("media-src");
+});

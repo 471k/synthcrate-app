@@ -27,7 +27,8 @@ const ESTIMATE = {
 const METERING = {
   totalStoredBytes: 14_000_000_000, originalBytes: 14_000_000_000, renditionBytes: 0, previewBytes: 0, tracksWithAudio: 2,
   topCreators: [{ artistId: "a1", creatorName: "Ana Kola", storedBytes: 14_000_000_000, tracks: 2 }],
-  qualifiedPlaysThisMonth: 1200, estimatedBytesServedThisMonth: 2_419_200_000, servedNote: "Estimate: qualified plays × 3,360,000 bytes × 0.6 listen fraction.",
+  qualifiedPlaysThisMonth: 1200, estimatedBytesServedThisMonth: 1_382_400_000, servedNote: "Estimate: qualified plays × 1,920,000 bytes per preview × 0.6 listen fraction.",
+  tracksWithPreview: 2, averagePreviewBytes: 1_920_000, averageFullTrackBytes: 3_360_000,
 };
 
 let estimateParams: URLSearchParams | null = null;
@@ -99,6 +100,23 @@ describe("AudioCostPage", () => {
     expect(await screen.findByText(/14 GB of audio across 2 tracks/)).toBeInTheDocument();
     expect(screen.getByText(/Estimate: qualified plays/)).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Ana Kola" })).toBeInTheDocument();
+  });
+
+  it("still renders against an API from before the preview fields (they are optional)", async () => {
+    const older: Record<string, unknown> = { ...METERING };
+    for (const k of ["tracksWithPreview", "averagePreviewBytes", "averageFullTrackBytes"]) delete older[k];
+    server.use(http.get(`${API}/platform/audio-cost/metering`, () => HttpResponse.json(older)));
+    renderWith(<AudioCostPage />);
+    expect(await screen.findByText(/of previews served/)).toBeInTheDocument();
+    expect(screen.queryByText(/Previews: .* tracks have one/)).not.toBeInTheDocument();
+  });
+
+  it("shows previews on their own line, apart from the full-track assumption (PD140)", async () => {
+    renderWith(<AudioCostPage />);
+    expect(await screen.findByText(/Previews: 2 tracks have one/)).toBeInTheDocument();
+    expect(screen.getByText(/1\.92 MB each \(2 minutes at 128 kbps\)/)).toBeInTheDocument();
+    expect(screen.getByText(/of previews served/)).toBeInTheDocument();
+    expect(screen.getByText(/Full tracks: none are streamed yet\. The model assumes 3\.36 MB per full-track rendition/)).toBeInTheDocument();
   });
 });
 

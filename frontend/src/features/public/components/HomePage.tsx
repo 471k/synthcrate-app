@@ -59,7 +59,7 @@ function HomeSection({ id, heading, state, isEmpty, emptyText, viewAll, classNam
 /** A home-page Top 10 (compact rows: the genre, date and length are in each row's actions menu). */
 function ChartList({ label, entries }: { label: string; entries: ChartEntry[] }) {
   return (
-    <TrackList label={label} variant="compact" ordered>
+    <TrackList label={label} variant="compact" ordered tracks={entries.map((e) => e.track)}>
       {entries.map((entry) => (
         <TrackRow key={entry.track.id} track={entry.track}
           leading={<span className="w-6 shrink-0 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>} />
@@ -133,7 +133,7 @@ export function HomePage() {
 
           <HomeSection id="home-new-tracks" heading="New tracks" state={latest} isEmpty={latestTracks.length === 0}
             emptyText="No tracks have been published yet." skeletonRows={6}>
-            <TrackList label="New tracks" variant="compact" listClassName="grid page-md:grid-cols-2 page-md:gap-x-6 page-md:divide-y-0">
+            <TrackList label="New tracks" variant="compact" tracks={latestTracks} listClassName="grid page-md:grid-cols-2 page-md:gap-x-6 page-md:divide-y-0">
               {latestTracks.map((t) => <TrackRow key={t.id} track={t} className="page-md:border-b page-md:border-rule" />)}
             </TrackList>
           </HomeSection>

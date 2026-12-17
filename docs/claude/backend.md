@@ -449,3 +449,38 @@ trimming, `type` in the set (default all), `page` 1–10.
 - **Privacy.** The text is never logged or stored; Serilog's request log records the path without the query string
   (tested); the validator's messages never repeat it. nginx logs the path only
   too, for every request, with no IP (`log_format path_only`, errors at `crit`: PD121, PD124, PD125, D54).
+
+## Previews (D60, PD140 to PD143, 2026-12-17)
+
+A **preview** is a 120-second, 128 kbps AAC clip (`.m4a`, `+faststart`) cut from the middle of a track, or the whole track
+when it is 135 seconds or shorter (PD140). It is what the player plays; originals are never served (PD4).
+
+- **Made by** `PreviewRenderJob` (`Infrastructure/Jobs/PreviewJobs.cs`), a Hangfire job queued by
+  `PreviewAudioProcessingGateway` after an upload is accepted. It downloads the original through `IAudioStorage`,
+  measures it with ffprobe, renders with ffmpeg (`FfmpegPreviewRenderer`: an argument list, never a shell; 5-minute cap;
+  stderr never logged), uploads through the existing presigned PUT and attaches the key (`Track.AttachPreview`). Three
+  attempts, then the track is Failed with a plain reason. With no ffmpeg or no storage it hands the track to the
+  environment's previous gateway (Dev marks it Processed; elsewhere it stays Uploaded), with one warning.
+- **Keys** are built by the server only: `audio/preview/{trackId:N}/{uuid:N}.m4a` (`AudioKeys.Preview`).
+- **Lifecycle:** takedown, hide and delete remove the object (`PreviewSyncJob`, queued from `CatalogChangeEffects`);
+  a restore renders it again; the deleted-catalog purge deletes it with the original; `PreviewOrphanCleanupJob`
+  (daily 04:40) deletes unreferenced preview objects older than 24 hours; the public-bucket orphan sweep counts
+  preview keys as references (source 15).
+- **Reads:** `GET /api/v1/tracks/{slug}/preview` (anonymous, `preview` rate limit, visibility rule) and
+  `GET /api/v1/creator/tracks/{id}/preview` (`CreatorAndAbove`, `CatalogOwnershipGuard`: the owner hears an
+  unpublished track) return `{ url, expiresAt, startMs, durationMs, trackDurationMs }`, a 5-minute presigned read with
+  `Cache-Control: no-store` (`Application/Previews/PreviewQueries.cs`, `API/Endpoints/PreviewEndpoints.cs`). Only a key
+  under `audio/preview/` is ever signed. The URL is never logged.
+- **Configuration** (`Preview`, validated at start): `Enabled` (true; the kill switch, PD143: false turns the worker
+  off and both reads into 404), `ClipSeconds` 120, `BitrateKbps` 128, `UrlTtlSeconds` 300, `ShortTrackFullSeconds` 135,
+  `FfmpegPath`, `FfprobePath`, `Worker:Mode` (`InProcess` default, `Off`), `Worker:MaxAttempts` 3,
+  `Worker:TimeoutSeconds` 300. `RateLimits:preview` (`PermitLimit` 120, `WindowSeconds` 60).
+- **ffmpeg** is a system binary installed in the API image (`SynthCrate.API/Dockerfile`). CI has none: the one real
+  render test is `[FfmpegFact]` and is skipped there; the job's logic is tested with a fake renderer.
+- **Browser:** the audio host must be in `media-src` (`CSP_MEDIA_ORIGINS`, `docs/infra/content-security-policy.md`).
+- **Rows** (`ChartTrackResponse`, the release page's tracks, the public track and the creator's track) carry
+  `HasPreview`; the switch turned off answers the preview reads with 404 code `PREVIEWS_OFF` (`PreviewsOffException`).
+- **Plays (P4):** the link carries `MinListenMs`, the live `Plays:MinListenSeconds`; the player sends the unchanged
+  `plays/start` (source Web) and `plays/complete` (measured time). No new counter, no change to `PlayOptions` or
+  `PlayCommands`; while ingestion is off (404, 503) or rate limited (429) the player ignores the error.
+  `load-tests/play-ingestion.js` asks for the preview link first when `TRACK_SLUG` is set.

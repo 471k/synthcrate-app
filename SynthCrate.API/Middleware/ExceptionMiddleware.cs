@@ -48,6 +48,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             JsonException => (StatusCodes.Status400BadRequest, "Invalid JSON in request body.", null),
             ValidationException ve => (StatusCodes.Status422UnprocessableEntity,
                                                 string.Join("; ", ve.Errors.Select(e => e.ErrorMessage)), null),
+            PreviewsOffException => (StatusCodes.Status404NotFound, ex.Message, "PREVIEWS_OFF"), // D60 (PD149)
             NotFoundException => (StatusCodes.Status404NotFound, ex.Message, null),
             ConflictException => (StatusCodes.Status409Conflict, ex.Message, null),
             GoneException => (StatusCodes.Status410Gone, ex.Message, null),

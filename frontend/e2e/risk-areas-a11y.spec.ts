@@ -73,7 +73,8 @@ test.describe("risk-areas views: WCAG 2.1 AA", () => {
       totalCount: 1, page: 1, pageSize: 25 })));
     await page.route("**/api/v1/platform/staff-picks", (r) => r.fulfill(json([{ id: "p1", sortOrder: 1, addedAt: NOW, track: TRACK_REF, isPubliclyVisible: true }])));
     await page.route("**/api/v1/platform/audio-cost/metering", (r) => r.fulfill(json({ totalStoredBytes: 0, originalBytes: 0, renditionBytes: 0,
-      previewBytes: 0, tracksWithAudio: 0, topCreators: [], qualifiedPlaysThisMonth: 0, estimatedBytesServedThisMonth: 0, servedNote: "Estimate: none yet." })));
+      previewBytes: 0, tracksWithAudio: 0, topCreators: [], qualifiedPlaysThisMonth: 0, estimatedBytesServedThisMonth: 0, servedNote: "Estimate: none yet.",
+      tracksWithPreview: 0, averagePreviewBytes: 1_920_000, averageFullTrackBytes: 3_360_000 })));
     await page.route("**/api/v1/platform/audio-cost/status", (r) => r.fulfill(json({ monthToDateEstimateUsd: null, monthlyBudgetUsd: null,
       alertThresholdPercent: 80, alert: false, computedAt: null })));
     await loginAs(page, ADMIN_TOKEN, "admin@synthcrate.test", LANDING.admin);
@@ -81,6 +82,8 @@ test.describe("risk-areas views: WCAG 2.1 AA", () => {
     for (const [path, heading] of [["/platform/moderation", "Moderation"], ["/platform/charts", "Charts"], ["/platform/audio-cost", "Audio cost model"]] as const) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      // The audio cost page settles (its metering card rendered) before the scan, so a crash in the card fails here.
+      if (path === "/platform/audio-cost") await expect(page.getByText(/of previews served/)).toBeVisible();
       await scan(page);
     }
   });

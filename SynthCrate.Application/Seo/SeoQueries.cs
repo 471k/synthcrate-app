@@ -108,7 +108,8 @@ public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo, IR
             tracks.Select(t => new PublicReleaseTrackResponse(t.Id, t.Title, t.Slug, t.DurationMs,
                 t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty),
                 AiClassification: t.Provenance?.AiClassification?.ToString(), // PD100: the row tag, as ChartTracks.Map
-                PartOrigins: ProvenanceOriginCode.Of(t.Provenance))).ToList(), // D58 (PD132): the row's five lines
+                PartOrigins: ProvenanceOriginCode.Of(t.Provenance), // D58 (PD132): the row's five lines
+                HasPreview: t.HasPreview)).ToList(), // D60 (PD149)
             ReleaseCoverUrls.Of(r2, r.CoverObjectKey)); // the release passed the visibility rule above (CV6)
     }
 }

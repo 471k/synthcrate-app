@@ -48,6 +48,20 @@ public class StorageReconciliationJobTests
     }
 
     [Fact]
+    public async Task RunAsync_ListsOnlyStudioPrefixes_NeverAudio()
+    {
+        // PD140: preview clips live under audio/preview/ in the private audio bucket, which this job (public bucket,
+        // per-studio prefixes) never lists, so a preview never counts toward a dormant studio's storage.
+        Studio studio = SeedStudio();
+        _r2.ListByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        await CreateSut().RunAsync();
+
+        await _r2.Received(1).ListByPrefixAsync($"{studio.Id}/", Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().ListByPrefixAsync(Arg.Is<string>(p => p.StartsWith("audio/")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task RunAsync_StudioWithZeroObjects_WritesZeroNotSkip()
     {
         Studio studio = SeedStudio();

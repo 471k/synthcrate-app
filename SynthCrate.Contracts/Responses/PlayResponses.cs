@@ -33,11 +33,13 @@ public record PlayExclusionCountResponse(string Reason, int Count);
 /// <c>AiClassification</c> is the AS1 label, FullyAi or AiAssisted (null without provenance). D58 (PD132):
 /// <c>PartOrigins</c> is five characters in <c>PART_ORDER</c> (composition, lyrics, vocals, instrumentation,
 /// post-production): A = AI, S = AI-assisted, H = person, N = none; null when the track has no provenance.
+/// D60 (PD149): <c>HasPreview</c> is true when the track has a rendered preview clip, so the row shows its play control
+/// without asking for a link first; the link itself comes from <c>GET /api/v1/tracks/{slug}/preview</c>.
 /// </summary>
 public record ChartTrackResponse(
     Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName, string? CoverUrl = null,
     int? DurationMs = null, DateTime? PublishedAt = null, string? GenreName = null, string? GenreSlug = null, string? VocalsMode = null,
-    string? AiClassification = null, string? PartOrigins = null);
+    string? AiClassification = null, string? PartOrigins = null, bool HasPreview = false);
 
 public record ChartEntryResponse(int Rank, int? PreviousRank, ChartTrackResponse Track);
 

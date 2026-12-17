@@ -123,7 +123,8 @@ export function ChartPage() {
               <>
                 {/* D58 (PD131): the key to the five lines, once, before the list. */}
                 <ProvenanceLinesKey />
-                <TrackList label={`${title} entries`} variant="table" columns={COLUMNS_WITHOUT_PARTS} ordered>
+                <TrackList label={`${title} entries`} variant="table" columns={COLUMNS_WITHOUT_PARTS} ordered
+                  tracks={data.entries.map((e) => e.track)}>
                   {data.entries.map((entry) => (
                     <TrackRow key={entry.track.id} track={entry.track} leading={
                       <>

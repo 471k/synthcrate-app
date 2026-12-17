@@ -39,6 +39,7 @@ const FIELDS: { key: Exclude<keyof AudioCostScenario, "renditionKbps">; label: s
 const usd = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 4 });
 const gb = (bytes: number) => `${(bytes / 1_000_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 })} GB`;
+const mb = (bytes: number) => `${(bytes / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 })} MB`;
 
 /**
  * Admin: the audio cost model (risk-areas P7.4). Every figure is an estimate from the configured rate card; Finance
@@ -192,10 +193,21 @@ function MeteringCard() {
               {gb(data.totalStoredBytes)} of audio across {data.tracksWithAudio.toLocaleString()} tracks
               (originals {gb(data.originalBytes)}, renditions {gb(data.renditionBytes)}, previews {gb(data.previewBytes)}).
             </p>
+            {data.tracksWithPreview !== undefined && data.averagePreviewBytes !== undefined && (
+              <p>
+                Previews: {data.tracksWithPreview.toLocaleString()} tracks have one, {gb(data.previewBytes)} stored, about{" "}
+                {mb(data.averagePreviewBytes)} each (2 minutes at 128 kbps).
+              </p>
+            )}
             <p>
-              This month: {data.qualifiedPlaysThisMonth.toLocaleString()} plays, about {gb(data.estimatedBytesServedThisMonth)} served
+              This month: {data.qualifiedPlaysThisMonth.toLocaleString()} plays, about {gb(data.estimatedBytesServedThisMonth)} of previews served
               <span className="text-muted-foreground"> ({data.servedNote})</span>
             </p>
+            {data.averageFullTrackBytes !== undefined && (
+              <p className="text-muted-foreground">
+                Full tracks: none are streamed yet. The model assumes {mb(data.averageFullTrackBytes)} per full-track rendition when they are.
+              </p>
+            )}
             {data.topCreators.length === 0 ? (
               <p className="text-muted-foreground">No audio stored yet.</p>
             ) : (

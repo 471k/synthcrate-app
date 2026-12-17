@@ -91,6 +91,15 @@ public static class RateLimitingExtensions
                     IConfigurationSection plays = configuration.GetSection("RateLimits:plays");
                     AddRedisPolicy(opt, db, logger, "plays", plays.GetValue("PermitLimit", 120),
                         TimeSpan.FromSeconds(plays.GetValue("WindowSeconds", 60)), partitionKeySelector: HashedClientPartitionKey);
+
+                    // PD141: the anonymous preview-link endpoint. Sized like "plays" (120 a minute): one link per track
+                    // started, one more if it expires mid-play, so even fast skipping through a chart stays far below
+                    // it, while a bot minting links in bulk is stopped. Per IP prefix (IPv4 /24, IPv6 /48, the play
+                    // pipeline's own truncation), hashed, signed in or not, so neither many accounts nor rotating
+                    // addresses inside one network get more. RateLimits:preview overrides.
+                    IConfigurationSection previews = configuration.GetSection("RateLimits:preview");
+                    AddRedisPolicy(opt, db, logger, "preview", previews.GetValue("PermitLimit", 120),
+                        TimeSpan.FromSeconds(previews.GetValue("WindowSeconds", 60)), partitionKeySelector: HashedIpPrefixPartitionKey);
                 });
 
         return services;
@@ -113,6 +122,13 @@ public static class RateLimitingExtensions
         if (userId is not null) return "u:" + userId;
         string address = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return "a:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(address)));
+    }
+
+    /// <summary>A SHA-256 of the client's IP prefix (IPv4 /24, IPv6 /48): no address, nor prefix, in clear in Redis.</summary>
+    internal static string HashedIpPrefixPartitionKey(HttpContext httpContext)
+    {
+        string prefix = SynthCrate.Application.Plays.PlayIdentity.TruncatedPrefix(httpContext.Connection.RemoteIpAddress);
+        return "p:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(prefix)));
     }
 
     private static void AddConfiguredUserPolicy(

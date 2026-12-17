@@ -20,12 +20,14 @@ RUN pnpm build
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 
 # CSP_IMAGE_ORIGINS / CSP_UPLOAD_ORIGINS (D20, CSP4): the public image address and the presigned-upload host for the
-# report-only Content-Security-Policy in nginx.conf.template. Empty by default; set per environment.
+# report-only Content-Security-Policy in nginx.conf.template. CSP_MEDIA_ORIGINS (D60, PD141): the host of the presigned
+# preview reads (the audio bucket's R2 S3 endpoint), for media-src. Empty by default; set per environment.
 ENV BACKEND_HOST=api \
     BACKEND_PORT=8080 \
     IS_STAGING="" \
     CSP_IMAGE_ORIGINS="" \
-    CSP_UPLOAD_ORIGINS=""
+    CSP_UPLOAD_ORIGINS="" \
+    CSP_MEDIA_ORIGINS=""
 
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/dist /usr/share/nginx/html

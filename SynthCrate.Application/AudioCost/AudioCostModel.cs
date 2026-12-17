@@ -25,15 +25,25 @@ public class AudioCostOptions
 
     public int AlertThresholdPercent { get; set; } = 80;
 
-    /// <summary>Assumed bytes of the streaming rendition per track (128 kbps × 3.5 min). Placeholder until renditions exist (F12).</summary>
+    /// <summary>
+    /// Assumed bytes of a full-track streaming rendition (128 kbps × 3.5 min). Kept separate from previews: no full track is
+    /// served today (F12), so this feeds no served figure.
+    /// </summary>
     public long AverageRenditionBytes { get; set; } = 3_360_000;
 
+    /// <summary>
+    /// Bytes of one preview clip (PD140: 120 s at 128 kbps = 1,920,000). Previews are what plays stream today, so the
+    /// served estimate and the month-to-date egress use this.
+    /// </summary>
+    public long AveragePreviewBytes { get; set; } = 1_920_000;
+
+    /// <summary>Share of a preview clip a play listens to, on average (assumption, Finance).</summary>
     public decimal AverageListenFraction { get; set; } = 0.6m;
 
     /// <summary>No CDN in front of storage yet, so every read reaches it.</summary>
     public decimal AssumedCacheHitRatio { get; set; }
 
-    /// <summary>Rendition writes per upload in the month-to-date estimate (assumption).</summary>
+    /// <summary>Writes per upload besides the original in the month-to-date estimate (assumption: the preview, and a future rendition).</summary>
     public int RenditionsPerTrack { get; set; } = 2;
 }
 
@@ -148,7 +158,7 @@ public static class AudioCostEstimator
         decimal originShare = 1m - o.AssumedCacheHitRatio;
         decimal classB = Billable(qualifiedPlays * originShare, r.FreeClassB) * r.ClassBUsdPerMillion / 1_000_000m;
         decimal classA = Billable(uploads * (1m + o.RenditionsPerTrack), r.FreeClassA) * r.ClassAUsdPerMillion / 1_000_000m;
-        decimal egress = qualifiedPlays * o.AverageListenFraction * o.AverageRenditionBytes / 1_000_000_000m * originShare * r.EgressUsdPerGb;
+        decimal egress = qualifiedPlays * o.AverageListenFraction * o.AveragePreviewBytes / 1_000_000_000m * originShare * r.EgressUsdPerGb;
         return Math.Round(storage + classB + classA + egress, 4);
     }
 
@@ -189,9 +199,10 @@ public class GetAudioCostEstimateValidator : AbstractValidator<GetAudioCostEstim
 }
 
 /// <summary>
-/// Admin: stored audio bytes from real rows (originals, renditions, previews; renditions and previews stay null until
-/// the worker exists, F12), the top creators by storage, and this month's bytes served, an estimate from qualified
-/// plays × the configured average rendition bytes × the listen fraction.
+/// Admin: stored audio bytes from real rows (originals, renditions, previews; renditions stay null until a full-track
+/// worker exists, F12; previews are filled by the preview worker, PD140), the top creators by storage, and this month's
+/// bytes served: previews only (the one thing streamed today), an estimate from qualified plays × the configured preview
+/// bytes × the listen fraction. The full-track assumption is reported beside it, separately.
 /// </summary>
 public record GetAudioCostMeteringQuery : IRequest<AudioCostMeteringResponse>;
 
@@ -205,6 +216,7 @@ public class GetAudioCostMeteringHandler(IAppDbContext db, IOptions<AudioCostOpt
         long renditions = await tracks.SumAsync(t => t.RenditionBytes ?? 0, ct);
         long previews = await tracks.SumAsync(t => t.PreviewBytes ?? 0, ct);
         int count = await tracks.CountAsync(ct);
+        int withPreview = await tracks.CountAsync(t => t.PreviewObjectKey != null && t.PreviewBytes > 0, ct);
         var top = await tracks.GroupBy(t => t.ArtistId)
             .Select(g => new { ArtistId = g.Key, Bytes = g.Sum(t => (t.OriginalBytes ?? 0) + (t.RenditionBytes ?? 0) + (t.PreviewBytes ?? 0)), Tracks = g.Count() })
             .OrderByDescending(x => x.Bytes).Take(10).ToListAsync(ct);
@@ -216,10 +228,11 @@ public class GetAudioCostMeteringHandler(IAppDbContext db, IOptions<AudioCostOpt
         DateOnly monthStart = new(now.Year, now.Month, 1);
         long plays = await db.TrackPlayDailyAggregates.AsNoTracking().Where(a => a.Date >= monthStart).SumAsync(a => (long)a.QualifiedPlays, ct);
         AudioCostOptions o = options.Value;
-        long served = (long)(plays * o.AverageRenditionBytes * o.AverageListenFraction);
+        long served = (long)(plays * o.AveragePreviewBytes * o.AverageListenFraction);
         return new AudioCostMeteringResponse(originals + renditions + previews, originals, renditions, previews, count,
             top.Select(t => new CreatorStorageResponse(t.ArtistId, names.GetValueOrDefault(t.ArtistId, "(deleted)"), t.Bytes, t.Tracks)).ToList(),
-            plays, served, $"Estimate: qualified plays × {o.AverageRenditionBytes:N0} bytes × {o.AverageListenFraction} listen fraction.");
+            plays, served, $"Estimate: qualified plays × {o.AveragePreviewBytes:N0} bytes per preview × {o.AverageListenFraction} listen fraction.",
+            withPreview, o.AveragePreviewBytes, o.AverageRenditionBytes);
     }
 }
 

@@ -77,6 +77,8 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                 VocalsPart = x.Track.Provenance != null ? x.Track.Provenance.VocalsOrigin : PartOrigin.NotApplicable,
                 Instrumentation = x.Track.Provenance != null ? x.Track.Provenance.InstrumentationOrigin : PartOrigin.NotApplicable,
                 PostProduction = x.Track.Provenance != null ? x.Track.Provenance.PostProductionOrigin : PartOrigin.NotApplicable,
+                // D60 (PD149): Track.HasPreview, written out so EF translates it.
+                HasPreview = x.Track.PreviewObjectKey != null && x.Track.PreviewBytes > 0,
             })
             .ToListAsync(ct);
 
@@ -94,7 +96,8 @@ public class GetChartHandler(IAppDbContext db, IR2Service r2) : IRequestHandler<
                     AiClassification: r.Classification?.ToString(),
                     PartOrigins: r.HasProvenance
                         ? ProvenanceOriginCode.Of(r.Composition, r.Lyrics, r.VocalsPart, r.Instrumentation, r.PostProduction)
-                        : null)))
+                        : null,
+                    HasPreview: r.HasPreview)))
             .ToList();
         int? next = rows.Count > query.Limit ? entries[^1].Rank : null;
         return new ChartResponse(query.ChartType.ToString(), query.GenreSlug, snapshot.PeriodStart, snapshot.PeriodEnd,
@@ -140,7 +143,8 @@ internal static class ChartTracks
             GenreSlug: genre?.Slug,
             VocalsMode: t.Provenance?.VocalsMode.ToString(),
             AiClassification: t.Provenance?.AiClassification?.ToString(),
-            PartOrigins: ProvenanceOriginCode.Of(t.Provenance));
+            PartOrigins: ProvenanceOriginCode.Of(t.Provenance),
+            HasPreview: t.HasPreview);
     }
 
     /// <summary>Maps a page of tracks with one genre query for the whole page (D24 DP3).</summary>

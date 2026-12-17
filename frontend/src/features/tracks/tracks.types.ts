@@ -57,6 +57,8 @@ export interface CreatorTrack {
   deleteBlockedReason?: string | null;
   /** PD75: the track or its release is taken down, so the owner can't change it (read-only views). */
   lockedByModeration?: boolean;
+  /** D60 (PD149): the track has a preview clip the owner can audition. */
+  hasPreview?: boolean;
 }
 
 export interface StartOriginalUploadResponse {
@@ -318,6 +320,8 @@ export interface PublicTrack {
   aiDetection: PublicAiDetection;
   /** Its release's cover (D18); null when the release has none. */
   coverUrl: string | null;
+  /** D60 (PD149): the track has a preview clip, so the page shows a play button. */
+  hasPreview?: boolean;
 }
 
 export const VOCALS_LABELS: Record<VocalsMode, string> = {
@@ -352,6 +356,8 @@ export interface PublicRelease {
     aiClassification: AiClassification | null;
     /** D58 (PD132): the row's five part origins, as on a catalog row. */
     partOrigins?: string | null;
+    /** D60 (PD149): as on a catalog row. */
+    hasPreview?: boolean;
   }[];
   /** The release cover (D18); null when there is none. */
   coverUrl: string | null;
@@ -380,6 +386,8 @@ export interface PublicCatalogTrack {
    * null without provenance. Read it with `parsePartOrigins`; anything that isn't five of those letters draws no lines.
    */
   partOrigins?: string | null;
+  /** D60 (PD149): the track has a preview clip, so its row shows a play control. */
+  hasPreview?: boolean;
 }
 
 /** `GET /api/v1/creators/{slug}`: the public music creator page (UX3). */

@@ -12,6 +12,7 @@ import { Role } from "@/shared/types/roles";
 import { FEATURES } from "@/shared/config/features";
 import { logout } from "@/features/auth/authSlice";
 import { clearSessionExpired } from "@/features/ui/uiSlice";
+import { PlayerHost } from "@/features/player/components/PlayerHost";
 import { useAppDispatch, useAppSelector } from "./hooks";
 import { PUBLIC_PAGE_LOADERS } from "./publicPageLoaders";
 
@@ -328,11 +329,15 @@ export const routes: RouteObject[] = [
 // SF7 (D29): every full document load has the location key "default", so with the default key a hard navigation
 // (a typed URL, a reload, page.goto) restored whatever page last saved under "default" in this tab and could open
 // scrolled down. Fresh loads are keyed by their path instead; in-app navigations keep their own keys.
+// D60 (PD86, PD151): the persistent player is mounted here, the element of every route, so its one <audio> and its bar
+// survive every route change: the public catalog pages (charts, track, release, genre, creator) are siblings of AppRoot,
+// not its children, so AppRoot would not cover them.
 function ScrollRestorationRoot() {
   return (
     <>
       <ScrollRestoration getKey={(location) => (location.key === "default" ? location.pathname : location.key)} />
       <Outlet />
+      <PlayerHost />
     </>
   );
 }

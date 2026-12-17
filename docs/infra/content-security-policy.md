@@ -31,7 +31,7 @@ img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS} https://*.tile.openstreetmap.org
 font-src 'self';
 connect-src 'self' ${CSP_UPLOAD_ORIGINS} https://accounts.google.com/gsi/;
 frame-src 'self' https://accounts.google.com/gsi/ https://appleid.apple.com;
-media-src 'self'; object-src 'none'; base-uri 'self';
+media-src 'self' ${CSP_MEDIA_ORIGINS}; object-src 'none'; base-uri 'self';
 form-action 'self' https://appleid.apple.com;
 report-uri /api/v1/csp-reports
 ```
@@ -45,15 +45,16 @@ scroll lock (react-remove-scroll) inject at runtime. `style-src` keeps no `'unsa
 markup stay blocked. Never add a hash or nonce to `style-src-elem`: browsers then ignore its `'unsafe-inline'` and the
 injected stylesheets are blocked again. The guard test checks both rules.
 
-## The two environment variables
+## The environment variables
 
-nginx-unprivileged's entrypoint fills these with envsubst at container start. Both default to empty in
+nginx-unprivileged's entrypoint fills these with envsubst at container start. All three default to empty in
 `frontend/Dockerfile`.
 
 | Variable | What it holds | Local (`docker-compose.yml`) | Kubernetes |
 |---|---|---|---|
 | `CSP_IMAGE_ORIGINS` | The public image address (covers, profile photos, headers) | `${R2_PUBLIC_URL}` (the dev bucket's r2.dev address, from `.env`) | Placeholder `""` in base and staging: set it to the public image domain once it is decided |
 | `CSP_UPLOAD_ORIGINS` | The host of presigned PUT URLs (R2 S3 endpoint) | `https://*.r2.cloudflarestorage.com` | Same wildcard in base |
+| `CSP_MEDIA_ORIGINS` (D60, PD141) | The host of presigned preview reads, for `media-src`: the audio bucket's R2 S3 endpoint, path-style `https://{account}.r2.cloudflarestorage.com/{bucket}/audio/preview/...` | `https://*.r2.cloudflarestorage.com` | **Not set yet**: `k8s/` was out of scope for D60. Add `CSP_MEDIA_ORIGINS: "https://*.r2.cloudflarestorage.com"` beside `CSP_UPLOAD_ORIGINS` in `k8s/base/frontend-deployment.yaml` before enforcing the policy; until then an empty value only raises report-only reports for preview audio |
 
 The upload origin is a wildcard on purpose, so no account id appears in a header or a committed file. An empty value
 only means more report-only reports, never a block.

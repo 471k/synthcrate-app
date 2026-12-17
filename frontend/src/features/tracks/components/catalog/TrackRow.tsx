@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CoverArt } from "@/shared/components/CoverArt";
+import { PlayButton } from "@/features/player/components/PlayButton";
+import { toQueueTrack } from "@/features/player/queue";
 import { cn } from "@/shared/utils/cn";
 import { formatDuration, formatReleaseDate } from "@/shared/utils/catalogFormat";
 import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
@@ -106,6 +108,11 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
  * "parts" column draws them in that column from `page-lg`; below that, in a `compact` row, and in a list without the
  * column, the strip sits under the creator line, the full width of the text column. The strip is `aria-hidden`, not
  * focusable and under the stretched link (a click on it opens the track); the words are in the provenance panel.
+ *
+ * D60 (spec §4.5): a track with a preview (`hasPreview`) has a play control over its cover (`PlayButton`, 44 px, shown on
+ * hover and focus, always on touch), or a visible one where the row has no cover (a release page). Its queue is the
+ * list's (`TrackListContext`). The first track of a list's queue carries the listener tour's target. A track without a
+ * preview shows its cover as before: no control, no disabled button.
  */
 export function TrackRow({ track, variant, leading, showCover = true, showCreator = true, className }: {
   track: TrackRowTrack;
@@ -122,14 +129,25 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
   const creator = showCreator && track.creatorName;
   const origins = parsePartOrigins(track.partOrigins);
   const inColumn = v === "table" && list.columns.includes("parts");
+  const queueIndex = track.hasPreview && list.queue ? list.queue.findIndex((q) => q.id === track.id) : -1;
+  const play = track.hasPreview ? (
+    <PlayButton track={queueIndex >= 0 && list.queue ? list.queue[queueIndex] : toQueueTrack(track)}
+      queue={queueIndex >= 0 && list.queue ? [...list.queue] : undefined} index={queueIndex >= 0 ? queueIndex : undefined}
+      variant={showCover ? "overlay" : "standalone"} tourId={queueIndex === 0 ? "listener-play-button" : undefined} />
+  ) : null;
 
   return (
     <li className={cn(
-      "relative flex min-h-14 items-center gap-3 px-3 py-1.5 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
+      "group relative flex min-h-14 items-center gap-3 px-3 py-1.5 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
       className,
     )}>
       {leading}
-      {showCover && <CoverArt url={track.coverUrl} size="sm" placeholderKey={track.id} />}
+      {showCover ? (
+        <div className="relative h-10 w-10 shrink-0">
+          <CoverArt url={track.coverUrl} size="sm" placeholderKey={track.id} />
+          {play}
+        </div>
+      ) : play}
       <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
         aiClassification={track.aiClassification} partOrigins={track.partOrigins} />
       <div className="@container min-w-0 flex-1">

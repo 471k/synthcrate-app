@@ -59,7 +59,8 @@ export function PublicReleasePage() {
           ) : (
             // The release's tracks have no cover, creator, date or genre of their own: number, title, the row tag
             // ("Fully AI" / "AI-assisted", PD100: the payload carries `aiClassification` since D49) and length.
-            <TrackList label="Tracks" variant="table" columns={["parts", "length"]} ordered>
+            <TrackList label="Tracks" variant="table" columns={["parts", "length"]} ordered tracks={data.tracks}
+              queueExtra={{ creatorName: data.creatorName, creatorSlug: data.creatorSlug, coverUrl: data.coverUrl }}>
               {data.tracks.map((t, i) => (
                 <TrackRow key={t.id} track={t} showCover={false} showCreator={false}
                   leading={<span className="w-6 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{i + 1}</span>} />
@@ -139,7 +140,7 @@ export function GenrePage() {
                 : undefined} />
           ) : (
             // Every row is in this genre, so there is no genre column (D24, Code).
-            <TrackList label={`Latest ${current ? current.name : data.name} tracks`} variant="table" columns={["parts", "released", "length"]}>
+            <TrackList label={`Latest ${current ? current.name : data.name} tracks`} variant="table" columns={["parts", "released", "length"]} tracks={data.tracks}>
               {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
             </TrackList>
           )}
