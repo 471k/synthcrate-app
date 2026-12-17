@@ -5,6 +5,8 @@ import { cn } from "@/shared/utils/cn";
 import { formatDuration, formatReleaseDate } from "@/shared/utils/catalogFormat";
 import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
 import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
+import { ProvenanceLines } from "../ProvenanceLines";
+import { parsePartOrigins } from "../provenanceLinePaths";
 import { RowProvenance } from "./RowProvenance";
 import { TrackRowActions } from "./TrackRowActions";
 import { COLUMN_CLASS, useTrackList, type TrackColumn, type TrackListVariant } from "./trackListContext";
@@ -29,7 +31,23 @@ function NotSet({ label }: { label: string }) {
   );
 }
 
+/** D58: the parts column's strip: pitch 8 px, five lanes, 40 by 96 px. */
+const COLUMN_PITCH = 8;
+const COLUMN_WIDTH = 96;
+/** D58: the strip under the creator line (compact rows, and table rows below page-lg): pitch 7 px, 35 px tall. */
+const STACKED_PITCH = 7;
+const STACKED_WIDTH = 160;
+
 function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) {
+  if (column === "parts") {
+    // Decorative (aria-hidden): the words are in the row's provenance panel. No placeholder without provenance (D58).
+    const origins = parsePartOrigins(track.partOrigins);
+    return (
+      <span data-testid="row-parts-cell" className={cn("flex shrink-0 items-center", COLUMN_CLASS[column])}>
+        {origins && <ProvenanceLines origins={origins} seed={track.id} pitch={COLUMN_PITCH} width={COLUMN_WIDTH} className="h-10 w-24" />}
+      </span>
+    );
+  }
   const base = cn("shrink-0 truncate tabular-nums", COLUMN_CLASS[column]);
   if (column === "genre") {
     return (
@@ -83,6 +101,11 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
  * the row shows the title without the tag, and the label is still the first line of the provenance toggletip. Measured
  * columns: Discover, genre and creator rows at 360 are 156 px (tag shown); a chart row is 60 px at 360 and 128 px from
  * page-lg, and a home rail row is 139 px at 1280 (title only: the tag alone would leave 0 to 50 px of title).
+ *
+ * D58 (PD131, PD133): a row whose `partOrigins` parses draws the track's five lines. A `table` row whose list has the
+ * "parts" column draws them in that column from `page-lg`; below that, in a `compact` row, and in a list without the
+ * column, the strip sits under the creator line, the full width of the text column. The strip is `aria-hidden`, not
+ * focusable and under the stretched link (a click on it opens the track); the words are in the provenance panel.
  */
 export function TrackRow({ track, variant, leading, showCover = true, showCreator = true, className }: {
   track: TrackRowTrack;
@@ -97,6 +120,8 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
   const list = useTrackList();
   const v = variant ?? list.variant;
   const creator = showCreator && track.creatorName;
+  const origins = parsePartOrigins(track.partOrigins);
+  const inColumn = v === "table" && list.columns.includes("parts");
 
   return (
     <li className={cn(
@@ -106,7 +131,7 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
       {leading}
       {showCover && <CoverArt url={track.coverUrl} size="sm" placeholderKey={track.id} />}
       <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
-        aiClassification={track.aiClassification} />
+        aiClassification={track.aiClassification} partOrigins={track.partOrigins} />
       <div className="@container min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <Link to={`/track/${track.slug}`} data-row-link=""
@@ -129,6 +154,10 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
               </Link>
             ) : track.creatorName}
           </span>
+        )}
+        {origins && (
+          <ProvenanceLines origins={origins} seed={track.id} pitch={STACKED_PITCH} width={STACKED_WIDTH}
+            className={cn("mt-1 h-[35px] w-full", inColumn && "page-lg:hidden")} />
         )}
       </div>
       {v === "table" && list.columns.length > 0 && (

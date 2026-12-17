@@ -30,12 +30,14 @@ public record PlayExclusionCountResponse(string Reason, int Count);
 /// D24 (DP3): <c>DurationMs</c> is the track's length (null until known), <c>PublishedAt</c> its publish date,
 /// <c>GenreName</c> and <c>GenreSlug</c> its own genre (null without one), and <c>VocalsMode</c> the declared vocals
 /// (Instrumental, SyntheticVocals, HumanVocals or MixedVocals; null without provenance). D37 (AI2):
-/// <c>AiClassification</c> is the AS1 label, FullyAi or AiAssisted (null without provenance).
+/// <c>AiClassification</c> is the AS1 label, FullyAi or AiAssisted (null without provenance). D58 (PD132):
+/// <c>PartOrigins</c> is five characters in <c>PART_ORDER</c> (composition, lyrics, vocals, instrumentation,
+/// post-production): A = AI, S = AI-assisted, H = person, N = none; null when the track has no provenance.
 /// </summary>
 public record ChartTrackResponse(
     Guid Id, string Title, string Slug, string CreatorName, string? CreatorSlug, string? GeneratorName, string? CoverUrl = null,
     int? DurationMs = null, DateTime? PublishedAt = null, string? GenreName = null, string? GenreSlug = null, string? VocalsMode = null,
-    string? AiClassification = null);
+    string? AiClassification = null, string? PartOrigins = null);
 
 public record ChartEntryResponse(int Rank, int? PreviousRank, ChartTrackResponse Track);
 

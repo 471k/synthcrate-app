@@ -19,6 +19,7 @@ import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
 import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
 import { TrackRowSkeleton } from "@/features/tracks/components/catalog/TrackRowSkeleton";
+import { ProvenanceLinesKey } from "@/features/tracks/components/ProvenanceLinesKey";
 
 /** Tracks per page on `/discover` by default; `?perPage=50` shows more. */
 export const DISCOVER_PAGE_SIZE = 20;
@@ -360,19 +361,23 @@ export function DiscoverPage() {
           ))}
           {data && data.tracks.length > 0 && (
             <>
-              <TrackList label="Tracks" variant="table"
-                headerStart={sortInHeader ? (
-                  <div className="flex items-center justify-between gap-3">
-                    {/* DB1 (D49): filtered, the count is on the line with the chips, so the cell starts with the
-                        column's own label, `aria-hidden` like TrackList's (every cell names itself). */}
-                    {countInHeader
-                      ? <p className="text-xs font-medium text-foreground">{countText}</p>
-                      : <span aria-hidden="true">Title</span>}
-                    <SortSelect id="discover-sort" value={sort ?? ""} onChange={setSort} inline />
-                  </div>
-                ) : undefined}>
-                {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
-              </TrackList>
+              <div className="space-y-2">
+                {/* D58 (PD131): the key to the five lines, once, before the list. */}
+                <ProvenanceLinesKey />
+                <TrackList label="Tracks" variant="table"
+                  headerStart={sortInHeader ? (
+                    <div className="flex items-center justify-between gap-3">
+                      {/* DB1 (D49): filtered, the count is on the line with the chips, so the cell starts with the
+                          column's own label, `aria-hidden` like TrackList's (every cell names itself). */}
+                      {countInHeader
+                        ? <p className="text-xs font-medium text-foreground">{countText}</p>
+                        : <span aria-hidden="true">Title</span>}
+                      <SortSelect id="discover-sort" value={sort ?? ""} onChange={setSort} inline />
+                    </div>
+                  ) : undefined}>
+                  {data.tracks.map((t) => <TrackRow key={t.id} track={t} />)}
+                </TrackList>
+              </div>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 {pageCount > 1 ? (
                   <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1 text-sm">

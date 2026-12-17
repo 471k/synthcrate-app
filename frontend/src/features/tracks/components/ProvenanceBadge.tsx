@@ -5,9 +5,11 @@ import {
   CLASSIFICATION_EXPLANATIONS,
   CLASSIFICATION_LABELS,
   ORIGIN_SHORT_LABELS,
+  PART_ORDER,
   PART_SHORT_LABELS,
   orderedParts,
 } from "../provenanceParts";
+import { ProvenanceLine } from "./ProvenanceLine";
 
 /** The "Made with AI" badge on track cards and pages (risk-areas P2.4). Every track on SynthCrate declares it. */
 export function ProvenanceBadge({ provenance }: { provenance: PublicProvenance }) {
@@ -26,8 +28,10 @@ export function ProvenanceBadge({ provenance }: { provenance: PublicProvenance }
 /**
  * The "Declared by the creator" part of the track page's origin block (D39 LD1): the AS1 label with what it means, then
  * how each of the five parts was made (D31). Everything here is what the creator declared; the heading says so.
+ * D58 (PD131): each part's row also draws its line (`aria-hidden`; the text is the truth), in a third column from `sm`
+ * and under the value below it. `seed` is the track's id, so the lines match the track's rows elsewhere.
  */
-export function DeclaredPart({ provenance, headingId }: { provenance: PublicProvenance; headingId: string }) {
+export function DeclaredPart({ provenance, headingId, seed = "" }: { provenance: PublicProvenance; headingId: string; seed?: string }) {
   const parts = orderedParts(provenance.parts);
   return (
     <div role="group" aria-labelledby={headingId} className="space-y-2">
@@ -38,15 +42,18 @@ export function DeclaredPart({ provenance, headingId }: { provenance: PublicProv
           <span className="text-muted-foreground">{CLASSIFICATION_EXPLANATIONS[provenance.classification]}</span>
         </p>
       )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl data-tour="listener-provenance-lines" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr_auto]">
         <dt className="text-muted-foreground">Generator</dt>
-        <dd>{provenance.generatorName} ({provenance.generatorVersion})</dd>
+        <dd className="sm:col-span-2">{provenance.generatorName} ({provenance.generatorVersion})</dd>
         {parts.map((p) => (
           <Fragment key={p.part}>
             <dt className="text-muted-foreground">{PART_SHORT_LABELS[p.part]}</dt>
             <dd>
               {ORIGIN_SHORT_LABELS[p.origin]}
               {p.toolName && <span className="text-muted-foreground"> ({p.toolName})</span>}
+            </dd>
+            <dd aria-hidden="true" className="col-start-2 flex items-center sm:col-start-auto">
+              <ProvenanceLine origin={p.origin} seed={seed} index={PART_ORDER.indexOf(p.part)} pitch={12} width={96} className="h-3 w-24" />
             </dd>
           </Fragment>
         ))}

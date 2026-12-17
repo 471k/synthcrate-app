@@ -64,6 +64,45 @@ function renderAt(path = "/discover") {
   );
 }
 
+describe("DiscoverPage five lines (D58 PD131)", () => {
+  it("loading: the skeleton reserves the strip's footprint", () => {
+    server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));
+    renderAt();
+    expect(screen.getByRole("status", { name: "Loading tracks" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("track-row-skeleton-strip").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("provenance-lines-key")).not.toBeInTheDocument();
+  });
+
+  it("shows the key once, before the list, and draws each row's lines; a row without partOrigins draws none", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([
+      { ...track("t1", "Night Drive"), partOrigins: "AHSNH" } as ReturnType<typeof track>,
+      track("t2", "Glass Rain"),
+    ]))));
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const keys = screen.getAllByTestId("provenance-lines-key");
+    expect(keys).toHaveLength(1);
+    const list = screen.getByRole("list", { name: "Tracks" });
+    expect(keys[0].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const [withLines, without] = within(list).getAllByRole("listitem");
+    expect(within(withLines).getAllByTestId("provenance-lines").length).toBeGreaterThan(0);
+    expect(within(without).queryByTestId("provenance-lines")).not.toBeInTheDocument();
+    expect(screen.getByTestId("track-list-header")).toHaveTextContent(/Parts.*Genre.*Released.*Length/);
+  });
+
+  it("error and empty: the existing states, no key and nothing thrown", async () => {
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
+    renderAt();
+    expect(await screen.findByText("The tracks could not be loaded.")).toBeInTheDocument();
+    expect(screen.queryByTestId("provenance-lines-key")).not.toBeInTheDocument();
+    cleanup();
+    server.use(http.get(`${API}/tracks`, () => HttpResponse.json(PAGE([]))));
+    renderAt();
+    expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
+    expect(screen.queryByTestId("provenance-lines-key")).not.toBeInTheDocument();
+  });
+});
+
 describe("DiscoverPage (UX4: the music browse page)", () => {
   it("shows loading first", () => {
     server.use(http.get(`${API}/tracks`, async () => { await delay("infinite"); return HttpResponse.json({}); }));

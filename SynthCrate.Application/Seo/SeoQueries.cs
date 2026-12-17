@@ -107,7 +107,8 @@ public class GetPublicReleaseHandler(IAppDbContext db, SeoPayloadBuilder seo, IR
         return new PublicReleaseResponse(r.Id, r.Title, r.Slug, PublicTrackMapping.CreatorName(r.Artist), r.Artist.Slug, r.PublishedAt,
             tracks.Select(t => new PublicReleaseTrackResponse(t.Id, t.Title, t.Slug, t.DurationMs,
                 t.Provenance is null ? null : ProvenanceText.GeneratorLabel(t.Provenance, t.Provenance.Generator?.Name ?? string.Empty),
-                AiClassification: t.Provenance?.AiClassification?.ToString())).ToList(), // PD100: the row tag, as ChartTracks.Map
+                AiClassification: t.Provenance?.AiClassification?.ToString(), // PD100: the row tag, as ChartTracks.Map
+                PartOrigins: ProvenanceOriginCode.Of(t.Provenance))).ToList(), // D58 (PD132): the row's five lines
             ReleaseCoverUrls.Of(r2, r.CoverObjectKey)); // the release passed the visibility rule above (CV6)
     }
 }

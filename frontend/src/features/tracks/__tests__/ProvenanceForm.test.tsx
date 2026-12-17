@@ -10,7 +10,7 @@ import authReducer from "@/features/auth/authSlice";
 import { tracksApi } from "@/features/tracks/tracksApi";
 import { ProvenanceForm } from "@/features/tracks/components/ProvenanceForm";
 import { SUSPENDED_NOTICE_ID } from "@/features/artists/suspendedCreator";
-import { MESSAGES, PART_LABELS } from "@/features/tracks/provenanceParts";
+import { MESSAGES, PART_LABELS, PART_ORDER } from "@/features/tracks/provenanceParts";
 import type { CreatorTrackProvenance, PartOrigin, ProvenancePart, SaveTrackProvenanceRequest } from "@/features/tracks/tracks.types";
 import { v1Parts } from "./provenanceFixtures";
 
@@ -247,5 +247,82 @@ describe("ProvenanceForm", () => {
     expect(screen.getByLabelText("AI generator").closest("fieldset")).toHaveAttribute("aria-describedby", SUSPENDED_NOTICE_ID);
     expect(screen.getByRole("button", { name: /save provenance/i }).getAttribute("aria-describedby")?.split(" "))
       .toContain(SUSPENDED_NOTICE_ID);
+  });
+});
+
+describe("ProvenanceForm five-lines preview (D58 PD131)", () => {
+  function preview() {
+    return screen.getByTestId("provenance-lines-preview");
+  }
+  function lanes() {
+    return within(preview()).getAllByTestId("provenance-line");
+  }
+
+  it("sits inside the parts fieldset next to the live label, hidden from screen readers, every lane empty at first", async () => {
+    renderForm();
+    await screen.findByLabelText("AI generator");
+    const fieldset = screen.getByRole("group", { name: "How each part was made" });
+    expect(fieldset).toContainElement(preview());
+    expect(preview()).toHaveAttribute("aria-hidden", "true");
+    expect(preview().nextElementSibling).toBe(screen.getByTestId("provenance-live-label"));
+    expect(lanes().map((l) => l.getAttribute("data-origin"))).toEqual(["unset", "unset", "unset", "unset", "unset"]);
+    for (const lane of lanes()) {
+      const paths = lane.querySelectorAll("path");
+      expect(paths).toHaveLength(1);
+      expect(paths[0]).toHaveClass("text-rule");
+    }
+  });
+
+  it("changes a part's lane when its origin is chosen, and leaves the others alone", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByLabelText("AI generator");
+    await user.selectOptions(screen.getByLabelText(PART_LABELS.Vocals), "Human");
+    expect(lanes().map((l) => l.getAttribute("data-origin"))).toEqual(["unset", "unset", "Human", "unset", "unset"]);
+    expect(lanes()[2].querySelector('path[data-kind="person"]')).toHaveClass("text-line-person");
+    await user.selectOptions(screen.getByLabelText(PART_LABELS.Vocals), "AiAssisted");
+    const kinds = Array.from(lanes()[2].querySelectorAll("path")).map((p) => p.getAttribute("data-kind"));
+    expect(new Set(kinds)).toEqual(new Set(["ai", "person"]));
+    await user.selectOptions(screen.getByLabelText(PART_LABELS.Lyrics), "NotApplicable");
+    expect(Array.from(lanes()[1].querySelectorAll("path")).map((p) => p.getAttribute("data-kind"))).toEqual(["tick", "tick"]);
+  });
+
+  it("shows the saved choices on load", async () => {
+    current = SAVED;
+    renderForm();
+    await screen.findByLabelText("Plan");
+    expect(lanes().map((l) => l.getAttribute("data-origin"))).toEqual(PART_ORDER.map((part) => SAVED.provenance!.parts.find((p) => p.part === part)!.origin));
+  });
+
+  it("doesn't change what the live label announces", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByLabelText("AI generator");
+    await setParts(user, {});
+    const live = screen.getByTestId("provenance-live-label");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveTextContent(/^This track will be labelled Fully AI/);
+    expect(live).not.toContainElement(preview());
+    // Nothing in the preview is readable text for assistive technology.
+    expect(preview().closest("[aria-live]")).toBeNull();
+  });
+
+  it.each([
+    ["compositionRequired", { Composition: "NotApplicable" }],
+    ["lyricsNeedVocals", { Lyrics: "AiGenerated", Vocals: "NotApplicable" }],
+    ["instrumentsOrVocals", { Lyrics: "NotApplicable", Vocals: "NotApplicable", Instrumentation: "NotApplicable" }],
+    ["aiOnly", { Composition: "Human", Lyrics: "Human", Vocals: "Human", Instrumentation: "Human", PostProduction: "Human" }],
+  ] as const)("still shows the %s message word for word", async (key, origins) => {
+    await submitWith(origins);
+    const message = MESSAGES[key];
+    expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+    expect(saved).toBeNull();
+  });
+
+  it("keeps the four messages byte-identical to the API's", () => {
+    expect(MESSAGES.compositionRequired).toBe("Every track has a composition: choose how the melody, chords and structure were made.");
+    expect(MESSAGES.lyricsNeedVocals).toBe("A track with lyrics has vocals: set Vocals, or set Lyrics to \"None in this track\".");
+    expect(MESSAGES.instrumentsOrVocals).toBe("A track has instruments, vocals or both: they can't both be \"None in this track\".");
+    expect(MESSAGES.aiOnly).toBe("SynthCrate only accepts music made with generative AI. Mark at least one part as made by AI.");
   });
 });

@@ -283,6 +283,8 @@ public class PublicTrackBrowseEndpointTests(DatabaseFixture fixture)
             PublicTrackListResponse list = await ListAsync(client, $"genre={g.Slug}&sort={sort}");
             list.Tracks.Select(t => t.Id).Should().NotContain(bravo2.Id).And.Contain([alpha.Id, bravo.Id, charlie.Id]);
             list.TotalCount.Should().Be(3);
+            // D58 (PD132): the rows that are shown carry their five part origins; the hidden one is still absent.
+            list.Tracks.Should().AllSatisfy(t => t.PartOrigins.Should().MatchRegex("^[ASHN]{5}$"));
         }
     }
 

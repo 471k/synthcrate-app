@@ -27,6 +27,12 @@ export const listenerTourSteps: TourStep[] = [
     body: "If a track copies your work, impersonates someone or breaks the rules, report it here. Our team reviews every report.",
   },
   {
+    // D58 (PD131). On a track page only; elsewhere the tour skips this step.
+    targetSelector: '[data-tour="listener-provenance-lines"]',
+    title: "How it was made",
+    body: "Each line is one part of the track. Thin and straight is AI, heavy and hand-drawn is a person, a mix is AI-assisted, no line means that part isn't in the track.",
+  },
+  {
     // On a track page only; elsewhere the tour skips this step.
     targetSelector: '[data-tour="listener-ai-score"]',
     title: "AI detection",

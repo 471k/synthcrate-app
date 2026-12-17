@@ -80,7 +80,8 @@ describe("ChartPage", () => {
     renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
     expect(await screen.findByRole("link", { name: "Night Drive" })).toHaveAttribute("href", "/track/night-drive");
     const region = screen.getByRole("region", { name: "Top 100 entries" });
-    expect(within(region).getAllByRole("listitem")).toHaveLength(3);
+    // D58: the region also holds the five-lines key (its own list), so count the chart's list.
+    expect(within(within(region).getByRole("list", { name: "Top 100 entries" })).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByText("Up from 4")).toBeInTheDocument();
     expect(screen.getByText("New")).toBeInTheDocument();
     expect(screen.getByText("Down from 2")).toBeInTheDocument();
@@ -110,6 +111,34 @@ describe("ChartPage", () => {
   it("says so when nothing has charted yet", async () => {
     renderAt("/charts/hype", "/charts/:type", <ChartPage />);
     expect(await screen.findByText(/No tracks have charted yet this week/)).toBeInTheDocument();
+    // D58: no rows, so no key.
+    expect(screen.queryByTestId("provenance-lines-key")).not.toBeInTheDocument();
+  });
+
+  // D58 (PD131, D58-C3): a chart row's text column is too narrow for the parts column (20 px at page-lg), so the chart
+  // keeps genre, released and length, and every row draws its five lines under the creator line at every width.
+  it("shows the key once before the chart, draws the lines under the creator, and has no Parts column", async () => {
+    server.use(http.get(`${API}/charts/top-100`, () => HttpResponse.json({
+      ...CHART, entries: CHART.entries.map((e, i) => ({ ...e, track: i === 0 ? { ...e.track, partOrigins: "AAAAH" } : e.track })),
+    })));
+    renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
+    expect(screen.getAllByTestId("track-row-skeleton-strip")[0]).not.toHaveClass("page-lg:hidden");
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.getAllByTestId("provenance-lines-key")).toHaveLength(1);
+    const header = screen.getByTestId("track-list-header");
+    expect(header).not.toHaveTextContent("Parts");
+    const rows = within(screen.getByRole("list", { name: "Top 100 entries" })).getAllByRole("listitem");
+    const strips = within(rows[0]).getAllByTestId("provenance-lines");
+    expect(strips).toHaveLength(1);
+    expect(strips[0]).not.toHaveClass("page-lg:hidden");
+    expect(within(rows[1]).queryByTestId("provenance-lines")).not.toBeInTheDocument();
+  });
+
+  it("shows the chart's error state, with no key", async () => {
+    server.use(http.get(`${API}/charts/top-100`, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
+    renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
+    expect(await screen.findByText("This chart could not be loaded.")).toBeInTheDocument();
+    expect(screen.queryByTestId("provenance-lines-key")).not.toBeInTheDocument();
   });
 });
 

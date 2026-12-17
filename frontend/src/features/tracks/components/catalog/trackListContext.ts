@@ -1,14 +1,26 @@
 import { createContext, useContext } from "react";
 
 export type TrackListVariant = "table" | "compact";
-/** The optional columns a `table` list shows from `page-lg` (D24 DP5). A page lists only the columns its data has. */
-export type TrackColumn = "genre" | "released" | "length";
-export const ALL_TRACK_COLUMNS: readonly TrackColumn[] = ["genre", "released", "length"];
+/**
+ * The optional columns a `table` list shows from `page-lg` (D24 DP5). A page lists only the columns its data has.
+ * D58 (PD131): "parts" is the track's five lines, first among the columns; a list without it draws the lines under the
+ * creator line instead.
+ */
+export type TrackColumn = "parts" | "genre" | "released" | "length";
+export const ALL_TRACK_COLUMNS: readonly TrackColumn[] = ["parts", "genre", "released", "length"];
+/**
+ * D58-C3: the columns of a list whose text column would fall under 9.5rem (152 px, D48-C2) at page-lg with the parts
+ * column: the charts (20 px) and a creator page (116 px). Their rows draw the five lines under the creator line at
+ * every width instead.
+ */
+export const COLUMNS_WITHOUT_PARTS: readonly TrackColumn[] = ["genre", "released", "length"];
 
-export const COLUMN_LABEL: Record<TrackColumn, string> = { genre: "Genre", released: "Released", length: "Length" };
+/** D58: "Parts" is the column word the prompt proposed (open question for the owner of copy; a one-line change). */
+export const COLUMN_LABEL: Record<TrackColumn, string> = { parts: "Parts", genre: "Genre", released: "Released", length: "Length" };
 
 /** Column widths, shared by the header and every row so they line up. */
 export const COLUMN_CLASS: Record<TrackColumn, string> = {
+  parts: "w-24",
   genre: "w-36",
   released: "w-28",
   length: "w-12 text-right",
