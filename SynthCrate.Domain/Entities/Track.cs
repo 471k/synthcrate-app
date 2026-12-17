@@ -66,6 +66,75 @@ public class Track : AuditedEntity
     public long? PreviewBytes { get; private set; }
 
     /// <summary>
+    /// The preview clip (PD140): a key the server built (<c>audio/preview/{trackId}/{uuid}.m4a</c>, never user input), the
+    /// window it covers in the original, its bitrate and when it was made. All null until the preview worker attaches one.
+    /// </summary>
+    public string? PreviewObjectKey { get; private set; }
+    public int? PreviewStartMs { get; private set; }
+    public int? PreviewDurationMs { get; private set; }
+    public int? PreviewBitrateKbps { get; private set; }
+    public DateTime? PreviewReadyAt { get; private set; }
+
+    /// <summary>A preview object exists and is not empty.</summary>
+    public bool HasPreview => PreviewObjectKey is not null && PreviewBytes > 0;
+
+    /// <summary>
+    /// Records the preview the worker made (PD140). Allowed while the track is being processed (Uploaded, Processing,
+    /// Processed), and on a Published track (PD146: a preview made again after a takedown, hide or delete was reversed).
+    /// Anything else (Failed, Hidden, TakenDown) is refused: a track the public must not hear gets no new preview.
+    /// </summary>
+    public void AttachPreview(string objectKey, long bytes, int startMs, int durationMs, int bitrateKbps, DateTime now)
+    {
+        if (Status is not (TrackStatus.Uploaded or TrackStatus.Processing or TrackStatus.Processed or TrackStatus.Published))
+            throw new BusinessRuleViolationException($"A preview can be attached only while the track is processed or published; it is {Status}.");
+        if (string.IsNullOrWhiteSpace(objectKey)) throw new BusinessRuleViolationException("A preview needs a storage key.");
+        if (bytes <= 0) throw new BusinessRuleViolationException("A preview can't be empty.");
+        if (startMs < 0 || durationMs <= 0 || bitrateKbps <= 0)
+            throw new BusinessRuleViolationException("A preview needs a start of 0 or more, and a positive length and bitrate.");
+        PreviewObjectKey = objectKey;
+        PreviewBytes = bytes;
+        PreviewStartMs = startMs;
+        PreviewDurationMs = durationMs;
+        PreviewBitrateKbps = bitrateKbps;
+        PreviewReadyAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Forgets the preview (takedown, hide, delete: PD147) and returns the key whose object the caller deletes, or null
+    /// when there was none.
+    /// </summary>
+    public string? DropPreview(DateTime now)
+    {
+        string? key = PreviewObjectKey;
+        if (key is null && PreviewBytes is null) return null;
+        ClearPreviewFields();
+        UpdatedAt = now;
+        return key;
+    }
+
+    /// <summary>
+    /// The duration the preview worker measured, kept only while none is known (audio inspection proper is F12: caps and
+    /// <see cref="InspectionPending"/> are unchanged).
+    /// </summary>
+    public void RecordMeasuredDuration(int durationMs, DateTime now)
+    {
+        if (DurationMs is not null || durationMs <= 0) return;
+        DurationMs = durationMs;
+        UpdatedAt = now;
+    }
+
+    private void ClearPreviewFields()
+    {
+        PreviewObjectKey = null;
+        PreviewBytes = null;
+        PreviewStartMs = null;
+        PreviewDurationMs = null;
+        PreviewBitrateKbps = null;
+        PreviewReadyAt = null;
+    }
+
+    /// <summary>
     /// Records an accepted original (risk-areas P3.1): a key the server built, the sniffed content type and the size
     /// read from storage. Allowed while the track waits for audio or after a failed upload, which it resets.
     /// </summary>
@@ -104,7 +173,7 @@ public class Track : AuditedEntity
         OriginalContentType = null;
         OriginalBytes = null;
         RenditionBytes = null;
-        PreviewBytes = null;
+        ClearPreviewFields();
         StoragePurgedAt = now;
         UpdatedAt = now;
     }

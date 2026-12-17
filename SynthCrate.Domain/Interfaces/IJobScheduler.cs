@@ -22,5 +22,14 @@ public interface IJobScheduler
     /// <summary>Regenerates the sitemap shards of these types (risk-areas P6.5), e.g. after a takedown.</summary>
     void EnqueueSitemapRegeneration(string[] types);
 
+    /// <summary>Makes a track's preview clip (PD140): the preview worker's job, enqueued by its processing gateway.</summary>
+    void EnqueuePreviewRender(Guid trackId);
+
+    /// <summary>
+    /// Brings these tracks' previews in line with what the public may hear (PD147): a hidden, taken-down or deleted track
+    /// loses its preview object; a restored one gets a new preview made.
+    /// </summary>
+    void EnqueuePreviewSync(Guid[] trackIds);
+
     void CancelJob(string jobId);
 }

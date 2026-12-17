@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SynthCrate.Application.Persistence;
+using SynthCrate.Application.Previews;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Infrastructure.Services.Previews;
 
 namespace SynthCrate.Infrastructure.Services;
 
@@ -65,12 +68,25 @@ public static class AudioProcessingRegistration
     public static bool UsesDevGateway(IHostEnvironment environment) =>
         environment.IsDevelopment() || environment.IsEnvironment(TestEnvironmentName);
 
-    public static IServiceCollection AddAudioProcessing(this IServiceCollection services, IHostEnvironment environment)
+    /// <summary>
+    /// The gateway for this environment and configuration. <c>Preview:Worker:Mode</c> <c>InProcess</c> (the default while
+    /// <c>Preview:Enabled</c>, PD143) selects <see cref="PreviewAudioProcessingGateway"/>; <c>Off</c> keeps the gateway the
+    /// environment had before previews. That gateway (Dev on the allow-list, NotConfigured elsewhere) is also registered as
+    /// <see cref="AudioProcessingFallback"/>, which the preview job uses when it finds no ffmpeg or no audio storage.
+    /// </summary>
+    public static IServiceCollection AddAudioProcessing(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
-        if (UsesDevGateway(environment))
-            services.AddScoped<IAudioProcessingGateway, DevAudioProcessingGateway>();
+        bool dev = UsesDevGateway(environment);
+        if (dev) services.AddScoped<DevAudioProcessingGateway>();
+        else services.AddScoped<NotConfiguredAudioProcessingGateway>();
+        services.AddScoped(sp => new AudioProcessingFallback(dev
+            ? sp.GetRequiredService<DevAudioProcessingGateway>()
+            : sp.GetRequiredService<NotConfiguredAudioProcessingGateway>()));
+
+        if (PreviewRegistration.ResolveWorkerMode(configuration) == PreviewWorkerMode.InProcess)
+            services.AddScoped<IAudioProcessingGateway, PreviewAudioProcessingGateway>();
         else
-            services.AddScoped<IAudioProcessingGateway, NotConfiguredAudioProcessingGateway>();
+            services.AddScoped<IAudioProcessingGateway>(sp => sp.GetRequiredService<AudioProcessingFallback>().Gateway);
         // Audio inspection (duration, bitrate) is F12 as well: one not-configured inspector everywhere.
         services.AddSingleton<IAudioInspector, NotConfiguredAudioInspector>();
         return services;

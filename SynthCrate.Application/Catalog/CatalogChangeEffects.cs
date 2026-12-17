@@ -13,7 +13,8 @@ public sealed record AffectedCatalogPages(List<string> CacheKeys, List<Guid> Tra
 /// <summary>
 /// What happens after a change to what the public can see (risk-areas P5.4, shared with the delete flow in D19 DL6):
 /// remove the cached catalog, SEO and embed payloads of every affected page, enqueue the chart rebuild for every
-/// affected track and the sitemap shard regeneration for the affected types (P6.5). The read paths also apply the
+/// affected track and the sitemap shard regeneration for the affected types (P6.5), and the preview sync of every affected
+/// track (PD147). The read paths also apply the
 /// visibility rule, so nothing depends on these running first.
 ///
 /// <see cref="CollectAsync"/> reads the affected pages through the soft-delete filter, so a caller that hides rows by
@@ -70,6 +71,8 @@ public class CatalogChangeEffects(IAppDbContext db, IJobScheduler jobs, ICatalog
         await cache.RemoveAsync(pages.CacheKeys, ct);
         foreach (Guid id in pages.TrackIds) jobs.EnqueueChartRebuildForTrack(id);
         jobs.EnqueueSitemapRegeneration(sitemapTypes);
+        // PD147: a hidden, taken-down or deleted track loses its preview object; a restored one gets a new one.
+        if (pages.TrackIds.Count > 0) jobs.EnqueuePreviewSync(pages.TrackIds.ToArray());
     }
 
     /// <summary>

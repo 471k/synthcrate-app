@@ -27,5 +27,11 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs) : IJobScheduler
     public void EnqueueSitemapRegeneration(string[] types) =>
         backgroundJobs.Enqueue<SitemapRegenerationJob>(j => j.RunAsync(types, default));
 
+    public void EnqueuePreviewRender(Guid trackId) =>
+        backgroundJobs.Enqueue<PreviewRenderJob>(j => j.RunAsync(trackId, default));
+
+    public void EnqueuePreviewSync(Guid[] trackIds) =>
+        backgroundJobs.Enqueue<PreviewSyncJob>(j => j.RunAsync(trackIds, default));
+
     public void CancelJob(string jobId) => backgroundJobs.Delete(jobId);
 }

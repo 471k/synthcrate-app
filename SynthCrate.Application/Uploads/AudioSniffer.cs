@@ -57,7 +57,13 @@ public static class AudioKeys
     public const string IncomingPrefix = "audio/incoming/";
     public const string OriginalPrefix = "audio/original/";
 
+    /// <summary>Preview clips (PD140). One per track; the uuid changes with every render, so a stale URL never names the new clip.</summary>
+    public const string PreviewPrefix = "audio/preview/";
+
     public static string Incoming(Guid trackId) => $"{IncomingPrefix}{trackId:N}/{Guid.NewGuid():N}";
 
     public static string Original(Guid trackId, SniffedAudio type) => $"{OriginalPrefix}{trackId:N}/{Guid.NewGuid():N}.{type.Extension}";
+
+    /// <summary>A new preview key: <c>audio/preview/{trackId}/{uuid}.m4a</c>. Ids only, no user text.</summary>
+    public static string Preview(Guid trackId) => $"{PreviewPrefix}{trackId:N}/{Guid.NewGuid():N}.m4a";
 }

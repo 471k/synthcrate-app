@@ -16,6 +16,7 @@ using SynthCrate.Application.Persistence;
 using SynthCrate.Infrastructure.Persistence.Seed;
 using SynthCrate.Infrastructure.Services;
 using SynthCrate.Infrastructure.Services.AiDetection;
+using SynthCrate.Infrastructure.Services.Previews;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -38,8 +39,11 @@ try
     // Account confirmations without a password (D51): refuses to start outside Development/Testing without
     // AccountActionLink:Key (AC1); there, a key generated for this process, with the Warning logged below.
     builder.Services.AddAccountActionLinks(builder.Configuration, builder.Environment);
-    // Dev seam on an allow-list (Development + test environment only); everything else stays not-configured (F12).
-    builder.Services.AddAudioProcessing(builder.Environment);
+    // Previews (PD140-PD143): options validated at startup, the ffmpeg renderer and the uploader.
+    builder.Services.AddPreviews(builder.Configuration);
+    // Preview worker by default (Preview:Worker:Mode, PD143); the dev seam on an allow-list (Development + test environment
+    // only) or not-configured stays the fallback and the Off mode (F12).
+    builder.Services.AddAudioProcessing(builder.Configuration, builder.Environment);
     // AI detection (AI detection prompt 2026-11-28): the fake detector on the test environment only; SH Labs when its
     // key is set; otherwise not-configured, and scans wait as pending.
     builder.Services.AddAiDetection(builder.Configuration, builder.Environment);
@@ -199,6 +203,11 @@ try
             "deleted-catalog-purge",
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 4, minute: 30));
+        // PD140: preview objects no track points at (a failed attach, a replaced clip) are removed daily, after 24 hours.
+        recurringJobs.AddOrUpdate<PreviewOrphanCleanupJob>(
+            "preview-orphan-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 4, minute: 40));
         recurringJobs.AddOrUpdate<PlayEventRetentionPurgeJob>(
             "play-event-retention-purge",
             j => j.RunAsync(CancellationToken.None),

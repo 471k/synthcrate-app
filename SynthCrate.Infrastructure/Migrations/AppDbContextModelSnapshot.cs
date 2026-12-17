@@ -2376,8 +2376,24 @@ namespace SynthCrate.Infrastructure.Migrations
                         .HasColumnType("char(64)")
                         .IsFixedLength();
 
+                    b.Property<int?>("PreviewBitrateKbps")
+                        .HasColumnType("int");
+
                     b.Property<long?>("PreviewBytes")
                         .HasColumnType("bigint");
+
+                    b.Property<int?>("PreviewDurationMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PreviewObjectKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime?>("PreviewReadyAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("PreviewStartMs")
+                        .HasColumnType("int");
 
                     b.Property<string>("PreviousStatus")
                         .HasMaxLength(20)

@@ -81,6 +81,12 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
         values.AddRange((await db.Tracks.IgnoreQueryFilters()
             .Where(t => t.OriginalObjectKey != null).Select(t => t.OriginalObjectKey).ToListAsync(ct))!);
 
+        // 15. Track.PreviewObjectKey (PD140): bare keys under audio/preview/. They live in the private audio bucket, which
+        //     this sweep never lists; in Development and Testing that bucket may be the public one (PB1), and then the
+        //     preview must not look orphaned. Soft-deleted tracks protect theirs too. IgnoreQueryFilters: approved usage.
+        values.AddRange((await db.Tracks.IgnoreQueryFilters()
+            .Where(t => t.PreviewObjectKey != null).Select(t => t.PreviewObjectKey).ToListAsync(ct))!);
+
         // 14. Release.CoverObjectKey (D18): bare keys under images/releases/. Soft-deleted releases protect their covers
         //     too, as source 12 does. IgnoreQueryFilters: approved usage (architecture.md).
         values.AddRange((await db.Releases.IgnoreQueryFilters()

@@ -227,3 +227,14 @@ migration; add to `GenreSeed` only when every environment must have the row.
 
 The migration is additive (two columns, two indexes, one foreign key, 52 rows). `Down` removes them; it would fail if a
 track still pointed at a seeded sub-genre, which is the point of `RESTRICT`.
+
+---
+
+## Track previews (D60, 2026-12-17)
+
+Migration `20261217145759_AddTrackPreview` adds five nullable columns to `tracks`: `PreviewObjectKey` (varchar 256,
+server-built `audio/preview/{trackId}/{uuid}.m4a`, never user input), `PreviewStartMs`, `PreviewDurationMs`,
+`PreviewBitrateKbps` (int) and `PreviewReadyAt` (datetime(6)), set together with the existing `PreviewBytes` by
+`Track.AttachPreview` and cleared by `DropPreview` and `PurgeStorage`. Nullable and appended, so MySQL 8 adds them
+instantly with no rebuild, no default and no backfill; existing tracks have no preview until one is rendered (a
+restore, or a new upload). No index: rows are read by id or slug.

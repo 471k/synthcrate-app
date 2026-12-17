@@ -15,7 +15,8 @@ namespace SynthCrate.Infrastructure.Jobs;
 /// daily. Rows are never hard-deleted, and each row is saved on its own, so a failure leaves the others consistent.
 /// <list type="bullet">
 /// <item>Tracks that still have an original: delete the object through <see cref="IAudioStorage"/> (the private bucket;
-/// a missing object counts as deleted), then clear the keys (<see cref="Track.PurgeStorage"/>).</item>
+/// a missing object counts as deleted), and its preview clip the same way (PD147; normally already removed by
+/// <c>PreviewSyncJob</c> when the track was deleted), then clear the keys (<see cref="Track.PurgeStorage"/>).</item>
 /// <item>Releases that still have a cover (added in D22, once D18's covers and this job were both on <c>main</c>): delete
 /// the object on the public bucket through <see cref="IR2Service"/>, only under the release's own prefix (D18 CV3; a key
 /// outside it is left to the orphan sweep, which no longer sees it referenced), then clear the key
@@ -39,7 +40,7 @@ public class DeletedCatalogPurgeJob(
 
         // IgnoreQueryFilters: approved usage (architecture.md); this job reads deleted rows only.
         List<Track> due = await db.Tracks.IgnoreQueryFilters()
-            .Where(t => t.DeletedAt != null && t.DeletedAt < cutoff && t.OriginalObjectKey != null)
+            .Where(t => t.DeletedAt != null && t.DeletedAt < cutoff && (t.OriginalObjectKey != null || t.PreviewObjectKey != null))
             .OrderBy(t => t.DeletedAt)
             .ToListAsync(ct);
 
@@ -49,7 +50,8 @@ public class DeletedCatalogPurgeJob(
         {
             try
             {
-                await audio.DeleteAsync(track.OriginalObjectKey!, ct);
+                if (track.OriginalObjectKey is not null) await audio.DeleteAsync(track.OriginalObjectKey, ct);
+                if (track.PreviewObjectKey is not null) await audio.DeleteAsync(track.PreviewObjectKey, ct);
                 track.PurgeStorage(now);
                 await db.SaveChangesAsync(ct);
                 deleted++;

@@ -20,6 +20,8 @@ public class TrackConfiguration : AuditedEntityConfiguration<Track>
         builder.Property(t => t.OriginalObjectKey).HasMaxLength(300);
         builder.Property(t => t.OriginalContentType).HasMaxLength(100);
         builder.Property(t => t.OriginalSha256).HasMaxLength(64).IsFixedLength();
+        // PD140: the preview clip's key, server-built (audio/preview/{trackId}/{uuid}.m4a).
+        builder.Property(t => t.PreviewObjectKey).HasMaxLength(256);
         builder.Property(t => t.FailureReason).HasMaxLength(500);
         builder.Property(t => t.HiddenReason).HasMaxLength(500);
         builder.Property(t => t.PublishBlockedReason).HasMaxLength(300);

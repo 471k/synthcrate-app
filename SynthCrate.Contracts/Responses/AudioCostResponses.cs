@@ -39,7 +39,10 @@ public record AudioCostMeteringResponse(
     List<CreatorStorageResponse> TopCreators,
     long QualifiedPlaysThisMonth,
     long EstimatedBytesServedThisMonth,
-    string ServedNote);
+    string ServedNote,
+    int TracksWithPreview = 0,
+    long AveragePreviewBytes = 0,
+    long AverageFullTrackBytes = 0);
 
 public record CreatorStorageResponse(Guid ArtistId, string CreatorName, long StoredBytes, int Tracks);
 
