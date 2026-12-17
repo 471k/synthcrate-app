@@ -59,11 +59,14 @@ export interface AudioCostMetering {
   qualifiedPlaysThisMonth: number;
   estimatedBytesServedThisMonth: number;
   servedNote: string;
-  /** PD140: tracks with a preview clip; previews are the only audio streamed today. */
-  tracksWithPreview: number;
-  averagePreviewBytes: number;
+  /**
+   * PD140: tracks with a preview clip; previews are the only audio streamed today. Optional (D60): the frontend and the
+   * API deploy separately, so an API from before the preview worker answers without these three.
+   */
+  tracksWithPreview?: number;
+  averagePreviewBytes?: number;
   /** The full-track rendition assumption, kept separate: nothing full-length is served yet. */
-  averageFullTrackBytes: number;
+  averageFullTrackBytes?: number;
 }
 
 export interface AudioCostStatus {

@@ -102,6 +102,15 @@ describe("AudioCostPage", () => {
     expect(screen.getByRole("cell", { name: "Ana Kola" })).toBeInTheDocument();
   });
 
+  it("still renders against an API from before the preview fields (they are optional)", async () => {
+    const older: Record<string, unknown> = { ...METERING };
+    for (const k of ["tracksWithPreview", "averagePreviewBytes", "averageFullTrackBytes"]) delete older[k];
+    server.use(http.get(`${API}/platform/audio-cost/metering`, () => HttpResponse.json(older)));
+    renderWith(<AudioCostPage />);
+    expect(await screen.findByText(/of previews served/)).toBeInTheDocument();
+    expect(screen.queryByText(/Previews: .* tracks have one/)).not.toBeInTheDocument();
+  });
+
   it("shows previews on their own line, apart from the full-track assumption (PD140)", async () => {
     renderWith(<AudioCostPage />);
     expect(await screen.findByText(/Previews: 2 tracks have one/)).toBeInTheDocument();

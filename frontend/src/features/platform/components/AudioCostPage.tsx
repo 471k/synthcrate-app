@@ -193,17 +193,21 @@ function MeteringCard() {
               {gb(data.totalStoredBytes)} of audio across {data.tracksWithAudio.toLocaleString()} tracks
               (originals {gb(data.originalBytes)}, renditions {gb(data.renditionBytes)}, previews {gb(data.previewBytes)}).
             </p>
-            <p>
-              Previews: {data.tracksWithPreview.toLocaleString()} tracks have one, {gb(data.previewBytes)} stored, about{" "}
-              {mb(data.averagePreviewBytes)} each (2 minutes at 128 kbps).
-            </p>
+            {data.tracksWithPreview !== undefined && data.averagePreviewBytes !== undefined && (
+              <p>
+                Previews: {data.tracksWithPreview.toLocaleString()} tracks have one, {gb(data.previewBytes)} stored, about{" "}
+                {mb(data.averagePreviewBytes)} each (2 minutes at 128 kbps).
+              </p>
+            )}
             <p>
               This month: {data.qualifiedPlaysThisMonth.toLocaleString()} plays, about {gb(data.estimatedBytesServedThisMonth)} of previews served
               <span className="text-muted-foreground"> ({data.servedNote})</span>
             </p>
-            <p className="text-muted-foreground">
-              Full tracks: none are streamed yet. The model assumes {mb(data.averageFullTrackBytes)} per full-track rendition when they are.
-            </p>
+            {data.averageFullTrackBytes !== undefined && (
+              <p className="text-muted-foreground">
+                Full tracks: none are streamed yet. The model assumes {mb(data.averageFullTrackBytes)} per full-track rendition when they are.
+              </p>
+            )}
             {data.topCreators.length === 0 ? (
               <p className="text-muted-foreground">No audio stored yet.</p>
             ) : (
