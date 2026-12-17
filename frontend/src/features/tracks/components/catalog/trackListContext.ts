@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { QueueTrack } from "@/features/player/player.types";
 
 export type TrackListVariant = "table" | "compact";
 /**
@@ -29,11 +30,16 @@ export const COLUMN_CLASS: Record<TrackColumn, string> = {
 export interface TrackListContextValue {
   variant: TrackListVariant;
   columns: readonly TrackColumn[];
+  /**
+   * D60: the list's play queue (its tracks with a preview, in order). A row played from the list plays the rest of it
+   * with next and previous; a row outside any queue plays alone.
+   */
+  queue?: readonly QueueTrack[];
 }
 
 export const TrackListContext = createContext<TrackListContextValue>({ variant: "table", columns: ALL_TRACK_COLUMNS });
 
-/** The list a `TrackRow` sits in: its variant and the columns it shows. */
+/** The list a `TrackRow` sits in: its variant, the columns it shows and its play queue. */
 export function useTrackList(): TrackListContextValue {
   return useContext(TrackListContext);
 }

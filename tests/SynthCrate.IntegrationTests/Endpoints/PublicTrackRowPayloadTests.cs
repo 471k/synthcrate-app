@@ -233,4 +233,31 @@ public class PublicTrackRowPayloadTests(DatabaseFixture fixture)
             await ApiTestHost.SendAsync(client, HttpMethod.Delete, $"/api/v1/platform/staff-picks/{pick.Id}", admin);
         }
     }
+
+    /// <summary>D60 (PD149): every row surface and the track page say whether the track has a preview to play.</summary>
+    [Fact]
+    public async Task RowsAndTheTrackPage_SayWhetherTheTrackHasAPreview()
+    {
+        Artist artist = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
+        (Release release, Track with) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        (_, Track without) = await CatalogSeed.PublishedTrackAsync(fixture, artist);
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            Track t = await db.Tracks.SingleAsync(x => x.Id == with.Id);
+            t.AttachPreview(SynthCrate.Application.Uploads.AudioKeys.Preview(t.Id), 1000, 0, 100_000, 128, DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        PublicCreatorResponse creator = (await client.GetFromJsonAsync<PublicCreatorResponse>($"/api/v1/creators/{artist.Slug}"))!;
+        creator.Tracks.Single(t => t.Id == with.Id).HasPreview.Should().BeTrue();
+        creator.Tracks.Single(t => t.Id == without.Id).HasPreview.Should().BeFalse();
+
+        PublicReleaseResponse onRelease = (await client.GetFromJsonAsync<PublicReleaseResponse>($"/api/v1/releases/{release.Slug}"))!;
+        onRelease.Tracks.Single(t => t.Id == with.Id).HasPreview.Should().BeTrue();
+
+        (await client.GetFromJsonAsync<PublicTrackResponse>($"/api/v1/tracks/{with.Slug}"))!.HasPreview.Should().BeTrue();
+        (await client.GetFromJsonAsync<PublicTrackResponse>($"/api/v1/tracks/{without.Slug}"))!.HasPreview.Should().BeFalse();
+    }
 }

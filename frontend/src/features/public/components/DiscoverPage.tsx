@@ -364,7 +364,7 @@ export function DiscoverPage() {
               <div className="space-y-2">
                 {/* D58 (PD131): the key to the five lines, once, before the list. */}
                 <ProvenanceLinesKey />
-                <TrackList label="Tracks" variant="table"
+                <TrackList label="Tracks" variant="table" tracks={data.tracks}
                   headerStart={sortInHeader ? (
                     <div className="flex items-center justify-between gap-3">
                       {/* DB1 (D49): filtered, the count is on the line with the chips, so the cell starts with the

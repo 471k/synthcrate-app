@@ -118,7 +118,9 @@ public class PreviewEndpointTests(DatabaseFixture fixture)
         using IHost host = await StartAsync();
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        (await client.GetAsync($"/api/v1/tracks/{track.Slug}/preview")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using HttpResponseMessage none = await client.GetAsync($"/api/v1/tracks/{track.Slug}/preview");
+        none.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await none.Content.ReadAsStringAsync()).Should().NotContain("PREVIEWS_OFF", "only the switch hides every control");
     }
 
     [Fact]
@@ -128,9 +130,13 @@ public class PreviewEndpointTests(DatabaseFixture fixture)
         using IHost host = await StartAsync(enabled: false);
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        (await client.GetAsync($"/api/v1/tracks/{track.Slug}/preview")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/creator/tracks/{track.Id}/preview",
-            ApiTestHost.Token(artist.UserId!.Value, "creator"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using HttpResponseMessage pub = await client.GetAsync($"/api/v1/tracks/{track.Slug}/preview");
+        pub.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await pub.Content.ReadAsStringAsync()).Should().Contain("\"code\":\"PREVIEWS_OFF\"", "the player hides every control at once");
+        using HttpResponseMessage mine = await ApiTestHost.SendAsync(client, HttpMethod.Get, $"/api/v1/creator/tracks/{track.Id}/preview",
+            ApiTestHost.Token(artist.UserId!.Value, "creator"));
+        mine.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await mine.Content.ReadAsStringAsync()).Should().Contain("PREVIEWS_OFF");
     }
 
     [Fact]

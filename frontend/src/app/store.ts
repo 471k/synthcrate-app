@@ -6,6 +6,8 @@ import { tracksApi } from "@/features/tracks/tracksApi";
 import { playsApi } from "@/features/plays/playsApi";
 import { seoApi } from "@/features/seo/seoApi";
 import { audioCostApi } from "@/features/platform/audioCostApi";
+import { previewApi } from "@/features/player/previewApi";
+import playerReducer from "@/features/player/playerSlice";
 import authReducer, { logout, setCredentials } from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import notificationsReducer from "@/features/notifications/notificationsSlice";
@@ -26,12 +28,14 @@ const appReducer = combineReducers({
   auth:          authReducer,
   ui:            uiReducer,
   notifications: notificationsReducer,
+  player:        playerReducer,
   [authApi.reducerPath]:           authApi.reducer,
   [accountApi.reducerPath]:        accountApi.reducer,
   [tracksApi.reducerPath]:         tracksApi.reducer,
   [playsApi.reducerPath]:          playsApi.reducer,
   [seoApi.reducerPath]:            seoApi.reducer,
   [audioCostApi.reducerPath]:      audioCostApi.reducer,
+  [previewApi.reducerPath]:        previewApi.reducer,
   [artistsApi.reducerPath]:        artistsApi.reducer,
   [filesApi.reducerPath]:          filesApi.reducer,
   [billingApi.reducerPath]:        billingApi.reducer,
@@ -90,6 +94,7 @@ export const store = configureStore({
       playsApi.middleware,
       seoApi.middleware,
       audioCostApi.middleware,
+      previewApi.middleware,
       artistsApi.middleware,
       filesApi.middleware,
       billingApi.middleware,

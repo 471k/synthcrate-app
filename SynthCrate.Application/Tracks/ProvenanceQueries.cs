@@ -143,7 +143,8 @@ public static class PublicTrackMapping
                 : ProvenanceText.ToPublic(track.Provenance, track.Provenance.Generator?.Name ?? string.Empty),
             aiDetection,
             coverUrl,
-            subGenreName);
+            subGenreName,
+            track.HasPreview);
 }
 
 // ── Admin: the full generator list and the wording history ───────────────────

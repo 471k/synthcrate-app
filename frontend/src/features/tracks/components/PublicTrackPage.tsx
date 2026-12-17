@@ -2,6 +2,8 @@ import { Link, useParams } from "react-router-dom";
 import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { CoverArt } from "@/shared/components/CoverArt";
+import { PlayButton } from "@/features/player/components/PlayButton";
+import { toQueueTrack } from "@/features/player/queue";
 import { apiErrorMessage, useGetPublicTrackQuery } from "../tracksApi";
 import { ProvenanceBadge } from "./ProvenanceBadge";
 import { TrackOriginBlock } from "./TrackOriginBlock";
@@ -57,7 +59,16 @@ export function PublicTrackPage() {
                 {track.genreName && <> · {track.genreName}{track.subGenreName && <> › {track.subGenreName}</>}</>}
                 {track.durationMs !== null && <> · {formatDuration(track.durationMs)}</>}
               </p>
-              {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
+              <div className="flex flex-wrap items-center gap-3">
+                {/* D60 (ui-reference §6): the action row's play button, for a track with a preview. */}
+                {track.hasPreview && (
+                  <PlayButton variant="standalone" track={toQueueTrack({
+                    ...track, generatorName: track.provenance?.generatorName ?? null, vocalsMode: track.provenance?.vocalsMode ?? null,
+                    aiClassification: track.provenance?.classification ?? null,
+                  })} />
+                )}
+                {track.provenance && <ProvenanceBadge provenance={track.provenance} />}
+              </div>
             </div>
           </header>
           {/* D39 LD1: the declared label and the detection result in one block. */}

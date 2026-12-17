@@ -49,5 +49,6 @@ public static class CreatorCatalogMapping
         new(t.Id, t.ReleaseId, t.Title, t.Slug, t.Status.ToString(), t.GenreId, t.PublishedAt, t.CreatedAt, t.UpdatedAt,
             t.OriginalBytes, t.OriginalContentType, t.FailureReason, t.InspectionPending, t.PublishBlockedReason,
             LockedByModeration: t.Status == TrackStatus.TakenDown || t.Release?.Status == ReleaseStatus.TakenDown,
-            SubGenreId: t.SubGenreId);
+            SubGenreId: t.SubGenreId,
+            HasPreview: t.HasPreview);
 }

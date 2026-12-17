@@ -35,7 +35,7 @@ public record PublicReleaseResponse(
 /// </summary>
 public record PublicReleaseTrackResponse(
     Guid Id, string Title, string Slug, int? DurationMs, string? GeneratorName, string? AiClassification = null,
-    string? PartOrigins = null);
+    string? PartOrigins = null, bool HasPreview = false); // D60 (PD149): as on ChartTrackResponse
 
 /// <summary>
 /// A public genre page (risk-areas P6): the genre (a family, D50) and its most recent publicly visible tracks, all of

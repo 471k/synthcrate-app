@@ -102,7 +102,7 @@ export function PublicCreatorPage() {
             {data.tracks.length === 0 ? (
               <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body={`${data.name} hasn't published any tracks yet.`} />
             ) : (
-              <TrackList label={`Tracks by ${data.name}`} variant="table" columns={COLUMNS_WITHOUT_PARTS}>
+              <TrackList label={`Tracks by ${data.name}`} variant="table" columns={COLUMNS_WITHOUT_PARTS} tracks={data.tracks}>
                 {data.tracks.map((t) => <TrackRow key={t.id} track={t} showCreator={false} />)}
               </TrackList>
             )}

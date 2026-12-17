@@ -52,7 +52,8 @@ public class GetTrackPreviewHandler(IAppDbContext db, IAudioStorage audio, IOpti
     public async Task<TrackPreviewResponse> Handle(GetTrackPreviewQuery query, CancellationToken ct)
     {
         PreviewOptions o = options.Value;
-        if (!o.Enabled || !audio.IsConfigured) throw new NotFoundException("Preview", query.Slug);
+        if (!o.Enabled) throw new PreviewsOffException();
+        if (!audio.IsConfigured) throw new NotFoundException("Preview", query.Slug);
 
         var row = await db.Tracks.AsNoTracking()
             .WherePubliclyVisible()
@@ -90,7 +91,8 @@ public class GetCreatorTrackPreviewHandler(
     {
         Track track = await CatalogOwnershipGuard.LoadOwnedTrackAsync(db, query.TrackId, currentUser, ct);
         PreviewOptions o = options.Value;
-        if (!o.Enabled || !audio.IsConfigured || !track.HasPreview
+        if (!o.Enabled) throw new PreviewsOffException();
+        if (!audio.IsConfigured || !track.HasPreview
             || !PreviewLinks.IsServable(track.PreviewObjectKey, track.PreviewStartMs, track.PreviewDurationMs))
             throw new NotFoundException("Preview", query.TrackId);
 

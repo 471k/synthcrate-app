@@ -35,7 +35,8 @@ public record CreatorTrackResponse(
     string? PublishBlockedReason = null,
     string? DeleteBlockedReason = null,
     bool LockedByModeration = false,
-    Guid? SubGenreId = null);
+    Guid? SubGenreId = null,
+    bool HasPreview = false); // D60 (PD149): the owner can audition the preview on the track page
 
 /// <summary>A release with its tracks, for the creator's catalog editor.</summary>
 public record CreatorReleaseWithTracksResponse(CreatorReleaseResponse Release, List<CreatorTrackResponse> Tracks);

@@ -150,7 +150,7 @@ export function SearchPage() {
               <section aria-labelledby="search-tracks" className="space-y-2">
                 <GroupHeading id="search-tracks" title="Tracks" count={countLabel("tracks", data.tracks)}
                   more={data.tracks.hasMore ? { to: href({ type: "tracks" }), label: `View all tracks for ${q}` } : undefined} />
-                <TrackList label="Tracks" variant="compact">
+                <TrackList label="Tracks" variant="compact" tracks={data.tracks.items}>
                   {data.tracks.items.map((t) => <TrackRow key={t.id} track={t} />)}
                 </TrackList>
               </section>
@@ -175,7 +175,7 @@ export function SearchPage() {
         {data && total > 0 && type !== "all" && (
           <div className="space-y-4">
             {type === "tracks" && data.tracks && (
-              <TrackList label="Tracks" variant="table">
+              <TrackList label="Tracks" variant="table" tracks={data.tracks.items}>
                 {data.tracks.items.map((t) => <TrackRow key={t.id} track={t} />)}
               </TrackList>
             )}

@@ -166,6 +166,11 @@ describe("ModerationNoticesPage", () => {
 
 **Frontend**
 - No `useEffect` for data fetching — use RTK Query
+  - **Approved exception (D60, PD150): the player's one effect.** `features/player/components/PlayerHost.tsx` has one
+    `useEffect` that keeps the single `<audio>` element in step with the player slice (src, play, pause, volume, mute)
+    and the Media Session with the current track. It is device synchronisation, not data fetching: the preview link
+    comes from RTK Query (`previewApi`), and the element's events go back to the slice through its props. Nothing else
+    in the player may use an effect
 - No direct `store.getState()` outside Redux middleware
 - No `console.log` committed to the repo
 - No hardcoded API URLs — always from environment config

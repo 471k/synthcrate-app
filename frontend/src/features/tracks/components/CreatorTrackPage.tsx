@@ -16,6 +16,8 @@ import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedC
 import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
 import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
 import { TakenDownNotice } from "./TakenDownNotice";
+import { PlayButton } from "@/features/player/components/PlayButton";
+import { toQueueTrack } from "@/features/player/queue";
 
 const TAKEN_DOWN_NOTICE_ID = "track-taken-down-notice";
 /** D50 GS6: the reason on the Publish button, and the line under it, while the track has no genre. */
@@ -87,6 +89,16 @@ export function CreatorTrackPage() {
           <CreatorAiDetectionPanel trackId={id} suspended={suspended} />
         </CardContent>
       </Card>
+
+      {/* D60: the owner's audition, beside the audio block: the preview listeners hear, in any state that has one. */}
+      {track.hasPreview && (
+        <Card>
+          <CardContent className="flex items-center gap-3 pt-6">
+            <PlayButton variant="standalone" track={toQueueTrack(track, { audition: true })} />
+            <p className="text-sm text-muted-foreground">Hear the preview listeners get: 2 minutes from the middle of the track, or all of it when it is short.</p>
+          </CardContent>
+        </Card>
+      )}
 
       {!locked && (
           <Card>

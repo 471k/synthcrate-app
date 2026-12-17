@@ -62,7 +62,8 @@ public record PublicTrackResponse(
     PublicProvenanceResponse? Provenance,
     PublicAiDetectionResponse AiDetection,
     string? CoverUrl = null,
-    string? SubGenreName = null);
+    string? SubGenreName = null,
+    bool HasPreview = false); // D60 (PD149): the track page's play button, as on ChartTrackResponse
 
 /// <summary>
 /// Provenance as listeners see it: no attestation details beyond the fact it was given, and no generator plan or
