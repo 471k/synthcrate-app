@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm, useWatch, type FieldErrors } from "react-hook-form";
@@ -25,10 +25,12 @@ import {
   ORIGIN_ORDER,
   PART_LABELS,
   PART_ORDER,
+  PART_SHORT_LABELS,
   classifyParts,
   isAiOrigin,
   type PartOrigins,
 } from "../provenanceParts";
+import { ProvenanceLine } from "./ProvenanceLine";
 import type { CreatorTrackProvenance, DownloadChannel, PartOrigin, ProvenancePart } from "../tracks.types";
 
 const SELECT_CLASS =
@@ -163,6 +165,26 @@ export function ProvenanceForm({ trackId, suspended = false, locked = false, loc
     );
   }
   return <ProvenanceFormFields trackId={trackId} data={provenance.data} generators={generators.data} suspended={suspended} locked={locked} lockedNoticeId={lockedNoticeId} />;
+}
+
+/**
+ * D58 (PD131): the five lines as listeners will see them, drawn from the same watched choices `LiveLabel` reads (no
+ * state of its own). Decorative: `LiveLabel` stays the announced text and the selects the truth. A part with no choice
+ * yet draws a faint rule. `seed` is the track's id, so the preview has the shapes the public rows will have.
+ */
+function LinesPreview({ origins, seed }: { origins: Record<ProvenancePart, PartOrigin | "">; seed: string }) {
+  return (
+    <div data-testid="provenance-lines-preview" aria-hidden="true"
+      className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {PART_ORDER.map((part, i) => (
+        <Fragment key={part}>
+          <span>{PART_SHORT_LABELS[part]}</span>
+          <ProvenanceLine origin={origins[part] === "" ? null : origins[part]} seed={seed} index={i} pitch={12} width={160}
+            className="h-3 w-40 text-foreground" />
+        </Fragment>
+      ))}
+    </div>
+  );
 }
 
 /** The label the current choices produce (AS1), shown live once every part has an origin. */
@@ -349,6 +371,7 @@ function ProvenanceFormFields({
             </div>
           );
         })}
+        <LinesPreview origins={origins} seed={trackId} />
         <LiveLabel origins={origins} />
       </fieldset>
 

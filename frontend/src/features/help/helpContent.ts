@@ -476,6 +476,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open the track. Under \"How this track was made\", choose the main AI generator. If yours isn't listed, choose \"Other\" and type its name. Enter its version (or \"unknown\").",
       "Enter the plan you had on the generator when you made the track, for example Free or Pro (\"unknown\" is fine), and choose where you downloaded it.",
       "Under \"How each part was made\", choose for the composition, the lyrics, the vocals, the instruments, and the mixing and mastering: \"Made by AI\", \"AI-assisted (a person and AI together)\", \"Made by a person\" or \"None in this track\". If you used a different tool for a part made by or with AI, type its name.",
+      "As you choose how each part was made, the five lines under the choices show how listeners will see them.",
       "Check the label the form shows: \"Fully AI\" when the composition, instruments and any vocals were made by AI, \"AI-assisted\" when a person made or helped with any of them.",
       "Read the attestation, tick it, and choose \"Save provenance\".",
       "When the track's audio is ready and the track has a genre, choose \"Publish track\". Publishing a track also publishes its release if that is still a draft.",
@@ -505,6 +506,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Choose \"Upload audio\" on the track's row, then pick the file (WAV, FLAC, AIFF or MP3, within your upload limits).",
       "Open the track. Under \"Track details\", choose a genre, and a sub-genre if you like, then \"Save genre\". You need a genre to publish. After publishing, contact us to change it.",
       "Declare how the track was made and publish it. See \"Declaring how your track was made\".",
+      "As you choose how each part was made, the five lines under the choices show how listeners will see them.",
     ],
     tips: [
       "After the audio is in, the row's button says \"Manage\": it opens the same page.",
