@@ -10,6 +10,7 @@ import { setupServer } from "msw/node";
 import authReducer from "@/features/auth/authSlice";
 import playerReducer, { type PlayerStatus } from "@/features/player/playerSlice";
 import { previewApi } from "@/features/player/previewApi";
+import { playsApi } from "@/features/plays/playsApi";
 import { PlayerHost } from "@/features/player/components/PlayerHost";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
 import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
@@ -24,14 +25,20 @@ const TRACKS = [row("t1", "Night Drive"), row("t2", "Glass Rain", false), row("t
 const preview = (slug: string) => ({
   url: `https://acct.r2.cloudflarestorage.com/audio/audio/preview/${slug}.m4a?X-Amz-Signature=x`,
   expiresAt: new Date(Date.now() + 300_000).toISOString(), startMs: 40000, durationMs: 120000, trackDurationMs: 200000,
+  minListenMs: 30000,
 });
 
 let requested: string[] = [];
+let starts: unknown[] = [];
+let completes: { playToken: string; listenedMs: number; clientEventId: string }[] = [];
 const server = setupServer(
   http.get(`${API}/tracks/:slug/preview`, ({ params }) => {
     requested.push(String(params.slug));
     return HttpResponse.json(preview(String(params.slug)));
   }),
+  // P4: counting is off today (404); the tests that count answer with a token.
+  http.post(`${API}/plays/start`, () => HttpResponse.json({ status: 404, message: "Not found" }, { status: 404 })),
+  http.post(`${API}/plays/complete`, () => new HttpResponse(null, { status: 202 })),
 );
 
 let play: ReturnType<typeof vi.fn>;
@@ -55,6 +62,8 @@ afterEach(() => {
   server.resetHandlers();
   cleanup();
   requested = [];
+  starts = [];
+  completes = [];
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -62,8 +71,10 @@ afterAll(() => server.close());
 
 function makeStore() {
   return configureStore({
-    reducer: { auth: authReducer, player: playerReducer, [previewApi.reducerPath]: previewApi.reducer },
-    middleware: (gd) => gd().concat(previewApi.middleware),
+    reducer: {
+      auth: authReducer, player: playerReducer, [previewApi.reducerPath]: previewApi.reducer, [playsApi.reducerPath]: playsApi.reducer,
+    },
+    middleware: (gd) => gd().concat(previewApi.middleware, playsApi.middleware),
   });
 }
 
@@ -209,5 +220,107 @@ describe("Media Session", () => {
     await waitFor(() => expect(session.metadata).toBeNull());
     expect(setActionHandler).toHaveBeenCalledWith("play", null);
     expect(screen.queryByTestId("player-bar")).not.toBeInTheDocument();
+  });
+});
+
+describe("counting plays (P4)", () => {
+  /** Moves the element's clock and fires the events a real element would. */
+  function at(el: HTMLAudioElement, seconds: number, seeking = false) {
+    Object.defineProperty(el, "currentTime", { value: seconds, writable: true, configurable: true });
+    Object.defineProperty(el, "seeking", { value: seeking, configurable: true });
+    if (seeking) fireEvent.seeking(el);
+    fireEvent.timeUpdate(el);
+  }
+  function playFor(el: HTMLAudioElement, from: number, to: number) {
+    for (let t = from + 0.25; t <= to + 1e-9; t += 0.25) at(el, t);
+  }
+  function counting(status = 200) {
+    server.use(
+      http.post(`${API}/plays/start`, async ({ request }) => {
+        starts.push(await request.json());
+        return status === 200
+          ? HttpResponse.json({ playToken: `tok-${starts.length}`, expiresAt: new Date(Date.now() + 7_200_000).toISOString() })
+          : HttpResponse.json({ status, message: "no" }, { status });
+      }),
+      http.post(`${API}/plays/complete`, async ({ request }) => {
+        completes.push(await request.json() as { playToken: string; listenedMs: number; clientEventId: string });
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+  }
+  async function startPlaying() {
+    const user = userEvent.setup();
+    const store = renderList(makeStore(), [row("t1", "Night Drive")]);
+    await user.click(screen.getByRole("button", { name: "Play Night Drive by Ana Kola" }));
+    await waitFor(() => expect(audio().getAttribute("src")).toContain("night-drive"));
+    act(() => { at(audio(), 0); fireEvent.playing(audio()); });
+    return { user, store };
+  }
+
+  it("one start per play session; pause and resume keep the same token; complete once after 30 s measured", async () => {
+    counting();
+    await startPlaying();
+    await waitFor(() => expect(starts).toEqual([{ trackId: "t1", source: "Web" }]));
+    act(() => { playFor(audio(), 0, 20); });
+    act(() => { fireEvent.pause(audio()); });
+    act(() => { at(audio(), 20); fireEvent.playing(audio()); });
+    act(() => { playFor(audio(), 20, 29); });
+    expect(completes).toEqual([]);
+    act(() => { playFor(audio(), 29, 35); });
+    await waitFor(() => expect(completes).toHaveLength(1));
+    expect(starts).toHaveLength(1);
+    expect(completes[0].playToken).toBe("tok-1");
+    expect(completes[0].listenedMs).toBeGreaterThanOrEqual(30000);
+    expect(completes[0].listenedMs).toBeLessThan(31000);
+    expect(completes[0].clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    act(() => { playFor(audio(), 35, 60); });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(completes).toHaveLength(1);
+  });
+
+  it("scrubbing adds nothing: jumping to the end doesn't complete the play", async () => {
+    counting();
+    await startPlaying();
+    await waitFor(() => expect(starts).toHaveLength(1));
+    act(() => { playFor(audio(), 0, 5); at(audio(), 100, true); playFor(audio(), 100, 110); });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(completes).toEqual([]);
+  });
+
+  it.each([503, 429, 404])("a %i from start is silent: playback carries on and nothing completes", async (status) => {
+    counting(status);
+    const { store } = await startPlaying();
+    await waitFor(() => expect(starts).toHaveLength(1));
+    act(() => { playFor(audio(), 0, 40); });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(completes).toEqual([]);
+    expect(statusOf(store)).toBe("playing");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("a 429 from complete is silent too", async () => {
+    counting();
+    server.use(http.post(`${API}/plays/complete`, () => HttpResponse.json({ status: 429 }, { status: 429 })));
+    const { store } = await startPlaying();
+    await waitFor(() => expect(starts).toHaveLength(1));
+    act(() => { playFor(audio(), 0, 40); });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(statusOf(store)).toBe("playing");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("the next track is a new session: one more start", async () => {
+    counting();
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByRole("button", { name: "Play Night Drive by Ana Kola" }));
+    await waitFor(() => expect(audio().getAttribute("src")).toContain("night-drive"));
+    act(() => { at(audio(), 0); fireEvent.playing(audio()); });
+    await waitFor(() => expect(starts).toHaveLength(1));
+    act(() => { fireEvent.ended(audio()); });
+    await waitFor(() => expect(audio().getAttribute("src")).toContain("low-tide"));
+    act(() => { at(audio(), 0); fireEvent.playing(audio()); });
+    await waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1]).toEqual({ trackId: "t3", source: "Web" });
   });
 });

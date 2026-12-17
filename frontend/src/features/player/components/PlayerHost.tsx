@@ -7,6 +7,8 @@ import {
   selectPlayer,
 } from "../playerSlice";
 import { useGetCreatorTrackPreviewQuery, useGetTrackPreviewQuery } from "../previewApi";
+import { useCompletePlayMutation, useStartPlayMutation } from "@/features/plays/playsApi";
+import { addListening, newSession, resetBaseline, shouldComplete, type ListeningSession } from "../listening";
 import type { QueueTrack } from "../player.types";
 
 // The bar loads only once something plays, so the entry chunk carries the host, not the bar (D60, entry budget).
@@ -69,6 +71,10 @@ export function PlayerHost() {
   const audioRef = useRef<HTMLAudioElement>(null);
   /** Where to resume after an expired link is replaced (seconds into the clip). Written only in event handlers. */
   const resumeAtRef = useRef<number | null>(null);
+  /** P4: the current play session's counting (token, measured time). Written only in event handlers. */
+  const listenRef = useRef<ListeningSession | null>(null);
+  const [startPlay] = useStartPlayMutation();
+  const [completePlay] = useCompletePlayMutation();
 
   const current = useAppSelector(selectCurrentTrack);
   const status = useAppSelector((s) => selectPlayer(s)?.status ?? "idle");
@@ -77,6 +83,7 @@ export function PlayerHost() {
   const muted = useAppSelector((s) => selectPlayer(s)?.muted ?? false);
   const index = useAppSelector((s) => selectPlayer(s)?.index ?? 0);
   const reResolved = useAppSelector((s) => selectPlayer(s)?.reResolved ?? false);
+  const session = useAppSelector((s) => selectPlayer(s)?.session ?? 0);
 
   const publicPreview = useGetTrackPreviewQuery(
     current && !current.audition ? { trackId: current.id, slug: current.slug, attempt } : skipToken);
@@ -155,6 +162,38 @@ export function PlayerHost() {
     }
   };
 
+  // P4 (spec §4.6): count the play through the one qualified-play pipeline. Errors are ignored on purpose: while counting
+  // is off (404, 503) or rate limited (429), playback must carry on as if nothing happened. An audition never counts.
+  const onPlaying = (el: HTMLAudioElement) => {
+    dispatch(playbackStarted());
+    if (!current || current.audition) return;
+    let s = listenRef.current;
+    if (!s || s.session !== session) {
+      s = newSession(session, current.id);
+      listenRef.current = s;
+    }
+    resetBaseline(s, el.currentTime);
+    if (!s.started) {
+      s.started = true;
+      const counting = s;
+      startPlay({ trackId: current.id, source: "Web" }).unwrap()
+        .then((r) => { counting.token = typeof r.playToken === "string" && r.playToken ? r.playToken : null; })
+        .catch(() => { /* counting off or refused: silent */ });
+    }
+  };
+
+  const onTick = (el: HTMLAudioElement) => {
+    dispatch(positionChanged(Math.round(el.currentTime * 1000)));
+    const s = listenRef.current;
+    if (!s || s.session !== session || status !== "playing") return;
+    addListening(s, el.currentTime, el.seeking);
+    if (preview && shouldComplete(s, preview.minListenMs)) {
+      s.completed = true;
+      completePlay({ playToken: s.token!, listenedMs: Math.round(s.listenedMs), clientEventId: s.clientEventId }).unwrap()
+        .catch(() => { /* counting off or refused: silent */ });
+    }
+  };
+
   const announcement = current
     ? `Preview: ${current.title}${current.creatorName ? ` by ${current.creatorName}` : ""}`
     : "";
@@ -167,13 +206,14 @@ export function PlayerHost() {
         preload="auto"
         data-testid="player-audio"
         className="hidden"
-        onPlaying={() => dispatch(playbackStarted())}
+        onPlaying={(e) => onPlaying(e.currentTarget)}
         onPause={() => {
           // Only a pause the listener or the system caused; switching tracks pauses the element on the way (status loading).
           if (status === "playing") dispatch(paused());
         }}
         onEnded={() => dispatch(ended())}
-        onTimeUpdate={(e) => dispatch(positionChanged(Math.round(e.currentTarget.currentTime * 1000)))}
+        onTimeUpdate={(e) => onTick(e.currentTarget)}
+        onSeeking={(e) => { if (listenRef.current) resetBaseline(listenRef.current, e.currentTarget.currentTime); }}
         onLoadedMetadata={(e) => {
           if (resumeAtRef.current != null) {
             e.currentTarget.currentTime = resumeAtRef.current;

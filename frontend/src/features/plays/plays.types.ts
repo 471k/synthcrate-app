@@ -76,3 +76,22 @@ export const CHART_DESCRIPTIONS: Record<ChartSlug, string> = {
 export function isChartSlug(value: string): value is ChartSlug {
   return (CHART_SLUGS as readonly string[]).includes(value);
 }
+
+/** `POST /api/v1/plays/start` (D60 P4): the player's source is always "Web". */
+export interface StartPlayRequest {
+  trackId: string;
+  source: "Web";
+}
+
+/** A signed play token; send it back with `completePlay` before it expires. */
+export interface StartPlayResponse {
+  playToken: string;
+  expiresAt: string;
+}
+
+/** `POST /api/v1/plays/complete`: the measured listening time, not the clip position. */
+export interface CompletePlayRequest {
+  playToken: string;
+  listenedMs: number;
+  clientEventId: string;
+}

@@ -81,6 +81,7 @@ public class PreviewEndpointTests(DatabaseFixture fixture)
         TrackPreviewResponse body = (await response.Content.ReadFromJsonAsync<TrackPreviewResponse>())!;
         body.Url.Should().Contain(key).And.NotContain(AudioKeys.OriginalPrefix);
         (body.StartMs, body.DurationMs, body.TrackDurationMs).Should().Be((40_000, 120_000, 200_000));
+        body.MinListenMs.Should().Be(new SynthCrate.Application.Plays.PlayOptions().MinListenSeconds * 1000, "the live plays rule, not a copy");
         body.ExpiresAt.Should().BeCloseTo(before.AddMinutes(5), TimeSpan.FromSeconds(30));
     }
 

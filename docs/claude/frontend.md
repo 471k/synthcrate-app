@@ -707,5 +707,8 @@ has "Account" first; the listener sidebar's Account section has "Overview".
   volume hidden on touch; "Close player"; a spacer after the page keeps content clear of it. States: loading
   (`aria-busy`, spinner `motion-safe:animate-spin`), error ("Couldn't load this preview." and "Try again").
 - **Never autoplays:** the element has no `src` until a listener presses play; a refused `play()` leaves it paused.
+- **Counting plays (P4):** `listening.ts` measures time actually played (seeks, scrubs, pauses and gaps over 5 s add
+  nothing). One `startPlay` per play session (the slice's `session`: a new track, not a resume or a re-resolved link),
+  one `completePlay` once the session reaches the link's `minListenMs`. Errors are ignored; an audition never counts.
 - **Tests:** `features/player/__tests__`, `e2e/preview-player.spec.ts`, and two media-src cases in `e2e-csp/enforced.spec.ts`.
 

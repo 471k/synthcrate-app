@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using SynthCrate.Application.Catalog;
 using SynthCrate.Application.Common.Guards;
 using SynthCrate.Application.Persistence;
+using SynthCrate.Application.Plays;
 using SynthCrate.Application.Uploads;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
@@ -21,13 +22,13 @@ namespace SynthCrate.Application.Previews;
 public static class PreviewLinks
 {
     public static async Task<TrackPreviewResponse> IssueAsync(
-        IAudioStorage audio, PreviewOptions options, TimeProvider clock,
+        IAudioStorage audio, PreviewOptions options, PlayOptions plays, TimeProvider clock,
         string key, int startMs, int durationMs, int? trackDurationMs, CancellationToken ct)
     {
         TimeSpan ttl = TimeSpan.FromSeconds(options.UrlTtlSeconds);
         DateTime expiresAt = clock.GetUtcNow().UtcDateTime + ttl;
         string url = await audio.GeneratePresignedReadUrlAsync(key, ttl, ct);
-        return new TrackPreviewResponse(url, expiresAt, startMs, durationMs, trackDurationMs);
+        return new TrackPreviewResponse(url, expiresAt, startMs, durationMs, trackDurationMs, plays.MinListenSeconds * 1000);
     }
 
     /// <summary>A preview row the endpoints may sign: a key under the preview prefix, with a window.</summary>
@@ -46,7 +47,8 @@ public static class PreviewLinks
 /// </summary>
 public record GetTrackPreviewQuery(string Slug) : IRequest<TrackPreviewResponse>;
 
-public class GetTrackPreviewHandler(IAppDbContext db, IAudioStorage audio, IOptions<PreviewOptions> options, TimeProvider clock)
+public class GetTrackPreviewHandler(
+    IAppDbContext db, IAudioStorage audio, IOptions<PreviewOptions> options, IOptions<PlayOptions> plays, TimeProvider clock)
     : IRequestHandler<GetTrackPreviewQuery, TrackPreviewResponse>
 {
     public async Task<TrackPreviewResponse> Handle(GetTrackPreviewQuery query, CancellationToken ct)
@@ -63,7 +65,7 @@ public class GetTrackPreviewHandler(IAppDbContext db, IAudioStorage audio, IOpti
         if (row is null || !PreviewLinks.IsServable(row.PreviewObjectKey, row.PreviewStartMs, row.PreviewDurationMs))
             throw new NotFoundException("Preview", query.Slug);
 
-        return await PreviewLinks.IssueAsync(audio, o, clock, row.PreviewObjectKey!, row.PreviewStartMs!.Value,
+        return await PreviewLinks.IssueAsync(audio, o, plays.Value, clock, row.PreviewObjectKey!, row.PreviewStartMs!.Value,
             row.PreviewDurationMs!.Value, row.DurationMs, ct);
     }
 }
@@ -84,7 +86,8 @@ public class GetTrackPreviewValidator : AbstractValidator<GetTrackPreviewQuery>
 public record GetCreatorTrackPreviewQuery(Guid TrackId) : IRequest<TrackPreviewResponse>;
 
 public class GetCreatorTrackPreviewHandler(
-    IAppDbContext db, ICurrentUser currentUser, IAudioStorage audio, IOptions<PreviewOptions> options, TimeProvider clock)
+    IAppDbContext db, ICurrentUser currentUser, IAudioStorage audio, IOptions<PreviewOptions> options, IOptions<PlayOptions> plays,
+    TimeProvider clock)
     : IRequestHandler<GetCreatorTrackPreviewQuery, TrackPreviewResponse>
 {
     public async Task<TrackPreviewResponse> Handle(GetCreatorTrackPreviewQuery query, CancellationToken ct)
@@ -96,7 +99,7 @@ public class GetCreatorTrackPreviewHandler(
             || !PreviewLinks.IsServable(track.PreviewObjectKey, track.PreviewStartMs, track.PreviewDurationMs))
             throw new NotFoundException("Preview", query.TrackId);
 
-        return await PreviewLinks.IssueAsync(audio, o, clock, track.PreviewObjectKey!, track.PreviewStartMs!.Value,
+        return await PreviewLinks.IssueAsync(audio, o, plays.Value, clock, track.PreviewObjectKey!, track.PreviewStartMs!.Value,
             track.PreviewDurationMs!.Value, track.DurationMs, ct);
     }
 }

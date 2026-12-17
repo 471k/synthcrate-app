@@ -641,6 +641,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "No play button on a track? Its preview isn't ready yet (it is made a few minutes after the creator uploads), or previews are switched off for now.",
       "If a preview doesn't load, the player says \"Couldn't load this preview.\" Select \"Try again\".",
       "Your phone's lock screen and your keyboard's media keys can pause, play and skip too.",
+      "A play counts after about 30 seconds of listening to a preview. Counting is being switched on step by step, so your plays may not show in the charts yet.",
     ],
     relatedArticleIds: ["listener-charts", "discover-browse"],
   },

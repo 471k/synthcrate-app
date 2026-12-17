@@ -478,3 +478,9 @@ when it is 135 seconds or shorter (PD140). It is what the player plays; original
 - **ffmpeg** is a system binary installed in the API image (`SynthCrate.API/Dockerfile`). CI has none: the one real
   render test is `[FfmpegFact]` and is skipped there; the job's logic is tested with a fake renderer.
 - **Browser:** the audio host must be in `media-src` (`CSP_MEDIA_ORIGINS`, `docs/infra/content-security-policy.md`).
+- **Rows** (`ChartTrackResponse`, the release page's tracks, the public track and the creator's track) carry
+  `HasPreview`; the switch turned off answers the preview reads with 404 code `PREVIEWS_OFF` (`PreviewsOffException`).
+- **Plays (P4):** the link carries `MinListenMs`, the live `Plays:MinListenSeconds`; the player sends the unchanged
+  `plays/start` (source Web) and `plays/complete` (measured time). No new counter, no change to `PlayOptions` or
+  `PlayCommands`; while ingestion is off (404, 503) or rate limited (429) the player ignores the error.
+  `load-tests/play-ingestion.js` asks for the preview link first when `TRACK_SLUG` is set.

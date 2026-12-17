@@ -38,6 +38,8 @@ export interface PlayerState {
   attempt: number;
   /** The current track's link expired mid-play and was asked for again once (spec §4.4); a second failure is an error. */
   reResolved: boolean;
+  /** P4: a new play session for every track started (not a resume or a re-resolve): one `startPlay` per session. */
+  session: number;
 }
 
 export const initialPlayerState: PlayerState = {
@@ -55,6 +57,7 @@ export const initialPlayerState: PlayerState = {
   unavailable: {},
   attempt: 0,
   reResolved: false,
+  session: 0,
 };
 
 function startTrack(state: PlayerState, index: number) {
@@ -66,6 +69,7 @@ function startTrack(state: PlayerState, index: number) {
   state.trackDurationMs = null;
   state.attempt += 1;
   state.reResolved = false;
+  state.session += 1;
 }
 
 function stop(state: PlayerState) {

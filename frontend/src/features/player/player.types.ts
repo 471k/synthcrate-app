@@ -33,4 +33,6 @@ export interface TrackPreview {
   startMs: number;
   durationMs: number;
   trackDurationMs: number | null;
+  /** The live `Plays:MinListenSeconds` in ms (P4): measured listening after which the play is completed. */
+  minListenMs: number;
 }
