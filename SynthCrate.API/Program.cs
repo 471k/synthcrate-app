@@ -311,6 +311,7 @@ try
     app.MapCatalogEndpoints();
     app.MapAiDetectionEndpoints();
     app.MapPlayEndpoints();
+    app.MapPreviewEndpoints();
     app.MapSeoEndpoints();
     app.MapAudioCostEndpoints();
     app.MapAccountEndpoints();

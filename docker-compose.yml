@@ -265,6 +265,9 @@ services:
       # appears in a header or a committed file.
       CSP_IMAGE_ORIGINS: ${R2_PUBLIC_URL:-}
       CSP_UPLOAD_ORIGINS: https://*.r2.cloudflarestorage.com
+      # D60 (PD141): preview clips play from presigned reads on the same R2 S3 endpoint (path-style
+      # https://{account}.r2.cloudflarestorage.com/{bucket}/audio/preview/...), the same wildcard.
+      CSP_MEDIA_ORIGINS: https://*.r2.cloudflarestorage.com
     ports:
       - "8081:8080"
 

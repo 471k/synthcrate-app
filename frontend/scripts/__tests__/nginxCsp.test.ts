@@ -46,7 +46,7 @@ const EXPECTED: Record<string, string[]> = {
   // D32 (PD49): 'self' for the email preview, which the app now loads from /api/v1/notifications/{id}/preview?t= in a
   // sandboxed frame (an iframe src, unlike the old srcdoc, is governed by frame-src). The preview sends its own policy.
   "frame-src": ["'self'", "https://accounts.google.com/gsi/", "https://appleid.apple.com"],
-  "media-src": ["'self'"],
+  "media-src": ["'self'", "${CSP_MEDIA_ORIGINS}"],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],
   "form-action": ["'self'", "https://appleid.apple.com"],

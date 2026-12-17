@@ -54,6 +54,7 @@ function main() {
     // Every /api request is answered by page.route in the spec; the upstream only has to resolve for nginx to start.
     "-e", "BACKEND_HOST=127.0.0.1", "-e", "BACKEND_PORT=9", "-e", "IS_STAGING=",
     "-e", "CSP_IMAGE_ORIGINS=https://cdn.example.com", "-e", "CSP_UPLOAD_ORIGINS=https://*.r2.cloudflarestorage.com",
+    "-e", "CSP_MEDIA_ORIGINS=https://*.r2.cloudflarestorage.com",
     "-v", `${templatePath}:/etc/nginx/templates/default.conf.template:ro`,
     "-v", `${join(root, "dist-csp")}:/usr/share/nginx/html:ro`,
     IMAGE,
