@@ -43,10 +43,14 @@ export function parsePartOrigins(code: string | null | undefined): PartOrigins |
   return Object.fromEntries(PART_ORDER.map((part, i) => [part, codeToOrigin(code[i] as OriginCode)])) as PartOrigins;
 }
 
-/** Stroke widths in CSS px (the strokes don't scale with the drawing). */
-export const THIN_STROKE = 0.6;
-export const HEAVY_STROKE = 1.45;
-/** No stroke is wider than this share of the lane pitch, so adjacent heavy lines never touch. */
+/**
+ * Stroke widths in CSS px (the strokes don't scale with the drawing). PD135 (D59): the AI line is 1 px, on the pixel grid
+ * (see `laneCentre`), so it renders at its colour instead of anti-aliased across two pixel rows; the person line is
+ * 2.4 px, so the weight cue keeps its 2.4× ratio.
+ */
+export const THIN_STROKE = 1;
+export const HEAVY_STROKE = 2.4;
+/** No stroke is wider than this share of the lane pitch, so adjacent heavy lines never touch at a small pitch. */
 export const STROKE_CAP = 0.52;
 /** The hand-drawn wobble's largest offset from the lane's centre, as a share of the pitch. */
 export const WOBBLE_SHARE = 0.18;
@@ -67,7 +71,10 @@ export function strokeWidth(kind: StrokeKind, pitch: number): number {
   return Math.min(base, STROKE_CAP * pitch);
 }
 
-/** The largest wobble offset at a pitch: a hand-drawn line plus half its stroke stays inside its half of the lane gap. */
+/**
+ * The largest wobble offset at a pitch: two adjacent hand-drawn lines, each at its widest offset toward the other, keep
+ * at least 1 px between them (`pitch - 2 × amplitude - stroke ≥ 1`).
+ */
 export function wobbleAmplitude(pitch: number): number {
   return Math.min(WOBBLE_SHARE * pitch, Math.max(0, (pitch - strokeWidth("person", pitch)) / 2 - 0.5));
 }
@@ -127,6 +134,15 @@ function wobble(x0: number, x1: number, y: number, pitch: number, random: () => 
   return `${d}L${r2(last[0])} ${r2(last[1])}`;
 }
 
+/**
+ * The y of a lane's centre line: on a half pixel, so a 1 px straight line fills exactly one pixel row (two device rows
+ * at 2×) and renders at its colour. At `pitch / 2` an even pitch put the line on a pixel boundary, anti-aliased across
+ * two rows at partial coverage (D58-C9, PD135). The lane's top sits on a whole pixel in every caller.
+ */
+export function laneCentre(pitch: number): number {
+  return Math.floor(pitch / 2) + 0.5;
+}
+
 /** How many alternating runs an AI-assisted line has at a width: about one per 16 px, never fewer than two. */
 export function assistedRuns(width: number): number {
   return Math.min(12, Math.max(2, Math.round(width / 16)));
@@ -137,7 +153,7 @@ export function assistedRuns(width: number): number {
  * N: no line, two short ticks at the ends.
  */
 export function laneStrokes(origin: PartOrigin, seed: number, width: number, pitch: number): LaneStroke[] {
-  const y = pitch / 2;
+  const y = laneCentre(pitch);
   const random = seeded(seed);
   if (origin === "AiGenerated") {
     return [{ kind: "ai", d: straight(0, width, y), strokeWidth: strokeWidth("ai", pitch) }];

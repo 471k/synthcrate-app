@@ -5,6 +5,7 @@ import {
   THIN_STROKE,
   assistedRuns,
   codeToOrigin,
+  laneCentre,
   laneSeed,
   laneStrokes,
   linePath,
@@ -76,7 +77,7 @@ describe("linePath and laneStrokes (D58 PD133)", () => {
     const [ai] = laneStrokes("AiGenerated", 1, 96, 8);
     expect(laneStrokes("AiGenerated", 1, 96, 8)).toHaveLength(1);
     expect(ai).toMatchObject({ kind: "ai", strokeWidth: THIN_STROKE });
-    expect(new Set(yValues(ai.d))).toEqual(new Set([4]));
+    expect(new Set(yValues(ai.d))).toEqual(new Set([laneCentre(8)]));
 
     const person = laneStrokes("Human", 1, 96, 8);
     expect(person).toHaveLength(1);
@@ -93,7 +94,7 @@ describe("linePath and laneStrokes (D58 PD133)", () => {
       strokes.forEach((s, i) => expect(s.kind).toBe(i % 2 === 0 ? "ai" : "person"));
       expect(new Set(strokes.map((s) => s.kind))).toEqual(new Set(["ai", "person"]));
       expect(strokes[0].d.startsWith("M0 ")).toBe(true);
-      expect(strokes[strokes.length - 1].d).toMatch(new RegExp(`[HL]${width}( 4)?$`));
+      expect(strokes[strokes.length - 1].d).toMatch(new RegExp(`[HL]${width}( ${laneCentre(8)})?$`));
     }
   });
 
@@ -124,7 +125,7 @@ describe("linePath and laneStrokes (D58 PD133)", () => {
     for (const pitch of PITCHES) {
       for (let seed = 0; seed < 50; seed++) {
         for (const y of yValues(linePath("Human", seed, 96, pitch))) {
-          expect(Math.abs(y - pitch / 2)).toBeLessThanOrEqual(wobbleAmplitude(pitch) + 0.01);
+          expect(Math.abs(y - laneCentre(pitch))).toBeLessThanOrEqual(wobbleAmplitude(pitch) + 0.01);
         }
       }
     }

@@ -1,6 +1,6 @@
 import { cn } from "@/shared/utils/cn";
 import type { PartOrigin } from "@/features/tracks/tracks.types";
-import { laneSeed, laneStrokes } from "./provenanceLinePaths";
+import { laneCentre, laneSeed, laneStrokes } from "./provenanceLinePaths";
 import { LaneStrokes } from "./ProvenanceLines";
 
 /**
@@ -20,7 +20,7 @@ export function ProvenanceLine({ origin, seed, index, pitch, width, className }:
     <svg data-testid="provenance-line" data-origin={origin ?? "unset"} aria-hidden="true" focusable="false"
       viewBox={`0 0 ${width} ${pitch}`} preserveAspectRatio="none" className={cn("block overflow-visible", className)}>
       {origin === null ? (
-        <path d={`M0 ${pitch / 2}H${width}`} data-kind="unset" className="text-rule" fill="none" stroke="currentColor"
+        <path d={`M0 ${laneCentre(pitch)}H${width}`} data-kind="unset" className="text-rule" fill="none" stroke="currentColor"
           strokeWidth={1} vectorEffect="non-scaling-stroke" />
       ) : (
         <LaneStrokes strokes={laneStrokes(origin, laneSeed(seed, index), width, pitch)} />
