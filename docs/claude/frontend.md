@@ -531,6 +531,29 @@ need raw values, reviewed there. Test: `scripts/__tests__/checkRawPalette.test.t
 - Tests: `src/app/__tests__/serviceWorker.test.ts` (registration and dev cleanup) and `swRouting.test.ts` (runs the real
   `sw.js` in a `node:vm` sandbox).
 
+## Five lines (D58, 2026-12-16)
+
+Every track declares how its five parts were made (`PART_ORDER`: composition, lyrics, vocals, instruments, mixing and
+mastering). D58 draws them as five lines, inside the After Hours theme (PD130).
+
+- **Data:** catalog rows carry `partOrigins`, five letters (A = AI, S = AI-assisted, H = person, N = none); read it
+  with `parsePartOrigins` (`features/tracks/components/provenanceLinePaths.ts`), which gives null for anything that
+  isn't five of those letters. Null draws nothing: no strip, no placeholder (D58-C4).
+- **Tokens:** `--color-line-ai` and `--color-line-person` (`text-line-ai`, `text-line-person`), strokes only, never
+  text; light and dark in `@theme`, the dark `:root` and both After Hours blocks, each with its measured contrast.
+- **The rule (PD133):** colour is one cue of three. Weight: AI 0.6 px, person 1.45 px, capped at 0.52 × pitch so two
+  heavy lines never touch. Shape: AI straight, person hand-drawn. AI-assisted alternates thin AI and heavy person runs;
+  none draws two short ticks in the ink. Under forced colours the strokes take `CanvasText` (D58-C5).
+- **Components:** `ProvenanceLines` (a track's five lanes in one SVG), `ProvenanceLine` (one lane, or a faint
+  `--color-rule` rule when no origin is chosen), `ProvenanceLinesKey` (the key, real text). All are `aria-hidden` except
+  the key's text; the facts are always in words nearby. SVG only: `viewBox` plus `preserveAspectRatio="none"` and
+  `vector-effect="non-scaling-stroke"`, widths as SVG attributes, no inline `style`, no effect, no measurement. The
+  wobble is seeded by the track id and the part's index (never `Math.random`), so a track draws the same lines everywhere.
+- **Where:** `TrackRow` (the Parts column, 40 × 96 px at pitch 8, from page-lg where the list has it; otherwise under
+  the creator line, 35 px at pitch 7, full width of the text column; charts and creator pages never get the column,
+  D58-C3), `RowProvenance` (the five parts in words), the track page's `DeclaredPart` (one line per part, pitch 12),
+  `ProvenanceForm` (a live preview under the selects), and the key before the list on Discover and the charts.
+
 ## Component Rules
 
 - One component per file. File name matches component name.
