@@ -541,8 +541,11 @@ mastering). D58 draws them as five lines, inside the After Hours theme (PD130).
   isn't five of those letters. Null draws nothing: no strip, no placeholder (D58-C4).
 - **Tokens:** `--color-line-ai` and `--color-line-person` (`text-line-ai`, `text-line-person`), strokes only, never
   text; light and dark in `@theme`, the dark `:root` and both After Hours blocks, each with its measured contrast.
-- **The rule (PD133):** colour is one cue of three. Weight: AI 0.6 px, person 1.45 px, capped at 0.52 × pitch so two
-  heavy lines never touch. Shape: AI straight, person hand-drawn. AI-assisted alternates thin AI and heavy person runs;
+- **The rule (PD133, PD135):** colour is one cue of three. Weight: AI 1 px, person 2.4 px, capped at 0.52 × pitch so
+  two heavy lines never touch; every lane is centred on a half pixel (`laneCentre`), so the 1 px line fills one pixel
+  row and renders at its colour instead of anti-aliased (D58-C9). Keep a drawing's top on a whole CSS pixel (no
+  centring in an odd-height box), or the 1 px line blurs again.
+  Shape: AI straight, person hand-drawn. AI-assisted alternates thin AI and heavy person runs;
   none draws two short ticks in the ink. Under forced colours the strokes take `CanvasText` (D58-C5).
 - **Components:** `ProvenanceLines` (a track's five lanes in one SVG), `ProvenanceLine` (one lane, or a faint
   `--color-rule` rule when no origin is chosen), `ProvenanceLinesKey` (the key, real text). All are `aria-hidden` except
