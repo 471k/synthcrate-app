@@ -277,6 +277,21 @@ step green, no rerun (PD65 not triggered).
 - The e2e suite runs against Vite dev; the lines have no production-only code.
 - Responses cached before deploy carry no `partOrigins` until they expire (PD132).
 
+## 9b. Not built (prompt §8), and one follow-up
+
+Not built, as the prompt specified: solo and "play the five notes" (no stems; audio stays private, PD4); an artwork
+lane (a product and Legal decision; see §6 item 6); a declared-versus-detected state on the lines (AD2: detection stays in
+"Detected"); a reskin, a canvas renderer, an animated hero strip, the canvas's Home hero; any API field beyond
+`partOrigins`.
+
+**Follow-up proposal: filter by a single part** ("human vocals only", "a person wrote the lyrics"). Discover's filters
+already include "AI use" (the classification). A per-part filter would need: a query parameter per part (or one
+`part=Vocals:Human` pair), validated against `PART_ORDER` and `PartOrigin`; a composite index on the provenance part
+columns used (today none of them is indexed for browsing); a decision on whether "AI-assisted" matches "AI" and
+"person" searches; and a place in Discover's filter row, which the D53 density budget keeps tight (perhaps inside the
+"AI use" select as grouped options). Sorting by a part has no natural order and isn't proposed. A decision for Phi; no
+code here.
+
 ## 10. Verify locally
 
 ```bash
