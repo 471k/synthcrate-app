@@ -303,3 +303,21 @@ test("Discover and a chart with the lines pass axe at 1280 and 390", async ({ pa
   }
 });
 
+// D59 (PD135): the rendered stroke widths. AI 1 px (on the pixel grid), person 2.4 px. The rendered contrast itself is a
+// session measurement, not a test (anti-aliasing varies across machines); see the D59 run report.
+test("Discover at 1280: an AI stroke is 1 px and a person stroke 2.4 px wide", async ({ page }) => {
+  await linedMocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  const strip = visibleStrips(rows(page).first());
+  await expect(strip).toHaveCount(1);
+  const widths = await strip.evaluate((svg) => ({
+    ai: Array.from(svg.querySelectorAll('path[data-kind="ai"]')).map((p) => getComputedStyle(p).strokeWidth),
+    person: Array.from(svg.querySelectorAll('path[data-kind="person"]')).map((p) => getComputedStyle(p).strokeWidth),
+  }));
+  expect(widths.ai.length).toBeGreaterThan(0);
+  expect(widths.person.length).toBeGreaterThan(0);
+  expect(new Set(widths.ai)).toEqual(new Set(["1px"]));
+  expect(new Set(widths.person)).toEqual(new Set(["2.4px"]));
+});
+

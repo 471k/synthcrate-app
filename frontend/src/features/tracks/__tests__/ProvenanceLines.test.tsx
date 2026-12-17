@@ -3,7 +3,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { ProvenanceLines } from "@/features/tracks/components/ProvenanceLines";
 import { ProvenanceLine } from "@/features/tracks/components/ProvenanceLine";
 import { ProvenanceLinesKey } from "@/features/tracks/components/ProvenanceLinesKey";
-import { parsePartOrigins, STROKE_CAP } from "@/features/tracks/components/provenanceLinePaths";
+import { laneCentre, parsePartOrigins, STROKE_CAP } from "@/features/tracks/components/provenanceLinePaths";
 import { ORIGIN_ORDER, ORIGIN_SHORT_LABELS } from "@/features/tracks/provenanceParts";
 
 afterEach(cleanup);
@@ -118,3 +118,25 @@ describe("ProvenanceLinesKey (D58)", () => {
     expectNoInlineStyle(key);
   });
 });
+
+describe("five-lines weights in the markup (D59 PD135)", () => {
+  it("gives an AI stroke stroke-width 1 and a person stroke 2.4, in a strip and in a single line", () => {
+    render(<>
+      <ProvenanceLines origins={MIXED} seed="t1" pitch={8} width={96} />
+      <ProvenanceLine origin="AiAssisted" seed="t1" index={2} pitch={12} width={96} />
+    </>);
+    const ai = Array.from(document.querySelectorAll('path[data-kind="ai"]'));
+    const person = Array.from(document.querySelectorAll('path[data-kind="person"]'));
+    expect(ai.length).toBeGreaterThan(0);
+    expect(person.length).toBeGreaterThan(0);
+    for (const p of ai) expect(p).toHaveAttribute("stroke-width", "1");
+    for (const p of person) expect(p).toHaveAttribute("stroke-width", "2.4");
+  });
+
+  it("draws the unset lane's rule on the lane centre", () => {
+    render(<ProvenanceLine origin={null} seed="t1" index={0} pitch={12} width={96} />);
+    expect(screen.getByTestId("provenance-line").querySelector("path")).toHaveAttribute("d", `M0 ${laneCentre(12)}H96`);
+    expect(laneCentre(12)).toBe(6.5);
+  });
+});
+

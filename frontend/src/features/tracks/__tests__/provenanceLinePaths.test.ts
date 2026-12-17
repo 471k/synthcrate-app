@@ -141,3 +141,46 @@ describe("linePath and laneStrokes (D58 PD133)", () => {
     }
   });
 });
+
+describe("five-lines weights (D59 PD135)", () => {
+  it("draws AI 1 px and a person 2.4 px at the row pitch, the 2.4x weight cue", () => {
+    expect(THIN_STROKE).toBe(1);
+    expect(HEAVY_STROKE).toBe(2.4);
+    expect(strokeWidth("ai", 8)).toBe(1);
+    expect(strokeWidth("person", 8)).toBe(2.4);
+    expect(strokeWidth("tick", 8)).toBe(1);
+  });
+
+  it("still caps a stroke at 0.52 of a small pitch", () => {
+    expect(strokeWidth("person", 4)).toBeCloseTo(0.52 * 4, 10);
+    expect(strokeWidth("ai", 1)).toBeCloseTo(0.52, 10);
+  });
+
+  it("centres a lane on a half pixel, so a 1 px line fills one pixel row", () => {
+    expect(laneCentre(8)).toBe(4.5);
+    expect(laneCentre(7)).toBe(3.5);
+    expect(laneCentre(12)).toBe(6.5);
+    for (const pitch of [...PITCHES, 2, 3, 5, 6]) expect(laneCentre(pitch) % 1).toBe(0.5);
+  });
+
+  it("draws every AI stroke, and the end ticks, on the lane centre at every pitch in use", () => {
+    for (const pitch of PITCHES) {
+      for (const origin of ["AiGenerated", "AiAssisted"] as const) {
+        for (const s of laneStrokes(origin, 11, 96, pitch).filter((x) => x.kind === "ai")) {
+          expect(new Set(yValues(s.d))).toEqual(new Set([laneCentre(pitch)]));
+        }
+      }
+      for (const s of laneStrokes("NotApplicable", 11, 96, pitch)) {
+        const [y0, y1] = yValues(s.d);
+        expect((y0 + y1) / 2).toBeCloseTo(laneCentre(pitch), 10);
+      }
+    }
+  });
+
+  it("keeps at least 1.5 px between two adjacent heavy hand-drawn lines at pitches 7, 8 and 12", () => {
+    for (const pitch of PITCHES) {
+      expect(pitch - 2 * (wobbleAmplitude(pitch) + HEAVY_STROKE / 2)).toBeGreaterThanOrEqual(1.5);
+    }
+  });
+});
+
