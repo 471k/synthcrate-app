@@ -54,6 +54,13 @@ test("creator declares each part, sees the label, publishes, and the track page 
   await page.goto("/creator/tracks/t1");
   await expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible();
 
+  // D58 (PD131): the five-lines preview under the choices: every lane empty (a faint rule) before any choice; axe passes.
+  const preview = page.getByTestId("provenance-lines-preview");
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute("aria-hidden", "true");
+  await expect(preview.locator('[data-origin="unset"]')).toHaveCount(5);
+  await scan(page);
+
   await page.getByLabel("AI generator").selectOption("g1");
   await page.getByLabel("Version").fill("v5");
   await page.getByLabel("Plan").fill("Pro");
@@ -67,6 +74,10 @@ test("creator declares each part, sees the label, publishes, and the track page 
   await expect(page.getByText("This track will be labelled Fully AI")).toBeVisible();
   await parts.getByLabel("Vocals", { exact: true }).selectOption("Human");
   await expect(page.getByText("This track will be labelled AI-assisted")).toBeVisible();
+  // D58: each lane follows its choice, as listeners will see it.
+  await expect(preview.getByTestId("provenance-line")).toHaveCount(5);
+  expect(await preview.getByTestId("provenance-line").evaluateAll((els) => els.map((e) => e.getAttribute("data-origin"))))
+    .toEqual(["AiGenerated", "Human", "Human", "AiGenerated", "Human"]);
   await parts.getByLabel("Different tool for this part (optional)").first().fill("Stem tool");
   await page.locator("#prov-attest").check();
   await scan(page);

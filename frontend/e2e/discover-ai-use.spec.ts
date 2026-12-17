@@ -59,7 +59,8 @@ test("at 1100, 1280 and 1920 the five filters share one row, and Sort sits in th
     const box = (await sort.boundingBox())!;
     const headerBox = (await header.boundingBox())!;
     const count = (await header.getByText("20 tracks", { exact: true }).boundingBox())!;
-    const genre = (await header.getByText("Genre", { exact: true }).boundingBox())!;
+    // D58: the first column is Parts now (the five lines), so the columns begin there.
+    const genre = (await header.getByText("Parts", { exact: true }).boundingBox())!;
     expect(box.height, `a 44 px Sort at ${width}`).toBeGreaterThanOrEqual(44);
     expect(box.y, "inside the header row").toBeGreaterThanOrEqual(headerBox.y);
     expect(box.y + box.height, "inside the header row").toBeLessThanOrEqual(headerBox.y + headerBox.height);
@@ -123,7 +124,8 @@ test("with a filter set at 1100 and 1280, Sort stays in the list's header row be
     const box = (await sort.boundingBox())!;
     const headerBox = (await header.boundingBox())!;
     const titleBox = (await title.boundingBox())!;
-    const genre = (await header.getByText("Genre", { exact: true }).boundingBox())!;
+    // D58: the first column is Parts now (the five lines), so the columns begin there.
+    const genre = (await header.getByText("Parts", { exact: true }).boundingBox())!;
     expect(box.height, `a 44 px Sort at ${width}`).toBeGreaterThanOrEqual(44);
     expect(box.y, "inside the header row").toBeGreaterThanOrEqual(headerBox.y);
     expect(box.y + box.height, "inside the header row").toBeLessThanOrEqual(headerBox.y + headerBox.height);

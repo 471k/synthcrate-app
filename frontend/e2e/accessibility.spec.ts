@@ -44,7 +44,8 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 /** `/discover`'s three reads (UX4): a page of tracks, the genre list and the generator list. */
 async function mockDiscover(page: Page) {
-  const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" });
+  // D58: the rows carry their five part origins, so axe scans the lines and the key in both colour schemes.
+  const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno", partOrigins: "AHSNH" });
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [row("t1", "Night Drive"), row("t2", "Glass Rain")], page: 2, pageSize: 20, totalCount: 85 })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
   await mockGenreOptions(page, genreOptionsOf([{ id: "g1", name: "Synthwave", slug: "synthwave" }]));
@@ -265,6 +266,8 @@ const catalogTrack = (id: string, title: string) => ({
   id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
   // D24 DP3: every catalog row carries its length, date, genre and vocals.
   coverUrl: null, durationMs: 185000, publishedAt: "2026-11-27T00:00:00Z", genreName: "Synthwave", genreSlug: "synthwave", vocalsMode: "SyntheticVocals",
+  // D58: the five part origins, so the chart, genre and creator scans include the lines.
+  partOrigins: "AHSNH",
 });
 const CATALOG_CHART = {
   chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23", periodEnd: "2026-11-29", version: 3,
@@ -287,11 +290,11 @@ const CATALOG_TRACK = {
 const CATALOG_RELEASE = {
   id: "r1", title: "Night Drive EP", slug: "night-drive-ep", creatorName: "Ana Kola", creatorSlug: "ana",
   publishedAt: "2026-11-27T00:00:00Z",
-  tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", durationMs: 185000, generatorName: "Suno" }],
+  tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", durationMs: 185000, generatorName: "Suno", partOrigins: "AHSNH" }],
 };
 const CATALOG_GENRE = {
   id: "g1", name: "Synthwave", slug: "synthwave",
-  tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno" }],
+  tracks: [{ id: "t1", title: "Night Drive", slug: "night-drive", creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno", partOrigins: "AHSNH" }],
 };
 
 const CATALOG_CREATOR = {
@@ -450,4 +453,26 @@ test.describe("Shared track row (D24)", () => {
     const rowHeight = await page.getByRole("list", { name: "Top 100 entries" }).locator("li").first().evaluate((el) => el.getBoundingClientRect().height);
     expect(rowHeight).toBeGreaterThanOrEqual(56);
   });
+});
+
+// D58 (PD131): the track page's "Declared by the creator" list draws each part's line beside its value from sm (under
+// it below sm), aria-hidden; the page passes axe with them in both colour schemes.
+test("a track page draws one line per declared part and passes axe, at 1280 and 390", async ({ page }) => {
+  await mockApiFallback(page);
+  await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(CATALOG_TRACK)));
+  await page.goto("/track/night-drive");
+  await expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const list = page.locator('[data-tour="listener-provenance-lines"]');
+    const lines = list.getByTestId("provenance-line");
+    await expect(lines).toHaveCount(5);
+    for (const line of await lines.all()) await expect(line).toBeVisible();
+    // Beside the value from sm; under it below sm.
+    const value = (await list.getByText("Made by a person", { exact: true }).first().boundingBox())!;
+    const lastLine = (await lines.last().boundingBox())!;
+    if (width === 1280) expect(lastLine.x, "beside the value").toBeGreaterThan(value.x);
+    else expect(lastLine.y, "under the value").toBeGreaterThanOrEqual(value.y + value.height - 1);
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  }
 });

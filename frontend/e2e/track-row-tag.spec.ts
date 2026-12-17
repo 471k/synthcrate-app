@@ -190,3 +190,116 @@ for (const [name, path] of [["Discover", "/discover"], ["a chart", "/charts/top-
     }
   });
 }
+
+// D58 (PD131, PD133): the five lines. A row whose `partOrigins` parses draws them in the Parts column from page-lg on
+// Discover (and genre, release, search), and under the creator line below that and on charts and creator pages at
+// every width (D58-C3). The strip is aria-hidden and sits under the stretched link.
+const LINED = TWENTY.map((t, i) => ({ ...t, partOrigins: i === 3 ? null : "AHSNH" }));
+const LINED_CHART = { ...CHART, entries: LINED.slice(0, 6).map((track, i) => ({ rank: i + 1, previousRank: null, track })) };
+
+async function linedMocks(page: Page) {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: LINED, page: 1, pageSize: 20, totalCount: 20 })));
+  await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(LINED_CHART)));
+}
+
+/** The visible five-lines strips in a row. */
+const visibleStrips = (row: ReturnType<typeof rows>) => row.getByTestId("provenance-lines").filter({ visible: true });
+
+test("Discover at 1280: the lines are in the Parts column, 40 by 96 px, and the row keeps its 57 px pitch", async ({ page }) => {
+  await linedMocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  const first = rows(page).first();
+  await expect(first.getByRole("link", { name: LINED[0].title })).toBeVisible();
+  await expect(page.getByTestId("track-list-header").getByText("Parts", { exact: true })).toBeVisible();
+  await expect(visibleStrips(first)).toHaveCount(1);
+  const strip = (await visibleStrips(first).boundingBox())!;
+  expect(Math.round(strip.height)).toBe(40);
+  expect(Math.round(strip.width)).toBe(96);
+  const cell = (await first.getByTestId("row-parts-cell").boundingBox())!;
+  expect(strip.x).toBeGreaterThanOrEqual(cell.x - 0.5);
+  // A row without partOrigins: an empty cell, no strip, no placeholder.
+  await expect(visibleStrips(rows(page).nth(3))).toHaveCount(0);
+  await expect(rows(page).nth(3).getByTestId("row-parts-cell")).toBeEmpty();
+  const pitch = await rows(page).evaluateAll((els) => Math.round(els[1].getBoundingClientRect().top - els[0].getBoundingClientRect().top));
+  expect(pitch).toBe(57);
+  // The key, once, before the list.
+  await expect(page.getByTestId("provenance-lines-key")).toHaveCount(1);
+  expect((await page.getByTestId("provenance-lines-key").boundingBox())!.y).toBeLessThan((await rows(page).first().boundingBox())!.y);
+});
+
+test("Discover at 390: the lines sit under the creator, the text column's width, and the row is 92 px", async ({ page }) => {
+  await linedMocks(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/discover");
+  const first = rows(page).first();
+  await expect(first.getByRole("link", { name: LINED[0].title })).toBeVisible();
+  await expect(visibleStrips(first)).toHaveCount(1);
+  const strip = (await visibleStrips(first).boundingBox())!;
+  const creator = (await first.getByRole("link", { name: "Maria Silva Hoxhaj" }).boundingBox())!;
+  expect(strip.y, "under the creator line").toBeGreaterThanOrEqual(creator.y + creator.height);
+  expect(Math.round(strip.height)).toBe(35);
+  expect(Math.abs(strip.width - (await columnWidth(page, LINED[0].title)))).toBeLessThanOrEqual(1);
+  // D58: measured row heights at 390: 91 px plus the hairline with the lines, 56 + 1 without (row 3 has none).
+  expect(Math.round((await first.boundingBox())!.height)).toBe(92);
+  expect(Math.round((await rows(page).nth(3).boundingBox())!.height)).toBe(57);
+  // A click on the strip opens the track (it is under the stretched link).
+  await page.mouse.click(strip.x + strip.width / 2, strip.y + strip.height / 2);
+  await expect(page).toHaveURL(new RegExp(`/track/${LINED[0].slug}$`));
+});
+
+test("a chart at 1280 and 390: no Parts column, the lines under the creator at both widths", async ({ page }) => {
+  await linedMocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/charts/top-100");
+  const first = rowOf(page, LINED[0].title);
+  await expect(first.getByRole("link", { name: LINED[0].title, exact: true })).toBeVisible();
+  await expect(page.getByTestId("track-list-header").getByText("Parts", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("provenance-lines-key")).toHaveCount(1);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(visibleStrips(first)).toHaveCount(1);
+    const strip = (await visibleStrips(first).boundingBox())!;
+    const creator = (await first.getByRole("link", { name: "Maria Silva Hoxhaj" }).boundingBox())!;
+    expect(strip.y, `under the creator at ${width}`).toBeGreaterThanOrEqual(creator.y + creator.height);
+    expect(Math.round((await first.boundingBox())!.height), `row height at ${width}`).toBe(92);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("forced colours: the lines take the system text colour, and weight and shape still tell AI from a person", async ({ page }) => {
+  await linedMocks(page);
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  const strip = visibleStrips(rows(page).first());
+  await expect(strip).toHaveCount(1);
+  const found = await strip.evaluate((svg) => {
+    const ink = getComputedStyle(svg).color;
+    const of = (kind: string) => Array.from(svg.querySelectorAll(`path[data-kind="${kind}"]`)) as SVGPathElement[];
+    return {
+      ink,
+      ai: of("ai").map((p) => ({ stroke: getComputedStyle(p).stroke, width: Number(p.getAttribute("stroke-width")), curved: p.getAttribute("d")!.includes("Q") })),
+      person: of("person").map((p) => ({ stroke: getComputedStyle(p).stroke, width: Number(p.getAttribute("stroke-width")), curved: p.getAttribute("d")!.includes("Q") })),
+    };
+  });
+  for (const s of [...found.ai, ...found.person]) expect(s.stroke, "stroke is the forced text colour").toBe(found.ink);
+  expect(Math.min(...found.person.map((p) => p.width))).toBeGreaterThan(Math.max(...found.ai.map((p) => p.width)));
+  expect(found.ai.every((p) => !p.curved), "AI lines are straight").toBe(true);
+  expect(found.person.every((p) => p.curved), "person lines are hand-drawn").toBe(true);
+});
+
+test("Discover and a chart with the lines pass axe at 1280 and 390", async ({ page }) => {
+  await linedMocks(page);
+  for (const path of ["/discover", "/charts/top-100"]) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.getByRole("link", { name: LINED[0].title, exact: true })).toBeVisible();
+      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      expect(results.violations, `${path} at ${width}`).toEqual([]);
+    }
+  }
+});
+

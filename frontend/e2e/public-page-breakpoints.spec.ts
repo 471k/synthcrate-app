@@ -140,11 +140,13 @@ async function discoverDensity(page: Page, path = "/discover") {
 // the spacing on the grid, and 10 rows fit whole. PD40 allows 10, recorded.
 // D54 (PD122) measured at 1280x900: the facet names moved inside the filter triggers, so the 24 px label line is gone
 // (306 - 24 = 282). 10 rows fit whole (282 + 10 x 57 = 852); an eleventh needs the list to start at 273 or higher.
+// D58 (PD131) measured at 1280x900: the five-lines key ("Five lines per track." and its four swatches) sits before the
+// list, 16 px plus the 8 px gap (282 + 24 = 306). 10 rows still fit whole (306 + 9 x 57 + 56 = 875; PD40 allows 10).
 test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 20 sit above the fold", async ({ page }) => {
   const { pitch, above, top } = await discoverDensity(page);
   expect(pitch).toBe(57);
   expect(above).toBeGreaterThanOrEqual(10);
-  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(282);
+  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(306);
 });
 
 // D49 (PD97, DB1) measured at 1280x900 with a filter set (one chip or two, the same): Sort is in the header row there
@@ -152,11 +154,12 @@ test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 
 // D54 (PD122): without the filters' label line the list starts 24 px higher (374 - 24 = 350). 9 rows fit whole, as
 // before (350 + 9 x 57 = 863; a tenth needs the list to start at 330 or higher, and the line with the chips alone is
 // 44 px plus its margins).
+// D58 (PD131): the key before the list adds 24 px (350 + 24 = 374); 9 rows still fit whole (374 + 8 x 57 + 56 = 886).
 test("Discover: at 1280x900 with a filter set at least 9 of 20 rows sit above the fold", async ({ page }) => {
   const { pitch, above, top } = await discoverDensity(page, "/discover?genre=ambient");
   expect(pitch).toBe(57);
   expect(above).toBeGreaterThanOrEqual(9);
-  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(350);
+  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(374);
 });
 
 test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title, then Sort", async ({ page }) => {
@@ -303,3 +306,26 @@ test("the header shows exactly one brand mark at 398, 399, 400 and 401", async (
     expect(await overflow(page), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
   }
 });
+
+// D58 (PD131): Discover and a chart whose rows draw the five lines (in the Parts column from page-lg on Discover, under
+// the creator elsewhere) never scroll sideways.
+test("Discover and a chart with the five lines: no sideways scroll at 320, 390, 768 and 1280", async ({ page }) => {
+  await mocks(page);
+  const lined = TWENTY.map((t) => ({ ...t, partOrigins: "AHSNH" }));
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: lined, page: 1, pageSize: 20, totalCount: 20 })));
+  await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json({
+    chartType: "OverallTop100", genreSlug: null, periodStart: "2026-11-23", periodEnd: "2026-11-29", version: 3,
+    computedAt: "2026-11-25T03:15:00Z", nextCursor: null, entries: lined.slice(0, 6).map((track, i) => ({ rank: i + 1, previousRank: null, track })),
+  })));
+  for (const path of ["/discover", "/charts/top-100"]) {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByTestId("provenance-lines").filter({ visible: true }).first()).toBeVisible();
+      expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
