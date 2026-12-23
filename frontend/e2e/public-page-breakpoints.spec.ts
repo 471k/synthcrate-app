@@ -142,11 +142,13 @@ async function discoverDensity(page: Page, path = "/discover") {
 // (306 - 24 = 282). 10 rows fit whole (282 + 10 x 57 = 852); an eleventh needs the list to start at 273 or higher.
 // D58 (PD131) measured at 1280x900: the five-lines key (one sentence, its four swatches and a link, PD156) sits before the
 // list, 16 px plus the 8 px gap (282 + 24 = 306). 10 rows still fit whole (306 + 9 x 57 + 56 = 875; PD40 allows 10).
+// D62 (N54) measured at 1280x900: the filter row shows no hints, so it is 20 px shorter (306 - 20 = 286). 10 rows
+// fit whole (286 + 9 x 57 + 56 = 855); an eleventh still needs 273 or higher.
 test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 20 sit above the fold", async ({ page }) => {
   const { pitch, above, top } = await discoverDensity(page);
   expect(pitch).toBe(57);
   expect(above).toBeGreaterThanOrEqual(10);
-  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(306);
+  expect(top, "the list starts no lower than measured").toBeLessThanOrEqual(286);
 });
 
 // PD156: the key's sentence and link make it 784 px long. It stays one 16 px line at 1280 on Discover and on a chart, whose
@@ -179,11 +181,12 @@ test("the five-lines key is one 16 px line at 1280 on Discover and on a chart, w
 // before (350 + 9 x 57 = 863; a tenth needs the list to start at 330 or higher, and the line with the chips alone is
 // 44 px plus its margins).
 // D58 (PD131): the key before the list adds 24 px (350 + 24 = 374); 9 rows still fit whole (374 + 8 x 57 + 56 = 886).
+// D62 (N54): without the hints under the filters the list starts 20 px higher (374 - 20 = 354); 9 rows fit whole (866).
 test("Discover: at 1280x900 with a filter set at least 9 of 20 rows sit above the fold", async ({ page }) => {
   const { pitch, above, top } = await discoverDensity(page, "/discover?genre=ambient");
   expect(pitch).toBe(57);
   expect(above).toBeGreaterThanOrEqual(9);
-  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(374);
+  expect(top, "the filtered list starts no lower than measured").toBeLessThanOrEqual(354);
 });
 
 test("Discover at 1280: unfiltered, the count is in the list's header row; with a filter, the line with chips shows and the header says Title, then Sort", async ({ page }) => {

@@ -344,16 +344,18 @@ inside the trigger as an `aria-hidden` muted prefix ("Genre  All"), the `Label` 
 truncates in its own wrapper, because Radix's `SelectValue` drops `className`. The Filters sheet keeps the visible
 label above. Sort is not a filter and keeps its label: in the grid its cell takes `-mt-6`, so its trigger lines up with
 the filters beside it (D54-C1).
+**One height (D62, N54):** in the grid a filter's hint is `sr-only` (it still describes the select), so all five filters
+are their 44 px trigger and share one top and one bottom edge. Only the Filters sheet shows hints. Between `page-md` and
+`page-lg` the grid's two rows are `gap-y-8` apart, which keeps Sort's lifted label clear of the Vocals filter.
 **Spacing (DA4, F5):** with Sort in the header, the list wrapper is `page-lg:mt-3` and the filter grid
-`page-lg:mt-4`: the column labels' text box starts 26 px under the filter row, hints included (8 px before D48),
-and the lede's text was 24 px above the filter labels' until D54; the filters' triggers start there now. Filtered, the line with the chips sits between them (94 px
-from the filter row to the column labels). **Density:** the header row is 53 px with the 44 px control
-(25 px before), the list starts at y = 282 at 1280×900 (306 before D54 took out the
-filters' label line) and 10 rows fit whole (PD40 allows 10; the guard in
-`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 282). **Filtered (D49):** the list starts at
-y = 350 (374 before D54) and 9 rows fit whole, as before; the same
-spec guards "at least 9", with the list top at most 350. A hint under a select still gets one
-line inline (D37-C1); longer text goes in the sheet or Help. The count in the header row keeps `text-foreground`:
+`page-lg:mt-4`: the five-lines key starts 12 px under the filters and the column labels' text box 50 px under them, and the
+lede's text was 24 px above the filter labels' until D54; the filters' triggers start there now. Filtered, the line with
+the chips sits in between too (118 px from the filters to the column labels). **Density:** the header row is 53 px with
+the 44 px control (25 px before), the list starts at y = 286 at 1280×900 (306 before D62 hid the filters' hints; D58's key had added 24 px
+to D54's 282) and 10 rows fit whole (PD40 allows 10; the guard in
+`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 286). **Filtered (D49):** the list starts at
+y = 354 (374 before D62) and 9 rows fit whole, as before; the same
+spec guards "at least 9", with the list top at most 354. The count in the header row keeps `text-foreground`:
 it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
 uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 
