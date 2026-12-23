@@ -79,6 +79,13 @@
 - `/discover`: wide layout, sort (newest / oldest / title), 20 or 50 per page, result count, filter chips, a mobile
   filter sheet.
 
+**Done since (run-report-discover-audit-2026-12-23, D62):**
+- Tracks without a preview get one from a daily sweep, so an older track gains its play control within days.
+- The five-lines key says what the lines are and links the manual's section on the five parts.
+- `/discover`: the five filters are one height (no hint lines in the row); the column headers read as labels; the list
+  starts 20 px higher.
+- Every list row: the provenance button shows its name on hover and focus; every target is at least 24 px (WCAG 2.5.8).
+
 Public payloads today (`frontend/src/features/tracks/tracks.types.ts`, `plays/plays.types.ts`):
 - `PublicTrack`: id, title, slug, creatorName, creatorSlug, releaseTitle, releaseSlug, genreName, durationMs, provenance.
 - `PublicRelease`: id, title, slug, creatorName, creatorSlug, publishedAt, tracks[{id, title, slug, durationMs, generatorName}].
