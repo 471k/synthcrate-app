@@ -247,6 +247,18 @@ describe("TrackList header (D26 DP13)", () => {
   });
 });
 
+describe("TrackList's column headers (PD157)", () => {
+  it("are plain labels: nothing to press, no sort state, normal weight", () => {
+    renderRow(<TrackRow track={FULL} />);
+    const header = screen.getByTestId("track-list-header");
+    expect(within(header).queryAllByRole("button", { hidden: true })).toEqual([]);
+    expect(within(header).queryAllByRole("link", { hidden: true })).toEqual([]);
+    expect(header.querySelector("[aria-sort], [tabindex], svg")).toBeNull();
+    expect(header).toHaveClass("font-normal", "cursor-default");
+    for (const cell of Array.from(header.children)) expect(cell.className).not.toMatch(/hover:|cursor-pointer|font-(medium|semibold|bold)/);
+  });
+});
+
 describe("RowProvenance (D24 DP6)", () => {
   it("opens on click with the generator, vocals, the source and a link; closes on a second click", async () => {
     renderRow(<TrackRow track={FULL} />);

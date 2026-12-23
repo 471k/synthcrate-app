@@ -119,6 +119,29 @@ test("Discover: the filter row's right edge meets the list's at 1280 and 1920", 
   }
 });
 
+// PD157: the Length label and the lengths under it are right-aligned in one 48 px column, so their right edges meet.
+// Measured on the text itself, not on its box.
+test("Discover at 1280: the Length label and its values end at the same edge", async ({ page }) => {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await expect(page.getByRole("link", { name: "Long Form Piece Number 0" })).toBeVisible();
+  const textRight = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.lastChild ?? el);
+    return range.getBoundingClientRect().right;
+  };
+  const label = await page.getByTestId("track-list-header").getByText("Length", { exact: true }).evaluate(textRight);
+  const values = page.getByRole("list", { name: "Tracks" }).locator(":scope > li").getByText(/^Length \d+:\d\d$/);
+  await expect(values).toHaveCount(20);
+  for (const right of await values.evaluateAll((els) => els.map((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.lastChild ?? el);
+    return range.getBoundingClientRect().right;
+  }))) expect(Math.abs(right - label), `label ends at ${label}, a value at ${right}`).toBeLessThanOrEqual(1);
+});
+
 async function discoverDensity(page: Page, path = "/discover") {
   await mocks(page);
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));

@@ -364,7 +364,9 @@ uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 page's lists. Never hand-build a track `<li>` again.
 - `TrackList` sets `variant` (`table`: genre, released and length cells from `page-lg`, under an `aria-hidden`
   column header; `compact`: none, those values move into the row's actions menu) and `columns` (a page drops a
-  column every row would repeat: the genre page has no genre column, the release page only length). `ordered`
+  column every row would repeat: the genre page has no genre column, the release page only length). The column headers
+  are plain labels (PD157): normal weight, the default cursor, no hover style, no icon, no `aria-sort`; Sort is the
+  control. "Length" and its values end at the same edge (measured, 0 px apart). `ordered`
   renders an `<ol>`. No outer border; hairlines use `divide-rule`. `headerStart` replaces "Title" as the header row's
   first cell and is read by screen readers (the column labels stay `aria-hidden`): Discover puts its result count there
   when no filter is set, and hides its standalone count line from `page-lg` (D26 DP13). With filters, the line with the
