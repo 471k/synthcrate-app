@@ -203,6 +203,13 @@ async function linedMocks(page: Page) {
   await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(LINED_CHART)));
 }
 
+/** Where a row's creator name ends: the text itself. The link's box is 8 px taller, a 24 px target (D62). */
+const creatorTextBottom = (row: ReturnType<typeof rows>) =>
+  row.getByRole("link", { name: "Maria Silva Hoxhaj" }).evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().bottom;
+  });
 /** The visible five-lines strips in a row. */
 const visibleStrips = (row: ReturnType<typeof rows>) => row.getByTestId("provenance-lines").filter({ visible: true });
 
@@ -237,8 +244,7 @@ test("Discover at 390: the lines sit under the creator, the text column's width,
   await expect(first.getByRole("link", { name: LINED[0].title })).toBeVisible();
   await expect(visibleStrips(first)).toHaveCount(1);
   const strip = (await visibleStrips(first).boundingBox())!;
-  const creator = (await first.getByRole("link", { name: "Maria Silva Hoxhaj" }).boundingBox())!;
-  expect(strip.y, "under the creator line").toBeGreaterThanOrEqual(creator.y + creator.height);
+  expect(strip.y, "under the creator line").toBeGreaterThanOrEqual(await creatorTextBottom(first));
   expect(Math.round(strip.height)).toBe(35);
   expect(Math.abs(strip.width - (await columnWidth(page, LINED[0].title)))).toBeLessThanOrEqual(1);
   // D58: measured row heights at 390: 91 px plus the hairline with the lines, 56 + 1 without (row 3 has none).
@@ -261,8 +267,7 @@ test("a chart at 1280 and 390: no Parts column, the lines under the creator at b
     await page.setViewportSize({ width, height: 900 });
     await expect(visibleStrips(first)).toHaveCount(1);
     const strip = (await visibleStrips(first).boundingBox())!;
-    const creator = (await first.getByRole("link", { name: "Maria Silva Hoxhaj" }).boundingBox())!;
-    expect(strip.y, `under the creator at ${width}`).toBeGreaterThanOrEqual(creator.y + creator.height);
+    expect(strip.y, `under the creator at ${width}`).toBeGreaterThanOrEqual(await creatorTextBottom(first));
     expect(Math.round((await first.boundingBox())!.height), `row height at ${width}`).toBe(92);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   }
@@ -301,6 +306,107 @@ test("Discover and a chart with the lines pass axe at 1280 and 390", async ({ pa
       expect(results.violations, `${path} at ${width}`).toEqual([]);
     }
   }
+});
+
+// D62 (WCAG 2.5.8, AA): 24 by 24 px, or enough space around. axe runs this rule only when asked. The creator link was the
+// one target that failed (16 px high).
+test("every target on Discover, a chart and a genre page is at least 24 px, at 1280 and 390", async ({ page }) => {
+  await linedMocks(page);
+  await page.route("**/api/v1/genres/ambient", (r) => r.fulfill(json({ ...GENRE, tracks: LINED.slice(0, 6) })));
+  for (const path of ["/discover", "/charts/top-100", "/genre/ambient"]) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.getByRole("link", { name: LINED[0].title, exact: true })).toBeVisible();
+      const results = await new AxeBuilder({ page }).withRules(["target-size"]).analyze();
+      expect(results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(" "))), `${path} at ${width}`).toEqual([]);
+      expect(results.passes.length, "the rule ran").toBeGreaterThan(0);
+    }
+  }
+});
+
+// D62 (WCAG 1.4.13): the provenance button's name, shown under its icon on hover and on keyboard focus.
+const nameLabel = (page: Page) => page.getByTestId("row-provenance-name");
+const madeButton = (page: Page, i: number) => page.getByRole("button", { name: `How ${LINED[i].title} was made`, exact: true });
+
+test("the provenance button's name shows on hover, stays while the pointer is on it, and goes on Escape or on leaving", async ({ page }) => {
+  await linedMocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const path of ["/discover", "/charts/top-100"]) {
+    await page.goto(path);
+    await expect(madeButton(page, 0)).toBeVisible();
+    await expect(nameLabel(page)).toHaveCount(0);
+    await madeButton(page, 0).hover();
+    await expect(nameLabel(page)).toBeVisible();
+    await expect(nameLabel(page)).toHaveText(`How ${LINED[0].title} was made`);
+    // Hoverable: the pointer crosses from the button to the label without a gap, and the label is what it is on.
+    const box = (await nameLabel(page).boundingBox())!;
+    await page.mouse.move(box.x + 12, box.y + box.height - 4, { steps: 12 });
+    await expect(nameLabel(page)).toBeVisible();
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), [box.x + 12, box.y + box.height - 4]),
+      "nothing in the next row covers the label").toBe("row-provenance-name");
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(results.violations, `${path} with the label shown`).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(nameLabel(page)).toHaveCount(0);
+    await page.mouse.move(2, 2);
+    await madeButton(page, 1).hover();
+    await expect(nameLabel(page)).toHaveText(`How ${LINED[1].title} was made`);
+    await page.mouse.move(2, 2);
+    await expect(nameLabel(page)).toHaveCount(0);
+  }
+});
+
+test("the provenance button's name shows on keyboard focus, and not while the panel is open", async ({ page }) => {
+  await linedMocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await expect(madeButton(page, 0)).toBeVisible();
+  // From the control after it, back with the keyboard: a real :focus-visible.
+  await rows(page).first().getByRole("link", { name: LINED[0].title, exact: true }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(madeButton(page, 0)).toBeFocused();
+  await expect(nameLabel(page)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("group", { name: "How this track was made" })).toBeVisible();
+  await expect(nameLabel(page)).toHaveCount(0);
+});
+
+test("the provenance button's name fits the screen at 320 and in the home page's columns, and touch never shows it", async ({ page, browser }) => {
+  await linedMocks(page);
+  await page.route("**/api/v1/charts/*", (r) => r.fulfill(json(LINED_CHART)));
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const path of ["/discover", "/charts/top-100", "/genre/ambient"]) {
+    await page.goto(path);
+    await madeButton(page, 0).hover();
+    await expect(nameLabel(page)).toBeVisible();
+    const box = (await nameLabel(page).boundingBox())!;
+    expect(box.x, `inside the screen on ${path}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `inside the screen on ${path}`).toBeLessThanOrEqual(320);
+    expect(await overflow(page), `no sideways scroll on ${path}`).toBeLessThanOrEqual(0);
+  }
+  // The narrowest place from page-md up: the home page's last column, just past page-lg.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("/");
+  const buttons = page.getByRole("button", { name: /^How .* was made$/ });
+  await expect(buttons.first()).toBeVisible();
+  const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+  await buttons.nth(lefts.indexOf(Math.max(...lefts))).hover();
+  const last = (await nameLabel(page).boundingBox())!;
+  expect(last.x + last.width, "inside the screen on the home page").toBeLessThanOrEqual(1100);
+  expect(await overflow(page), "no sideways scroll on the home page").toBeLessThanOrEqual(0);
+
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, baseURL: new URL(page.url()).origin });
+  const phone = await context.newPage();
+  await linedMocks(phone);
+  await phone.goto("/discover");
+  await madeButton(phone, 0).tap();
+  await expect(phone.getByRole("group", { name: "How this track was made" })).toBeVisible();
+  await expect(nameLabel(phone)).toHaveCount(0);
+  await madeButton(phone, 0).tap();
+  await expect(phone.getByRole("group", { name: "How this track was made" })).toHaveCount(0);
+  await expect(nameLabel(phone)).toHaveCount(0);
+  await context.close();
 });
 
 // D59 (PD135): the rendered stroke widths. AI 1 px (on the pixel grid), person 2.4 px. The rendered contrast itself is a

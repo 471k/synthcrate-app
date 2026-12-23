@@ -16,6 +16,12 @@ const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
  * close it and return focus to the button; Tab moves into the link. Renders nothing when the track has no generator.
  * D58: when the row's `partOrigins` parses, the panel also lists the five parts and how each was made, the words for
  * the row's five lines (which are `aria-hidden`), with the track page's labels.
+ *
+ * D62: the button's name also shows, as a small label under the icon, while a mouse or pen points at it or the keyboard
+ * focuses it (WCAG 1.4.13: Escape hides it, the pointer can move onto it, nothing times it out). It is `aria-hidden`
+ * (the button already has that name), never shown by touch, and gone while the panel is open. Its widths fit the
+ * narrowest places a row is drawn: 144 px to the screen's edge in a chart at 320, 245 px in the home page's third column
+ * at 1100.
  */
 export function RowProvenance({ title, slug, generatorName, vocalsMode, aiClassification, partOrigins }: {
   title: string;
@@ -26,6 +32,7 @@ export function RowProvenance({ title, slug, generatorName, vocalsMode, aiClassi
   partOrigins?: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const [named, setNamed] = useState(false);
   const origins = parsePartOrigins(partOrigins);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -54,22 +61,44 @@ export function RowProvenance({ title, slug, generatorName, vocalsMode, aiClassi
     };
   }, [open]);
 
+  // Escape hides the label wherever the focus is (a mouse may be showing it). Approved useEffect: keyboard event.
+  useEffect(() => {
+    if (!named) return;
+    function onEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setNamed(false);
+    }
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [named]);
+
   if (!generatorName) return null;
+  const name = `How ${title} was made`;
+  const showName = named && !open;
 
   return (
-    // Raised above the next rows while open, and kept under the sticky site header (z-100).
-    <div ref={containerRef} className={cn("relative shrink-0", open ? "z-[60]" : "z-10")}>
+    // Raised above the next rows while something hangs from it, and kept under the sticky site header (z-100).
+    <div ref={containerRef} className={cn("relative shrink-0", open || showName ? "z-[60]" : "z-10")}
+      onPointerEnter={(e) => { if (e.pointerType !== "touch") setNamed(true); }}
+      onPointerLeave={() => setNamed(false)}>
       <button
         ref={buttonRef}
         type="button"
-        aria-label={`How ${title} was made`}
+        aria-label={name}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => { setNamed(false); setOpen((v) => !v); }}
+        onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setNamed(true); }}
+        onBlur={() => setNamed(false)}
         className="-mx-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Sparkles className="h-4 w-4" aria-hidden="true" />
       </button>
+      {showName && (
+        <span data-testid="row-provenance-name" aria-hidden="true"
+          className="absolute left-0 top-full w-max max-w-32 break-words rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md page-md:max-w-56">
+          {name}
+        </span>
+      )}
       {open && (
         <div
           id={panelId}

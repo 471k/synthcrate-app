@@ -404,7 +404,11 @@ page's lists. Never hand-build a track `<li>` again.
   change) make the text column the stretched link's containing block, so there a click opens the track only from
   the title's column; Chromium 159 and Firefox 159 were checked and cover the whole row.
 - **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
-- `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package); the track page keeps
+- **Targets (D62, WCAG 2.5.8):** every target in a row is at least 24 px. The creator link is 16 px of text plus 8 px of
+  padding below it, given back by the line's `-mb-2`, so the row keeps its height; `e2e/track-row-tag.spec.ts` runs axe's
+  `target-size` rule on Discover, a chart and a genre page.
+- `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package; its name shows under the icon on
+  hover and keyboard focus, never on touch, D62); the track page keeps
   `ProvenanceBadge` (the header pill) and shows `TrackOriginBlock` (D39 LD1/LD2): one "How this track was made"
   section with "Declared by the creator" (`DeclaredPart`) and "Detected" (`DetectedPart`, the listener's condensed
   detection; the creator view keeps `AiDetectionPanel`). `TrackRowActions`: Share (only with `navigator.share`), Copy link,
