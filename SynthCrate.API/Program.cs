@@ -203,6 +203,11 @@ try
             "deleted-catalog-purge",
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 4, minute: 30));
+        // PD154: tracks that have an original but no preview get one, Preview:BackfillBatchSize (25) a day, newest first.
+        recurringJobs.AddOrUpdate<PreviewBackfillJob>(
+            "preview-backfill",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 3, minute: 50));
         // PD140: preview objects no track points at (a failed attach, a replaced clip) are removed daily, after 24 hours.
         recurringJobs.AddOrUpdate<PreviewOrphanCleanupJob>(
             "preview-orphan-cleanup",

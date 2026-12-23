@@ -266,6 +266,89 @@ public class PreviewSyncJob(
 }
 
 /// <summary>
+/// Gives tracks that have none a preview (PD154), daily, <c>Preview:BackfillBatchSize</c> (25) at a time: tracks uploaded
+/// before previews existed, and tracks whose render failed after they were processed. It only chooses ids, the newest
+/// published first: <see cref="PreviewSyncJob"/> reads each track again and queues the render, so a takedown in between
+/// still wins and there is one render path.
+/// <list type="bullet">
+/// <item>Does nothing unless the worker is on, audio storage is configured and ffmpeg answers: without them every render
+/// would fail, and the tracks would be marked as tried for nothing.</item>
+/// <item>Marks the batch before queueing it (<see cref="IPreviewBackfillMarks"/>), so a track that fails again waits
+/// <c>Preview:BackfillRetryHours</c> (168) while the ones behind it get their turn.</item>
+/// <item>The soft-delete filter stays on, for the track and for its release. A <c>Failed</c> track is not picked: its
+/// creator was asked to upload again.</item>
+/// </list>
+/// One Information line with counts, or with the reason it did nothing; never an id, a key or a path.
+/// </summary>
+[AutomaticRetry(Attempts = 0)]
+[DisableConcurrentExecution(timeoutInSeconds: 120)]
+public class PreviewBackfillJob(
+    IAppDbContext db,
+    IAudioStorage audio,
+    IPreviewRenderer renderer,
+    IPreviewBackfillMarks marks,
+    IJobScheduler jobs,
+    IOptions<PreviewOptions> options,
+    ILogger<PreviewBackfillJob> logger)
+{
+    public async Task RunAsync(CancellationToken ct = default)
+    {
+        PreviewOptions o = options.Value;
+        if (await ReasonNotToRunAsync(o, ct) is { } reason)
+        {
+            logger.LogInformation("PreviewBackfillJob did nothing: {Reason}", reason);
+            return;
+        }
+
+        // A page is as long as the batch. Marks bound how far it reads: a run adds at most one batch of them.
+        List<Guid> batch = [];
+        int looked = 0, recent = 0;
+        for (int skip = 0; batch.Count < o.BackfillBatchSize; skip += o.BackfillBatchSize)
+        {
+            List<Guid> page = await WithoutAPreview().Skip(skip).Take(o.BackfillBatchSize).ToListAsync(ct);
+            IReadOnlySet<Guid> tried = await marks.FindRecentAsync(page, ct);
+            foreach (Guid id in page)
+            {
+                if (batch.Count == o.BackfillBatchSize) break;
+                looked++;
+                if (tried.Contains(id)) recent++;
+                else batch.Add(id);
+            }
+            if (page.Count < o.BackfillBatchSize) break;
+        }
+
+        if (batch.Count > 0)
+        {
+            await marks.MarkAsync(batch, TimeSpan.FromHours(o.BackfillRetryHours), ct);
+            jobs.EnqueuePreviewSync(batch.ToArray());
+        }
+        logger.LogInformation(
+            "PreviewBackfillJob checked {Checked} track(s) without a preview: {Recent} skipped (tried recently), {Queued} queued",
+            looked, recent, batch.Count);
+    }
+
+    private async Task<string?> ReasonNotToRunAsync(PreviewOptions o, CancellationToken ct)
+    {
+        if (o.BackfillBatchSize == 0) return "the sweep is off (batch size 0)";
+        if (o.EffectiveWorkerMode != PreviewWorkerMode.InProcess) return "the preview worker is off";
+        if (!audio.IsConfigured) return "audio storage is not configured";
+        return await renderer.IsAvailableAsync(ct) ? null : "ffmpeg is not available";
+    }
+
+    /// <summary>Newest published first; MySQL sorts null last when descending, so never-published tracks come at the end.</summary>
+    private IQueryable<Guid> WithoutAPreview() =>
+        db.Tracks.AsNoTracking()
+            .Where(t => (t.Status == TrackStatus.Processed || t.Status == TrackStatus.Published)
+                        && t.OriginalObjectKey != null
+                        && t.PreviewObjectKey == null
+                        && t.Release.DeletedAt == null
+                        && t.Release.Status != ReleaseStatus.Hidden
+                        && t.Release.Status != ReleaseStatus.TakenDown)
+            .OrderByDescending(t => t.PublishedAt).ThenBy(t => t.Id)
+            .Select(t => t.Id);
+}
+
+/// <summary>
 /// Removes preview objects no track points at (<c>audio/preview/</c> in the private audio bucket), daily: an upload whose
 /// attach failed, a preview replaced by a new one, a delete that failed. Objects younger than 24 hours are left alone (a
 /// render in flight uploads before it saves). The reference read includes soft-deleted tracks (IgnoreQueryFilters,

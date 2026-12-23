@@ -466,6 +466,14 @@ when it is 135 seconds or shorter (PD140). It is what the player plays; original
   a restore renders it again; the deleted-catalog purge deletes it with the original; `PreviewOrphanCleanupJob`
   (daily 04:40) deletes unreferenced preview objects older than 24 hours; the public-bucket orphan sweep counts
   preview keys as references (source 15).
+- **Tracks that have none (PD154, D62):** `PreviewBackfillJob` (`preview-backfill`, daily 03:50 UTC) picks up to
+  `Preview:BackfillBatchSize` Processed or Published tracks with an original and no preview, newest published first, whose
+  release is not hidden, taken down or deleted, and hands their ids to `PreviewSyncJob`, which reads each one again (a
+  takedown in between wins) and queues the render. It does nothing, with one line saying why, when the batch size is 0,
+  the worker is off, audio storage is not configured or ffmpeg does not answer. Each id is marked in Redis before it is
+  queued (`IPreviewBackfillMarks`, `preview:backfill:{trackId:N}`, expiring after `Preview:BackfillRetryHours`), so a
+  render that keeps failing never holds up the tracks behind it; losing Redis only means an earlier retry. `Failed`
+  tracks are not picked: their creators were told to upload again. The soft-delete filters stay on.
 - **Reads:** `GET /api/v1/tracks/{slug}/preview` (anonymous, `preview` rate limit, visibility rule) and
   `GET /api/v1/creator/tracks/{id}/preview` (`CreatorAndAbove`, `CatalogOwnershipGuard`: the owner hears an
   unpublished track) return `{ url, expiresAt, startMs, durationMs, trackDurationMs }`, a 5-minute presigned read with
@@ -473,7 +481,8 @@ when it is 135 seconds or shorter (PD140). It is what the player plays; original
   under `audio/preview/` is ever signed. The URL is never logged.
 - **Configuration** (`Preview`, validated at start): `Enabled` (true; the kill switch, PD143: false turns the worker
   off and both reads into 404), `ClipSeconds` 120, `BitrateKbps` 128, `UrlTtlSeconds` 300, `ShortTrackFullSeconds` 135,
-  `FfmpegPath`, `FfprobePath`, `Worker:Mode` (`InProcess` default, `Off`), `Worker:MaxAttempts` 3,
+  `BackfillBatchSize` 25 (0 to 200; 0 turns the daily sweep off), `BackfillRetryHours` 168 (24 to 720), `FfmpegPath`,
+  `FfprobePath`, `Worker:Mode` (`InProcess` default, `Off`), `Worker:MaxAttempts` 3,
   `Worker:TimeoutSeconds` 300. `RateLimits:preview` (`PermitLimit` 120, `WindowSeconds` 60).
 - **ffmpeg** is a system binary installed in the API image (`SynthCrate.API/Dockerfile`). CI has none: the one real
   render test is `[FfmpegFact]` and is skipped there; the job's logic is tested with a fake renderer.

@@ -85,6 +85,7 @@ public static class PreviewRegistration
         services.AddSingleton<IProcessRunner, SystemProcessRunner>();
         services.AddSingleton<IPreviewRenderer, FfmpegPreviewRenderer>();
         services.AddScoped<IPreviewObjectWriter, PresignedPutPreviewWriter>();
+        services.AddSingleton<IPreviewBackfillMarks, RedisPreviewBackfillMarks>();
         services.AddHttpClient(PresignedPutPreviewWriter.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(2));
         return services;
     }
