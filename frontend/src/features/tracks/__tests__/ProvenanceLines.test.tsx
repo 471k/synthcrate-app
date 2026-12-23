@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
+import { FIVE_PARTS_HELP_HREF } from "@/shared/constants/help";
 import { ProvenanceLines } from "@/features/tracks/components/ProvenanceLines";
 import { ProvenanceLine } from "@/features/tracks/components/ProvenanceLine";
 import { ProvenanceLinesKey } from "@/features/tracks/components/ProvenanceLinesKey";
@@ -109,13 +110,21 @@ describe("ProvenanceLinesKey (D58)", () => {
     render(<ProvenanceLinesKey />);
     const key = screen.getByTestId("provenance-lines-key");
     expect(key).not.toHaveAttribute("aria-hidden");
-    expect(key).toHaveTextContent("Five lines per track.");
+    expect(within(key).getByText("Five lines show who made each part:")).toBeInTheDocument();
     const items = screen.getAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([
       ORIGIN_SHORT_LABELS.AiGenerated, ORIGIN_SHORT_LABELS.Human, ORIGIN_SHORT_LABELS.AiAssisted, ORIGIN_SHORT_LABELS.NotApplicable,
     ]);
     for (const svg of Array.from(key.querySelectorAll("svg"))) expect(svg).toHaveAttribute("aria-hidden", "true");
     expectNoInlineStyle(key);
+  });
+
+  // PD156: the key explains itself, and the rest is one plain link away (the manual is outside the SPA).
+  it("ends with a link to the manual's section on the five parts", () => {
+    render(<ProvenanceLinesKey />);
+    const link = within(screen.getByTestId("provenance-lines-key")).getByRole("link", { name: "What the five parts are" });
+    expect(link).toHaveAttribute("href", "/user-manual/index.html#listener-ai-labels");
+    expect(link).toHaveAttribute("href", FIVE_PARTS_HELP_HREF);
   });
 });
 

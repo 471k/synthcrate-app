@@ -548,7 +548,10 @@ mastering). D58 draws them as five lines, inside the After Hours theme (PD130).
   Shape: AI straight, person hand-drawn. AI-assisted alternates thin AI and heavy person runs;
   none draws two short ticks in the ink. Under forced colours the strokes take `CanvasText` (D58-C5).
 - **Components:** `ProvenanceLines` (a track's five lanes in one SVG), `ProvenanceLine` (one lane, or a faint
-  `--color-rule` rule when no origin is chosen), `ProvenanceLinesKey` (the key, real text). All are `aria-hidden` except
+  `--color-rule` rule when no origin is chosen), `ProvenanceLinesKey` (the key, real text). The key reads "Five lines
+  show who made each part:", the four swatches, then a link, "What the five parts are", to the manual's AI labels section
+  (`FIVE_PARTS_HELP_HREF`, PD156). It is one 16 px line from 736 px of its own width up (a container query takes smaller
+  gaps between 44 and 49rem, for the charts' reading column) and wraps below that; the link is a 24 px target. All are `aria-hidden` except
   the key's text; the facts are always in words nearby. SVG only: `viewBox` plus `preserveAspectRatio="none"` and
   `vector-effect="non-scaling-stroke"`, widths as SVG attributes, no inline `style`, no effect, no measurement. The
   wobble is seeded by the track id and the part's index (never `Math.random`), so a track draws the same lines everywhere.
