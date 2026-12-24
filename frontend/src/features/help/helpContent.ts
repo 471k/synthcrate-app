@@ -214,7 +214,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open Discover. You don't need an account.",
       "Use Genre, Made with, Vocals, AI use and Released to narrow the list. The Genre filter lists the genres that have tracks; Released keeps the tracks released in the past week, month or year. Change the order with Sort, above the list on a computer, or in \"Filters\" on a phone. Each filter you set shows above the list; select it to remove it, or choose \"Clear all\".",
       "Select anywhere on a track's row to open its page. The creator's name opens their page.",
-      "The small AI icon before a title shows how the track was made. \"More actions\" (…) lets you share the track, copy its link or report it.",
+      "The small AI icon before a title shows how the track was made. \"More actions\" (…) lets you share the track, copy its link or report it. A track's own page has these buttons under its title.",
       "Use the page numbers at the bottom for more tracks, and \"Per page\" to show 20 or 50 at a time.",
     ],
     relatedArticleIds: ["catalog-search", "catalog-home", "listener-charts", "listener-ai-labels"],
@@ -451,7 +451,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["ai detection", "ai involvement", "percentage", "score", "detector", "sh labs", "verdict", "inconclusive", "not scanned", "under review", "reviewed", "disagrees", "ai score"],
     summary: "SynthCrate scans every track with an automated AI-music detector (SH Labs) and shows how much of the track sounded AI-generated.",
     steps: [
-      "Open a track page. The detector's result is the \"Detected\" part of \"How this track was made\", under what the creator declared.",
+      "Open a track page. The detector's result is the \"Detected\" part of \"How this track was made\", after what the creator declared.",
       "The percentage is the share of the track's 10-second sections that the detector scored as AI. It isn't a quality score, and it isn't a certainty.",
       "\"Verdict\" is the detector's overall call: fully AI-generated, or AI-generated and processed. \"Likely generator\" names the AI tool it thinks was used, when it can tell.",
       "\"Inconclusive\" means the detector wasn't confident enough to give a number. \"Not scanned yet\" means the scan hasn't run. \"Under review\" means our team is checking a disputed score.",
@@ -629,7 +629,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["play", "preview", "listen", "player", "pause", "next", "previous", "volume", "mute", "no play button", "can't play", "clip", "sample", "audio", "media keys"],
     summary: "Select the play button on a track's cover to hear a 2-minute preview from the middle of the track. The player stays at the bottom of the screen while you browse.",
     steps: [
-      "On a list of tracks (Discover, the charts, a genre, creator or release page, search), point at a track's cover, or move to it with Tab, and select the play button. On a touch screen the button is always shown. In the home page's Top 10 and Hype 10 it is at the end of the row. A track's own page has it next to the title.",
+      "On a list of tracks (Discover, the charts, a genre, creator or release page, search), point at a track's cover, or move to it with Tab, and select the play button. On a touch screen the button is always shown. In the home page's Top 10 and Hype 10 it is at the end of the row. A track's own page has it under the title.",
       "The player opens at the bottom of the screen and keeps playing while you move to other pages.",
       "Pause, or go to the previous or next track of the list you played from, with the player's buttons. Move through the preview with the slider labelled \"Preview\". On a computer you can also change the volume or mute.",
       "When a preview ends, the next track of the list plays. At the end of the list the player stops.",
@@ -718,7 +718,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["report", "flag", "copyright", "rights claim", "stolen", "my song", "impersonation", "fake artist", "hateful", "spam", "takedown", "DMCA"],
     summary: "Open the track's page and choose \"Report\". Anyone can report, signed in or not; the creator never sees who reported them.",
     steps: [
-      "On the track's page, choose \"Report\" under the track details.",
+      "On the track's page, choose \"Report\" under the title.",
       "Choose what is wrong and describe it in \"Details\".",
       "If the track uses your work without permission, or impersonates you or another artist, also give your name, an email we can reply to, and confirm the good-faith statement. For a rights claim you can add a link to your original work.",
       "Choose \"Send report\". You see a confirmation when it has been sent.",

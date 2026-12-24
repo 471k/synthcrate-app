@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import {
   DropdownMenu,
@@ -10,11 +9,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { SITE_URL } from "@/shared/constants/legalEntity";
 import { formatDuration, formatReleaseDate } from "@/shared/utils/catalogFormat";
 import { cn } from "@/shared/utils/cn";
 import type { AiClassification } from "@/features/tracks/tracks.types";
 import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
+import { useShareTrack } from "@/features/tracks/useShareTrack";
 import { ReportDialog } from "@/features/moderation/components/ReportDialog";
 
 export interface TrackRowActionsTrack {
@@ -43,8 +42,7 @@ export function TrackRowActions({ track, infoBlock, sayHowMade = false }: {
 }) {
   const [reportOpen, setReportOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const url = `${SITE_URL}/track/${track.slug}`;
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const { canShare, share, copyLink } = useShareTrack(track);
   const info = [
     track.genreName ? `Genre: ${track.genreName}` : null,
     track.publishedAt ? `Released ${formatReleaseDate(track.publishedAt)}` : null,
@@ -55,24 +53,6 @@ export function TrackRowActions({ track, infoBlock, sayHowMade = false }: {
     track.generatorName ? `Made with ${track.generatorName}` : null,
   ].filter((line): line is string => line !== null) : [];
   const showInfo = infoBlock !== "never" && info.length + made.length > 0;
-
-  async function share() {
-    try {
-      await navigator.share({ title: track.title, url });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return; // the person closed the share sheet
-      toast.error("Couldn't share the track");
-    }
-  }
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
-    } catch {
-      toast.error("Couldn't copy the link");
-    }
-  }
 
   return (
     <>
