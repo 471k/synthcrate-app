@@ -21,8 +21,7 @@ const DENSITY_CLASSES: Record<NonNullable<PublicCatalogLayoutProps["density"]>, 
 
 /**
  * The shared shell of the public catalog (UX1): `/` signed out, `/charts/*`, `/genre/*`, `/track/*`, `/release/*`
- * and `/artist/*`. The After Hours palette comes from the one app-wide scope in `main.tsx` (`AppThemeScope`, UX7),
- * not from this layout.
+ * and `/artist/*`. The palette is on `:root` (index.css, D63), not set by this layout.
  */
 export function PublicCatalogLayout({ children, width = "narrow", density = "default" }: PublicCatalogLayoutProps) {
   return (

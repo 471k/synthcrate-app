@@ -146,9 +146,9 @@ export function CreatorRegisterPage() {
             <p className="text-sm text-foreground/65">Create a creator account to publish your work.</p>
           </div>
 
-          <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
+          <Card>
             <CardHeader>
-              <CardTitle>Create your creator account</CardTitle>
+              <CardTitle className="font-display font-bold">Create your creator account</CardTitle>
               <CardDescription>Your name is shown on your public creator page.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -202,7 +202,7 @@ export function CreatorRegisterPage() {
 
                 <Button
                   type="submit"
-                  className="w-full bg-violet-600 hover:bg-violet-700 text-white border-0 focus-visible:ring-violet-500"
+                  className="w-full"
                   disabled={isLoading}
                 >
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

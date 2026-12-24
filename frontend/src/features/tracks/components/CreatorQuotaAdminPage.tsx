@@ -8,7 +8,7 @@ export function CreatorQuotaAdminPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-8">
       <p><Link to={`/artists/${artistId}`} className="text-sm underline">← Creator profile</Link></p>
-      <h1 className="text-xl font-semibold">Creator limits and suspension</h1>
+      <h1 className="font-display text-xl font-bold tracking-tight">Creator limits and suspension</h1>
       <CreatorQuotaAdminPanel artistId={artistId} />
       <CreatorSuspensionPanel artistId={artistId} />
     </div>

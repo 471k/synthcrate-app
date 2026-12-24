@@ -63,7 +63,7 @@ export function CreatorTrackPage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
       <p><Link to="/creator/tracks" className="text-sm underline">← My tracks</Link></p>
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">{track.title}</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">{track.title}</h1>
         <p className="text-sm text-muted-foreground">Status: {STATUS_LABELS[track.status]}</p>
         {track.status === "Published" && (
           <p className="text-sm">

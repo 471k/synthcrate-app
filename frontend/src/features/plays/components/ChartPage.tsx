@@ -83,7 +83,7 @@ export function ChartPage() {
       {type !== "genre-top-100" && <SeoHead type="chart" slug={type} />}
       <div className="space-y-6">
         <header className="space-y-3">
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{CHART_DESCRIPTIONS[type]}</p>
           <nav aria-label="Charts" className="flex flex-wrap gap-2">
             {NAV.map((slug) => (

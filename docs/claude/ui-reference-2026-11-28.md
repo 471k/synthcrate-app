@@ -22,10 +22,14 @@
    empty and mobile states. **Never take:** logos, wordmarks, brand names, colour palettes, icon sets, imagery,
    marketing copy, or a pixel-for-pixel layout. How close a layout may come to a competitor's is a question for
    **Legal**, not this file.
-2. **For anything visual, `docs/claude/frontend.md` wins.** Type (DM Sans, Bodoni for the wordmark only), the 3px
-   radius, the `page-sm/md/lg` breakpoints, the 44/46px target sizes, shadcn/ui first, no inline styles. This file
+2. **For anything visual, `docs/claude/frontend.md` wins.** Type (DM Sans, Bricolage Grotesque for page titles, Bodoni
+   for the wordmark only), the radius scale (6 to 16px), the raised keys and cut channels, the `page-sm/md/lg` breakpoints, the 44/46px target sizes, shadcn/ui first, no inline styles. This file
    covers structure and behaviour only.
-3. **Decided (UX1, 2026-11-28): the public catalog uses the After Hours palette.** Today the palette is scoped to the
+3. **Decided (PD161, PD162, 2026-12-23): every page uses the Pressing theme, dark for everyone.** The site no longer
+   follows `prefers-color-scheme`, which ends the divergence noted below. Whether Beatport offers a light mode is **not
+   verified**: its pages refused automated reads (HTTP 403) on 2026-12-23. Raised keys are our own look; Beatport and
+   Traxsource use flat controls. The rest of this item is history:
+   **UX1 (2026-11-28): the public catalog uses the After Hours palette.** At the time the palette was scoped to the
    four authenticated role layouts (`data-theme="after-hours"`, `frontend/src/index.css` line 176ff). UX1 extends it,
    through one shared `PublicCatalogLayout`, to `/` (signed out), `/charts/*`, `/genre/*`, `/track/*`, `/release/*`
    and `/artist/*`. It still follows `prefers-color-scheme` (not forced dark, a deliberate divergence from both
@@ -436,7 +440,7 @@ it. None may be faked, defaulted or shown empty.
 ## §18 Do not build blind (spec only until a human decides)
 
 - Public-site rendering approach (§0.4, F11).
-- Forced dark mode (UX1 and UX7 keep `prefers-color-scheme`).
+- A light theme or a theme switch (dark only since D63, PD162).
 - A real logo (UX6 ships an "S" monogram placeholder).
 - Final copy: Marketing's, and policy text: Legal's (UX8; placeholders in `copy-placeholders-2026-11-28.md`).
 - Comments or ratings on tracks (UX5 removed the template's reviews; design new ones on the `Comment` moderation target).

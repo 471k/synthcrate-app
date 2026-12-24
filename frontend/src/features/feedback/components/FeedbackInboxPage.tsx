@@ -30,7 +30,7 @@ const TYPE_LABEL: Record<FeedbackType, string> = {
 
 const TYPE_BADGE: Record<FeedbackType, string> = {
   BugReport:      "bg-red-500/15 text-red-700 dark:text-red-400",
-  FeatureRequest: "bg-purple-500/15 text-purple-700 dark:text-purple-300",
+  FeatureRequest: "bg-secondary text-secondary-foreground",
   General:        "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   SupportRequest: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
 };

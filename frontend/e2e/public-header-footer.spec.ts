@@ -65,7 +65,7 @@ test("the current section has a 2 px line in the primary colour inside its link,
   const primary = await page.evaluate(() => {
     const probe = document.createElement("div");
     probe.className = "bg-primary";
-    document.querySelector("[data-theme]")!.appendChild(probe);
+    document.body.appendChild(probe);
     const colour = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return colour;

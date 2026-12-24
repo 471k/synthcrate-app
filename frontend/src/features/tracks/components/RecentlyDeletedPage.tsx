@@ -57,7 +57,7 @@ export function RecentlyDeletedPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">Recently deleted</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Recently deleted</h1>
         <p className="text-sm text-muted-foreground">
           Tracks and releases creators deleted in the last {data?.restoreDays ?? 30} days. After that, their audio is removed
           and they can no longer be restored.

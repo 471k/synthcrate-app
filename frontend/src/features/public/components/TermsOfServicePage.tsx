@@ -22,7 +22,7 @@ export function TermsOfServicePage() {
       description={ROUTE_META["/terms"].description}
       canonicalPath="/terms"
     >
-      <h1 className="text-2xl font-semibold tracking-tight">Terms of Service</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight">Terms of Service</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         These terms govern use of the SynthCrate platform, operated by {legalOperatorText()}.
       </p>

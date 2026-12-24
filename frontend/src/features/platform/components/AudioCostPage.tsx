@@ -56,7 +56,7 @@ export function AudioCostPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">Audio cost model</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Audio cost model</h1>
         <p className="text-sm text-muted-foreground">
           Estimates only, from the rate card below. Finance decides budgets; nothing here changes how SynthCrate runs.
         </p>

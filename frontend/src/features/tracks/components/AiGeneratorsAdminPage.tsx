@@ -44,7 +44,7 @@ function returnFocus(opener: HTMLElement | null, fallback: HTMLElement | null) {
 export function AiGeneratorsAdminPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-xl font-semibold">AI provenance</h1>
+      <h1 className="font-display text-xl font-bold tracking-tight">AI provenance</h1>
       <GeneratorList />
       <WordingEditor />
     </div>

@@ -86,11 +86,9 @@ describe("PublicTrackPage", () => {
     expect(screen.getByText(/3:05/)).toBeInTheDocument();
   });
 
-  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
+  it("renders inside the public catalog layout (UX1)", async () => {
     renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
-    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
-    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 

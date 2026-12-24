@@ -61,7 +61,7 @@ export function ForgotPasswordPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Reset password</CardTitle>
+            <CardTitle className="font-display font-bold">Reset password</CardTitle>
           </CardHeader>
           <CardContent>
             {isSuccess ? (

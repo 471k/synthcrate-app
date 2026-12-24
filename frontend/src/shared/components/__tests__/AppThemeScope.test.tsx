@@ -3,15 +3,15 @@ import { render, screen } from "@testing-library/react";
 import { AppThemeScope } from "@/shared/components/AppThemeScope";
 import { Wordmark } from "@/shared/components/Wordmark";
 
-// UX7: one After Hours scope for every SPA page, painting the canvas; UX6: the monogram placeholder.
-describe("AppThemeScope (UX7)", () => {
-  it("renders exactly one After Hours scope that paints the canvas and wraps its children", () => {
+// The box around every SPA page (UX7; without a palette of its own since D63); UX6: the monogram placeholder.
+describe("AppThemeScope", () => {
+  it("is one box that paints the canvas, wraps its children and carries no theme attribute", () => {
     const { container } = render(<AppThemeScope><p>Any page</p></AppThemeScope>);
-    const scopes = container.querySelectorAll('[data-theme="after-hours"]');
-    expect(scopes).toHaveLength(1);
-    expect(scopes[0]).toHaveClass("bg-background");
-    expect(scopes[0]).toHaveClass("min-h-screen");
-    expect(scopes[0]).toContainElement(screen.getByText("Any page"));
+    expect(container.children).toHaveLength(1);
+    const box = container.children[0] as HTMLElement;
+    expect(box).toHaveClass("bg-background", "min-h-screen");
+    expect(box.getAttributeNames()).toEqual(["class"]);
+    expect(box).toContainElement(screen.getByText("Any page"));
   });
 });
 

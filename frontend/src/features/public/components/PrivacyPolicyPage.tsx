@@ -25,7 +25,7 @@ export function PrivacyPolicyPage() {
       description={ROUTE_META["/privacy"].description}
       canonicalPath="/privacy"
     >
-      <h1 className="text-2xl font-semibold tracking-tight">Privacy Policy</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight">Privacy Policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         SynthCrate is operated by {legalOperatorText()}, the data controller for the personal data
         described below.

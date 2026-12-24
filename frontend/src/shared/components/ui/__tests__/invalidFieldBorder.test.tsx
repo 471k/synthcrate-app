@@ -7,7 +7,7 @@ import { PasswordInput } from "../password-input";
 import { Select, SelectTrigger, SelectValue } from "../select";
 import { Textarea } from "../textarea";
 
-// D56 (PD127): an invalid field (aria-invalid="true") shows a red border in both themes. The colour is the destructive
+// D56 (PD127): an invalid field (aria-invalid="true") shows a red border. The colour is the destructive
 // *text* token, not the destructive fill: as a border the dark fill measured 1.77:1 (D55-C1), the text token 3:1 or
 // more on every surface a field renders on (WCAG 1.4.11; run report D56 Step 1). jsdom can't resolve the cascade, so
 // the painted colour is asserted in e2e/border-colours.spec.ts; this file pins the classes and the token pairs.
@@ -20,7 +20,9 @@ describe("shared fields: the invalid border class", () => {
     render(<Input aria-label="Name" aria-invalid />);
     const cls = classesOf(screen.getByRole("textbox", { name: "Name" }));
     expect(cls).toContain(INVALID_BORDER);
-    expect(cls).toContain("aria-invalid:focus-visible:ring-destructive");
+    // D63: the ring takes the text token too. It is the only sign of focus on a field that is already red, and the fill
+    // measured 2.66:1 on a panel (3:1 needed).
+    expect(cls).toContain("aria-invalid:focus-visible:ring-destructive-text");
     expect(cls).toContain("border-input");
   });
 
@@ -52,39 +54,17 @@ describe("shared fields: the invalid border class", () => {
   });
 });
 
-// The token pairs behind the class, in the four contexts a field renders in: the destructive text colour against the
-// field's own background (bg-background) and the surfaces fields sit on (page, card, dialog/popover).
-const blocks = parseCssBlocks(indexCss);
-const DARK = "@media (prefers-color-scheme: dark)";
-const isScope = (h: string) => h.startsWith('[data-theme="after-hours"]');
-const theme = blocks.find((b) => b.path.length === 1 && b.path[0] === "@theme");
-const darkRoots = blocks.filter((b) => b.path.length === 2 && b.path[0] === DARK && b.path[1] === ":root");
-const scopedLight = blocks.find((b) => b.path.length === 1 && isScope(b.path[0]));
-const scopedDark = blocks.find((b) => b.path.length === 2 && b.path[0] === DARK && isScope(b.path[1]));
-
-type Context = "light" | "dark" | "after-hours light" | "after-hours dark";
-function token(name: string, ctx: Context): string {
-  const unscopedLight = theme?.decls.get(name);
-  const unscopedDark = darkRoots.map((b) => b.decls.get(name)).find((v) => v !== undefined) ?? unscopedLight;
-  const value = {
-    light: unscopedLight,
-    dark: unscopedDark,
-    "after-hours light": scopedLight?.decls.get(name) ?? unscopedLight,
-    "after-hours dark": scopedDark?.decls.get(name) ?? scopedLight?.decls.get(name) ?? unscopedDark,
-  }[ctx];
-  if (value === undefined) throw new Error(`index.css: ${name} has no value in ${ctx}`);
+// The token pairs behind the class: the destructive text colour against the field's own background and the surfaces
+// fields sit on (page, card, dialog/popover, and the well a field is cut into, D63).
+const theme = parseCssBlocks(indexCss).find((b) => b.path.length === 1 && b.path[0] === "@theme");
+function token(name: string): string {
+  const value = theme?.decls.get(name);
+  if (value === undefined) throw new Error(`index.css: ${name} has no value`);
   return value;
 }
 
 describe("index.css: --color-destructive-text as a field border", () => {
-  const CONTEXTS: Context[] = ["light", "dark", "after-hours light", "after-hours dark"];
-  const SURFACES = ["--color-background", "--color-card", "--color-popover"];
-  for (const ctx of CONTEXTS) {
-    for (const surface of SURFACES) {
-      it(`reaches 3:1 against ${surface} (${ctx})`, () => {
-        const ratio = contrast(parseColour(token("--color-destructive-text", ctx)), parseColour(token(surface, ctx)));
-        expect(ratio).toBeGreaterThanOrEqual(3);
-      });
-    }
-  }
+  it.each(["--color-background", "--color-card", "--color-popover", "--color-well"])("reaches 3:1 against %s", (surface) => {
+    expect(contrast(parseColour(token("--color-destructive-text")), parseColour(token(surface)))).toBeGreaterThanOrEqual(3);
+  });
 });

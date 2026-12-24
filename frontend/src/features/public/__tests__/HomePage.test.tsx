@@ -134,8 +134,6 @@ describe("HomePage (UX2: the catalog front page)", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { container } = renderHome();
     await screen.findByRole("link", { name: "Fresh One" });
-    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
-    expect(container.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(container.querySelector("main#main-content")).not.toBeNull();
     expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();

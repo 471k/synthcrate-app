@@ -111,11 +111,11 @@ export const FEATURES = {
 Generated, not drawn, until design supplies a logo (UX6, UX9). Both scripts use the Playwright Chromium the repo
 already has and are run by hand, never by `pnpm build`:
 - `scripts/generate-og-image.mjs` → `public/og-image.png` (1200×630, the default share image). Its tagline mirrors
-  `SITE_TAGLINE`.
-- `scripts/generate-app-icons.mjs` → `public/icons/icon-192.png` and `icon-512.png`: the Bodoni Moda "S" in `#863BFF`
-  on `#19161D`. The font is embedded as a `data:` URL (Chromium refuses a `file://` font from a `setContent` page), and
+  `SITE_TAGLINE`. It still has the violet from before D63: a later theme run restyles it.
+- `scripts/generate-app-icons.mjs` → `public/icons/icon-192.png` and `icon-512.png`: the Bodoni Moda "S" in `#6CFF3A`
+  on `#131314` (D63). The font is embedded as a `data:` URL (Chromium refuses a `file://` font from a `setContent` page), and
   the script refuses to write an icon if the font did not load.
-- `public/favicon.svg` is hand-written (the same "S" on a violet rounded square).
+- `public/favicon.svg` is hand-written (the same green "S" on a charcoal rounded square).
 `scripts/__tests__/brandAssets.test.ts` pins the sizes and that the old marks are gone.
 
 ---
@@ -253,14 +253,19 @@ They go in `.env.local` (gitignored). A `.env.example` with placeholder values i
 
 ## Typography, radius and breakpoints
 
-**Fonts.** The body family is **DM Sans** (`--font-sans`, `font-sans`); the SynthCrate wordmark is
+**Fonts.** The body family is **DM Sans** (`--font-sans`, `font-sans`); page titles are **Bricolage Grotesque 700**
+(`--font-display`, `font-display`, D63); the SynthCrate wordmark is
 **Bodoni Moda 700** through its own token `--font-wordmark` (`font-wordmark`), whose one consumer is
 `shared/components/Wordmark.tsx`. Use `<Wordmark />` wherever the product name is a brand mark. Never put
 Bodoni in `--font-sans` and never use `font-wordmark` anywhere else: docs/03 says ornamental lettering is
 for the wordmark only, and `shared/__tests__/typography.test.tsx` fails on a second consumer. Fraunces is
 gone entirely.
 
-- **Only the faces the scale names load:** DM Sans 400/500/600 and Bodoni Moda 700, as self-hosted woff2
+- **The headline face is for page titles only:** every `h1`, and a `CardTitle` where it is its page's main title
+  (sign-in, both sign-ups, the password and email pages), always as `font-display … font-bold tracking-tight`. Body, controls,
+  tables and small headings stay DM Sans. Exceptions: the home page's `h1` is the wordmark, and dormant pages are untouched.
+  A letter the file lacks falls back to DM Sans. The typography test fails on an `h1` without it and on any other use.
+- **Only the faces the scale names load:** DM Sans 400/500/600, Bricolage Grotesque 700 and Bodoni Moda 700, as self-hosted woff2
   in `public/fonts/` with their OFL licence files beside them (docs/11; see `public/fonts/README.md`).
   There is no 700 DM Sans face: `font-bold` resolves to the 600 face. If the scale ever names 700, add
   the face deliberately. There are no italic faces, so `italic` renders a synthesised oblique.
@@ -268,13 +273,10 @@ gone entirely.
   `font-src` exception.
 - `index.html` preloads only `dm-sans-400.woff2`.
 
-**Radius.** Every corner is **3px**: this is **our mapping and a known divergence from the prototype**,
-not the package's rule as written. The four-role CSS gives 3px only to buttons and inputs, and leaves
-panels, badges, dialogs and notices square. In
-Tailwind v4, `--radius` only reaches the bare `rounded` utility and the toast variable.
-`rounded-sm/-md/-lg/-xl` read Tailwind's own `--radius-*` scale, so those are set to 3px as well.
-`rounded-xs` stays 2px, as the inner corner of a control nested in a 3px box. `rounded-full` is a shape
-(pills, avatars, dots) and is unchanged.
+**Radius (D63).** `rounded-sm` 6px (a part inside a control), `rounded` 8px (and toasts), `rounded-md` 10px (buttons and
+fields), `rounded-lg` 12px (dialogs, notices), `rounded-xl` 16px (cards). In Tailwind v4, `--radius` only reaches the bare
+`rounded` utility and the toast variable; the others read the `--radius-*` scale. `rounded-xs` stays Tailwind's 2px and
+`rounded-full` is a shape (pills, avatars, dots).
 
 **Breakpoints: two sets, each with its own job.**
 
@@ -417,12 +419,24 @@ page's lists. Never hand-build a track `<li>` again.
   charts, the home page's lists); a page that waits on one read (genre, creator, release) keeps its page-level
   loading line.
 
-## Theme scope and brand mark (UX6, UX7, 2026-11-28)
+## Theme and brand mark (D63, PD161, PD162; UX6)
 
-One wrapper, `shared/components/AppThemeScope.tsx` in `main.tsx`, sets `data-theme="after-hours"` for every SPA page
-(it paints the canvas: `min-h-screen bg-background`). **Layouts and pages must not set `data-theme`.** Radix portals
-and the toaster get the palette through the `body:has([data-theme])` selectors in `index.css`. Embeds and the crawler
-shell are API-rendered and stay neutral. The palette still follows `prefers-color-scheme`.
+**One palette, dark for everyone.** The Pressing theme's values are declared once, in `@theme` in `index.css`, so they sit
+on `:root` and everything inherits them: pages, Radix portals, toasts, and `index.html` before React mounts. There is no
+scope, no `data-theme` and no light set, and nothing reads `prefers-color-scheme`. `pressingTheme.test.ts` fails if any other
+selector sets a `--color-*` token.
+
+- `AppThemeScope` (`main.tsx`) is only the box that paints the canvas: `min-h-screen bg-background`.
+- `:root { color-scheme: dark }` and `<meta name="color-scheme" content="dark">` make native controls, scrollbars and the
+  first paint dark.
+- **A `dark:` class always applies** (`@custom-variant dark (&:where(*))`). Old pairs such as `text-red-700
+  dark:text-red-400` therefore paint their dark half. Don't write new ones: use a token.
+- Playwright runs one project, `chromium-dark`. `e2e/dark-only.spec.ts` compares every element's painted colours on a light
+  and a dark device. If a light theme ever returns, bring the second project back with it.
+- Embeds and the crawler shell are API-rendered, don't load `index.css` and stay neutral. The user manual has its own palette
+  and its own theme switch.
+
+The palette is SynthCrate's own design (PD161): don't adjust a value toward another site's.
 
 The header's brand mark is `Wordmark variant="monogram"` (a Bodoni "S", `aria-hidden`; the link carries the name),
 shown only where the full wordmark is hidden. It is a **placeholder pending a real logo**.
@@ -444,12 +458,10 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
   as the home page's rails are.
 - **Current section (DA7).** The inline nav link with `aria-current="page"` keeps its weight and colour and adds a
   2 px line in `bg-primary` under its text (`ACTIVE_LINK`: an `after:` pseudo-element at `inset-x-3 bottom-1.5`,
-  inside the 44 px link). The line is a non-text indicator: primary on the canvas is 5.49:1 in light and 3.48:1 in
-  dark (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
+  inside the 44 px link). The line is a non-text indicator: primary on the canvas is 14.15:1 (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
 - **Initials circle.** Theme tokens, not raw `violet-*`: `bg-primary/15 border text-link`, hover
-  `bg-primary/25`. Its border is the default `--color-border`: `border-primary/40` measured 1.99:1 light and 1.52:1
-  dark once border colours painted (D55). Initials on the circle: 5.77:1 at rest and 4.86:1 on hover in light, 8.67:1 and 7.79:1 in dark
-  (alpha composited on the canvas first). `text-primary` would not do: 4.30:1 in light, 3.07:1 in dark.
+  `bg-primary/25`. Its border is the default `--color-border`. Initials on the circle: 11.01:1 at rest (alpha composited
+  on the canvas first).
 - **Account menu (DA5, DA6).** The email, then one home item, "Help", "Sign out". The home item is "Dashboard"
   (`getRoleRedirectPath(role)`) for a creator, label manager or admin, and "Account" for a listener
   (`LISTENER_ACCOUNT_PATH` = `/account/change-password`, the first account page a listener can open; the signed-in
@@ -466,31 +478,34 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
 
 ## Accent (D53, L7, 2026-12-09)
 
-**The brand accent is `primary`** (After Hours violet), not the `accent` token. `accent` is shadcn's name for the
-quiet hover surface (`hover:bg-accent`), a naming trap: never use it to make something stand out.
+**The brand accent is `primary`**, a glowing green (`#6CFF3A`, D63), not the `accent` token. `accent` is shadcn's name for
+the quiet hover surface (`hover:bg-accent`), a naming trap: never use it to make something stand out.
+
+**Ink on the green is dark** (`text-primary-foreground`, `#0E1F07`, 13.14:1). White on it is 1.31:1, so `text-white` never
+goes on a brand-coloured surface. **Blue and orange belong to the five lines** (PD133): never use them as accents.
 
 | Need | Use | Never |
 |---|---|---|
-| A primary action, a selected state, a focus or current-section line | `bg-primary` / `text-primary-foreground`, `border-primary`, `bg-primary/15` tints | `bg-violet-600`, `bg-purple-*` |
-| Accent-coloured text, links, the initials | `text-link`, the accent's text colour in both schemes | `text-primary` for text (4.30:1 light, 3.07:1 dark), `text-violet-*` |
+| A primary action, a selected state, a focus or current-section line | `bg-primary` / `text-primary-foreground`, `border-primary`, `bg-primary/15` tints | `bg-green-500`, `bg-violet-600`, `text-white` on it |
+| Accent-coloured text, links, the initials | `text-link` (`#B4FF93`, 11.07:1 or more) | `text-primary` for text (it reads as a control or a status), `text-violet-*` |
 | Status text | `text-success-text`, `text-warning-text`, `text-info-text`, `text-destructive-text` | `text-green-600`, `text-amber-500`, `text-blue-600`, `text-red-600` |
 | Quiet text and hairlines | `text-muted-foreground`, `border-rule` (decorative), `border-border`/`border-input` (controls) | `text-gray-*`, `border-slate-*` |
 | Hover surfaces | `hover:bg-accent`, `hover:bg-muted/40` | raw greys |
-| Decorative colour (cover placeholders, D53 L6) | `from-cover-N-from to-cover-N-to` (eight pairs, light and dark) | raw palette gradients |
+| Decorative colour (cover placeholders, D53 L6) | `from-cover-N-from to-cover-N-to` (eight pairs) | raw palette gradients |
 
 **Border colours paint (D55, PD126).** The default `* { border-color: var(--color-border) }` is in `@layer base`, so
 a `border-<colour>` class on an element overrides it (before D55 the rule was unlayered and cancelled every one). A
 control's boundary (input, textarea, select trigger, outlined button, checkbox, switch) keeps 3:1 against what is
-behind it in both schemes: measure it (`scripts/measure-rendered-contrast.ts`, `border` mode) before giving it a colour
-or an opacity. `border-destructive` is not a field boundary: dark `--color-destructive` is a fill (#7F1D1D, 1.77:1 on
+behind it: measure it (`scripts/measure-rendered-contrast.ts`, `border` mode) before giving it a colour
+or an opacity. `border-destructive` is not a field boundary: `--color-destructive` is a fill (#B3261E, 2.84:1 on
 the canvas). Invalid fields use `border-destructive-text` instead: Input, SelectTrigger and Textarea carry
 `aria-invalid:border-destructive-text` (D56, PD127; 3:1 or more on every surface a field renders on), so a field gets
 the red border by setting `aria-invalid`, never by a class of its own, beside its error text and red focus ring. Tabs
 underline the current item with `border-primary` over `border-transparent`; decorative lines and containers may use
 `border-rule`, `/40`-style opacities and status tints.
 
-Every token has a light and a dark value (`index.css`); a raw palette class has one, which is why it fails in the
-other scheme.
+A raw palette class was picked against some other background, which is why it fails when the palette changes; a token
+changes with it.
 
 **The guard.** `scripts/check-raw-palette.mjs` (run by `pnpm lint`, alone as `pnpm lint:palette`; no package) fails on
 a raw Tailwind palette class (`bg|text|border|ring|fill|stroke|from|via|to|outline|divide|placeholder` with
@@ -500,7 +515,36 @@ rule; an entry whose class is gone is reported so the list only shrinks. To migr
 tokens (table above) and delete its entries. `src/shared/**` is not scanned: the design system's own primitives may
 need raw values, reviewed there. Test: `scripts/__tests__/checkRawPalette.test.ts`.
 
-**Counts on 2026-12-09:** see the D53 Part B run report (allowlisted at the start, migrated 0).
+**Counts:** 198 allowlisted on 2026-12-09 (D53 Part B), 173 since D63, which moved the auth pages and the last live violet
+and purple classes to tokens. Violet or purple is left only in dormant modules (plans, promo codes, the pricing page's
+buttons; PD128).
+
+## Surfaces and keys (D63, PD161, PD163)
+
+Light comes from above. `index.css` has six utilities; the primitives use them, so pages rarely need to.
+
+| Utility | What it is | Used by |
+|---|---|---|
+| `surface-quiet` | a panel, slightly raised | `Card` |
+| `surface-plate` | a raised panel with a deeper edge | nothing yet (the public pages' run) |
+| `surface-well` | a channel cut into the page | `Input`, `Textarea`, `SelectTrigger`, the `TabsList`, the switch's track |
+| `key-raised` | a grey key | `Button` `outline` and `secondary`, the open tab, the switch's thumb |
+| `key-lit` | the green key, with a still halo (`--glow-key`) | `Button` `default` |
+| `key-danger` | a solid red key, no halo | `Button` `destructive` |
+
+- **Never re-create a key by hand:** use `Button`, or `buttonVariants()` on a link. A page's own `bg-*` class doesn't show
+  through a gradient; give the element its own variant instead.
+- **Shadows go through `--tw-shadow`** and Tailwind's composed `box-shadow`, so a focus ring is drawn on top of the raised
+  edge instead of replacing it. A new utility must do the same (`pressingTheme.test.ts` checks).
+- **Focus** is the light ring (`--color-ring`) with a 2px gap in the page's colour (`ring-offset-background`), never the halo
+  alone. **Pressed:** the key moves down 2px in 80ms and its edge shortens. Nothing moves under `prefers-reduced-motion`,
+  or when the button is refused (`disabledReason`, `loading`).
+- **No halo in the admin area (PD163):** `AdminLayout`'s root has `data-area="admin"`, and a rule on `<body>` empties
+  `--glow-key`, so its dialogs lose it too.
+- **Forced colours** drop gradients and shadows. Keys get a border there (`forced-colors:border`), and controls use
+  `outline-hidden`, not `outline-none`, so the focus outline still shows.
+- **Contrast on a gradient isn't checked by axe** (it reports "incomplete", never a violation). A new gradient under text
+  needs its stops in `pressingTheme.test.ts`.
 
 ---
 
@@ -542,13 +586,13 @@ need raw values, reviewed there. Test: `scripts/__tests__/checkRawPalette.test.t
 ## Five lines (D58, 2026-12-16)
 
 Every track declares how its five parts were made (`PART_ORDER`: composition, lyrics, vocals, instruments, mixing and
-mastering). D58 draws them as five lines, inside the After Hours theme (PD130).
+mastering). D58 draws them as five lines (PD130); D63 kept them as they were.
 
 - **Data:** catalog rows carry `partOrigins`, five letters (A = AI, S = AI-assisted, H = person, N = none); read it
   with `parsePartOrigins` (`features/tracks/components/provenanceLinePaths.ts`), which gives null for anything that
   isn't five of those letters. Null draws nothing: no strip, no placeholder (D58-C4).
 - **Tokens:** `--color-line-ai` and `--color-line-person` (`text-line-ai`, `text-line-person`), strokes only, never
-  text; light and dark in `@theme`, the dark `:root` and both After Hours blocks, each with its measured contrast.
+  text; in `@theme`, 5.36:1 or more on every surface.
 - **The rule (PD133, PD135):** colour is one cue of three. Weight: AI 1 px, person 2.4 px, capped at 0.52 × pitch so
   two heavy lines never touch; every lane is centred on a half pixel (`laneCentre`), so the 1 px line fills one pixel
   row and renders at its colour instead of anti-aliased (D58-C9). Keep a drawing's top on a whole CSS pixel (no

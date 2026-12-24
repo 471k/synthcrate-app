@@ -73,9 +73,9 @@ function when(iso: string): string {
 export function ModerationQueuePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-      <h1 className="text-xl font-semibold">Moderation</h1>
+      <h1 className="font-display text-xl font-bold tracking-tight">Moderation</h1>
       <Tabs defaultValue="reports">
-        <TabsList className="flex-wrap">
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="reports" className="min-h-11">Reports</TabsTrigger>
           <TabsTrigger value="flags" className="min-h-11">Flags</TabsTrigger>
           <TabsTrigger value="appeals" className="min-h-11">Appeals</TabsTrigger>

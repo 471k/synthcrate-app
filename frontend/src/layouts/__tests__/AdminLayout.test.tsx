@@ -106,13 +106,13 @@ describe("AdminLayout", () => {
     expect(document.getElementById(MAIN_CONTENT_ID)).toContainElement(screen.getByTestId("outlet"));
   });
 
-  it("does not set data-theme itself: the After Hours scope comes from AppThemeScope in main.tsx (UX7)", () => {
+  it("paints the canvas itself and holds the header and the page (the palette is on :root, D63)", () => {
     renderLayout();
-    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
-    // The layout still paints its own canvas and holds the header and the page.
     const root = screen.getByRole("banner").closest(".min-h-screen");
     expect(root).toHaveClass("bg-background");
     expect(root).toContainElement(screen.getByTestId("outlet"));
+    // PD163: index.css turns the glow off wherever this mark is on the page.
+    expect(root).toHaveAttribute("data-area", "admin");
   });
 
   it("has the sidebar toggle in the header (always on screen), not inside the sidebar", () => {

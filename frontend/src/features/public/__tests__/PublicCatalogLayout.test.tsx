@@ -20,10 +20,9 @@ function renderLayout(width?: "narrow" | "wide", density?: "default" | "compact"
   );
 }
 
-describe("PublicCatalogLayout (UX1, UX7)", () => {
-  it("renders the header, main and footer, and does not set data-theme itself (UX7: AppThemeScope does)", () => {
+describe("PublicCatalogLayout (UX1)", () => {
+  it("renders the header, main and footer on the canvas", () => {
     const { container } = renderLayout();
-    expect(container.querySelectorAll("[data-theme]")).toHaveLength(0);
     const scope = container.firstElementChild as HTMLElement;
     expect(scope).toHaveClass("bg-background");
     expect(scope.querySelector("header")).not.toBeNull();

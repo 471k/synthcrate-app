@@ -206,7 +206,7 @@ export function DeleteAccountPage() {
     <div className="min-h-screen bg-background">
       <header className="flex items-center gap-3 px-6 py-3 border-b bg-background sticky top-0 z-10">
         <Trash2 className="h-5 w-5" aria-hidden="true" />
-        <h1 className="font-semibold tracking-tight text-base">Delete account</h1>
+        <h1 className="font-display text-base font-bold tracking-tight">Delete account</h1>
       </header>
 
       <main className="max-w-md mx-auto px-4 py-8">

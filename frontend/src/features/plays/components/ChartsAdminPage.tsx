@@ -31,7 +31,7 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function ChartsAdminPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-xl font-semibold">Charts</h1>
+      <h1 className="font-display text-xl font-bold tracking-tight">Charts</h1>
       <StaffPicksCard />
       <PlayInspectorCard />
     </div>

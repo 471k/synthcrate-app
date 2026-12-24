@@ -28,16 +28,17 @@ export function ToggleSwitch({
         // the 2px border, so -1.5/-1 reach 4px/2px past the visible edge. Kept small enough not to reach a
         // neighbouring row's switch in dense lists (Studio hours stacks them).
         "before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
-        "border-2 border-transparent transition-colors focus-visible:outline-none",
+        "surface-well border-2 ring-offset-background transition-colors focus-visible:outline-hidden",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "disabled:pointer-events-none disabled:opacity-50",
-        checked ? "bg-primary" : "bg-input",
+        // Off is an empty channel with a visible edge; on, the channel is filled with the accent.
+        checked ? "border-primary bg-primary" : "border-input",
       )}
     >
       <span
         className={cn(
           "pointer-events-none relative flex h-4 w-4 items-center justify-center",
-          "rounded-full bg-background shadow-lg ring-0 transition-transform",
+          "key-raised rounded-full border border-input bg-secondary transition-transform motion-reduce:transition-none",
           checked ? "translate-x-4" : "translate-x-0",
         )}
       >

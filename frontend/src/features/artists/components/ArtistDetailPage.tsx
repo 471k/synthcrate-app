@@ -228,7 +228,7 @@ export function ArtistDetailPage() {
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <h1 className="text-lg font-semibold leading-tight truncate">
+              <h1 className="font-display text-lg leading-tight truncate font-bold tracking-tight">
                 {artist.firstName} {artist.lastName}
               </h1>
               <p className="text-sm text-muted-foreground">Creator</p>

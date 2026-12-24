@@ -42,7 +42,7 @@ export function CreatorCatalogPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-xl font-semibold">My tracks</h1>
+      <h1 className="font-display text-xl font-bold tracking-tight">My tracks</h1>
       {suspended && <SuspendedCreatorBanner />}
 
       <Card>

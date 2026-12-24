@@ -214,7 +214,7 @@ export function RequestChangeEmailPage() {
       <main className="max-w-md mx-auto px-4 py-8">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Update your email address</CardTitle>
+            <CardTitle className="font-display text-base font-bold">Update your email address</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading && <AccountLoading />}

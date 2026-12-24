@@ -4,7 +4,7 @@ import { ARTIST_ID, ADMIN_TOKEN, CREATOR_TOKEN, LANDING, artistFixture, mockApiF
 
 // The creator profile's Social tab in every state that matters: what an admin sees, what the creator sees on their
 // own profile, someone else's profile, a failed load, and the disconnect dialog. Each state must be axe-clean
-// (WCAG 2.1 AA) in both the light and dark projects, and never a bare "—" with no reason. Instagram (its own sync
+// (WCAG 2.1 AA), and never a bare "—" with no reason. Instagram (its own sync
 // panel) went with the Instagram sync, so the tab lists four platforms.
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];

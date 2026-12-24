@@ -62,10 +62,11 @@ describe("typography (slice 5)", () => {
     expect(indexCss).not.toMatch(/@import\s+url\(\s*["']?https?:/);
   });
 
-  it("ships exactly the faces the type scale names: DM Sans 400/500/600 and Bodoni Moda 700, woff2 only", () => {
+  it("ships exactly the faces the type scale names: DM Sans 400/500/600, Bricolage Grotesque 700 and Bodoni Moda 700, woff2 only", () => {
     const faces = fontFaces();
     expect(faces.map((f) => `${f.family} ${f.weight} ${f.style}`).sort()).toEqual([
       "Bodoni Moda 700 normal",
+      "Bricolage Grotesque 700 normal",
       "DM Sans 400 normal",
       "DM Sans 500 normal",
       "DM Sans 600 normal",
@@ -77,13 +78,38 @@ describe("typography (slice 5)", () => {
     }
   });
 
-  it("serves no .ttf/.otf, and both OFL licences travel with the fonts", () => {
+  it("serves no .ttf/.otf, and the three OFL licences travel with the fonts", () => {
     expect(servedTtf).toEqual([]);
-    expect(Object.keys(licences).sort()).toEqual(["/public/fonts/Bodoni-Moda-OFL.txt", "/public/fonts/DM-Sans-OFL.txt"]);
+    expect(Object.keys(licences).sort()).toEqual([
+      "/public/fonts/Bodoni-Moda-OFL.txt", "/public/fonts/Bricolage-Grotesque-OFL.txt", "/public/fonts/DM-Sans-OFL.txt",
+    ]);
     for (const text of Object.values(licences)) expect(text).toContain("SIL Open Font License, Version 1.1");
     // Referenced from the code, not only present in the directory.
     expect(indexCss).toContain("public/fonts/DM-Sans-OFL.txt");
     expect(indexCss).toContain("public/fonts/Bodoni-Moda-OFL.txt");
+    expect(indexCss).toContain("public/fonts/Bricolage-Grotesque-OFL.txt");
+  });
+
+  it("sets page titles in the headline face, over DM Sans, and nothing else (D63)", () => {
+    expect(themeDecls().get("--font-display")).toBe('"Bricolage Grotesque", var(--font-sans)');
+    expect(themeDecls().get("--font-sans")).not.toMatch(/bricolage/i);
+    // The h1s that stay out: the home page's is the wordmark, and dormant modules are left alone (PD128).
+    const exempt = ["HomePage", "PricingPage", "PlanEditPage", "PromoCodeDetailPage"];
+    const titles = Object.entries(appSources).flatMap(([path, src]) =>
+      [...src.matchAll(/<h1\b[^>]*>/g)].map((m) => ({ path, tag: m[0] })));
+    expect(titles.length).toBeGreaterThan(25);
+    for (const { path, tag } of titles) {
+      const live = !exempt.some((name) => path.endsWith(`/${name}.tsx`));
+      expect(/font-display\b.*\bfont-bold\b/.test(tag), `${path} ${tag}`).toBe(live);
+    }
+    // Its only other use is a CardTitle that is its page's main title.
+    const others = Object.entries(appSources).flatMap(([path, src]) =>
+      [...src.matchAll(/<(\w+)\b[^>]*\bfont-display\b/g)].filter((m) => m[1] !== "h1").map((m) => `${path.split("/").pop()} ${m[1]}`));
+    expect(others.sort()).toEqual([
+      "ChangePasswordPage.tsx CardTitle", "ClientRegisterPage.tsx CardTitle", "CreatorRegisterPage.tsx CardTitle",
+      "ForgotPasswordPage.tsx CardTitle", "LoginPage.tsx CardTitle", "RequestChangeEmailPage.tsx CardTitle",
+      "ResetPasswordPage.tsx CardTitle",
+    ]);
   });
 
   it("scopes Bodoni to the wordmark: its token has exactly one consumer, and it is not in the body stack", () => {
@@ -106,12 +132,12 @@ describe("typography (slice 5)", () => {
   });
 });
 
-describe("radius (slice 5)", () => {
-  it("puts the whole radius scale the app uses on the 3px baseline", () => {
+describe("radius", () => {
+  it("sets the Pressing scale: 6, 8, 10, 12 and 16 px, and leaves xs to Tailwind (D63)", () => {
     const t = themeDecls();
-    for (const token of ["--radius", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl"]) {
-      expect(t.get(token), token).toBe("3px");
-    }
+    expect(["--radius-sm", "--radius", "--radius-md", "--radius-lg", "--radius-xl"].map((token) => t.get(token)))
+      .toEqual(["6px", "8px", "10px", "12px", "16px"]);
+    expect(t.has("--radius-xs")).toBe(false);
     // The toast variable derives from --radius, so toasts follow.
     expect(css).toContain("--border-radius: var(--radius);");
   });
