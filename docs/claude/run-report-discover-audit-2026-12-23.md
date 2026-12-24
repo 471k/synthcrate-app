@@ -19,6 +19,7 @@ every suite was run again in full (§6). The merge outcome is in `claude-shared\
 | D | Column headers: normal weight, default cursor. Plain labels, nothing to press | `f7a4d22` |
 | E | The icon before a title shows its name on hover and keyboard focus (WCAG 1.4.13). A row's creator link is a 24 px target (WCAG 2.5.8) | `9e36ce4` |
 | Fix | After an account is deleted the person stays on the home page. Before, they always ended on the sign-in page (§6) | `19e46ea` |
+| Fix | The five-lines key fits the charts' column on Linux too (§6) | `a029296` |
 | Records | Decisions Log, `ui-reference` "Done since", this report, its screenshots and the prompt | the docs commit |
 
 **Two new config keys** (both in `appsettings.json`, checked at start): `Preview:BackfillBatchSize` = 25 (0 to 200; 0 turns the
@@ -111,6 +112,13 @@ starts after it, replaces it.
 **Tests.** A Vitest test with the real guard and a data router, and a stricter check in the two browser tests that delete an account
 (they wait two seconds for a redirect that must not come). On the old code: the Vitest test failed, the browser tests failed 10 of 10.
 With the fix: passed, and 10 of 10.
+
+**The first CI run on the PR was red (2 of 394), and it was right.** The key wrapped to two lines on the charts, in both schemes and on
+every retry. Text is about 11 px wider over that line on Linux than on Windows, and Phase B had left 6 px, so everything passed
+here and Linux visitors would have seen the wrap. The gaps and swatches in that column are now smaller: 21 px to spare on Linux, 32 on
+Windows. The browser test asks for at least 16, so a line that only just fits fails on every system. After this fix the changed
+test ran on Windows and in a Linux container, and Vitest, `tsc`, lint and the build ran again. The full Playwright run on the final
+code is the one in the PR's checks; the 394 in the table is from the commit before it.
 
 **Watch list:** `account-actions.spec.ts:302` (axe, close to its 30 s limit when the PC is busy).
 
