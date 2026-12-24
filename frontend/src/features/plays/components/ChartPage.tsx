@@ -14,9 +14,7 @@ import { useSeoHead } from "@/features/seo/useSeoHead";
 import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
 import type { SeoPayload } from "@/features/seo/seoApi";
 import { useGetChartQuery } from "../playsApi";
-import { CHART_DESCRIPTIONS, CHART_TITLES, isChartSlug, type ChartEntry, type ChartSlug } from "../plays.types";
-
-const NAV: ChartSlug[] = ["top-100", "hype", "staff-picks"];
+import { CHART_DESCRIPTIONS, CHART_TITLES, WEEKLY_CHARTS, isChartSlug, type ChartEntry } from "../plays.types";
 
 function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
@@ -86,7 +84,7 @@ export function ChartPage() {
           <h1 className="font-display text-2xl font-bold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{CHART_DESCRIPTIONS[type]}</p>
           <nav aria-label="Charts" className="flex flex-wrap gap-2">
-            {NAV.map((slug) => (
+            {WEEKLY_CHARTS.map((slug) => (
               <Link
                 key={slug}
                 to={`/charts/${slug}`}

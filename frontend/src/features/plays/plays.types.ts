@@ -95,3 +95,6 @@ export interface CompletePlayRequest {
   listenedMs: number;
   clientEventId: string;
 }
+
+/** The charts with a page of their own (PD160), in the order every menu lists them. A genre's chart opens from its genre. */
+export const WEEKLY_CHARTS: readonly ChartSlug[] = ["top-100", "hype", "staff-picks"];

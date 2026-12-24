@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { logout }                        from "@/features/auth/authSlice";
 import { Role }                          from "@/shared/types/roles";
 import { USER_MANUAL_HREF }              from "@/shared/constants/help";
-import { Menu, Search } from "lucide-react";
+import { ChevronDown, Menu, Search } from "lucide-react";
 import { Wordmark } from "@/shared/components/Wordmark";
-import { Button } from "@/shared/components/ui/button";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import { CHART_DESCRIPTIONS, CHART_TITLES, WEEKLY_CHARTS } from "@/features/plays/plays.types";
 import { HEADER_FOLD_BELOW_REM, useHeaderFold } from "@/shared/hooks/useHeaderFold";
 import { cn } from "@/shared/utils/cn";
 
@@ -194,7 +195,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 // Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
 // Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
 //
-// D26 DP15: signed out, when the links don't fit (useHeaderFold, measured in rem so 200 % text folds too), Charts, Sign in,
+// D26 DP15: signed out, when the links don't fit (useHeaderFold, measured in rem so 200 % text folds too), the charts, Sign in,
 // Sign up and For creators fold into one "Menu"; the brand and Discover stay. Signed in it never folds: only Charts could
 // move, and a one-item menu saves nothing (the HeaderActions rule), so the avatar menu always stays.
 
@@ -207,7 +208,7 @@ export function PublicPageHeader() {
 
   return (
     <header
-      className="sticky top-0 z-[100] border-b bg-background/95 backdrop-blur-sm"
+      className="sticky top-0 z-[100] border-b border-rule bg-background/95 backdrop-blur-sm"
       aria-label="Site header"
     >
       {/* py-1.5 around the 44 px links keeps the header at its old height (57 px with the border). PD92 (D48): the row
@@ -225,12 +226,12 @@ export function PublicPageHeader() {
           <NavLink to="/discover" end className={navClass}>
             Discover
           </NavLink>
-          {/* Risk-areas P8: hidden below the sm breakpoint, where it pushed the header past the screen edge; listeners still
-              reach Charts from their menu, and the chart pages link to each other. */}
+          {/* Risk-areas P8: hidden below the sm breakpoint, where it pushed the header past the screen edge; the footer links
+              to the charts there (D64), listeners reach them from their menu, and the chart pages link to each other. */}
           {folded ? (
             <SiteMenu />
           ) : (
-            <ChartsNavLink />
+            <ChartsMenu />
           )}
 
           {token ? (
@@ -243,7 +244,9 @@ export function PublicPageHeader() {
               <Link to="/register" className={cn(HEADER_LINK, QUIET_LINK)}>
                 Sign up
               </Link>
-              <Link to="/creator-register" className={cn(HEADER_LINK, "border-2 border-primary font-medium text-link hover:bg-accent")}>
+              {/* D64: a raised key; below 400 px its two words may still take two lines, like the other links. */}
+              <Link to="/creator-register"
+                className={cn(buttonVariants({ variant: "outline" }), HEADER_LINK, "h-auto whitespace-normal py-1 font-medium")}>
                 For creators
               </Link>
             </>
@@ -254,10 +257,9 @@ export function PublicPageHeader() {
   );
 }
 
-/** The folded header's one menu (D26 DP15): Charts, Sign in, Sign up and For creators. */
+/** The folded header's one menu (D26 DP15): the three charts (D64), Sign in, Sign up and For creators. */
 function SiteMenu() {
   const { pathname } = useLocation();
-  const chartsActive = pathname.startsWith("/charts/");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -268,10 +270,15 @@ function SiteMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
-        <DropdownMenuItem asChild className="min-h-11">
-          <Link to="/charts/top-100" aria-current={chartsActive ? "page" : undefined}
-            className={cn(chartsActive && "font-medium text-foreground")}>Charts</Link>
-        </DropdownMenuItem>
+        {WEEKLY_CHARTS.map((slug) => {
+          const current = pathname === `/charts/${slug}`;
+          return (
+            <DropdownMenuItem key={slug} asChild className="min-h-11">
+              <Link to={`/charts/${slug}`} aria-current={current ? "page" : undefined}
+                className={cn(current && "font-medium text-foreground")}>{CHART_TITLES[slug]}</Link>
+            </DropdownMenuItem>
+          );
+        })}
         <DropdownMenuItem asChild className="min-h-11">
           <Link to="/login">Sign in</Link>
         </DropdownMenuItem>
@@ -318,7 +325,7 @@ function HeaderSearch() {
         {/* key: a new search elsewhere refills the box. */}
         <input key={current} type="search" name="q" defaultValue={current} maxLength={SEARCH_MAX} autoComplete="off"
           aria-label="Search" placeholder="Search music"
-          className="h-11 w-56 rounded-md border border-input bg-background pl-9 pr-3 text-sm placeholder:text-muted-foreground
+          className="surface-well h-11 w-56 rounded-md border border-input pl-9 pr-3 text-sm placeholder:text-muted-foreground
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       </form>
       <Link to="/search" aria-label="Search" aria-current={onSearch ? "page" : undefined}
@@ -329,17 +336,36 @@ function HeaderSearch() {
   );
 }
 
-/** Charts links to the Top 100 but is the current section on every `/charts/*` page (D24 DP9). */
-function ChartsNavLink() {
+/**
+ * The three charts, in a menu (D64, PD160). It opens on a click, Enter, Space or the Down key, never on hover, and Escape
+ * gives the focus back. The button is the current section on every `/charts/*` page (D24 DP9), a genre's chart too; the
+ * open chart is the current page in the list. Each item is named by its chart; what the chart holds is its description.
+ */
+function ChartsMenu() {
   const { pathname } = useLocation();
+  const id = useId();
   const active = pathname.startsWith("/charts/");
   return (
-    <Link
-      to="/charts/top-100"
-      aria-current={active ? "page" : undefined}
-      className={cn(navClass({ isActive: active }), "hidden sm:inline-flex")}
-    >
-      Charts
-    </Link>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-current={active ? "true" : undefined}
+          className={cn(navClass({ isActive: active }), "hidden gap-1 sm:inline-flex")}>
+          Charts
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-2rem)]">
+        {WEEKLY_CHARTS.map((slug) => (
+          <DropdownMenuItem key={slug} asChild className="min-h-11">
+            <Link to={`/charts/${slug}`} aria-current={pathname === `/charts/${slug}` ? "page" : undefined}
+              aria-describedby={`${id}-${slug}`} className="flex-col items-start gap-0.5 py-2">
+              <span className="font-medium">{CHART_TITLES[slug]}</span>
+              {/* Out of the name, and read as the description: a description may point at hidden text. */}
+              <span id={`${id}-${slug}`} aria-hidden="true" className="text-xs text-muted-foreground">{CHART_DESCRIPTIONS[slug]}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -654,7 +654,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["charts", "top 100", "hype", "staff picks", "genre chart", "ranking", "most played", "trending", "weekly", "new entry", "arrow"],
     summary: "SynthCrate's charts are weekly: Top 100, Hype (emerging creators), each genre's Top 100, and Staff picks chosen by the team. Tracks are ranked by how many different listeners played them.",
     steps: [
-      "Open \"Charts\" in the menu, or in the site header on wider screens (on a phone with large text, under \"Menu\"), to see this week's Top 100.",
+      "Open \"Charts\" in the menu, or in the site header on wider screens, and choose Top 100, Hype or Staff picks. On a phone with large text, the three are under \"Menu\".",
       "Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre's chart opens from that genre's page.",
       "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator, the track's five lines, and on wide screens its genre, release date and length. Select anywhere on a row to open the track's page.",
     ],

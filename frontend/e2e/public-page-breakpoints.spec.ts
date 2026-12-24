@@ -307,13 +307,13 @@ for (const [width, textSize, folded] of [[320, "100%", false], [360, "100%", fal
   });
 }
 
-test("public header at 390px and 200% text: the Menu holds Charts, Sign in, Sign up and For creators, and Sign up navigates", async ({ page }) => {
+test("public header at 390px and 200% text: the Menu holds the three charts, Sign in, Sign up and For creators, and Sign up navigates", async ({ page }) => {
   await openAt(page, 390, "200%");
   await page.goto("/discover");
   await page.getByRole("button", { name: "Site menu" }).click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem")).toHaveText(["Charts", "Sign in", "Sign up", "For creators"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Top 100", "Hype", "Staff picks", "Sign in", "Sign up", "For creators"]);
   for (const item of await menu.getByRole("menuitem").all()) {
     expect((await item.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
