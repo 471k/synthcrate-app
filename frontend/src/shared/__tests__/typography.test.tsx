@@ -90,11 +90,11 @@ describe("typography (slice 5)", () => {
     expect(indexCss).toContain("public/fonts/Bricolage-Grotesque-OFL.txt");
   });
 
-  it("sets page titles in the headline face, over DM Sans, and nothing else (D63)", () => {
+  it("sets page titles, and the public pages' section headings, in the headline face over DM Sans (D63, D64)", () => {
     expect(themeDecls().get("--font-display")).toBe('"Bricolage Grotesque", var(--font-sans)');
     expect(themeDecls().get("--font-sans")).not.toMatch(/bricolage/i);
-    // The h1s that stay out: the home page's is the wordmark, and dormant modules are left alone (PD128).
-    const exempt = ["HomePage", "PricingPage", "PlanEditPage", "PromoCodeDetailPage"];
+    // The h1s that stay out: dormant modules are left alone (PD128).
+    const exempt = ["PricingPage", "PlanEditPage", "PromoCodeDetailPage"];
     const titles = Object.entries(appSources).flatMap(([path, src]) =>
       [...src.matchAll(/<h1\b[^>]*>/g)].map((m) => ({ path, tag: m[0] })));
     expect(titles.length).toBeGreaterThan(25);
@@ -102,12 +102,13 @@ describe("typography (slice 5)", () => {
       const live = !exempt.some((name) => path.endsWith(`/${name}.tsx`));
       expect(/font-display\b.*\bfont-bold\b/.test(tag), `${path} ${tag}`).toBe(live);
     }
-    // Its only other use is a CardTitle that is its page's main title.
+    // Its other uses: a CardTitle that is its page's main title, and on the public pages (D64) the section headings, the
+    // featured track's title and the rank in the home page's Top 10 and Hype 10 (a `TrackRow`'s `leading`).
     const others = Object.entries(appSources).flatMap(([path, src]) =>
       [...src.matchAll(/<(\w+)\b[^>]*\bfont-display\b/g)].filter((m) => m[1] !== "h1").map((m) => `${path.split("/").pop()} ${m[1]}`));
     expect(others.sort()).toEqual([
       "ChangePasswordPage.tsx CardTitle", "ClientRegisterPage.tsx CardTitle", "CreatorRegisterPage.tsx CardTitle",
-      "ForgotPasswordPage.tsx CardTitle", "LoginPage.tsx CardTitle", "RequestChangeEmailPage.tsx CardTitle",
+      "ForgotPasswordPage.tsx CardTitle", "HomePage.tsx TrackRow", "HomePage.tsx h2", "HomePage.tsx h2", "LoginPage.tsx CardTitle", "RequestChangeEmailPage.tsx CardTitle",
       "ResetPasswordPage.tsx CardTitle",
     ]);
   });

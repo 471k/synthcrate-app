@@ -397,7 +397,7 @@ describe("index route", () => {
 
   it("shows a guest the catalog front page at /", async () => {
     const testRouter = renderAt("/", null);
-    expect(await screen.findByText("New music made with AI, charted every week. Every track shows how it was made.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "New music made with AI, charted every week." })).toBeInTheDocument();
     expect(testRouter.state.location.pathname).toBe("/");
   });
 

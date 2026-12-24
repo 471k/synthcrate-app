@@ -16,7 +16,7 @@ import base from "./playwright.config";
  * PLAYWRIGHT_BUILT_PORT moves it off 4173, which Windows can reserve for itself (`netsh interface ipv4 show
  * excludedportrange protocol=tcp`).
  */
-const SPECS = ["scroll-restoration", "critical-path", "public-header-footer", "preview-player"];
+const SPECS = ["scroll-restoration", "critical-path", "public-header-footer", "preview-player", "home-front"];
 
 const port = Number(process.env.PLAYWRIGHT_BUILT_PORT ?? 4173);
 

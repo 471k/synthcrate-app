@@ -59,7 +59,7 @@ export function TrackList({ label, variant, columns = ALL_TRACK_COLUMNS, ordered
             <span aria-hidden="true" className="w-11 shrink-0" />
           </div>
         )}
-        <List aria-label={label} className={cn("divide-y divide-rule", listClassName)}>{children}</List>
+        <List aria-label={label} className={cn("divide-y divide-rule", variant === "plate" && "@container", listClassName)}>{children}</List>
       </div>
     </TrackListContext.Provider>
   );

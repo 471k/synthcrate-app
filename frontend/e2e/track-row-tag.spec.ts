@@ -6,8 +6,8 @@ import { genreOptionsOf, mockApiFallback, mockGenreOptions } from "./helpers";
 // "AI-assisted"), and a column the list shows but the row has no value for shows a dash instead of a blank cell. The tag
 // must not change the row: 56 px plus the hairline at every width, the title truncating before the tag does. D48-C2: where
 // the row's text column is under 9.5rem (152 px), the tag gives way, so it never squeezes the title out. A chart row is
-// such a row at 360 (60 px) and from page-lg (128 px); so is a home rail row at 1280 (139 px). D49 (PD100): release
-// pages carry the label too.
+// such a row at 360 (60 px) and from page-lg (128 px). D49 (PD100): release pages carry the label too. The home page's
+// rows on a plate (D64) are in home-front.spec.ts.
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
@@ -385,7 +385,8 @@ test("the provenance button's name fits the screen at 320 and in the home page's
     expect(box.x + box.width, `inside the screen on ${path}`).toBeLessThanOrEqual(320);
     expect(await overflow(page), `no sideways scroll on ${path}`).toBeLessThanOrEqual(0);
   }
-  // The narrowest place from page-md up: the home page's last column, just past page-lg.
+  // The place furthest to the right: the home page's second column of rows, just past page-lg. The five lines are the
+  // button there (D64).
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto("/");
   const buttons = page.getByRole("button", { name: /^How .* was made$/ });

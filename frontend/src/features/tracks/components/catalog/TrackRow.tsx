@@ -102,7 +102,7 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
  * column is at least 9.5rem wide (152 px: the widest tag, 81 px, its 8 px gap, and 63 px of title). Narrower than that
  * the row shows the title without the tag, and the label is still the first line of the provenance toggletip. Measured
  * columns: Discover, genre and creator rows at 360 are 156 px (tag shown); a chart row is 60 px at 360 and 128 px from
- * page-lg, and a home rail row is 139 px at 1280 (title only: the tag alone would leave 0 to 50 px of title).
+ * page-lg (title only: the tag alone would leave 0 to 40 px of title). A `plate` row follows the same rule.
  *
  * D58 (PD131, PD133): a row whose `partOrigins` parses draws the track's five lines. A `table` row whose list has the
  * "parts" column draws them in that column from `page-lg`; below that, in a `compact` row, and in a list without the
@@ -113,6 +113,12 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
  * hover and focus, always on touch), or a visible one where the row has no cover (a release page). Its queue is the
  * list's (`TrackListContext`). The first track of a list's queue carries the listener tour's target. A track without a
  * preview shows its cover as before: no control, no disabled button.
+ *
+ * D64: a `plate` row (the home page's Top 10 and Hype 10) has a 48 px cover, then the title, the track's five lines in a
+ * channel (the provenance button itself), a round play key and the actions menu, all visible without hovering. Below
+ * `page-md` there is no room for the channel: the menu then says how the track was made, in words, first. The title keeps
+ * at least 72 px at 320, and 120 px in the two columns from `page-lg`. In a list under 12rem wide, which only happens with
+ * enlarged text on a phone, the cover goes and the play key and the menu take a second line.
  */
 export function TrackRow({ track, variant, leading, showCover = true, showCreator = true, className }: {
   track: TrackRowTrack;
@@ -129,28 +135,34 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
   const creator = showCreator && track.creatorName;
   const origins = parsePartOrigins(track.partOrigins);
   const inColumn = v === "table" && list.columns.includes("parts");
+  const plate = v === "plate";
   const queueIndex = track.hasPreview && list.queue ? list.queue.findIndex((q) => q.id === track.id) : -1;
   const play = track.hasPreview ? (
     <PlayButton track={queueIndex >= 0 && list.queue ? list.queue[queueIndex] : toQueueTrack(track)}
       queue={queueIndex >= 0 && list.queue ? [...list.queue] : undefined} index={queueIndex >= 0 ? queueIndex : undefined}
-      variant={showCover ? "overlay" : "standalone"} tourId={queueIndex === 0 ? "listener-play-button" : undefined} />
+      variant={plate ? "round" : showCover ? "overlay" : "standalone"} tourId={queueIndex === 0 ? "listener-play-button" : undefined} />
   ) : null;
+
+  const provenance = (
+    <RowProvenance trackId={track.id} title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
+      aiClassification={track.aiClassification} partOrigins={track.partOrigins} trigger={plate ? "lines" : "icon"} />
+  );
 
   return (
     <li className={cn(
-      "group relative flex min-h-14 items-center gap-3 px-3 py-1.5 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
+      "group relative flex items-center py-1.5 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
+      plate ? "min-h-16 gap-2 px-1 page-md:gap-3 page-md:px-2 @max-[12rem]:flex-wrap @max-[12rem]:justify-end" : "min-h-14 gap-3 px-3",
       className,
     )}>
       {leading}
-      {showCover ? (
+      {plate ? <CoverArt url={track.coverUrl} size="row" placeholderKey={track.id} className="@max-[12rem]:hidden" /> : showCover ? (
         <div className="relative h-10 w-10 shrink-0">
           <CoverArt url={track.coverUrl} size="sm" placeholderKey={track.id} />
           {play}
         </div>
       ) : play}
-      <RowProvenance title={track.title} slug={track.slug} generatorName={track.generatorName} vocalsMode={track.vocalsMode}
-        aiClassification={track.aiClassification} partOrigins={track.partOrigins} />
-      <div className="@container min-w-0 flex-1">
+      {!plate && provenance}
+      <div className={cn("@container min-w-0 flex-1", plate && "@max-[12rem]:basis-[calc(100%-2.5rem)]")}>
         <div className="flex min-w-0 items-center gap-2">
           <Link to={`/track/${track.slug}`} data-row-link=""
             className="min-w-0 truncate text-base font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
@@ -175,7 +187,7 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
             ) : track.creatorName}
           </span>
         )}
-        {origins && (
+        {origins && !plate && (
           <ProvenanceLines origins={origins} seed={track.id} pitch={STACKED_PITCH} width={STACKED_WIDTH}
             className={cn("mt-1 h-[35px] w-full", inColumn && "page-lg:hidden")} />
         )}
@@ -185,7 +197,14 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
           {list.columns.map((c) => <Cell key={c} column={c} track={track} />)}
         </div>
       )}
-      <TrackRowActions track={track} infoBlock={v === "compact" ? "always" : "narrow"} />
+      {plate && (
+        <>
+          <div className="hidden w-[132px] shrink-0 page-md:block">{provenance}</div>
+          {/* A track without a preview leaves the place empty, so the channels stay in one line down the list. */}
+          <div className="w-11 shrink-0">{play}</div>
+        </>
+      )}
+      <TrackRowActions track={track} infoBlock={v === "table" ? "narrow" : "always"} sayHowMade={plate} />
     </li>
   );
 }

@@ -4,9 +4,13 @@ import { Sparkles } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { VOCALS_LABELS, type AiClassification, type VocalsMode } from "@/features/tracks/tracks.types";
 import { CLASSIFICATION_LABELS, ORIGIN_SHORT_LABELS, PART_ORDER, PART_SHORT_LABELS } from "@/features/tracks/provenanceParts";
+import { ProvenanceLines } from "../ProvenanceLines";
 import { parsePartOrigins } from "../provenanceLinePaths";
 
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
+/** The lines in a plate row's channel: five lanes of 7 px, 116 px wide (the button less its padding). */
+const LINES_PITCH = 7;
+const LINES_WIDTH = 116;
 
 /**
  * The compact provenance toggletip in a track row (D24 DP6, ui-reference §3 and §15): a 44 px icon button before the
@@ -22,14 +26,20 @@ const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
  * (the button already has that name), never shown by touch, and gone while the panel is open. Its widths fit the
  * narrowest places a row is drawn: 144 px to the screen's edge in a chart at 320, 245 px in the home page's third column
  * at 1100.
+ *
+ * D64: `trigger="lines"` draws the button as the track's five lines in a channel (a row on a plate) instead of the icon:
+ * same name, same panel. A track whose lines can't be drawn keeps the icon, in the same box.
  */
-export function RowProvenance({ title, slug, generatorName, vocalsMode, aiClassification, partOrigins }: {
+export function RowProvenance({ trackId, title, slug, generatorName, vocalsMode, aiClassification, partOrigins, trigger = "icon" }: {
+  /** The seed of the hand-drawn lines (`trigger="lines"`), so they match the track's lines elsewhere. */
+  trackId?: string;
   title: string;
   slug: string;
   generatorName: string | null;
   vocalsMode?: VocalsMode | null;
   aiClassification?: AiClassification | null;
   partOrigins?: string | null;
+  trigger?: "icon" | "lines";
 }) {
   const [open, setOpen] = useState(false);
   const [named, setNamed] = useState(false);
@@ -89,9 +99,16 @@ export function RowProvenance({ title, slug, generatorName, vocalsMode, aiClassi
         onClick={() => { setNamed(false); setOpen((v) => !v); }}
         onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setNamed(true); }}
         onBlur={() => setNamed(false)}
-        className="-mx-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          "inline-flex items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          trigger === "lines"
+            ? "surface-well h-[46px] w-[132px] px-2 hover:bg-muted forced-colors:border"
+            : "-mx-2 h-11 w-11 hover:bg-accent hover:text-accent-foreground",
+        )}
       >
-        <Sparkles className="h-4 w-4" aria-hidden="true" />
+        {trigger === "lines" && origins
+          ? <ProvenanceLines origins={origins} seed={trackId ?? slug} pitch={LINES_PITCH} width={LINES_WIDTH} className="h-[35px] w-full text-foreground" />
+          : <Sparkles className="h-4 w-4" aria-hidden="true" />}
       </button>
       {showName && (
         <span data-testid="row-provenance-name" aria-hidden="true"
