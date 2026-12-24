@@ -12,58 +12,8 @@
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
     {
-      "file": "src/features/auth/components/ClientRegisterPage.tsx",
-      "class": "bg-violet-600",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/ClientRegisterPage.tsx",
-      "class": "bg-violet-700",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/ClientRegisterPage.tsx",
-      "class": "bg-zinc-900/80",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/ClientRegisterPage.tsx",
-      "class": "border-zinc-800",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/ClientRegisterPage.tsx",
-      "class": "ring-violet-500",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
       "file": "src/features/auth/components/ConfirmChangeEmailPage.tsx",
       "class": "text-emerald-500",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
-      "class": "bg-violet-600",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
-      "class": "bg-violet-700",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
-      "class": "bg-zinc-900/80",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
-      "class": "border-zinc-800",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/CreatorRegisterPage.tsx",
-      "class": "ring-violet-500",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
     {
@@ -78,57 +28,12 @@
     },
     {
       "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "bg-violet-600",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "bg-violet-700",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "bg-zinc-900/80",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
       "class": "border-amber-500/30",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
     {
       "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "border-zinc-700/60",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "ring-violet-500",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
       "class": "text-amber-400",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "text-violet-300",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "text-violet-400",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "text-violet-700",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/auth/components/LoginPage.tsx",
-      "class": "text-violet-800",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
     {
@@ -263,11 +168,6 @@
     },
     {
       "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
-      "class": "bg-purple-500/15",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
       "class": "bg-red-500/15",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
@@ -284,16 +184,6 @@
     {
       "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
       "class": "text-emerald-800",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
-      "class": "text-purple-300",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/feedback/components/FeedbackInboxPage.tsx",
-      "class": "text-purple-700",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
     {
@@ -343,11 +233,6 @@
     },
     {
       "file": "src/features/notifications/components/ChannelBadge.tsx",
-      "class": "bg-purple-500/10",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/notifications/components/ChannelBadge.tsx",
       "class": "text-amber-400",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
@@ -364,16 +249,6 @@
     {
       "file": "src/features/notifications/components/ChannelBadge.tsx",
       "class": "text-blue-700",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/notifications/components/ChannelBadge.tsx",
-      "class": "text-purple-400",
-      "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
-    },
-    {
-      "file": "src/features/notifications/components/ChannelBadge.tsx",
-      "class": "text-purple-700",
       "reason": "Predates the rule (D53, L7); migrate to a theme token when the file is next changed."
     },
     {

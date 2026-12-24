@@ -146,7 +146,7 @@ export function CreatorRegisterPage() {
             <p className="text-sm text-foreground/65">Create a creator account to publish your work.</p>
           </div>
 
-          <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
+          <Card>
             <CardHeader>
               <CardTitle className="font-display font-bold">Create your creator account</CardTitle>
               <CardDescription>Your name is shown on your public creator page.</CardDescription>

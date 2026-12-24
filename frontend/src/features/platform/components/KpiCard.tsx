@@ -23,7 +23,7 @@ interface KpiCardProps {
 
 export function KpiCard({ label, value, icon, subtitle, href, accent = "default" }: KpiCardProps) {
   const inner = (
-    <Card className={href ? "hover:bg-muted/50 transition-colors" : ""}>
+    <Card className={href ? "hover:border-input transition-colors" : ""}>
       <CardContent className="p-4 flex items-center justify-between gap-4">
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>

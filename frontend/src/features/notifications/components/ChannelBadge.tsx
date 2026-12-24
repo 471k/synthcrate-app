@@ -11,7 +11,7 @@ export function ChannelBadge({ channel }: { channel: "Email" | "Sms" | "InApp" }
   }
   if (channel === "Sms") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-400">
+      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
         <MessageSquare className="h-3 w-3" />
         SMS
       </span>

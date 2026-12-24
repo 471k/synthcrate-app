@@ -226,6 +226,11 @@
   filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
 }
 
+/* Before the tiles arrive. The class is doubled because leaflet.css loads later, with the page. */
+.leaflet-container.leaflet-container {
+  background: var(--color-well);
+}
+
 .leaflet-control-zoom a {
   color: var(--color-foreground);
   background-color: var(--color-card);

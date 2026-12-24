@@ -112,7 +112,7 @@ export function LoginPage() {
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(ellipse 80% 50% at 50% 0%, rgba(124,58,237,0.10) 0%, transparent 70%)",
+              "radial-gradient(ellipse 80% 50% at 50% 0%, color-mix(in srgb, var(--color-primary) 5%, transparent) 0%, transparent 70%)",
           }}
           aria-hidden="true"
         />
@@ -135,8 +135,7 @@ export function LoginPage() {
             </div>
           )}
 
-          <Card className="dark:bg-zinc-900/80 dark:border-zinc-700/60 shadow-lg
-                   dark:shadow-[0_8px_32px_rgba(255,255,255,0.05)]">
+          <Card>
             <CardHeader>
               <CardTitle className="font-display font-bold">Sign in</CardTitle>
             </CardHeader>
@@ -184,7 +183,7 @@ export function LoginPage() {
                         type="checkbox"
                         checked={remember}
                         onChange={(e) => setRemember(e.target.checked)}
-                        className="h-4 w-4 rounded border-input accent-violet-600 cursor-pointer"
+                        className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
                         aria-label="Remember me on this device"
                       />
                       <span className="text-xs text-foreground/70">Remember me</span>
@@ -224,7 +223,7 @@ export function LoginPage() {
                 Don't have an account?{" "}
                 <Link
                   to={clientRegisterUrl}
-                  className="underline underline-offset-4 text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 py-2 inline-block"
+                  className="underline underline-offset-4 text-link hover:text-foreground py-2 inline-block"
                 >
                   Sign up
                 </Link>

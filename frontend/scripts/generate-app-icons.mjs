@@ -2,8 +2,8 @@
  * Generates frontend/public/icons/icon-192.png and icon-512.png, the installed-app icons named in
  * public/manifest.json.
  *
- * THIS IS A PLACEHOLDER brand asset (UX6, UX9 2026-11-28): a Bodoni Moda "S" monogram in the After Hours primary
- * (#863BFF) on the After Hours dark canvas (#19161D), the same mark the header shows below 400px. Replace both PNGs
+ * THIS IS A PLACEHOLDER brand asset (UX6, UX9 2026-11-28): a Bodoni Moda "S" monogram in the Pressing accent
+ * (#6CFF3A) on the Pressing canvas (#131314, D63), the same mark the header shows below 400px. Replace both PNGs
  * with real artwork when design supplies a logo (keep the sizes). Run manually — not part of `pnpm build`:
  *
  *   node scripts/generate-app-icons.mjs
@@ -17,8 +17,8 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const CANVAS = "#19161D";
-const PRIMARY = "#863BFF";
+const CANVAS = "#131314";
+const PRIMARY = "#6CFF3A";
 const SIZES = [192, 512];
 
 const here = dirname(fileURLToPath(import.meta.url));
