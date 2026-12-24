@@ -85,10 +85,11 @@ public static class EmbedRenderer
         html.Append("<meta name=\"robots\" content=\"noindex\" />");
         html.Append("<link rel=\"canonical\" href=\"").Append(link).Append("\" />");
         html.Append("<title>").Append(WebUtility.HtmlEncode(p.Title)).Append("</title>");
-        html.Append("<style>body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#f5f5f5}")
-            .Append("main{padding:16px}h1{font-size:18px;margin:0 0 4px}p{font-size:14px;margin:0 0 12px;color:#ccc}")
-            .Append("a{display:inline-block;padding:10px 14px;min-height:44px;box-sizing:border-box;border-radius:6px;background:#f5f5f5;color:#111;text-decoration:none;font-weight:600}")
-            .Append("a:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}")
+        // PD174: the site's palette (frontend/src/index.css) and nothing else of its look.
+        html.Append("<style>body{margin:0;font-family:system-ui,sans-serif;background:#131314;color:#F1F1F2}")
+            .Append("main{padding:16px}h1{font-size:18px;margin:0 0 4px}p{font-size:14px;margin:0 0 12px;color:#A9A9AD}")
+            .Append("a{display:inline-block;padding:10px 14px;min-height:44px;box-sizing:border-box;border-radius:10px;background:#6CFF3A;color:#0E1F07;text-decoration:none;font-weight:600}")
+            .Append("a:focus-visible{outline:3px solid #F1F1F2;outline-offset:2px}")
             .Append("img{display:block;width:96px;height:96px;object-fit:cover;border-radius:6px;margin:0 0 12px}</style>");
         html.Append("</head><body><main>");
         if (defaultImageUrl is not null && !string.IsNullOrEmpty(p.Og.Image) && p.Og.Image != defaultImageUrl)
