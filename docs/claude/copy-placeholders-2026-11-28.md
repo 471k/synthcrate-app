@@ -31,11 +31,17 @@ that holds the string. A row is "shipped" once the run that introduces it is mer
 | 18 | Read-only and plan-limit banners and API fallbacks | "Changes can't be saved right now. Please try again later."; "This account has reached a plan limit."; "This account is in read-only mode."; "This account's plan limit was reached." | `ReadOnlyBanner.tsx`, `PlanLimitBanner.tsx`, `shared/api/baseQuery.ts` | tattoo-remnant run, P2 |
 | 19 | Installed-app description | Same text as row 2 | `frontend/public/manifest.json` | tattoo-remnant run, P2 |
 | 20 | Social-share image | "SynthCrate" / "Charts and new music made with AI" / "Weekly charts · New tracks · How every track was made" | `frontend/public/og-image.png` via `frontend/scripts/generate-og-image.mjs` | tattoo-remnant run, P3 |
-| 21 | App icons and favicon | Bodoni "S" monogram on violet/charcoal | `frontend/public/icons/*`, `favicon.svg`, `scripts/generate-app-icons.mjs` | tattoo-remnant run, P3 |
+| 21 | App icons and favicon | Bodoni "S" monogram, green on charcoal (D63) | `frontend/public/icons/*`, `favicon.svg`, `scripts/generate-app-icons.mjs` | tattoo-remnant run, P3 |
 | 22 | Creator menu item and Help steps that name it | My profile (was "My Portfolio") | `frontend/src/layouts/artistNavSections.tsx`, `helpContent.ts`, `user-manual/index.html` | browse run, P3 |
 | 23 | Help and FAQ sentences rewritten when saving, reviews and the portfolio went | Listener sign-up: "A listener account makes your plays count toward the charts."; creator sign-up: "A creator account comes with a public profile and lets you upload and publish tracks."; FAQ "What is SynthCrate?", "Do I need an account?", "Listener or creator?" answers; manual intro and role list | `helpContent.ts`, `user-manual/index.html` | browse run, P3 |
 | 24 | Admin Plans and Help insights labels | "N subscriber(s)" (title, aria-label "N subscriber(s) on {plan}", delete warning); "Create your first plan."; "What users searched for in the in-app Help menu…" | `PlanManagementPage.tsx`, `HelpInsightsPage.tsx` | tattoo-remnant run, P2 |
 | 25 | Legal pages, emptied sections (Legal's, not Marketing's) | Privacy §1 and §2: "[Pending legal review.]"; Terms §1: "[Pending legal review: a description of the SynthCrate music catalog service.]" | `PrivacyPolicyPage.tsx`, `TermsOfServicePage.tsx` | tattoo-remnant run, P4 |
+| 26 | Home page title (replaces the wordmark and the line under it) | New music made with AI, charted every week. | `frontend/src/features/public/components/HomePage.tsx` | D64 |
+| 27 | Home page, the featured track | "No. 1 this week", "Staff pick", "New"; button "Open track" | `HomePage.tsx` | D64 |
+| 28 | Home page section titles | "How it was made" (link "What the five parts are"), "Upload your music" | `HomePage.tsx` | D64 |
+| 29 | Home page, the upload box | "Say how each part was made, choose a genre and publish. Your track then shows its five lines wherever it is listed."; button "Create a creator account" | `HomePage.tsx` | D64 |
+| 30 | Footer groups | "Listen", "Create", "Help and policies" | `frontend/src/shared/components/SiteFooter.tsx` | D64 |
+| 31 | Track page fact names | "Release", "Genre", "Released", "Length" | `frontend/src/features/tracks/components/PublicTrackPage.tsx` | D64 |
 
 Help text (row 14) is product documentation, not marketing copy. It can stay functional; Marketing may still edit tone.
 

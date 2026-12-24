@@ -110,8 +110,9 @@ export const FEATURES = {
 
 Generated, not drawn, until design supplies a logo (UX6, UX9). Both scripts use the Playwright Chromium the repo
 already has and are run by hand, never by `pnpm build`:
-- `scripts/generate-og-image.mjs` → `public/og-image.png` (1200×630, the default share image). Its tagline mirrors
-  `SITE_TAGLINE`. It still has the violet from before D63: a later theme run restyles it.
+- `scripts/generate-og-image.mjs` → `public/og-image.png` (1200×630, under 300 KB, the default share image). Its tagline
+  mirrors `SITE_TAGLINE`. Since D64: the Pressing canvas, a record with its rings of light, and the three self-hosted fonts,
+  embedded and checked like the app icons'. No text under 28 px.
 - `scripts/generate-app-icons.mjs` → `public/icons/icon-192.png` and `icon-512.png`: the Bodoni Moda "S" in `#6CFF3A`
   on `#131314` (D63). The font is embedded as a `data:` URL (Chromium refuses a `file://` font from a `setContent` page), and
   the script refuses to write an icon if the font did not load.
@@ -263,7 +264,11 @@ gone entirely.
 
 - **The headline face is for page titles only:** every `h1`, and a `CardTitle` where it is its page's main title
   (sign-in, both sign-ups, the password and email pages), always as `font-display … font-bold tracking-tight`. Body, controls,
-  tables and small headings stay DM Sans. Exceptions: the home page's `h1` is the wordmark, and dormant pages are untouched.
+  tables and small headings stay DM Sans. Dormant pages are untouched.
+- **More of it on the public pages (D64):** the home page's section titles, its featured track and its chart ranks; the
+  privacy and terms pages' `h2`; 36 px (`text-4xl`) for the release, creator, genre, chart, Discover and search titles. A **track's
+  title** takes its size from `titleSizeClass(title, "home" | "track")` (`shared/utils/displayTitle.ts`): one step smaller
+  over 28 characters and two over 60, in rem, never cut. The allowed files are listed in the typography test.
   A letter the file lacks falls back to DM Sans. The typography test fails on an `h1` without it and on any other use.
 - **Only the faces the scale names load:** DM Sans 400/500/600, Bricolage Grotesque 700 and Bodoni Moda 700, as self-hosted woff2
   in `public/fonts/` with their OFL licence files beside them (docs/11; see `public/fonts/README.md`).
@@ -361,6 +366,36 @@ spec guards "at least 9", with the list top at most 354. The count in the header
 it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
 uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 
+**The home page (D64, PD158, PD159).** `HomePage`, `width="wide"`: a first screen with one featured track, "How it was
+made" (its five parts, each a line in a channel, with the words), Top 10, Staff picks, Hype 10, New tracks, Genres, and
+"Upload your music". It makes the same five reads as before.
+- **The featured track** (`features/public/featuredTrack.ts`): the entry whose rank **is 1**, else the first staff pick, else
+  the newest track; "No. 1 this week", "Staff pick" or "New" says which. It waits for every better source to answer or fail
+  (`featuredWhenSettled`), and is kept once chosen, so the first screen never swaps tracks. A No. 1 plays in the Top 10's
+  queue; the others alone. With nothing at all, the page is its `h1` and one empty state.
+- **The record** (`shared/components/RecordArt.tsx`): the cover as a sleeve with its disc half out. Two rings of light on
+  the disc, and one around the big play key, turn **only while that track plays**, stop where they are on pause, and never
+  move below `page-md` or under reduced motion. The rule is CSS (`flare`), driven by `data-playing`.
+- **Charts are plates:** `TrackList variant="plate"` inside a `surface-plate`, two columns from `page-lg`, filled downwards.
+  A plate row has a 48 px cover, the title, the track's five lines in a channel (the provenance button itself), a round
+  play key and the menu, all visible without hovering. Below `page-md` the channel gives way and the menu's first line says
+  how the track was made. The title keeps at least 72 px at 320. In a list under 12rem wide (200% text on a phone) the
+  cover goes and the keys take a second line.
+- **Crates:** `TrackCrate` (staff picks, new tracks) is a channel that scrolls sideways, by touch, scrollbar and keyboard: a
+  square cover with its disc showing behind (`CrateSleeve`), title, creator, "Fully AI" / "AI-assisted". No arrows, no
+  autoplay. The creator page's releases use the same sleeve in a grid.
+
+**The track page (D64).** `width="wide"`: the record (its sleeve links to the release), the title, the creator, the
+`ProvenanceBadge`, then the row of the big play key, `Share` (or `Copy link` where the browser can't share;
+`useShareTrack`, shared with the row's menu), `Report`, and `Manage this track` for admins. Release, genre, released and
+length sit in one `<dl>` channel (`data-testid="track-facts"`); a value the track lacks is left out with its name.
+`TrackOriginBlock` is two plates side by side from `page-lg`, declared first; its list of parts follows its own box
+(container queries at 14rem and 26rem), so it also fits at 200% text on a phone. The detection meter's fill is `bg-foreground`:
+green would read as "good", and blue and orange belong to the five lines.
+
+**Chart and result-type links** use `LinkTabs` (`shared/components`): the look of `TabsList`, but links in a `<nav>` with
+`aria-current="page"`, because each has its own address. Lists on those pages stay flat on the page, with hairlines.
+
 **Track lists (D24, 2026-12-02).** Every catalog list of tracks renders `TrackList` + `TrackRow`
 (`features/tracks/components/catalog/`): Discover, the charts, the genre, creator and release pages, and the home
 page's lists. Never hand-build a track `<li>` again.
@@ -433,8 +468,10 @@ selector sets a `--color-*` token.
   dark:text-red-400` therefore paint their dark half. Don't write new ones: use a token.
 - Playwright runs one project, `chromium-dark`. `e2e/dark-only.spec.ts` compares every element's painted colours on a light
   and a dark device. If a light theme ever returns, bring the second project back with it.
-- Embeds and the crawler shell are API-rendered, don't load `index.css` and stay neutral. The user manual has its own palette
-  and its own theme switch.
+- Embeds and the crawler shell are API-rendered and don't load `index.css`. The embed card repeats five of the palette's
+  values in its own `<style>` (PD174, `SeoRendering.cs`; `SeoTests` pins them, `embed-card.spec.ts` runs axe on it); the crawler shell has no style. The user
+  manual repeats the palette too and is dark for everyone since D64 (no theme button; `userManual.test.ts` compares it with
+  `@theme`). Its print rules are black on white.
 
 The palette is SynthCrate's own design (PD161): don't adjust a value toward another site's.
 
@@ -443,7 +480,7 @@ shown only where the full wordmark is hidden. It is a **placeholder pending a re
 
 **The public header folds (D26 DP15).** `PublicPageHeader` measures its inner row with `useHeaderFold`
 (`HEADER_FOLD_BELOW_REM.public` = 20rem: the signed-out links fit on one line, 44 px tall, down to a 320 px header at 100 %
-text; the hook also folds on real overflow). Folded and signed out: the brand and Discover stay, and Charts, Sign in,
+text; the hook also folds on real overflow). Folded and signed out: the brand and Discover stay, and the three charts, Sign in,
 Sign up and For creators move into one "Menu" (`aria-label="Site menu"`, icon only below 400 px). Signed in it never
 folds: only Charts could move, and the account menu always stays (the `HeaderActions` "save at least two controls"
 rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
@@ -456,6 +493,11 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
   1920, checked to 1 px in `e2e/public-header-footer.spec.ts`. The `<header>` itself keeps the full-width
   background and border, and its 57 px height. On a `narrow` page (`max-w-3xl`) the row is wider than the content,
   as the home page's rails are.
+- **Charts is a menu (D64, PD160).** `ChartsMenu`: a button that opens Top 100, Hype and Staff picks
+  (`WEEKLY_CHARTS` in `plays.types.ts`), each with its description. It opens on click, Enter, Space and Down, never on
+  hover. On `/charts/*` the button has the green line and `aria-current="true"`; the open chart's item has `"page"`.
+  "For creators" is a grey key and the search box a channel. After a resize across 400 px the header can hold the old
+  width's styles for one frame (also before D64): a browser test must wait two frames before it measures.
 - **Current section (DA7).** The inline nav link with `aria-current="page"` keeps its weight and colour and adds a
   2 px line in `bg-primary` under its text (`ACTIVE_LINK`: an `after:` pseudo-element at `inset-x-3 bottom-1.5`,
   inside the 44 px link). The line is a non-text indicator: primary on the canvas is 14.15:1 (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
@@ -469,8 +511,10 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
   they are usually on. "Help" is a plain `<a role="menuitem">` to `USER_MANUAL_HREF`
   (`shared/constants/help.ts`, `/user-manual/index.html`): the manual is a static page outside the SPA. There is no
   `HelpMenu` in the public header.
-- **Footer (DA5).** `SiteFooter`'s nav is labelled "Help and policy links" and starts with "Help", the same plain
-  link, on every public page, signed in or out. Benchmark (2026-12-06): Bandcamp's footer has "Help"
+- **Footer (DA5; D64, PD158).** `SiteFooter` sits on a channel, at the content's width: the wordmark and year, then three
+  `<nav>` groups, "Listen" (Discover, the three charts, Search), "Create" (left out when signed in) and "Help and policies".
+  It reads the store, so a test needs a provider. The last group's nav is labelled "Help and policy links" and starts with
+  "Help", the same plain link, on every public page, signed in or out. Benchmark (2026-12-06): Bandcamp's footer has "Help"
   (`get.bandcamp.help`); Beatport's and SoundCloud's pages refused automated fetches, so their footers were not
   verified that day.
 - **Select chevron (F12).** `ui/select.tsx`'s trigger chevron is `text-muted-foreground`, not `opacity-50`, on every
@@ -521,16 +565,24 @@ buttons; PD128).
 
 ## Surfaces and keys (D63, PD161, PD163)
 
-Light comes from above. `index.css` has six utilities; the primitives use them, so pages rarely need to.
+Light comes from above. `index.css` has six utilities for surfaces and keys; the primitives use them, so pages rarely need
+to. D64 added five more for the public pages, below the table.
 
 | Utility | What it is | Used by |
 |---|---|---|
 | `surface-quiet` | a panel, slightly raised | `Card` |
-| `surface-plate` | a raised panel with a deeper edge | nothing yet (the public pages' run) |
-| `surface-well` | a channel cut into the page | `Input`, `Textarea`, `SelectTrigger`, the `TabsList`, the switch's track |
+| `surface-plate` | a raised panel with a deeper edge | the home page's charts, a creator's photo and name, the track page's two origin boxes, the player bar |
+| `surface-well` | a channel cut into the page | `Input`, `Textarea`, `SelectTrigger`, the `TabsList` and `LinkTabs`, the switch's track, crates, the five lines' channels, the footer |
 | `key-raised` | a grey key | `Button` `outline` and `secondary`, the open tab, the switch's thumb |
 | `key-lit` | the green key, with a still halo (`--glow-key`) | `Button` `default` |
 | `key-danger` | a solid red key, no halo | `Button` `destructive` |
+
+| D64's utilities | What it is | Used by |
+|---|---|---|
+| `page-ground`, `page-grooves` | the page's light from above, and the rings pressed into it (`--groove-x`) | `PublicCatalogLayout`, `PublicContentLayout` |
+| `record-disc` | a record | `RecordArt`, `CrateSleeve` |
+| `flare` | a soft ring of light that turns only with `data-playing="true"`, never below `page-md` or under reduced motion | `RecordArt`, the `dome` play key |
+| `range-cut` | a native slider as a channel, green up to a grey key (`--range-fill`, 0 to 1, set through React's `style`) | the player's two sliders |
 
 - **Never re-create a key by hand:** use `Button`, or `buttonVariants()` on a link. A page's own `bg-*` class doesn't show
   through a gradient; give the element its own variant instead.
@@ -673,14 +725,15 @@ answer late on purpose.
 
 `pnpm test:e2e` runs the whole suite on the dev server, which loads modules one by one and slowly, with no service
 worker. Mocked data then arrives before the page does, and that order hid the Back bug above from every run.
-`pnpm build && pnpm test:e2e:built` (`playwright.built.config.ts`) runs four files on `dist`, served by `vite preview`:
-`scroll-restoration`, `critical-path`, `public-header-footer`, `preview-player`. CI runs it in the Frontend job, after the
+`pnpm build && pnpm test:e2e:built` (`playwright.built.config.ts`) runs five files on `dist`, served by `vite preview`:
+`scroll-restoration`, `critical-path`, `public-header-footer`, `preview-player`, `home-front` (D64: the first screen depends on
+which of five reads answers first). CI runs it in the Frontend job, after the
 main suite, on the `dist` that job built.
 
 - **Keep it small.** A file joins only if it can catch something the dev server hides: load order, lazy chunks, the
   service worker. Not `route-splitting` (it looks for dev module addresses) or `public-page-breakpoints` (one test is
   about the dev server).
-- CI's `dist` has no `VITE_*` value set, and none of the four files needs one.
+- CI's `dist` has no `VITE_*` value set, and none of the five files needs one.
 - Port 4173, or `PLAYWRIGHT_BUILT_PORT`: Windows sometimes reserves 4173. It never reuses a running server.
 
 ## Testing "X never appears before Y"
@@ -788,10 +841,12 @@ has "Account" first; the listener sidebar's Account section has "Overview".
   (`unavailable`, or `previewsOff` on the `PREVIEWS_OFF` code) or a failure into the slice. No fetching in effects; the
   one approved effect syncs the element and the Media Session (`conventions.md`).
 - **Row control:** `PlayButton` over the 40 px cover (`overlay`, a 44 px target, shown on hover, focus and touch) or a
-  visible button (`standalone`: release rows with no cover, the track page, the creator's audition on
-  `/creator/tracks/:id`). Rendered only for `hasPreview` tracks. The queue is the list's (`TrackList tracks=…`, through
+  visible button (`standalone`: release rows with no cover, the creator's audition on `/creator/tracks/:id`; `round`, D64:
+  plate rows; `dome`, D64: the 110 px key of the home page and the track page). Rendered only for `hasPreview` tracks. The queue
+  is the list's (`TrackList tracks=…`, through
   `TrackListContext`); the first queued row carries `data-tour="listener-play-button"`.
 - **Bar:** `PlayerBar`, lazy-loaded (not in the entry chunk), fixed at the bottom, one row from `page-md`, two rows below;
+  since D64 a plate with round keys for play, previous and next, and both sliders as channels (`range-cut`);
   volume hidden on touch; "Close player"; a spacer after the page keeps content clear of it. States: loading
   (`aria-busy`, spinner `motion-safe:animate-spin`), error ("Couldn't load this preview." and "Try again").
 - **Never autoplays:** the element has no `src` until a listener presses play; a refused `play()` leaves it paused.
