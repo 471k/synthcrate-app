@@ -6,44 +6,26 @@
 <title>SynthCrate — User Manual</title>
 <style>
 :root {
-  --bg:          #0a0a0f;
-  --bg-card:     #111118;
-  --bg-sidebar:  #0d0d14;
-  --border:      rgba(255,255,255,.08);
-  --text:        #f4f4f5;
-  --text-muted:  rgba(244,244,245,.55);
-  --accent:      #7c3aed;
-  --green:       #22c55e;
-  --amber:       #f59e0b;
-  --red:         #ef4444;
-  --blue:        #3b82f6;
+  /* The site's palette (frontend/src/index.css, D63): dark for everyone (PD162). --border only divides; what can be
+     pressed has --control around it. Text on --accent is always --accent-ink, never white. */
+  color-scheme: dark;
+  --bg:          #131314;
+  --bg-card:     #1A1A1B;
+  --bg-sidebar:  #1A1A1B;
+  --popover:     #202022;
+  --raised:      #2A2A2C;
+  --hover:       #303033;
+  --border:      #363638;
+  --control:     #838388;
+  --text:        #F1F1F2;
+  --text-muted:  #A9A9AD;
+  --link:        #B4FF93;
+  --accent:      #6CFF3A;
+  --accent-ink:  #0E1F07;
+  --warn:        #FF9A8F;
   --radius:      8px;
   --sidebar-w:   270px;
   --topbar-h:    52px;
-  --role-everyone: #94a3b8;
-  --role-listener: #3b82f6;
-  --role-creator: #a855f7;
-  --role-admin: #f59e0b;
-  --popover:     #17171f;
-}
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg:         #f8fafc;
-    --bg-card:    #ffffff;
-    --bg-sidebar: #f1f5f9;
-    --border:     rgba(0,0,0,.1);
-    --text:       #0f172a;
-    --text-muted: rgba(15,23,42,.55);
-    --popover:    #ffffff;
-  }
-}
-:root[data-theme="dark"] {
-  --bg:#0a0a0f; --bg-card:#111118; --bg-sidebar:#0d0d14; --border:rgba(255,255,255,.08);
-  --text:#f4f4f5; --text-muted:rgba(244,244,245,.55); --popover:#17171f;
-}
-:root[data-theme="light"] {
-  --bg:#f8fafc; --bg-card:#ffffff; --bg-sidebar:#f1f5f9; --border:rgba(0,0,0,.1);
-  --text:#0f172a; --text-muted:rgba(15,23,42,.55); --popover:#ffffff;
 }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -56,7 +38,7 @@ body {
 }
 a { color: inherit; }
 .skip-link {
-  position:absolute; left:-999px; top:0; background:var(--accent); color:#fff;
+  position:absolute; left:-999px; top:0; background:var(--accent); color:var(--accent-ink);
   padding:8px 14px; z-index:1000; border-radius:0 0 6px 0;
 }
 .skip-link:focus { left:0; }
@@ -71,10 +53,10 @@ a { color: inherit; }
 #topbar .brand svg { width:20px; height:20px; }
 #topbar .spacer { flex:1; }
 .icon-btn {
-  background:none; border:1px solid var(--border); color:var(--text); border-radius:6px;
+  background:none; border:1px solid var(--control); color:var(--text); border-radius:6px;
   padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:6px;
 }
-.icon-btn:hover { background: rgba(124,58,237,.12); }
+.icon-btn:hover { background: var(--hover); }
 kbd {
   font-family: monospace; background:rgba(127,127,127,.15); border:1px solid var(--border);
   border-radius:4px; padding:1px 5px; font-size:11px;
@@ -94,21 +76,16 @@ kbd {
 .role-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
 .role-tab {
   flex:1 1 auto; min-width:56px; font-size:11px; font-weight:600; text-align:center;
-  padding:6px 4px; border-radius:6px; border:1px solid var(--border); background:transparent;
+  padding:6px 4px; border-radius:6px; border:1px solid var(--control); background:transparent;
   color: var(--text-muted); cursor:pointer;
 }
-.role-tab[aria-selected="true"] { color:#fff; border-color:transparent; }
-.role-tab[data-role="everyone"][aria-selected="true"] { background: var(--role-everyone); }
-.role-tab[data-role="listener"][aria-selected="true"] { background: var(--role-listener); }
-.role-tab[data-role="creator"][aria-selected="true"] { background: var(--role-creator); }
-.role-tab[data-role="admin"][aria-selected="true"] { background: var(--role-admin); }
-.role-tab[data-role="reference"][aria-selected="true"] { background:#64748b; }
+.role-tab[aria-selected="true"] { background:var(--raised); color:var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .intro-link {
   display:block; padding:8px 10px; margin-bottom:8px; border-radius:6px; font-weight:600;
   font-size:13px; border:1px dashed var(--border);
 }
-.intro-link:hover { background: rgba(124,58,237,.1); }
+.intro-link:hover { background: var(--hover); }
 
 .role-nav-group { display:none; }
 .role-nav-group.active { display:block; }
@@ -135,7 +112,7 @@ kbd {
 }
 .nav-section-list a:hover { color:var(--text); background: rgba(127,127,127,.08); }
 .nav-section-list a.current {
-  color:var(--text); background: rgba(124,58,237,.14); border-left-color: var(--accent); font-weight:600;
+  color:var(--text); background: var(--raised); border-left-color: var(--accent); font-weight:600;
 }
 
 /* ── Sections & content ─────────────────────────────────────── */
@@ -149,12 +126,9 @@ p { margin: 8px 0; }
 
 .role-badge {
   display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase;
-  letter-spacing:.04em; padding:2px 8px; border-radius:999px; color:#fff; vertical-align:middle;
+  letter-spacing:.04em; padding:2px 8px; border-radius:999px; vertical-align:middle;
+  background: var(--raised); color: var(--text);
 }
-.role-badge.role-everyone { background: var(--role-everyone); }
-.role-badge.role-listener { background: var(--role-listener); }
-.role-badge.role-creator { background: var(--role-creator); }
-.role-badge.role-admin { background: var(--role-admin); }
 
 .access-table { border-collapse:collapse; margin:12px 0; font-size:12.5px; }
 .access-table th, .access-table td {
@@ -178,15 +152,15 @@ ol.steps li { margin: 6px 0; }
   border-left:3px solid; border-radius: 0 6px 6px 0; padding:10px 14px; margin:14px 0; font-size:13px;
   background: rgba(127,127,127,.06);
 }
-.callout-tip  { border-color: var(--blue); }
-.callout-warn { border-color: var(--red); }
+.callout-tip  { border-color: var(--accent); }
+.callout-warn { border-color: var(--warn); }
 
 .crosslinks { font-size:12.5px; color:var(--text-muted); margin-top:10px; }
-.crosslinks a { color: var(--accent); text-decoration:none; }
+.crosslinks a { color: var(--link); text-decoration:none; }
 .crosslinks a:hover { text-decoration:underline; }
 
 .print-btn {
-  float:right; background:none; border:1px solid var(--border); border-radius:6px;
+  float:right; background:none; border:1px solid var(--control); border-radius:6px;
   font-size:11px; padding:3px 8px; cursor:pointer; color:var(--text-muted);
 }
 
@@ -209,12 +183,18 @@ ol.steps li { margin: 6px 0; }
   display:block; width:100%; text-align:left; background:none; border:none; color:var(--text);
   padding:10px 16px; cursor:pointer; font-size:13px; border-bottom:1px solid var(--border);
 }
-#search-results button:hover, #search-results button.sel { background: rgba(124,58,237,.15); }
+#search-results button:hover, #search-results button.sel { background: var(--hover); }
 #search-results .muted { color:var(--text-muted); font-size:11px; }
 #search-empty { padding:16px; color:var(--text-muted); font-size:13px; }
 
 /* ── Print ──────────────────────────────────────────────────── */
 @media print {
+  /* Black on white: browsers leave a page's background out of a print. */
+  :root {
+    color-scheme: light;
+    --bg:#fff; --bg-card:#fff; --raised:#fff; --border:#999; --control:#999; --text:#000; --text-muted:#333; --link:#000;
+    --accent:#000; --warn:#000;
+  }
   #topbar, #sidebar, .print-btn, #search-overlay { display:none !important; }
   #main-content { max-width:100%; padding:0; }
   body.printing-single section[id] { display:none; }
@@ -223,6 +203,7 @@ ol.steps li { margin: 6px 0; }
 }
 
 @media (max-width: 860px) {
+  #search-open-btn span { display: none; }
   #app-shell { flex-direction:column; }
   #sidebar { position:static; width:100%; height:auto; max-height:340px; }
   #main-content { padding:16px; max-width:100%; }
@@ -237,8 +218,7 @@ ol.steps li { margin: 6px 0; }
 <header id="topbar">
   <div class="brand">SynthCrate — User Manual</div>
   <div class="spacer"></div>
-  <button class="icon-btn" id="theme-toggle" aria-label="Toggle light/dark theme">🌓 Theme</button>
-  <button class="icon-btn" id="search-open-btn" aria-label="Search manual"> Search <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
+  <button class="icon-btn" id="search-open-btn" aria-keyshortcuts="Control+K Meta+K">Search manual <span aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>K</kbd></span></button>
 </header>
 
 <div id="app-shell">

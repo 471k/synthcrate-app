@@ -142,13 +142,14 @@ test("sign-up (/register) runs under the enforced policy", async ({ page }) => {
 });
 
 // The manual is a static page under the same location and policy; its script is a file since D21 (an inline one is
-// refused). The theme toggle only works when that script ran.
+// refused). A role tab only opens its guides when that script ran.
 test("the user manual's script runs under the enforced policy", async ({ page }) => {
   await page.goto("/user-manual/index.html");
-  const before = await page.locator("html").getAttribute("data-theme");
-  await page.locator("#theme-toggle").click();
-  await expect(page.locator("html")).not.toHaveAttribute("data-theme", before ?? "");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", /^(light|dark)$/);
+  const guide = page.getByRole("navigation", { name: "Manual navigation" }).getByRole("link", { name: "Play a preview" });
+  await expect(guide).toBeHidden();
+  await page.getByRole("tab", { name: "Listener" }).click();
+  await expect(page.getByRole("tab", { name: "Listener" })).toHaveAttribute("aria-selected", "true");
+  await expect(guide).toBeVisible();
 });
 
 test("sign-in renders the Google and Apple buttons under the enforced policy", async ({ page }) => {
