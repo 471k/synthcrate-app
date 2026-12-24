@@ -5,9 +5,9 @@ Prompt: `docs/claude/overnight-prompt-discover-audit-2026-12-23.md` (Desktop, fr
 autonomous, on `feat/discover-audit-2026-12-23` from `main` = `56f69fb`. Decisions: PD154 to PD157 (Phi) recorded; Code's own
 PD164 to PD167.
 
-**STOP (PD65): not pushed, no PR, nothing merged. D63 was not started.** Phases A to E are built, but the full Playwright rerun
-was not entirely green: `e2e/account-actions.spec.ts:134` failed once, in `chromium-light`. It is outside this change, and it
-is a real bug that is already on `main`, not only a slow test (§6). The branch stays local, for Phi to decide (§8).
+**Stopped once, then landed on Phi's go-ahead.** On 2026-12-24 at 00:02 the run stopped under PD65: `account-actions.spec.ts:134`
+failed in the full Playwright rerun. Phi answered "fix the bug first" (chat, 2026-12-24; PD168). The bug is fixed on this branch and
+every suite was run again in full (§6). The merge outcome is in `claude-shared\handoffs`, since this report precedes the merge.
 
 ## 1. What was built
 
@@ -18,6 +18,7 @@ is a real bug that is already on `main`, not only a slow test (§6). The branch 
 | C | In the filter row a hint is for screen readers only, so the five filters are one height (44 px); the Filters sheet still shows hints. Between 800 and 1099 px the two rows are 32 px apart, so Sort's label stays clear of the filter above it | `4ee85f9` |
 | D | Column headers: normal weight, default cursor. Plain labels, nothing to press | `f7a4d22` |
 | E | The icon before a title shows its name on hover and keyboard focus (WCAG 1.4.13). A row's creator link is a 24 px target (WCAG 2.5.8) | `9e36ce4` |
+| Fix | After an account is deleted the person stays on the home page. Before, they always ended on the sign-in page (§6) | `19e46ea` |
 | Records | Decisions Log, `ui-reference` "Done since", this report, its screenshots and the prompt | the docs commit |
 
 **Two new config keys** (both in `appsettings.json`, checked at start): `Preview:BackfillBatchSize` = 25 (0 to 200; 0 turns the
@@ -81,8 +82,8 @@ In `run-report-discover-audit-2026-12-23/`, mocked data: `before-` and `after-` 
 |---|---|---|
 | Unit | 2499 | **2513** |
 | Integration | 706 | **713** |
-| Vitest | 2020 | **2027** |
-| Playwright (light and dark) | 378 | **394: 393 passed, 1 failed (below)** |
+| Vitest | 2020 | **2028** |
+| Playwright (light and dark) | 378 | **394** |
 | test:csp | 18 | **18** |
 | Entry bundle (gzip, limit for this run 306 KB) | 303.5 KB | **303.6 KB** |
 | ESLint | 0 errors, 7 warnings | 0 errors, 7 warnings |
@@ -91,24 +92,27 @@ In `run-report-discover-audit-2026-12-23/`, mocked data: `before-` and `after-` 
 (`RedisConnectionWaitTests.GivesUpAfterTheMaximum_WhenRedisStaysDown`) failed while both integration halves ran beside it. It
 passed alone, on the same build.
 
-**The Playwright STOP.**
+**The STOP and what was behind it.**
 
-1. First attempt, `9e36ce4`: four processes at once (my choice; the baseline ran two) overloaded the PC. Tests in
-   `account-actions.spec.ts` (among them the axe checks at `:302`) and `risk-areas-flows.spec.ts` hit their 30 s limit. I stopped
-   it before it finished.
-2. The full rerun, two processes: `account-actions.spec.ts:134` ("a Google account deletes itself with the emailed link") failed in
-   light. After the deletion the page was `/login?redirect=/account/delete?confirm=…` instead of `/`.
+1. First full attempt, `9e36ce4`: four processes at once (my choice; the baseline ran two) overloaded the PC, and long tests hit
+   their 30 s limit. I stopped it.
+2. The one rerun PD65 allows, two processes: 393 of 394. `account-actions.spec.ts:134` failed in light: after deleting the account
+   the page was `/login?redirect=/account/delete?confirm=…` instead of `/`. STOP.
+3. **It was a real bug, on `main` since `b60a381` (2026-12-07), and it happened every time**, not now and then as this report first
+   said. A trace of every URL change showed the sign-in page as the last one in 16 of 16 deletions. The URL was `/` for only 90 to
+   400 ms, and the old test usually looked in that moment. The account itself was always deleted correctly.
 
-PD65 allows one full rerun and it must be entirely green, so the run stops. The first attempt was a bad setup, but it did fail
-tests outside this change, so it is counted and not explained away.
+**Cause.** The page went to `/` first and signed out after. React Router's promise resolves before the new page is on screen, so the
+account guard was still there to see the sign-out, and its redirect to the sign-in page came last.
 
-**What the failure is.** `DeleteAccountPage.tsx:78` waits for `navigate("/")`, then signs the person out. React Router resolves
-that promise when the navigation is done in the router, but shows the new page in a React transition, a moment later. If the
-sign-out renders first, the account guard still sees `/account/delete` without a role and sends the person to the sign-in page.
-The account is deleted correctly either way; only the page they land on is wrong. The code is from `b60a381` (2026-12-07), and this
-branch changes no account, sign-in or router file. The same test failed once in light on 2026-12-09 (D53 Part C). Repeated 16 times on each side afterwards (3 browsers each, only as evidence, not as a gate run): `main`'s code failed once with the same wrong page, this branch not at all.
+**Fix (`DeleteAccountPage.tsx`).** Sign out first, with `flushSync`, so the guard's redirect starts at once and the way home, which
+starts after it, replaces it.
 
-**Watch list:** `account-actions.spec.ts:134` (the bug above) and `:302` (axe, close to its 30 s limit when the PC is busy).
+**Tests.** A Vitest test with the real guard and a data router, and a stricter check in the two browser tests that delete an account
+(they wait two seconds for a redirect that must not come). On the old code: the Vitest test failed, the browser tests failed 10 of 10.
+With the fix: passed, and 10 of 10.
+
+**Watch list:** `account-actions.spec.ts:302` (axe, close to its 30 s limit when the PC is busy).
 
 ## 7. Deviations
 
@@ -118,11 +122,9 @@ branch changes no account, sign-in or router file. The same test failed once in 
    lines there. A container query gives it smaller gaps and swatches in that column only.
 3. **The phases overlapped.** Each phase's full suites ran on its own commit, in order, but the next phase was already being
    written, and some were committed on their targeted tests before the previous full run had ended. Phase A's full .NET suites
-   ran after Phase E. The .NET suites needed one rerun: in Phase A's full run one of the three
-   integration parts failed 160 of its 243 tests with a single cause, a MySQL command timeout while the shared test database
-   was being migrated. Three databases were being set up at once beside a package install. That part passed 243 of 243 alone,
-   on the same build; the other two parts had passed (247 and 223). **Only that part was rerun, not the whole integration
-   suite,** which is less than PD65 asks for.
+   ran after Phase E. In that run one of the three integration parts failed 160 of its 243 tests with a single cause, a MySQL
+   command timeout while three test databases were being set up beside a package install; it passed 243 of 243 alone. After the
+   fix the whole integration suite was run again: 713 of 713 (247, 223 and 243), on the first try.
 4. **Phase C was first committed with a failing browser test** (Sort's label touched the Vocals filter at 800 px once the hint
    line was gone). The commit was corrected before anything was pushed; the 32 px row gap is that correction.
 5. **Two existing browser checks measure the creator's name by its text now, not by its link box**, because the box is 8 px taller
@@ -133,9 +135,7 @@ branch changes no account, sign-in or router file. The same test failed once in 
 
 ## 8. Open decisions (flagged, not guessed)
 
-- **How D62 lands.** Recommended: fix the sign-out race first (its own small `fix/` branch, or a commit here if Phi agrees), then
-  one full Playwright run, then push and merge under PD145. The other way: Phi allows one more full rerun as it is.
-
+- **Account code in this PR:** D62's prompt didn't cover it. Phi allowed it in chat on 2026-12-24.
 - **Should public visibility also require a genre?** One old Published track has none (§2).
 - **Repairing stored rows** (that track's genre) is not part of this run.
 - **Budget:** at most about 1.4 GB of new clips a month at 25 a day (Desktop's estimate; Finance decides, N45).
