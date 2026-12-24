@@ -276,7 +276,7 @@ export function DiscoverPage() {
     <PublicCatalogLayout width="wide" density="compact">
       <div>
         <header className="space-y-1">
-          <h1 className="text-2xl font-semibold">Discover</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Discover</h1>
           {/* PD89 (D48): an interim factual line; Marketing replaces it (UX8). */}
           <p className="text-sm text-muted-foreground">
             Browse every track on SynthCrate. Filter by genre, AI tool, vocals or AI use.

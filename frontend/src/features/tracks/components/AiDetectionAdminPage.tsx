@@ -237,7 +237,7 @@ export function AiDetectionAdminPage() {
   return (
     <div className="space-y-6 px-4 py-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">AI Detection</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">AI Detection</h1>
         <p className="text-sm text-muted-foreground">Scan results for every track, the vendor quota and backlog, and the controls for disputed scores. Detection never removes or ranks anything.</p>
       </header>
 

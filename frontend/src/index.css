@@ -6,12 +6,16 @@
 
 /* ── Fonts (After Hours slice 5, 2026-11-18) ────────────────────────────────────────────
    Self-hosted woff2 from the After Hours handoff package, served from public/fonts/ with
-   their SIL Open Font Licence files beside them: public/fonts/DM-Sans-OFL.txt and
-   public/fonts/Bodoni-Moda-OFL.txt (see public/fonts/README.md). docs/11 requires the
+   their SIL Open Font Licence files beside them: public/fonts/DM-Sans-OFL.txt,
+   public/fonts/Bodoni-Moda-OFL.txt and public/fonts/Bricolage-Grotesque-OFL.txt (D63, from the
+   designer's repository; see public/fonts/README.md). docs/11 requires the
    licence to travel with the font and only the needed faces to load, so this is exactly
    the faces docs/03's type scale names, and no more:
      - DM Sans 400 (body), 500 (medium labels), 600 (headings). No 700 face: a font-bold
        request resolves to the 600 face; add 700 here deliberately if the scale ever names it.
+     - Bricolage Grotesque 700 (D63), for page titles only, through --font-display below: every h1,
+       and a CardTitle where it is a page's main title. Body, controls, tables and small headings
+       stay DM Sans.
      - Bodoni Moda 700, for the SynthCrate wordmark ONLY, through --font-wordmark below, whose
        one consumer is shared/components/Wordmark.tsx. Never add it to --font-sans.
    No italic faces ship; the few `italic` uses render as the browser's synthesised oblique.
@@ -36,6 +40,13 @@
   font-weight: 600;
   font-display: swap;
   src: url("/fonts/dm-sans-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque-700.woff2") format("woff2");
 }
 @font-face {
   font-family: "Bodoni Moda";
@@ -102,6 +113,8 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Page titles, with `font-bold tracking-tight` (D63). A letter it lacks falls back to DM Sans. */
+  --font-display: "Bricolage Grotesque", var(--font-sans);
   /* The wordmark's own family. Exactly one consumer (shared/components/Wordmark.tsx), so
      "Bodoni is for the wordmark only" (docs/03) holds by construction and is greppable. */
   --font-wordmark: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;

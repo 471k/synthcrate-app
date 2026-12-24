@@ -33,7 +33,7 @@ export function PublicReleasePage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the release…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{deletedByCreator ? "This release was deleted" : status === 410 ? "This release was removed" : status === 404 ? "Release not found" : "Something went wrong"}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{deletedByCreator ? "This release was deleted" : status === 410 ? "This release was removed" : status === 404 ? "Release not found" : "Something went wrong"}</h1>
           <p className="text-sm text-muted-foreground">
             {deletedByCreator ? "Its creator deleted it, so it's no longer available." : status === 410 ? "It was taken down and is no longer available." : status === 404 ? "It may have been unpublished, or the link is wrong." : "The release could not be loaded."}
           </p>
@@ -47,7 +47,7 @@ export function PublicReleasePage() {
           <header className="flex flex-col gap-4 page-md:flex-row page-md:items-end">
             <CoverArt url={data.coverUrl} size="lg" releaseTitle={data.title} placeholderKey={data.slug} loading="eager" className="page-md:w-64" />
             <div className="min-w-0 space-y-1">
-              <h1 className="break-words text-2xl font-semibold">{data.title}</h1>
+              <h1 className="font-display break-words text-2xl font-bold tracking-tight">{data.title}</h1>
               <p className="text-sm text-muted-foreground">
                 by {data.creatorSlug ? <Link to={`/artist/${data.creatorSlug}`} className="underline">{data.creatorName}</Link> : data.creatorName}
                 {data.publishedAt && <> · {new Date(data.publishedAt).getFullYear()}</>}
@@ -102,7 +102,7 @@ export function GenrePage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the genre…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{status === 404 ? "Genre not found" : wrongSubGenre ? "Sub-genre not found" : "Something went wrong"}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{status === 404 ? "Genre not found" : wrongSubGenre ? "Sub-genre not found" : "Something went wrong"}</h1>
           {wrongSubGenre && <p className="text-sm text-muted-foreground">{apiErrorMessage(error, "That sub-genre isn't part of this genre.")}</p>}
           {wrongSubGenre && <p><Link to={`/genre/${encodeURIComponent(slug)}`} className="text-sm underline">Show the whole genre</Link></p>}
           {status !== 404 && !wrongSubGenre && <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>Try again</Button>}
@@ -112,7 +112,7 @@ export function GenrePage() {
       {data && !isError && (
         <section className="space-y-4" aria-labelledby="genre-heading">
           <header className="space-y-1">
-            <h1 id="genre-heading" className="text-2xl font-semibold">{data.name}</h1>
+            <h1 id="genre-heading" className="font-display text-2xl font-bold tracking-tight">{data.name}</h1>
             <p className="text-sm">
               <Link to={`/charts/genre-top-100?genre=${encodeURIComponent(data.slug)}`} className="underline">This week&apos;s {data.name} Top 100</Link>
             </p>

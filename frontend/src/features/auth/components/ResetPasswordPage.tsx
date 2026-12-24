@@ -103,7 +103,7 @@ export function ResetPasswordPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Reset your password</CardTitle>
+            <CardTitle className="font-display font-bold">Reset your password</CardTitle>
             <CardDescription>
               Choose a new password. Reset links expire 1 hour after they're sent.
             </CardDescription>

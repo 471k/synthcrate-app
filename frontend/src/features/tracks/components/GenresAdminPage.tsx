@@ -124,7 +124,7 @@ export function GenresAdminPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8" data-tour="admin-genres">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Genres</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Genres</h1>
         <Button ref={addRef} className="min-h-11" onClick={(e) => open({ mode: "add-genre" }, e.currentTarget)}>Add genre</Button>
       </header>
       <p className="text-sm text-muted-foreground">

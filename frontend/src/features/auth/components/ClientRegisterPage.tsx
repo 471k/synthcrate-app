@@ -149,7 +149,7 @@ export function ClientRegisterPage() {
 
           <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
             <CardHeader>
-              <CardTitle>Create your account</CardTitle>
+              <CardTitle className="font-display font-bold">Create your account</CardTitle>
               <CardDescription>Your plays count toward the charts while you&apos;re signed in.</CardDescription>
             </CardHeader>
             <CardContent>

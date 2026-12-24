@@ -99,7 +99,7 @@ export function SearchPage() {
     <PublicCatalogLayout width="wide">
       <div className="space-y-6">
         <header className="space-y-3">
-          <h1 className="text-2xl font-semibold">Search</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Search</h1>
           <form role="search" aria-label="Search the catalog" onSubmit={submit} className="flex max-w-2xl gap-2">
             <Input type="search" name="q" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={SEARCH_MAX_LENGTH}
               aria-label="Search tracks, releases and creators" placeholder="Search tracks, releases and creators"

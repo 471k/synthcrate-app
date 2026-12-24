@@ -34,7 +34,7 @@ export function PublicCreatorPage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the creator…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{status === 404 ? "Creator not found" : "Something went wrong"}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{status === 404 ? "Creator not found" : "Something went wrong"}</h1>
           <p className="text-sm text-muted-foreground">
             {status === 404 ? "The page may have moved, or the creator's profile isn't public." : "The creator's page could not be loaded."}
           </p>
@@ -69,7 +69,7 @@ export function PublicCreatorPage() {
               </div>
             )}
             <div className="min-w-0 space-y-3">
-              <h1 className="text-2xl font-semibold">{data.name}</h1>
+              <h1 className="font-display text-2xl font-bold tracking-tight">{data.name}</h1>
               {data.bio && <ShowMoreText text={data.bio} className="text-sm text-muted-foreground" />}
               {data.socialLinks.length > 0 && (
                 <ul className="flex flex-wrap gap-x-4" aria-label="Social accounts">

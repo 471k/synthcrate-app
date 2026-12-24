@@ -138,7 +138,7 @@ export function LoginPage() {
           <Card className="dark:bg-zinc-900/80 dark:border-zinc-700/60 shadow-lg
                    dark:shadow-[0_8px_32px_rgba(255,255,255,0.05)]">
             <CardHeader>
-              <CardTitle>Sign in</CardTitle>
+              <CardTitle className="font-display font-bold">Sign in</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">

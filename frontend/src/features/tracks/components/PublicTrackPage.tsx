@@ -29,7 +29,7 @@ export function PublicTrackPage() {
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading the track…</p>}
       {isError && (
         <div role="alert" className="space-y-2">
-          <h1 className="text-xl font-semibold">{deletedByCreator ? "This track was deleted" : gone ? "This track was removed" : "Track not found"}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight">{deletedByCreator ? "This track was deleted" : gone ? "This track was removed" : "Track not found"}</h1>
           <p className="text-sm text-muted-foreground">
             {deletedByCreator
               ? "Its creator deleted it, so it's no longer available."
@@ -46,7 +46,7 @@ export function PublicTrackPage() {
               <CoverArt url={track.coverUrl} size="md" releaseTitle={track.releaseTitle} placeholderKey={track.releaseSlug} loading="eager" />
             </Link>
             <div className="min-w-0 space-y-2">
-              <h1 className="break-words text-2xl font-semibold">{track.title}</h1>
+              <h1 className="font-display break-words text-2xl font-bold tracking-tight">{track.title}</h1>
               <p className="text-sm text-muted-foreground">
                 by{" "}
                 {track.creatorSlug ? (

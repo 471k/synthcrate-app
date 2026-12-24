@@ -24,7 +24,7 @@ export function ModerationNoticesPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">Moderation notices</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Moderation notices</h1>
         <p className="text-sm text-muted-foreground">Decisions our team made about your tracks, releases or profile, and why.</p>
       </header>
       {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading notices…</p>}

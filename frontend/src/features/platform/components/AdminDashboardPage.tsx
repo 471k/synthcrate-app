@@ -242,7 +242,7 @@ function BillingDashboard() {
   return (
     <div className="min-h-screen bg-background">
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-8">
-        <h1 className="text-xl font-semibold tracking-tight">Platform Overview</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Platform Overview</h1>
 
         {/* KPI grid */}
         {statsLoading ? (

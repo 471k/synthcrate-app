@@ -23,7 +23,7 @@ export function NotFoundPage({ homePath, homeLabel, showDiscover = false }: NotF
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <main className="max-w-md w-full space-y-4 text-center">
         <SearchX className="h-10 w-10 mx-auto text-muted-foreground" aria-hidden="true" />
-        <h1 className="text-xl font-semibold tracking-tight">Page not found</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight">Page not found</h1>
         <p className="text-sm text-muted-foreground">
           The page you&apos;re looking for doesn&apos;t exist or has moved. Check the link, or carry on from here.
         </p>

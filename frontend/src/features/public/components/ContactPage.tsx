@@ -14,7 +14,7 @@ export function ContactPage() {
       description={ROUTE_META["/contact"].description}
       canonicalPath="/contact"
     >
-      <h1 className="text-2xl font-semibold tracking-tight">Contact</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight">Contact</h1>
       {email ? (
         <p className="mt-3 text-sm text-muted-foreground">
           Questions, support, or privacy requests (including data access or erasure)? Email us at{" "}

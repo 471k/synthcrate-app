@@ -29,7 +29,7 @@ export function RefundPolicyPage() {
       description={ROUTE_META["/refund-policy"].description}
       canonicalPath="/refund-policy"
     >
-      <h1 className="text-2xl font-semibold tracking-tight">Refund Policy</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight">Refund Policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Deposit and cancellation terms are set by each studio. This page explains how the
         platform applies them. Your booking confirmation shows the exact figures for your
