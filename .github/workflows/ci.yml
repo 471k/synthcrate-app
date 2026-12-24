@@ -195,12 +195,30 @@ jobs:
         env:
           CI: true
 
+      # D67: the suite above runs on the dev server, whose load order hides bugs that visitors get. This runs four of its
+      # files on the `dist` that "Typecheck + build" made. Which files, and the rule for adding one:
+      # frontend/playwright.built.config.ts.
+      - name: E2E tests on the built site
+        working-directory: frontend
+        run: pnpm test:e2e:built
+        env:
+          CI: true
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: frontend/playwright-report/
+          retention-days: 14
+
+      - name: Upload Playwright report (built site)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-built
+          path: frontend/playwright-report-built/
+          if-no-files-found: ignore
           retention-days: 14
 
       # A flaky test fails its first attempt and passes on retry, so the job is green and the step above never
@@ -211,7 +229,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-failed-attempts
-          path: frontend/test-results/
+          path: |
+            frontend/test-results/
+            frontend/test-results-built/
           if-no-files-found: ignore
           retention-days: 14
 

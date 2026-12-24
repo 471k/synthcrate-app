@@ -14,7 +14,9 @@ dist-ssr
 
 # Playwright
 test-results/
+test-results-built/
 playwright-report/
+playwright-report-built/
 .playwright-cache/
 
 # Design sync tooling

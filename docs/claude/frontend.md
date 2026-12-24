@@ -570,8 +570,8 @@ Light comes from above. `index.css` has six utilities; the primitives use them, 
 - **Production builds only** (DP1). In development the call unregisters every worker for the origin, deletes every
   `synthcrate-shell-*` cache and, if a worker still controlled the tab, reloads once (`sessionStorage`
   `sc-sw-dev-cleanup`). The dev server's module URLs (`/src/**`, `/@vite/client`, `/node_modules/.vite/**`) aren't
-  content-hashed, so a worker there kept serving a tab the code it cached first. Playwright runs against the dev
-  server, so the e2e suite never has a worker either.
+  content-hashed, so a worker there kept serving a tab the code it cached first. The main Playwright suite runs against
+  the dev server, so it never has a worker either; the built-site suite does ("Browser tests on the built site").
 - **Which request gets which strategy** (DP2): cross-origin, `/api/`, `/hubs/` and non-GET requests are never
   intercepted. Navigations and `/manifest.json`: network-first, falling back to the cached `/` shell offline.
   `/assets/*` (Vite's hashed output, which nginx serves `immutable`): cache-first. Everything else (`public/` files such
@@ -649,6 +649,39 @@ success) live in the shared primitives, so use them rather than re-creating them
   (`100vh`) should subtract `var(--cookie-banner-h, 0px)` too, or short pages scroll by the banner's height.
 
 ---
+
+## Back and scroll position (D29-SF7, D67)
+
+`ScrollRestorationRoot` (`app/router.tsx`) puts a page you return to where you left it. Two parts do it:
+
+- **React Router's `ScrollRestoration`** saves the position and scrolls to it **once**, when the route renders. Fresh
+  document loads are keyed by their path, in-app navigations by their own key.
+- **`useHoldRestoredScroll`** (D67) finishes the job. At that first moment a list is still its loading rows, and a page
+  can't scroll past its end, so the browser stops short. The hook waits for the page to grow tall enough, then scrolls
+  there once. It happens on every Back after a full page load, and inside the app once RTK Query has dropped the list
+  (60 s after the page was left).
+
+The visitor wins: a wheel, touch, pointer or key press ends the wait, and so does any move of the page that isn't the
+router's or the layout's own (dragging the scrollbar). The wait also ends after 10 s and when the page is left. A list
+that is shorter now stays at its end. Nothing here may change the cache time or the loading rows' heights to help: a page
+must restore whatever its list does. A box that scrolls sideways inside a page isn't restored.
+
+Tests: `app/__tests__/useHoldRestoredScroll.test.tsx` (one per rule) and `e2e/scroll-restoration.spec.ts`, whose lists
+answer late on purpose.
+
+## Browser tests on the built site (D67)
+
+`pnpm test:e2e` runs the whole suite on the dev server, which loads modules one by one and slowly, with no service
+worker. Mocked data then arrives before the page does, and that order hid the Back bug above from every run.
+`pnpm build && pnpm test:e2e:built` (`playwright.built.config.ts`) runs four files on `dist`, served by `vite preview`:
+`scroll-restoration`, `critical-path`, `public-header-footer`, `preview-player`. CI runs it in the Frontend job, after the
+main suite, on the `dist` that job built.
+
+- **Keep it small.** A file joins only if it can catch something the dev server hides: load order, lazy chunks, the
+  service worker. Not `route-splitting` (it looks for dev module addresses) or `public-page-breakpoints` (one test is
+  about the dev server).
+- CI's `dist` has no `VITE_*` value set, and none of the four files needs one.
+- Port 4173, or `PLAYWRIGHT_BUILT_PORT`: Windows sometimes reserves 4173. It never reuses a running server.
 
 ## Testing "X never appears before Y"
 
