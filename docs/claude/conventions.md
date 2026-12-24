@@ -174,6 +174,9 @@ describe("ModerationNoticesPage", () => {
   - **Approved exception (D62): the provenance button's Escape listener.** `RowProvenance.tsx` listens for Escape on the
     document while the button's visible name is shown, because a mouse can show it without moving the focus there (WCAG
     1.4.13). A keyboard event, like `PublicPageHeader.tsx`'s; the listener exists only while the label does
+  - **Approved exception (D67): finishing a restored scroll.** `app/useHoldRestoredScroll.ts` waits, after a Back, until
+    the page is tall enough for the place the router saved, then scrolls there once. It watches the page's height and the
+    visitor's input, both of which exist only in the DOM; it fetches nothing and holds no state
 - No direct `store.getState()` outside Redux middleware
 - No `console.log` committed to the repo
 - No hardcoded API URLs — always from environment config
