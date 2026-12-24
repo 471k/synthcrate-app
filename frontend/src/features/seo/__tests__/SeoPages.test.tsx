@@ -108,11 +108,9 @@ describe("PublicReleasePage", () => {
     expect(await screen.findByRole("heading", { name: "This release was removed" })).toBeInTheDocument();
   });
 
-  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
+  it("renders inside the public catalog layout (UX1)", async () => {
     renderAt("/release/night-drive-ep", "/release/:slug", <PublicReleasePage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Night Drive EP" })).toBeInTheDocument();
-    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
-    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
@@ -129,11 +127,9 @@ describe("GenrePage", () => {
     expect(screen.getByRole("link", { name: /synthwave top 100/i })).toHaveAttribute("href", "/charts/genre-top-100?genre=synthwave");
   });
 
-  it("renders inside the public catalog layout (UX1; palette from the app scope, UX7)", async () => {
+  it("renders inside the public catalog layout (UX1)", async () => {
     renderAt("/genre/synthwave", "/genre/:slug", <GenrePage />);
     expect(await screen.findByText("No tracks yet")).toBeInTheDocument();
-    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
-    expect(document.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 

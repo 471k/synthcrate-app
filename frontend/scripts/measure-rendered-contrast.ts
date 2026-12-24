@@ -1,7 +1,7 @@
 /**
  * Measures the WCAG contrast ratio of what the browser actually RENDERS for a fixed list of UI
- * elements (sidebar group labels, tabs, badges, helper text, placeholders, disabled buttons, ...),
- * in both the light and dark themes. Unlike check-contrast.ts — which checks hand-copied design
+ * elements (sidebar group labels, tabs, badges, helper text, placeholders, disabled buttons, ...).
+ * The site is dark for everyone (PD162, D63), so there is one theme to measure. Unlike check-contrast.ts — which checks hand-copied design
  * tokens against each other — this reads computed styles off real pages, so it catches a token
  * being used on a background it was never meant for.
  *
@@ -250,7 +250,6 @@ async function mockAll(page: Page): Promise<void> {
 }
 
 interface Row {
-  theme: "light" | "dark";
   name: string;
   text: string;
   size: string;
@@ -259,8 +258,8 @@ interface Row {
   result: "Pass" | "Fail" | "Not found";
 }
 
-async function measureTheme(browser: Browser, theme: "light" | "dark"): Promise<Row[]> {
-  const context = await browser.newContext({ baseURL: BASE_URL, colorScheme: theme, viewport: { width: 1280, height: 900 } });
+async function measure(browser: Browser): Promise<Row[]> {
+  const context = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await mockAll(page);
   await loginAs(page, ADMIN_TOKEN, "admin@synthcrate.test", /^(?!.*\/login).+/);
@@ -281,14 +280,14 @@ async function measureTheme(browser: Browser, theme: "light" | "dark"): Promise<
       if (target.prepare) await target.prepare(page);
       const s = await sample(page, target);
       if (!s) {
-        rows.push({ theme, name: target.name, text: "", size: "", ratio: null, required: 4.5, result: "Not found" });
+        rows.push({ name: target.name, text: "", size: "", ratio: null, required: 4.5, result: "Not found" });
         continue;
       }
       const large = s.fontSizePx >= 24 || (s.fontSizePx >= 18.66 && s.fontWeight >= 700);
       const required = target.boundary || target.border || large ? 3 : 4.5;
       const r = ratio(s.fg, s.bg);
       rows.push({
-        theme, name: target.name, text: s.text,
+        name: target.name, text: s.text,
         size: `${Math.round(s.fontSizePx * 10) / 10}px/${s.fontWeight}`,
         ratio: Math.round(r * 100) / 100, required,
         result: r >= required ? "Pass" : "Fail",
@@ -303,16 +302,16 @@ async function main(): Promise<void> {
   const browser = await chromium.launch();
   const rows: Row[] = [];
   try {
-    for (const theme of ["light", "dark"] as const) rows.push(...(await measureTheme(browser, theme)));
+    rows.push(...(await measure(browser)));
   } finally {
     await browser.close();
   }
 
-  console.log("| Theme | Element | Sample text | Size/weight | Ratio | Required | Result |");
-  console.log("|---|---|---|---|---|---|---|");
+  console.log("| Element | Sample text | Size/weight | Ratio | Required | Result |");
+  console.log("|---|---|---|---|---|---|");
   for (const r of rows) {
     console.log(
-      `| ${r.theme} | ${r.name} | ${r.text.replaceAll("|", "\\|")} | ${r.size} | ${r.ratio === null ? "-" : `${r.ratio}:1`} | ${r.required}:1 | ${r.result} |`,
+      `| ${r.name} | ${r.text.replaceAll("|", "\\|")} | ${r.size} | ${r.ratio === null ? "-" : `${r.ratio}:1`} | ${r.required}:1 | ${r.result} |`,
     );
   }
   const failures = rows.filter((r) => r.result === "Fail").length;

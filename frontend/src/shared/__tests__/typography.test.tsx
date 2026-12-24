@@ -106,12 +106,12 @@ describe("typography (slice 5)", () => {
   });
 });
 
-describe("radius (slice 5)", () => {
-  it("puts the whole radius scale the app uses on the 3px baseline", () => {
+describe("radius", () => {
+  it("sets the Pressing scale: 6, 8, 10, 12 and 16 px, and leaves xs to Tailwind (D63)", () => {
     const t = themeDecls();
-    for (const token of ["--radius", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl"]) {
-      expect(t.get(token), token).toBe("3px");
-    }
+    expect(["--radius-sm", "--radius", "--radius-md", "--radius-lg", "--radius-xl"].map((token) => t.get(token)))
+      .toEqual(["6px", "8px", "10px", "12px", "16px"]);
+    expect(t.has("--radius-xs")).toBe(false);
     // The toast variable derives from --radius, so toasts follow.
     expect(css).toContain("--border-radius: var(--radius);");
   });

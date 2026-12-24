@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* PD162 (D63): the site is dark for everyone, so a `dark:` class always applies. Tailwind's default for it is the
+   device's colour scheme, which would leave a visitor in light mode with the light half of every pair. */
+@custom-variant dark (&:where(*));
+
 /* ── Fonts (After Hours slice 5, 2026-11-18) ────────────────────────────────────────────
    Self-hosted woff2 from the After Hours handoff package, served from public/fonts/ with
    their SIL Open Font Licence files beside them: public/fonts/DM-Sans-OFL.txt and
@@ -41,78 +45,62 @@
   src: url("/fonts/bodoni-moda-700.woff2") format("woff2");
 }
 
+/* ── Pressing: the one palette (D63, PD161, PD162) ──────────────────────────────────────
+   Neutral charcoal, raised keys, cut channels and one green accent. It replaces After Hours and the unscoped light and
+   dark defaults, on every page and for every visitor: the site no longer follows the device's colour scheme. The values
+   sit on :root, so <body>, portals (dialogs, menus, selects), toasts and the page before React mounts all inherit them.
+
+   Every ratio is WCAG 2.1 on the exact hex values, recomputed by layouts/__tests__/pressingTheme.test.ts on canvas, card,
+   popover, muted, accent and well. "Lowest" is the worst of those surfaces (accent, the lightest). Text needs 4.5:1,
+   control edges and lines 3:1. */
 @theme {
-  --color-background: hsl(0 0% 100%);
-  --color-foreground: hsl(240 10% 3.9%);
-  --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(240 10% 3.9%);
-  --color-popover: hsl(0 0% 100%);
-  --color-popover-foreground: hsl(240 10% 3.9%);
-  --color-primary: hsl(240 5.9% 10%);
-  --color-primary-foreground: hsl(0 0% 98%);
-  --color-secondary: hsl(240 4.8% 95.9%);
-  --color-secondary-foreground: hsl(240 5.9% 10%);
-  --color-muted: hsl(240 4.8% 95.9%);
-  /* 42% lightness, not shadcn's stock 46.1% — measured 2026-09-05: at 46.1% this text
-     computes to 4.40:1 against bg-muted's own 95.9%-lightness background (just under
-     WCAG AA's 4.5:1), and 3.98:1 against the further-tinted bg-emerald-950/10 card
-     background used for e.g. MyStudiosPage's "current studio" card. 42% clears both
-     (5.10:1 and 4.62:1 respectively) with real margin. Dark mode's muted-foreground
-     already passes AA at its existing value, untouched. */
-  --color-muted-foreground: hsl(240 3.8% 42%);
-  --color-accent: hsl(240 4.8% 95.9%);
-  --color-accent-foreground: hsl(240 5.9% 10%);
-  /* 45% lightness, not shadcn's stock 60.2%: near-white text on the stock fill measured
-     3.60:1 (WCAG AA needs 4.5:1, found in docs/claude/contrast-audit-2026-09-20.md) on every
-     destructive button. 45% gives 5.19:1, and 4.70:1 in the hover state (bg-destructive/90
-     over white) — same hue and saturation, just a deeper red. Dark mode untouched (9.6:1). */
-  --color-destructive: hsl(0 84.2% 45%);
-  --color-destructive-foreground: hsl(0 0% 98%);
-  /* Text-on-background use only (error copy, alerts) — the fill above is tuned for
-     buttons/borders, and as body text on white it is lighter than this darker red. */
-  --color-destructive-text: hsl(0 74% 42%);
-  --color-border: hsl(240 5.9% 58%);
-  --color-input: hsl(240 5.9% 58%);
-  --color-ring: hsl(240 5.9% 10%);
-  /* ── Tokens added with the After Hours scope (2026-11-03). Registered here so Tailwind
-     generates their utilities; the light defaults below make every screen OUTSIDE the scope
-     render exactly as it did before they existed. Their dark defaults sit in their own
-     media block further down, so the original dark block stays untouched. ── */
-  /* Button hover. Same expression Tailwind emits for primary at 90% opacity, which is what the
-     default button used before it switched to `hover:bg-primary-hover`, so the hover is
-     unchanged outside the scope. */
-  --color-primary-hover: color-mix(in oklab, var(--color-primary) 90%, transparent);
-  /* Link / text-in-brand-colour. Same value as --color-primary outside the scope (so
-     `text-link` looks exactly like the old `text-primary`). Inside the scope it splits off,
-     because a violet that carries white text cannot also pass as text on dark charcoal. */
-  --color-link: hsl(240 5.9% 10%);
-  /* Decorative dividers ONLY. Never a control boundary — that is --color-border, which the
-     `* { border-color }` rule below (in `@layer base`, D55) gives every element by default;
-     a border-<colour> utility on an element overrides it. */
-  --color-rule: hsl(240 5.9% 90%);
-  /* Semantic status text/icons only, not fills. */
-  --color-success-text: hsl(142 72% 29%);
-  --color-warning-text: hsl(26 90% 37%);
-  /* Informational status text/icons (accessibility cleanup, 2026-11-04). Replaces the
-     hard-coded blue-500/600/700 status text colours, which measured 3.34:1 (blue-500 on white)
-     and 2.42-3.16:1 in dark mode. 7.95:1 on white; 6.65:1 on the blue-500/15 badge tint. */
-  --color-info-text: hsl(221 83% 40%);
-  /* D58 (PD133): the five lines' strokes, never text. Colour is one of three cues (weight and shape are the others:
-     AI thin and straight, person heavy and hand-drawn), so the pair need not differ from each other, only from the
-     ground: WCAG 1.4.11 non-text 3:1, measured rendered (Step 1). Unscoped light: 6.52 / 5.79 on background, card and
-     popover, 5.93 / 5.27 on muted and accent. */
-  --color-line-ai: #0B57C9;
-  --color-line-person: #B93800;
-  /* Radius baseline 3px (docs/03). `--radius` alone only reaches the bare `rounded` utility
-     and the toast variable below; every rounded-sm/-md/-lg/-xl in the app reads Tailwind's
-     own scale, so the scale is set to the same baseline. --radius-xs stays Tailwind's 2px:
-     it is the inner corner for controls nested inside a 3px box (ArtistModeSwitcher).
-     rounded-full (pills, avatars, dots) is a shape, not a scale value, and is unchanged. */
-  --radius: 3px;
-  --radius-sm: 3px;
-  --radius-md: 3px;
-  --radius-lg: 3px;
-  --radius-xl: 3px;
+  --color-background: #131314;
+  --color-foreground: #F1F1F2;            /* lowest 11.66 */
+  --color-card: #1A1A1B;
+  --color-card-foreground: #F1F1F2;
+  --color-popover: #202022;
+  --color-popover-foreground: #F1F1F2;
+  /* White on this green is 1.31:1. Text on it is always --color-primary-foreground, the dark ink. */
+  --color-primary: #6CFF3A;               /* as a mark: lowest 10.03 */
+  --color-primary-foreground: #0E1F07;    /* 13.14 on primary; 10.68 at 90%, 8.45 at 80% (bg-primary/80 over a surface) */
+  --color-primary-hover: #8CFF62;         /* 13.63 with the ink */
+  --color-secondary: #2A2A2C;
+  --color-secondary-foreground: #F1F1F2;
+  --color-muted: #2A2A2C;
+  --color-muted-foreground: #A9A9AD;      /* lowest 5.62 */
+  /* The hover and selected surface in menus and ghost buttons, not the brand accent. */
+  --color-accent: #303033;
+  --color-accent-foreground: #F1F1F2;
+  /* The fill of a destructive button, with white text. Never text or a field border: that is destructive-text. */
+  --color-destructive: #B3261E;
+  --color-destructive-foreground: #FFFFFF; /* 6.54 */
+  --color-destructive-text: #FF9A8F;      /* lowest 6.43 */
+  --color-border: #838388;                /* control boundary: lowest 3.49; 3.29 on a raised key's top, #343437 */
+  --color-input: #838388;
+  --color-ring: #F1F1F2;                  /* lowest 11.66 */
+  --color-link: #B4FF93;                  /* lowest 11.07; 9.36 on primary/15 over a popover */
+  /* Decorative dividers ONLY. Never a control boundary: that is --color-border, which the `* { border-color }` rule
+     below (in `@layer base`, D55) gives every element by default; a border-<colour> utility overrides it. */
+  --color-rule: #363638;
+  /* Semantic status text and icons only, not fills. */
+  --color-success-text: #6CFF3A;          /* lowest 10.03 */
+  --color-warning-text: #EBCB8C;          /* lowest 8.43 */
+  --color-info-text: #8CC4FF;             /* lowest 7.18 */
+  /* Cut into the page: fields, tab lists, switch tracks. */
+  --color-well: #0A0A0A;
+  /* D58 (PD133): the five lines' strokes, never text. Blue is AI and orange is a person; nothing else uses them. Colour
+     is one of three cues (weight and shape are the others: AI thin and straight, person heavy and hand-drawn), so the
+     pair need not differ from each other, only from the ground: WCAG 1.4.11 non-text, 3:1. */
+  --color-line-ai: #5AA9FF;               /* lowest 5.36 */
+  --color-line-person: #FF8A4D;           /* lowest 5.63 */
+  /* The radius scale (D63): 6 for small controls, 8 the default (bare `rounded` and the toast variable below), 10 for
+     buttons and fields, 12 and 16 for panels. --radius-xs stays Tailwind's 2px: the inner corner for controls nested in
+     a small box. rounded-full (pills, avatars, dots) is a shape, not a scale value, and is unchanged. */
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   /* The wordmark's own family. Exactly one consumer (shared/components/Wordmark.tsx), so
      "Bodoni is for the wordmark only" (docs/03) holds by construction and is greppable. */
@@ -127,230 +115,28 @@
   --breakpoint-page-md: 50rem;
   --breakpoint-page-lg: 68.75rem;
   /* D53 (L6, DX2): the generated cover placeholders, eight two-colour pairs (violet, indigo, teal, green, amber,
-     coral, rose, slate), picked per release by CoverArt. Decorative only: never text, never a boundary. Dark values
-     in the dark blocks below. */
-  --color-cover-1-from: #E4D9FB;
-  --color-cover-1-to: #C9B5F5;
-  --color-cover-2-from: #D9DFFA;
-  --color-cover-2-to: #B3BEF0;
-  --color-cover-3-from: #D2EEEA;
-  --color-cover-3-to: #A6DAD2;
-  --color-cover-4-from: #DCEFD5;
-  --color-cover-4-to: #B9DDAB;
-  --color-cover-5-from: #F6E7C8;
-  --color-cover-5-to: #EBCB8E;
-  --color-cover-6-from: #F7DCD3;
-  --color-cover-6-to: #EDB4A3;
-  --color-cover-7-from: #F5D6E3;
-  --color-cover-7-to: #E8AFC7;
-  --color-cover-8-from: #E1DFE6;
-  --color-cover-8-to: #BFBAC9;
+     coral, rose, slate), picked per release by CoverArt. Decorative only: never text, never a boundary. */
+  --color-cover-1-from: #3A2A5C;
+  --color-cover-1-to: #241A3A;
+  --color-cover-2-from: #2B3260;
+  --color-cover-2-to: #1A1F3D;
+  --color-cover-3-from: #1F4A46;
+  --color-cover-3-to: #13302D;
+  --color-cover-4-from: #2C4A27;
+  --color-cover-4-to: #1B2F18;
+  --color-cover-5-from: #5A4520;
+  --color-cover-5-to: #382A12;
+  --color-cover-6-from: #5A3026;
+  --color-cover-6-to: #391D17;
+  --color-cover-7-from: #57283E;
+  --color-cover-7-to: #371927;
+  --color-cover-8-from: #3A3644;
+  --color-cover-8-to: #24212B;
 }
 
-/* `@theme` only registers the DEFAULT (light) token values above and generates the
-   corresponding utility classes at build time — it cannot itself be conditionally scoped.
-   Tailwind v4 silently collapses a `@theme` block nested inside `@media` into the same
-   unconditional `:root` declaration as the outer one (last one in the source wins), which
-   means an EARLIER version of this dark-mode block that wrapped its overrides in `@theme`
-   compiled to a single hardcoded dark theme for every visitor regardless of their real
-   `prefers-color-scheme` — confirmed against the actual built CSS output (`dist/assets/*.css`
-   had exactly one `--color-background` declaration, unconditionally `#09090b`) while
-   fixing the accessibility.spec.ts contrast bugs this caused, 2026-09-05. The fix: override
-   the already-registered CSS custom properties directly on `:root` inside a plain `@media`
-   block — that's normal CSS variable cascade, doesn't need `@theme` a second time, and
-   actually respects the media query at runtime. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: hsl(240 10% 3.9%);
-    --color-foreground: hsl(0 0% 98%);
-    --color-card: hsl(240 10% 3.9%);
-    --color-card-foreground: hsl(0 0% 98%);
-    --color-popover: hsl(240 10% 3.9%);
-    --color-popover-foreground: hsl(0 0% 98%);
-    --color-primary: hsl(0 0% 98%);
-    --color-primary-foreground: hsl(240 5.9% 10%);
-    --color-secondary: hsl(240 3.7% 15.9%);
-    --color-secondary-foreground: hsl(0 0% 98%);
-    --color-muted: hsl(240 3.7% 15.9%);
-    --color-muted-foreground: hsl(240 5% 64.9%);
-    --color-accent: hsl(240 3.7% 15.9%);
-    --color-accent-foreground: hsl(0 0% 98%);
-    --color-destructive: hsl(0 62.8% 30.6%);
-    --color-destructive-foreground: hsl(0 0% 98%);
-    /* Text-on-background use only — see light-mode comment above. */
-    --color-destructive-text: hsl(0 90% 65%);
-    --color-border: hsl(240 5% 40%);
-    --color-input: hsl(240 5% 40%);
-    --color-ring: hsl(240 4.9% 83.9%);
-  }
-}
-
-/* Dark defaults for the tokens added on 2026-11-03 only — kept out of the block above so
-   that block's existing declarations are byte-for-byte what they were. Same plain-`@media`
-   pattern, for the same reason. (--color-primary-hover needs no dark value: it derives from
-   --color-primary, which the block above already switches.) */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-link: hsl(0 0% 98%);
-    --color-rule: hsl(240 3.7% 15.9%);
-    --color-success-text: hsl(142 69% 58%);
-    --color-warning-text: hsl(43 96% 56%);
-    --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
-    --color-line-ai: #5AA9FF;               /* D58 strokes: 8.10 background, 6.07 muted */
-    --color-line-person: #FF8A4D;           /* 8.52 background, 6.38 muted */
-    --color-cover-1-from: #3A2A5C;
-    --color-cover-1-to: #241A3A;
-    --color-cover-2-from: #2B3260;
-    --color-cover-2-to: #1A1F3D;
-    --color-cover-3-from: #1F4A46;
-    --color-cover-3-to: #13302D;
-    --color-cover-4-from: #2C4A27;
-    --color-cover-4-to: #1B2F18;
-    --color-cover-5-from: #5A4520;
-    --color-cover-5-to: #382A12;
-    --color-cover-6-from: #5A3026;
-    --color-cover-6-to: #391D17;
-    --color-cover-7-from: #57283E;
-    --color-cover-7-to: #371927;
-    --color-cover-8-from: #3A3644;
-    --color-cover-8-to: #24212B;
-  }
-}
-
-/* ── After Hours: the palette of every SPA page (DEC01, 2026-11-03; UX7, 2026-11-28) ──
-   One wrapper, AppThemeScope in main.tsx, sets data-theme="after-hours" around the router,
-   the toaster and the banners, so every SPA page (catalog, sign-in, marketing, policy, 404,
-   the role layouts) is in scope; layouts no longer set it. Embeds and the crawler shell are
-   API-rendered and use the unscoped tokens above. This is a palette, not a forced dark mode: a light set here and a dark set
-   in the media block below, still following prefers-color-scheme (the Leaflet dark rules
-   further down depend on that).
-
-   Plain custom-property overrides on an attribute selector — NEVER a nested `@theme`, for
-   the reason in the comment above the first dark block.
-
-   Overlays: Radix dialogs/sheets/selects/dropdowns and the onboarding tour portal to
-   <body>, outside the wrapper div, so they cannot inherit its attribute. The second selector
-   gives the palette to body's direct children other than #root (those portal nodes) while
-   the wrapper is mounted; the third covers Sonner's toaster (now inside the wrapper, so it
-   also inherits it). Nothing goes on <html> or <body> themselves, and no component needs to
-   know about the theme.
-
-   `color` is set as well because body's `color: var(--color-foreground)` resolves at
-   <body> (unscoped) and descendants inherit that computed colour, not the variable.
-
-   Every ratio below was measured with the WCAG 2.1 relative-luminance formula on the
-   exact hex values (alpha layers composited first), then confirmed in Chromium by
-   accessibility.spec.ts's axe-core scans of themed screens in both colour schemes. Full
-   table: docs/claude/architecture.md, "After Hours slice 0" Decisions Log entry. */
-[data-theme="after-hours"],
-body:has([data-theme="after-hours"]) > :not(#root),
-body:has([data-theme="after-hours"]) [data-sonner-toaster] {
-  --color-background: #F5F1E8;            /* canvas */
-  --color-foreground: #19161D;            /* 15.87:1 on canvas, 17.59:1 on surface */
-  --color-card: #FFFDF7;                  /* surface */
-  --color-card-foreground: #19161D;
-  --color-popover: #FFFDF7;
-  --color-popover-foreground: #19161D;
-  /* #751FFF, not the handoff's #863BFF (same hue 263deg, saturation 100%; lightness 61.6%
-     -> 56%). Measured 2026-11-03: white text on #863BFF itself passes (5.14:1), but on the
-     translucent hovers the app still renders it fails — primary at 90% over the page
-     (Tailwind `/90`) 4.48:1 on canvas, 4.43:1 on surface; the badge's `hover:bg-primary/80`
-     3.87:1 / 3.74:1 — all under AA's 4.5:1. #751FFF gives 6.18:1 white-on-fill, 5.44 / 5.38
-     at 90%, 4.67 / 4.54 at 80%. Dark mode keeps #863BFF (its pairs pass). */
-  --color-primary: #751FFF;
-  --color-primary-foreground: #FFFFFF;
-  --color-primary-hover: #7130DC;         /* white on it: 6.65:1 */
-  /* Derived (the handoff names no secondary/muted/accent): muted + secondary are the
-     canvas's own ivory hue one step darker (40deg, ~89% L); accent — hover/selected rows
-     in menus, selects, ghost buttons — is the primary's hue as a pale lavender (262deg,
-     ~94% L), so hover reads as brand rather than grey. */
-  --color-secondary: #EBE5D9;
-  --color-secondary-foreground: #19161D;  /* 14.26:1 */
-  --color-muted: #EBE5D9;
-  --color-muted-foreground: #635B6A;      /* 5.76 canvas, 6.38 surface, 5.18 muted, 5.39 accent */
-  --color-accent: #EEE7FA;
-  --color-accent-foreground: #19161D;     /* 14.86:1 */
-  --color-destructive-text: #A22434;      /* 6.56 canvas, 7.27 surface */
-  --color-border: #80718D;                /* control boundary: 3.99 canvas, 4.43 surface, 3.59 muted */
-  --color-input: #80718D;
-  --color-ring: #6430A8;                  /* 7.36 canvas, 8.16 surface */
-  --color-link: #6430A8;                  /* same "stencil" value as the ring */
-  --color-rule: #B6ABBF;                  /* decorative only (1.95 / 2.16 — not a boundary) */
-  --color-success-text: #285A2D;          /* 7.19 canvas, 7.97 surface */
-  --color-warning-text: #785017;          /* 6.30 canvas, 6.98 surface */
-  --color-info-text: #2B4C7E;             /* 7.64 canvas, 8.47 surface (added 2026-11-04) */
-  /* D58 (PD133): the five lines' strokes (1.4.11 non-text, 3:1). Measured rendered on canvas, surface, muted, accent and
-     a hovered row (bg-muted/40). Weight and shape carry origin too: the pair's own lightness is close (L* 40 vs 46). */
-  --color-line-ai: #0B57C9;               /* 5.78 canvas, 6.41 surface, 5.20 muted, 5.42 accent, 5.56 row hover */
-  --color-line-person: #B93800;           /* 5.13 canvas, 5.69 surface, 4.61 muted, 4.81 accent, 4.93 row hover */
-}
-
-@media (prefers-color-scheme: dark) {
-  [data-theme="after-hours"],
-  body:has([data-theme="after-hours"]) > :not(#root),
-  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
-    --color-background: #19161D;          /* canvas */
-    --color-foreground: #F5F1E8;          /* 15.87:1 on canvas, 14.69:1 on surface */
-    --color-card: #211D26;                /* surface */
-    --color-card-foreground: #F5F1E8;
-    --color-popover: #211D26;
-    --color-popover-foreground: #F5F1E8;
-    --color-primary: #863BFF;             /* white on it 5.14:1; 90% hover 5.91 / 5.83 */
-    --color-primary-foreground: #FFFFFF;
-    --color-primary-hover: #7130DC;       /* 6.65:1 */
-    /* Derived: muted + secondary = the canvas's hue (265deg) one step above the surface;
-       accent = the primary's hue at low saturation, a step above that. */
-    --color-secondary: #2D2834;
-    --color-secondary-foreground: #F5F1E8; /* 12.72:1 */
-    --color-muted: #2D2834;
-    --color-muted-foreground: #BBB3C4;    /* 8.82 canvas, 8.17 surface, 7.07 muted, 6.70 accent */
-    --color-accent: #332A40;
-    --color-accent-foreground: #F5F1E8;   /* 12.05:1 */
-    /* D53 (L6): the cover placeholders' dark pairs. */
-    --color-cover-1-from: #3A2A5C;
-    --color-cover-1-to: #241A3A;
-    --color-cover-2-from: #2B3260;
-    --color-cover-2-to: #1A1F3D;
-    --color-cover-3-from: #1F4A46;
-    --color-cover-3-to: #13302D;
-    --color-cover-4-from: #2C4A27;
-    --color-cover-4-to: #1B2F18;
-    --color-cover-5-from: #5A4520;
-    --color-cover-5-to: #382A12;
-    --color-cover-6-from: #5A3026;
-    --color-cover-6-to: #391D17;
-    --color-cover-7-from: #57283E;
-    --color-cover-7-to: #371927;
-    --color-cover-8-from: #3A3644;
-    --color-cover-8-to: #24212B;
-    --color-destructive-text: #FFB7BD;    /* 10.87 canvas, 10.06 surface */
-    --color-border: #877A93;              /* 4.46 canvas, 4.13 surface, 3.57 muted */
-    --color-input: #877A93;
-    --color-ring: #CBB6F3;                /* 9.82 canvas, 9.09 surface */
-    /* #863BFF as TEXT measured 3.48:1 on canvas / 3.22:1 on surface — and no single
-       lightness can serve both white-on-violet (needs luminance <= 0.183) and
-       violet-on-charcoal (needs >= 0.215), so text uses read --color-link instead. */
-    --color-link: #CBB6F3;                /* 9.82 canvas, 9.09 surface */
-    --color-rule: #514758;                /* decorative only (2.04 / 1.89) */
-    --color-success-text: #C3DFBF;        /* 12.46 canvas, 11.53 surface */
-    --color-warning-text: #E8C994;        /* 11.26 canvas, 10.42 surface */
-    --color-info-text: #BCCFEF;           /* 11.34 canvas, 10.49 surface (added 2026-11-04) */
-    /* D58 (PD133): the five lines' strokes; the pair's lightness is nearly equal (L* 68 vs 69), so weight and shape
-       carry origin. */
-    --color-line-ai: #5AA9FF;             /* 7.29 canvas, 6.74 surface, 5.84 muted, 5.53 accent, 6.73 row hover */
-    --color-line-person: #FF8A4D;         /* 7.66 canvas, 7.09 surface, 6.14 muted, 5.82 accent, 7.08 row hover */
-  }
-}
-
-/* In `@layer base`, not unlayered like the variables above: Radix Dialog portals its
-   DialogContent element itself as a direct child of <body>, so an unlayered `color` here
-   would beat any `text-*` utility on that dialog (unlayered styles outrank every layer). */
-@layer base {
-  [data-theme="after-hours"],
-  body:has([data-theme="after-hours"]) > :not(#root),
-  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
-    color: var(--color-foreground);
-  }
+/* Native controls and scrollbars are dark too. index.html says the same in a <meta>, for the first paint. */
+:root {
+  color-scheme: dark;
 }
 
 /* D55 (PD126): in `@layer base`, not unlayered. Unlayered CSS beats every layer, so the old unlayered rule silently
@@ -368,13 +154,10 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
    Why not Tailwind classes: Sonner injects its stylesheet at runtime with NO @layer, and
    unlayered CSS beats every cascade layer — including all of Tailwind v4's utilities —
    regardless of specificity. So the bg/text/border classes ui/sonner.tsx used to pass through
-   `toastOptions.classNames` never painted anything, on main as much as in After Hours. Sonner
+   `toastOptions.classNames` never painted anything, ever. Sonner
    paints every toast from the variables below instead (`background: var(--normal-bg)` etc.).
 
-   One rule covers both schemes and both scopes: the values point at app tokens, and the
-   toaster element already receives the scoped tokens (it is matched by the After Hours
-   selectors above), so the same var() resolves to the unscoped light/dark values outside the
-   scope and to the After Hours values inside it.
+   The values point at app tokens, which the toaster inherits from :root.
 
    `:root` is there for specificity against Sonner's own `[data-sonner-toaster]
    [data-sonner-theme=…]` variable rules (0,2,0). Its <style> is appended to <head> when the
@@ -384,7 +167,7 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
 
    success/info/warning/error only paint with `richColors`, which the app does not enable;
    they are set so that turning it on later cannot bring back Sonner's untokened palette.
-   Contrast for every pair, both schemes, in and out of scope: toastTheme.test.ts. */
+   Contrast for every pair: toastTheme.test.ts. */
 :root [data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--color-popover);
   --normal-text: var(--color-popover-foreground);
@@ -423,23 +206,21 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
   box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.4);
 }
 
-/* ── Leaflet dark mode ───────────────────────────────────────────────────── */
-/* Invert map tiles in dark theme to avoid the jarring light-mode island.    */
-/* The pin icon is re-inverted so it stays visible against dark tiles.       */
-@media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane {
-    filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
-  }
+/* ── Leaflet ─────────────────────────────────────────────────────────────── */
+/* The map tiles are drawn light: invert them, so the map is no bright island. */
+/* The pin icon is not inverted, so it stays visible against dark tiles.       */
+.leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
+}
 
-  .leaflet-control-zoom a {
-    color: var(--color-foreground);
-    background-color: var(--color-card);
-    border-color: var(--color-border);
-  }
+.leaflet-control-zoom a {
+  color: var(--color-foreground);
+  background-color: var(--color-card);
+  border-color: var(--color-border);
+}
 
-  .leaflet-marker-icon {
-    filter: none;
-  }
+.leaflet-marker-icon {
+  filter: none;
 }
 
 body {

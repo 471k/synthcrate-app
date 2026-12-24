@@ -3,22 +3,16 @@ import tailwindTheme from "tailwindcss/theme.css?raw";
 import indexCss from "../../index.css?raw";
 import { contrast, over, parseColour, parseCssBlocks, parseTailwindPalette, type Rgb } from "@/test/contrast";
 
-// Guard (accessibility cleanup, 2026-11-04): stop light-mode hard-coded colour text from
-// regrowing below WCAG AA.
+// Guard (accessibility cleanup, 2026-11-04; on the dark palette since D63): stop hard-coded colour text from
+// regrowing below WCAG AA. Status text belongs on the semantic tokens (text-success-text / -warning-text /
+// -destructive-text / -info-text); this test re-measures every hard-coded one that is left, on every build.
 //
-// Before this guard, 119 light-mode uses of hard-coded Tailwind text colours (text-green-500,
-// text-amber-600, text-blue-500, …) measured under 4.5:1 on the backgrounds they render on —
-// mostly status text written against white that never met AA. They now use the semantic
-// tokens (text-success-text / -warning-text / -destructive-text / -info-text) or a measured
-// darker shade. This test re-measures every remaining one on every build.
-//
-// What it checks: every Tailwind palette text class in non-test source under src/ that is
-// NOT behind a `dark:` variant (so it paints in light mode — hover:/group-hover: states
-// included). Each one is measured against what it sits on:
-//   • a palette background on the same line (e.g. `bg-green-500/10 text-…`), composited over
-//     the page, or
-//   • the light page backgrounds: white (public pages) and the After Hours canvas and
-//     surface (authenticated screens), read from index.css.
+// What it checks: every Tailwind palette text class in non-test source under src/ (hover:/group-hover: states
+// included). The site is dark for everyone (PD162), so a `dark:` class always applies: where a line has both
+// `text-red-700` and `dark:text-red-400`, the second is what paints and the first is ignored; the same goes for
+// backgrounds. Each class is measured against what it sits on:
+//   • a palette background on the same line (e.g. `bg-green-500/10 text-…`), composited over the page, or
+//   • the page's own surfaces: canvas, card and popover, read from index.css.
 // It must reach 4.5:1 — the WCAG text bar, which is also comfortably above the 3:1 bar for
 // meaningful icons. The worst background wins.
 //
@@ -27,24 +21,18 @@ import { contrast, over, parseColour, parseCssBlocks, parseTailwindPalette, type
 //      by adjacent text (e.g. the large tick above "Payment received"). WCAG sets no contrast
 //      requirement for decoration. Making it explicit in the markup is the point.
 //   2. ALLOWED below, entry by entry, with the reason. Keep it short.
-//
-// `dark:` twins are out of scope here: they paint on a dark canvas and were measured with it.
 
 const palette = parseTailwindPalette(tailwindTheme);
 const blocks = parseCssBlocks(indexCss);
 const themeBlock = blocks.find((b) => b.path.length === 1 && b.path[0] === "@theme");
-const scopeBlock = blocks.find((b) => b.path.length === 1 && b.path[0].startsWith('[data-theme="after-hours"]'));
 
 function must(value: string | undefined, what: string): string {
   if (value === undefined) throw new Error(`index.css: ${what} not found`);
   return value;
 }
 
-const LIGHT_PAGES: Record<string, Rgb> = {
-  "page (white)": parseColour(must(themeBlock?.decls.get("--color-background"), "@theme --color-background")),
-  "After Hours canvas": parseColour(must(scopeBlock?.decls.get("--color-background"), "scoped --color-background")),
-  "After Hours surface": parseColour(must(scopeBlock?.decls.get("--color-card"), "scoped --color-card")),
-};
+const PAGES: Record<string, Rgb> = Object.fromEntries(["background", "card", "popover"].map((name) =>
+  [name, parseColour(must(themeBlock?.decls.get(`--color-${name}`), `@theme --color-${name}`))]));
 
 const ALLOWED: { file: string; classes: string[]; reason: string }[] = [
   ...[
@@ -56,13 +44,6 @@ const ALLOWED: { file: string; classes: string[]; reason: string }[] = [
     reason: "Icon-only round badge ($ or %) beside the rule's name; the type is spelled out as text " +
       "next to it (\"Fixed\" / \"Percent\"), and the glyph is aria-hidden. Decorative.",
   })),
-  {
-    file: "shared/components/ui/StarRating.tsx",
-    classes: ["text-amber-400"],
-    reason: "Amber stars are the category convention. The rating is never carried by the stars alone: " +
-      "the display wrapper is role=\"img\" with aria-label \"Rating: N out of 5 stars\", and each " +
-      "interactive star is a labelled radio with a live text readout. Stars themselves are aria-hidden.",
-  },
 ];
 
 const TEXT_RE = /(?<![\w-])((?:[a-z0-9-]+:)*)text-([a-z]+-\d{2,3})(?:\/(\d+))?(?![\w-])/g;
@@ -70,23 +51,30 @@ const BG_RE = /(?<![\w-])((?:[a-z0-9-]+:)*)bg-([a-z]+-\d{2,3})(?:\/(\d+))?(?![\w
 
 type Finding = { where: string; cls: string; ratio: number; on: string };
 
-/** Measures every light-mode palette text class in `source`; returns the ones under 4.5:1. */
+const variantsOf = (prefix: string) => prefix.split(":").filter(Boolean);
+/** Drops each class whose `dark:` twin (same other variants) is on the same line: the twin is what paints. */
+function painted(matches: RegExpMatchArray[]): RegExpMatchArray[] {
+  const state = (m: RegExpMatchArray) => variantsOf(m[1]).filter((v) => v !== "dark").join(":");
+  const isDark = (m: RegExpMatchArray) => variantsOf(m[1]).includes("dark");
+  return matches.filter((m) => isDark(m) || !matches.some((o) => isDark(o) && state(o) === state(m)));
+}
+
+/** Measures every palette text class that paints in `source`; returns the ones under 4.5:1. */
 function measureSource(file: string, source: string): Finding[] {
   const findings: Finding[] = [];
   source.split(/\r?\n/).forEach((line, i) => {
     if (line.includes('aria-hidden="true"')) return;
-    // Palette backgrounds that paint in light mode, at rest, on this line.
+    // Palette backgrounds that paint at rest on this line.
     const bgs: { name: string; rgb: Rgb; alpha: number }[] = [];
-    for (const m of line.matchAll(BG_RE)) {
-      const variants = m[1].split(":");
-      if (variants.some((v) => ["dark", "hover", "focus", "active", "group-hover"].includes(v))) continue;
+    for (const m of painted([...line.matchAll(BG_RE)])) {
+      if (variantsOf(m[1]).some((v) => ["hover", "focus", "active", "group-hover"].includes(v))) continue;
       if (palette[m[2]]) bgs.push({ name: m[0], rgb: palette[m[2]], alpha: m[3] ? Number(m[3]) / 100 : 1 });
     }
-    for (const m of line.matchAll(TEXT_RE)) {
-      const [cls, variants, name, alphaPct] = m;
-      if (variants.split(":").includes("dark") || !palette[name]) continue;
+    for (const m of painted([...line.matchAll(TEXT_RE)])) {
+      const [cls, , name, alphaPct] = m;
+      if (!palette[name]) continue;
       let worst: { ratio: number; on: string } = { ratio: Infinity, on: "" };
-      for (const [pageName, page] of Object.entries(LIGHT_PAGES)) {
+      for (const [pageName, page] of Object.entries(PAGES)) {
         const backdrops = bgs.length
           ? bgs.map((b) => ({ rgb: over(b.rgb, b.alpha, page), on: `${b.name} over ${pageName}` }))
           : [{ rgb: page, on: pageName }];
@@ -107,7 +95,7 @@ const sources = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
-describe("hard-coded light-mode text colours meet WCAG AA", () => {
+describe("hard-coded text colours meet WCAG AA", () => {
   const all = Object.entries(sources).flatMap(([path, src]) => measureSource(path.replace(/^\/src\//, ""), src));
   const isAllowed = (f: Finding) =>
     ALLOWED.some((a) => f.where.startsWith(`${a.file}:`) && a.classes.includes(f.cls.replace(/^(?:[a-z0-9-]+:)+/, "")));
@@ -120,11 +108,11 @@ describe("hard-coded light-mode text colours meet WCAG AA", () => {
     expect(Object.keys(palette).length).toBeGreaterThan(200);
   });
 
-  it("has no light-mode palette text class under 4.5:1 outside the justified allow-list", () => {
+  it("has no palette text class under 4.5:1 outside the justified allow-list", () => {
     const offenders = all.filter((f) => !isAllowed(f))
       .map((f) => `${f.where}  ${f.cls}  ${f.ratio.toFixed(2)}:1 on ${f.on}`);
     expect(offenders, "Use a semantic token (text-success-text, text-warning-text, text-destructive-text, " +
-      "text-info-text) or a measured darker shade; mark purely decorative elements aria-hidden=\"true\"; " +
+      "text-info-text) or a measured lighter shade; mark purely decorative elements aria-hidden=\"true\"; " +
       "only then consider ALLOWED.\n" + offenders.join("\n")).toEqual([]);
   });
 
@@ -136,20 +124,20 @@ describe("hard-coded light-mode text colours meet WCAG AA", () => {
     }
   });
 
-  it("would catch a regression: the classes this cleanup removed all fail when reintroduced", () => {
+  it("would catch a regression: shades written for a white page fail, with or without a tint", () => {
     const sample = [
-      '<p className="text-xs text-green-600 dark:text-green-400">Paid</p>',
-      '<span className="bg-amber-500/15 text-amber-600">Reviewing</span>',
-      '<p className="text-sm text-green-400">Review submitted</p>',
-      '<AlertTriangle className="h-4 w-4 text-amber-500" />',
-      '<p className="text-xs text-blue-500">Info</p>',
-      '<button className="text-red-500 hover:text-red-600">Delete</button>',
+      '<p className="text-xs text-green-800">Paid</p>',
+      '<span className="bg-amber-500/15 text-amber-800">Reviewing</span>',
+      '<p className="text-xs text-violet-700">Info</p>',
+      '<button className="text-red-400 hover:text-red-700">Delete</button>',
+      '<span className="bg-amber-100 text-amber-300">Light tint, light text</span>',
+      '<span className="text-red-400 dark:text-red-800">The dark twin is what paints</span>',
     ].join("\n");
     const caught = measureSource("sample.tsx", sample).map((f) => f.cls);
-    expect(caught).toEqual(["text-green-600", "text-amber-600", "text-green-400", "text-amber-500", "text-blue-500", "text-red-500", "hover:text-red-600"]);
-    // …and the replacements pass: tokens are not palette classes, darker shades measure clean.
+    expect(caught).toEqual(["text-green-800", "text-amber-800", "text-violet-700", "hover:text-red-700", "text-amber-300", "dark:text-red-800"]);
+    // …and the replacements pass: tokens are not palette classes, and a `dark:` twin hides the light half.
     expect(measureSource("sample.tsx", '<span className="bg-green-500/10 text-success-text">Paid</span>')).toEqual([]);
     expect(measureSource("sample.tsx", '<span className="bg-purple-500/15 text-purple-700 dark:text-purple-300">x</span>')).toEqual([]);
-    expect(measureSource("sample.tsx", '<CheckCircle aria-hidden="true" className="h-8 w-8 text-green-500" />')).toEqual([]);
+    expect(measureSource("sample.tsx", '<CheckCircle aria-hidden="true" className="h-8 w-8 text-green-900" />')).toEqual([]);
   });
 });

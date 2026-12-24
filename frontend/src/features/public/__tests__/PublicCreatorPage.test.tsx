@@ -143,8 +143,6 @@ describe("PublicCreatorPage (UX3: the music creator page)", () => {
   it("renders inside the public catalog layout, has no portfolio, review or tattoo copy, and counts no views", async () => {
     const { container } = renderAt("ana");
     await screen.findByRole("heading", { level: 1, name: "Ana Kola" });
-    // UX7: the palette comes from AppThemeScope in main.tsx; the layout itself sets no data-theme.
-    expect(container.querySelectorAll("[data-theme]")).toHaveLength(0);
     expect(container.querySelector("main#main-content")).not.toBeNull();
     expect(container.textContent ?? "").not.toMatch(/tattoo|portfolio|review/i);
     expect(requested.some((r) => r.includes("/view"))).toBe(false);

@@ -5,8 +5,7 @@ import {
 
 // D55 (PD126): border colour utilities paint. Until D55 an unlayered `* { border-color }` in index.css beat every
 // Tailwind utility (they live in a cascade layer), so border-primary, border-destructive, ... never showed. The rule is
-// now in `@layer base`: still every element's default, and a utility on the element overrides it. Runs in both
-// projects (light and dark): the tokens differ, the rule doesn't.
+// now in `@layer base`: still every element's default, and a utility on the element overrides it.
 
 const json = (b: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
 
@@ -18,7 +17,7 @@ async function discoverMocks(page: Page) {
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 
-/** The computed colour of `var(--color-<token>)` where `el` sits (a probe beside it, so scoped tokens resolve too). */
+/** The computed colour of `var(--color-<token>)` where `el` sits (a probe beside it). */
 function tokenColour(el: Locator, token: string): Promise<string> {
   return el.evaluate((node, t) => {
     const probe = document.createElement("span");

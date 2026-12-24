@@ -37,7 +37,7 @@ async function start() {
     <StrictMode>
       <ErrorBoundary>
         <Provider store={store}>
-          {/* UX7: one After Hours scope for every SPA page. */}
+          {/* The canvas box around every SPA page; the palette itself is on :root (D63). */}
           <AppThemeScope>
             <StagingBanner />
             <RouterProvider router={router} />

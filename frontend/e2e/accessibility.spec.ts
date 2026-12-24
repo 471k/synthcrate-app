@@ -44,7 +44,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 /** `/discover`'s three reads (UX4): a page of tracks, the genre list and the generator list. */
 async function mockDiscover(page: Page) {
-  // D58: the rows carry their five part origins, so axe scans the lines and the key in both colour schemes.
+  // D58: the rows carry their five part origins, so axe scans the lines and the key.
   const row = (id: string, title: string) => ({ id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno", partOrigins: "AHSNH" });
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: [row("t1", "Night Drive"), row("t2", "Glass Rain")], page: 2, pageSize: 20, totalCount: 85 })));
   await page.route("**/api/v1/genres", (r) => r.fulfill(json({ genres: [{ id: "g1", name: "Synthwave", slug: "synthwave" }] })));
@@ -117,29 +117,15 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
 
 });
 
-// ── After Hours scoped palette ────────────────────────────────────────────────────────
-// The signed-in scans above already cover themed screens (each sits inside a role layout carrying
-// data-theme="after-hours"), in both colour-scheme projects. These tests make that coverage non-vacuous: they assert
-// the scoped palette is what actually rendered — on the screen AND on overlays Radix portals to <body>, outside the
-// layout — and scan with those overlays open; and that public pages still render the unscoped palette.
+// ── The Pressing palette (D63) ────────────────────────────────────────────────────────
+// The scans above would also pass on some other readable palette. These tests make them non-vacuous: they assert the
+// Pressing colours are what actually rendered, on the page AND on overlays Radix portals to <body>, outside the app's own
+// tree, and scan with those overlays open. That a light device gets the same colours is dark-only.spec.ts's job.
 
-const AFTER_HOURS = {
-  light: { canvas: "rgb(245, 241, 232)", surface: "rgb(255, 253, 247)" },
-  dark:  { canvas: "rgb(25, 22, 29)",    surface: "rgb(33, 29, 38)" },
-} as const;
-// index.css's unscoped --color-background: hsl(0 0% 100%) / hsl(240 10% 3.9%).
-const UNSCOPED_BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(9, 9, 11)" } as const;
-// A toast paints --color-popover / --color-popover-foreground / --color-border (index.css). (The unscoped values are
-// pinned by toastTheme.test.ts since UX7 left no unscoped SPA page to render a toast on.)
-// After Hours: #FFFDF7 / #19161D / #80718D light, #211D26 / #F5F1E8 / #877A93 dark.
-const AFTER_HOURS_TOAST = {
-  light: { bg: AFTER_HOURS.light.surface, color: "rgb(25, 22, 29)",    border: "rgb(128, 113, 141)" },
-  dark:  { bg: AFTER_HOURS.dark.surface,  color: "rgb(245, 241, 232)", border: "rgb(135, 122, 147)" },
-} as const;
-
-async function colourScheme(page: Page): Promise<"light" | "dark"> {
-  return page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-}
+const CANVAS = "rgb(19, 19, 20)";   // --color-background #131314
+const POPOVER = "rgb(32, 32, 34)";  // --color-popover #202022
+// A toast paints --color-popover / --color-popover-foreground / --color-border (index.css): #202022 / #F1F1F2 / #838388.
+const TOAST = { bg: POPOVER, color: "rgb(241, 241, 242)", border: "rgb(131, 131, 136)" } as const;
 
 /** The background colour actually painted behind `selector`'s first match: its own, or the
  *  nearest ancestor's that isn't transparent. */
@@ -155,29 +141,23 @@ async function paintedBackground(page: Page, selector: string): Promise<string> 
   }, selector);
 }
 
-test.describe("After Hours palette — every SPA page (UX7; the role layouts first, DEC01)", () => {
+test.describe("Pressing palette: every SPA page", () => {
 
   // The Portfolio tab's category select was the portalled list here until UX5 removed the tab (2026-11-28); the
   // header's "More" dropdown (a Radix DropdownMenu, shown when the header folds at narrow widths) stands in for it.
-  test("themed screen and its portalled overlays (dropdown menu, help sheet) render the scoped palette and pass axe", async ({ page }) => {
+  test("a signed-in screen and its portalled overlays (dropdown menu, help sheet) render the palette and pass axe", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openOwnProfile(page);
-    const mode = await colourScheme(page);
-    const palette = AFTER_HOURS[mode];
-
-    // The layout root carries the scope and paints the After Hours canvas…
-    await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(1);
-    expect(await paintedBackground(page, '[data-theme="after-hours"]')).toBe(palette.canvas);
-    // …while <html>/<body> themselves stay unscoped (no global theme).
-    expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme"))).toBe(false);
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(UNSCOPED_BACKGROUND[mode]);
+    // The page and <body> behind it are one canvas: the palette is on :root, not on a wrapper.
+    expect(await paintedBackground(page, "#main-content")).toBe(CANVAS);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(CANVAS);
 
     // Dropdown menu: Radix portals the menu to <body>, outside the app's wrapper.
     await page.getByRole("button", { name: "More: help and more" }).click();
     await page.getByRole("menu").waitFor({ state: "visible", timeout: 5_000 });
-    // (Proves the premise: the menu is NOT inside the themed subtree.)
-    expect(await page.evaluate(() => Boolean(document.querySelector('[role="menu"]')?.closest("[data-theme]")))).toBe(false);
-    expect(await paintedBackground(page, '[role="menu"]')).toBe(palette.surface);
+    // (Proves the premise: the menu is NOT inside the app's own tree.)
+    expect(await page.evaluate(() => Boolean(document.querySelector('[role="menu"]')?.closest("#root")))).toBe(false);
+    expect(await paintedBackground(page, '[role="menu"]')).toBe(POPOVER);
     // Scanned on the overlay itself: with a Radix modal open, the rest of the page is aria-hidden on purpose.
     await assertNoViolations(new AxeBuilder({ page }).include('[role="menu"]'), page);
     await page.keyboard.press("Escape");
@@ -190,23 +170,21 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
     await expect(sheet).toBeVisible();
     // Let the slide-in finish so axe reads settled colours, not a mid-animation frame.
     await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
-    expect(await paintedBackground(page, '[role="dialog"]')).toBe(palette.canvas);
+    expect(await paintedBackground(page, '[role="dialog"]')).toBe(CANVAS);
     await assertNoViolations(new AxeBuilder({ page }).include('[role="dialog"]'), page);
   });
 
   // Sonner's stylesheet is unlayered, so it beats every Tailwind utility; index.css themes toasts through Sonner's own
-  // --normal-* variables instead. These assert the painted colours of a REAL toast — one out of scope (sign-up) and
-  // one in scope (a failed profile save) — in whichever colour scheme this project runs, and scan each with axe.
-  // UX7 (2026-11-28): there is no unscoped SPA page left, so only the in-scope half remains. The unscoped toast
-  // tokens are still pinned by toastTheme.test.ts (unit, CSS parsing).
-  test("toasts paint the After Hours palette, and pass axe", async ({ page }) => {
+  // --normal-* variables instead. This asserts the painted colours of a REAL toast (a failed profile save) and scans it
+  // with axe; toastTheme.test.ts recomputes the contrast of every toast pair from the stylesheets.
+  test("toasts paint the Pressing palette, and pass axe", async ({ page }) => {
     const settledToast = async (text: RegExp) => {
       const toast = page.locator("[data-sonner-toast]").filter({ hasText: text }).first();
       await expect(toast).toBeVisible({ timeout: 10_000 });
       await waitForToastsToSettle(page);
       return toast.evaluate((el) => {
         const s = getComputedStyle(el);
-        return { bg: s.backgroundColor, color: s.color, border: s.borderTopColor, themed: Boolean(el.closest("[data-theme]")) };
+        return { bg: s.backgroundColor, color: s.color, border: s.borderTopColor };
       });
     };
 
@@ -214,7 +192,6 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
     // The edit form is taller than the viewport; since SF8 (D29) the page scrolls clear of the cookie banner, so the
     // banner stays up here (D16 accepted cookies first only to get Save Changes out from under it).
     await openOwnProfile(page);
-    const mode = await colourScheme(page);
     await page.route(`**/api/v1/artists/${ARTIST_ID}`, async (route) => {
       if (route.request().method() === "PUT") {
         await route.fulfill(json({ title: "Bad Request", detail: "That address is taken." }, 400));
@@ -224,24 +201,18 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
     });
     await page.getByRole("button", { name: "Edit" }).click();
     await page.getByRole("button", { name: /save changes/i }).click();
-    const inside = await settledToast(/./);
-    // UX7: the toaster now mounts inside AppThemeScope, so it inherits the scope directly.
-    expect(inside).toEqual({ ...AFTER_HOURS_TOAST[mode], themed: true });
+    expect(await settledToast(/./)).toEqual(TOAST);
     await assertNoViolations(new AxeBuilder({ page }).include("[data-sonner-toaster]"), page);
   });
 
-  // UX7: one wrapper in main.tsx themes every SPA page, signed out and signed in.
-  test("every SPA page renders the After Hours palette and passes axe", async ({ page }) => {
+  test("every SPA page renders the Pressing canvas and passes axe", async ({ page }) => {
     // PD64: axe on every SPA page takes ~25 s of the 30 s budget; slow() triples it.
     test.slow();
     await mockApiFallback(page);
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
     await mockDiscover(page);
-    const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
     const check = async (path: string) => {
-      await expect(page.locator('[data-theme="after-hours"]'), path).toHaveCount(1);
-      expect(await paintedBackground(page, '[data-theme="after-hours"]'), path).toBe(AFTER_HOURS[mode].canvas);
-      expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme")), path).toBe(false);
+      expect(await paintedBackground(page, "#root > *"), path).toBe(CANVAS);
       await assertNoViolations(new AxeBuilder({ page }), page);
     };
     // UX9 (2026-11-28): /features and /faq were deleted (they redirect home); /contact and /terms stand in for them.
@@ -258,9 +229,8 @@ test.describe("After Hours palette — every SPA page (UX7; the role layouts fir
 
 });
 
-// ── After Hours on the public catalog (UX1, 2026-11-28) ─────────────────────────────────
-// PublicCatalogLayout carries the scope on the public catalog route families. Each page below is mocked to a loaded
-// state, then checked for exactly one scope, the After Hours canvas, an unscoped <html>, and a clean axe scan.
+// ── The public catalog (UX1, 2026-11-28) ─────────────────────────────────
+// Each page below is mocked to a loaded state, then checked for the Pressing canvas and a clean axe scan.
 
 const catalogTrack = (id: string, title: string) => ({
   id, title, slug: title.toLowerCase().replace(/ /g, "-"), creatorName: "Ana Kola", creatorSlug: "ana", generatorName: "Suno",
@@ -284,7 +254,7 @@ const CATALOG_TRACK = {
   provenance: { generatorName: "Suno", generatorVersion: "v5", vocalsMode: "SyntheticVocals", humanEditing: ["Edited"],
     disclosureText: null, summary: "Made with AI: Suno (v5). Fully AI. AI-generated vocals. Edited by a person.",
     parts: v1Parts("SyntheticVocals", ["Edited"]), classification: "FullyAi" },
-  // AI detection P5: the scored panel, so the meter and its text are scanned by axe in both colour schemes.
+  // AI detection P5: the scored panel, so the meter and its text are scanned by axe.
   aiDetection: { state: "Scored", aiInvolvementPercent: 75, verdict: "Fully AI-generated", likelyGenerator: "Suno", vocalsAiPercent: 92, instrumentalAiPercent: null, partialAnalysis: true, analyzedSeconds: 300, scannedAt: "2026-11-27T00:00:00Z", detectorVersion: "v4.3" },
 };
 const CATALOG_RELEASE = {
@@ -365,38 +335,32 @@ const THEMED_CATALOG_PAGES: ThemedCatalogPage[] = [
   },
 ];
 
-test.describe("After Hours palette — public catalog layout (UX1)", () => {
+test.describe("Pressing palette: public catalog layout (UX1)", () => {
 
   for (const p of THEMED_CATALOG_PAGES) {
-    test(`public catalog ${p.name} page (${p.path}) renders the After Hours palette and passes axe`, async ({ page }) => {
+    test(`public catalog ${p.name} page (${p.path}) renders the Pressing canvas and passes axe`, async ({ page }) => {
       await mockApiFallback(page);
       await p.mock(page);
       await page.goto(p.path);
       await p.ready(page);
-      const mode = await colourScheme(page);
-
-      await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(1);
-      expect(await paintedBackground(page, '[data-theme="after-hours"]')).toBe(AFTER_HOURS[mode].canvas);
-      expect(await page.evaluate(() => document.documentElement.hasAttribute("data-theme"))).toBe(false);
+      expect(await paintedBackground(page, "#main-content")).toBe(CANVAS);
       await assertNoViolations(new AxeBuilder({ page }), page);
     });
   }
 
-  test("the track page's Report dialog, portalled to <body>, renders the After Hours palette and passes axe", async ({ page }) => {
+  test("the track page's Report dialog, portalled to <body>, renders the Pressing canvas and passes axe", async ({ page }) => {
     await mockApiFallback(page);
     await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(CATALOG_TRACK)));
     await page.goto("/track/night-drive");
     await expect(page.getByRole("heading", { level: 1, name: "Night Drive" })).toBeVisible();
-    const mode = await colourScheme(page);
-
     await page.getByRole("button", { name: "Report" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect.poll(() => dialog.evaluate((el) => el.getAnimations().length)).toBe(0);
-    // (Proves the premise: the dialog is NOT inside the themed subtree.)
-    expect(await page.evaluate(() => Boolean(document.querySelector('[role="dialog"]')?.closest("[data-theme]")))).toBe(false);
-    // DialogContent paints bg-background, i.e. the After Hours canvas (the help sheet test above asserts the same).
-    expect(await paintedBackground(page, '[role="dialog"]')).toBe(AFTER_HOURS[mode].canvas);
+    // (Proves the premise: the dialog is NOT inside the app's own tree.)
+    expect(await page.evaluate(() => Boolean(document.querySelector('[role="dialog"]')?.closest("#root")))).toBe(false);
+    // DialogContent paints bg-background, i.e. the canvas (the help sheet test above asserts the same).
+    expect(await paintedBackground(page, '[role="dialog"]')).toBe(CANVAS);
     await assertNoViolations(new AxeBuilder({ page }).include('[role="dialog"]'), page);
   });
 
@@ -471,7 +435,7 @@ test.describe("Shared track row (D24)", () => {
 });
 
 // D58 (PD131): the track page's "Declared by the creator" list draws each part's line beside its value from sm (under
-// it below sm), aria-hidden; the page passes axe with them in both colour schemes.
+// it below sm), aria-hidden; the page passes axe with them.
 test("a track page draws one line per declared part and passes axe, at 1280 and 390", async ({ page }) => {
   await mockApiFallback(page);
   await page.route("**/api/v1/tracks/night-drive", (r) => r.fulfill(json(CATALOG_TRACK)));
