@@ -9,8 +9,7 @@ import { SiteFooter } from "@/shared/components/SiteFooter";
 function renderFooter(token: string | null = null) {
   const store = configureStore({
     reducer: { auth: authReducer },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    preloadedState: { auth: { user: null, token, role: null, refreshToken: null, pendingReferralCode: null } as any },
+    preloadedState: { auth: { user: null, token, role: null, refreshToken: null, pendingReferralCode: null } },
   });
   render(
     <Provider store={store}>
