@@ -15,6 +15,7 @@ import { clearSessionExpired } from "@/features/ui/uiSlice";
 import { PlayerHost } from "@/features/player/components/PlayerHost";
 import { useAppDispatch, useAppSelector } from "./hooks";
 import { PUBLIC_PAGE_LOADERS } from "./publicPageLoaders";
+import { useHoldRestoredScroll } from "./useHoldRestoredScroll";
 
 // The login page, told where to come back to (LoginPage honours ?redirect= after sign-in), so a
 // link from an email or a bookmark still opens its page once the person has signed in.
@@ -332,7 +333,12 @@ export const routes: RouteObject[] = [
 // D60 (PD86, PD151): the persistent player is mounted here, the element of every route, so its one <audio> and its bar
 // survive every route change: the public catalog pages (charts, track, release, genre, creator) are siblings of AppRoot,
 // not its children, so AppRoot would not cover them.
+// D67: ScrollRestoration scrolls once, while a list is still its loading rows and the page is too short to reach the
+// saved place. useHoldRestoredScroll finishes the job when the rows have arrived.
+const readRestoredScroll = () => router.state.restoreScrollPosition;
+
 function ScrollRestorationRoot() {
+  useHoldRestoredScroll(readRestoredScroll);
   return (
     <>
       <ScrollRestoration getKey={(location) => (location.key === "default" ? location.pathname : location.key)} />
