@@ -9,15 +9,20 @@ import { cn } from "@/shared/utils/cn";
 // success are announced by the surface that caused them (LiveAnnouncement, the form's error summary, a toast).
 // `aria-disabled` is styled exactly like `disabled` because `loading` and `disabledReason` use it: both keep
 // the button focusable, which `disabled` would not.
+//
+// D63 (PD161): the filled variants are keys (index.css, "Surfaces and keys"). Hover is slightly lighter; pressing moves the
+// key down 2px in 80ms while its edge shortens, and nothing moves under prefers-reduced-motion or when the button is
+// refused. Focus is the light ring with a gap in the page's colour, never the glow alone; forced colours drop shadows and
+// gradients, so `outline-hidden` draws the focus outline there and the keys get a border.
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:brightness-95 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:brightness-100",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,filter,translate] duration-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-0.5 motion-reduce:transition-none motion-reduce:active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:translate-y-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        default: "key-lit bg-primary text-primary-foreground hover:brightness-110 aria-disabled:hover:brightness-100 forced-colors:border",
+        destructive: "key-danger bg-destructive text-destructive-foreground hover:brightness-110 aria-disabled:hover:brightness-100 forced-colors:border",
+        outline: "key-raised border border-input bg-secondary text-foreground hover:brightness-115 aria-disabled:hover:brightness-100",
+        secondary: "key-raised border border-input bg-secondary text-foreground hover:brightness-115 aria-disabled:hover:brightness-100",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-link underline-offset-4 hover:underline",
       },

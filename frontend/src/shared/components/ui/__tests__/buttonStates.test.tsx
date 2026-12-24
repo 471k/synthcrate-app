@@ -94,6 +94,27 @@ describe("Button states", () => {
     expect(container.firstElementChild).toBe(button);
   });
 
+  it("the filled variants are keys; ghost and link stay flat (D63)", () => {
+    const { rerender } = render(<Button>Key</Button>);
+    const classes = () => screen.getByRole("button", { name: "Key" }).className;
+    expect(classes()).toMatch(/\bkey-lit\b.*\bbg-primary\b.*\btext-primary-foreground\b/);
+    for (const [variant, key] of [["outline", "key-raised"], ["secondary", "key-raised"], ["destructive", "key-danger"], ["ghost", null], ["link", null]] as const) {
+      rerender(<Button variant={variant}>Key</Button>);
+      expect(/\bkey-[a-z]+\b/.exec(classes())?.[0] ?? null, variant).toBe(key);
+    }
+  });
+
+  it("a refused button neither moves nor brightens, and nobody's button moves under reduced motion", () => {
+    render(<Button disabledReason="Not yet.">Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveClass(
+      "active:translate-y-0.5", "aria-disabled:active:translate-y-0", "motion-reduce:active:translate-y-0", "aria-disabled:hover:brightness-100");
+  });
+
+  it("the focus ring has a gap in the page's colour, and forced colours get an outline", () => {
+    render(<Button>Focus</Button>);
+    expect(screen.getByRole("button", { name: "Focus" })).toHaveClass("ring-offset-background", "focus-visible:ring-offset-2", "focus-visible:outline-hidden");
+  });
+
   it("a full-width button keeps its width through the reason's wrapper", () => {
     render(<Button className="w-full" disabledReason="Why.">Wide</Button>);
     expect(screen.getByRole("button", { name: "Wide" }).parentElement).toHaveClass("w-full");

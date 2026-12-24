@@ -257,6 +257,67 @@ html {
   min-height: calc(100vh - var(--cookie-banner-h, 0px));
 }
 
+/* ── Surfaces and keys (D63, PD161) ──────────────────────────────────────────────────────
+   Light comes from above. A panel is raised (surface-plate, or the flatter surface-quiet), a field or a track is cut into
+   the page (surface-well), a control is a key with an edge you can press (key-raised, key-lit, key-danger).
+
+   Each one hands its shadow to Tailwind's own --tw-shadow and paints Tailwind's composed `box-shadow`, so a focus ring
+   (`focus-visible:ring-2`) is drawn on top of the raised edge instead of replacing it. A key keeps a plain `bg-*` colour
+   under its gradient: axe, printing and browsers without gradients read that one. Forced colours drop both, so every
+   key also has a border there (button.tsx). */
+@utility surface-plate {
+  background-image: linear-gradient(180deg, #242426, var(--color-card) 260px);
+  background-origin: border-box;
+  --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .09), inset 0 -2px 0 rgb(0 0 0 / .32), 0 2px 0 #060606, 0 28px 48px -22px rgb(0 0 0 / .85);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+/* The default Card: flatter, for dense pages. */
+@utility surface-quiet {
+  background-image: linear-gradient(180deg, #202022, var(--color-card) 120px);
+  background-origin: border-box;
+  --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 1px 0 #060606, 0 14px 24px -18px #000;
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+@utility surface-well {
+  background-color: var(--color-well);
+  --tw-shadow: inset 0 3px 7px rgb(0 0 0 / .9), 0 1px 0 rgb(255 255 255 / .13);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+/* Pressed: the 3px edge under a key shortens to 1px while button.tsx moves the key down by the other 2px. */
+@utility key-raised {
+  background-image: linear-gradient(180deg, #343437, #222224);
+  background-origin: border-box;
+  --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 3px 0 #060606, 0 10px 14px -8px rgb(0 0 0 / .8);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  &:active:not([aria-disabled="true"]) {
+    --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 1px 0 #060606, 0 6px 10px -8px rgb(0 0 0 / .8);
+  }
+}
+@utility key-lit {
+  background-image: linear-gradient(180deg, #B4FF93, var(--color-primary));
+  --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 3px 0 #1D6310, var(--glow-key);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  &:active:not([aria-disabled="true"]) {
+    --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 1px 0 #1D6310, var(--glow-key);
+  }
+}
+/* A destructive key: its own solid red, the raised edge, no glow. */
+@utility key-danger {
+  --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 3px 0 #060606, 0 10px 14px -8px rgb(0 0 0 / .8);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  &:active:not([aria-disabled="true"]) {
+    --tw-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 0 #060606, 0 6px 10px -8px rgb(0 0 0 / .8);
+  }
+}
+/* The green key's halo stands still. The admin area has none (PD163): AdminLayout marks its root, and the rule sits on
+   <body>, so dialogs, which are portalled there, lose it too. */
+:root {
+  --glow-key: 0 0 12px 2px rgb(108 255 58 / .45), 0 0 40px 8px rgb(108 255 58 / .24);
+}
+body:has([data-area="admin"]) {
+  --glow-key: 0 0 0 transparent;
+}
+
 /* ── Fade-in animation (used by tab transitions in DiscoverPage) ─────────── */
 @keyframes fade-in {
   from { opacity: 0; }

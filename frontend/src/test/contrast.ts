@@ -75,16 +75,21 @@ export function parseCssBlocks(css: string): CssBlock[] {
   const src = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const blocks: CssBlock[] = [];
   const stack: string[] = [];
+  /** Per open block: its own declarations that stood before a nested block (`&:active { … }` in a utility). */
+  const before: string[] = [""];
   let buf = "";
   for (const ch of src) {
     if (ch === "{") {
-      stack.push(norm(buf.slice(buf.lastIndexOf(";") + 1)));
+      const end = buf.lastIndexOf(";") + 1;
+      before[before.length - 1] += buf.slice(0, end);
+      stack.push(norm(buf.slice(end)));
+      before.push("");
       buf = "";
     } else if (ch === "}") {
       const header = stack.pop();
       if (header === undefined) throw new Error("unbalanced braces");
       const decls = new Map<string, string>();
-      for (const part of buf.split(";")) {
+      for (const part of ((before.pop() ?? "") + buf).split(";")) {
         const i = part.indexOf(":");
         if (i > 0) decls.set(part.slice(0, i).trim(), norm(part.slice(i + 1)));
       }

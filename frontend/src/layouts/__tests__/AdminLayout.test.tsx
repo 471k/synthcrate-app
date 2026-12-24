@@ -111,6 +111,8 @@ describe("AdminLayout", () => {
     const root = screen.getByRole("banner").closest(".min-h-screen");
     expect(root).toHaveClass("bg-background");
     expect(root).toContainElement(screen.getByTestId("outlet"));
+    // PD163: index.css turns the glow off wherever this mark is on the page.
+    expect(root).toHaveAttribute("data-area", "admin");
   });
 
   it("has the sidebar toggle in the header (always on screen), not inside the sidebar", () => {

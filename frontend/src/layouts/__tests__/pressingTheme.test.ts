@@ -114,3 +114,78 @@ describe("the Pressing palette (index.css)", () => {
     expect(theme.get("--color-input")).toBe(theme.get("--color-border"));
   });
 });
+
+// Phase C: the utilities paint gradients, and axe can't measure text on a gradient (it reports "incomplete", never a
+// violation). So the ratios are computed here at every gradient stop, at rest and under the hover brightness.
+describe("surfaces and keys (index.css utilities)", () => {
+  const utility = (name: string) => {
+    const block = blocks.find((b) => b.path.length === 1 && b.path[0] === `@utility ${name}`);
+    if (!block) throw new Error(`index.css: @utility ${name} not found`);
+    return block.decls;
+  };
+  /** The gradient's colour stops: literal hex values, or tokens. */
+  const stops = (name: string): Rgb[] => {
+    const image = utility(name).get("background-image") ?? "";
+    const found = [...image.matchAll(/#[0-9a-f]{6}|var\((--color-[a-z-]+)\)/gi)].map((m) => (m[1] ? c(m[1]) : hexToRgb(m[0])));
+    if (found.length < 2) throw new Error(`${name}: expected a gradient, got "${image}"`);
+    return found;
+  };
+  /** `filter: brightness(k)`, as the browser applies it to every channel. */
+  const lit = (colour: Rgb, k: number): Rgb => colour.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
+
+  it.each([["key-raised", "--color-foreground", 1.15], ["key-lit", "--color-primary-foreground", 1.1]] as const)(
+    "%s: its label reaches 4.5:1 at every stop, at rest and on hover", (name, text, hover) => {
+      for (const stop of stops(name)) for (const k of [1, hover]) {
+        expect(contrast(lit(c(text), k), lit(stop, k)), `${text} on ${stop.join(",")} at ${k}`).toBeGreaterThanOrEqual(TEXT);
+      }
+    });
+
+  it("a destructive key's label reaches 4.5:1 on hover too", () => {
+    expect(contrast(lit(c("--color-destructive-foreground"), 1.1), lit(c("--color-destructive"), 1.1))).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it("a raised key's border reaches 3:1 against its own face and against every surface it sits on", () => {
+    for (const face of [...stops("key-raised"), ...SURFACES.map(c)]) expect(contrast(c("--color-border"), face)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it("the green key stands out from every surface by itself, and the focus ring from the gap around a key", () => {
+    for (const surface of SURFACES) {
+      for (const stop of stops("key-lit")) expect(contrast(stop, c(surface)), surface).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(contrast(c("--color-ring"), c(surface)), surface).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(["surface-plate", "surface-quiet"])("%s: text and control edges keep their ratios at every stop", (name) => {
+    for (const stop of stops(name)) {
+      for (const token of ["--color-card-foreground", "--color-muted-foreground", "--color-link", "--color-destructive-text", "--color-success-text",
+        "--color-warning-text", "--color-info-text"]) expect(contrast(c(token), stop), token).toBeGreaterThanOrEqual(TEXT);
+      for (const token of ["--color-border", "--color-ring", "--color-line-ai", "--color-line-person"]) {
+        expect(contrast(c(token), stop), token).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+    }
+  });
+
+  it.each(["surface-plate", "surface-quiet", "surface-well", "key-raised", "key-lit", "key-danger"])(
+    "%s gives its shadow to Tailwind's composed box-shadow, so a focus ring is drawn on top of it", (name) => {
+      const decls = utility(name);
+      expect(decls.get("--tw-shadow")).toBeTruthy();
+      expect(decls.get("box-shadow")).toBe(
+        "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)");
+    });
+
+  it("a pressed key keeps a shorter edge, unless it is refused", () => {
+    for (const name of ["key-raised", "key-lit", "key-danger"]) {
+      const pressed = blocks.find((b) => b.path[0] === `@utility ${name}` && b.path[1] === '&:active:not([aria-disabled="true"])');
+      expect(utility(name).get("--tw-shadow"), name).toMatch(/, 0 3px 0 #/);
+      expect(pressed?.decls.get("--tw-shadow"), name).toMatch(/, 0 1px 0 #/);
+    }
+  });
+
+  it("only the green key glows, and the admin area turns the glow off on <body>, where dialogs land (PD163)", () => {
+    const glows = blocks.filter((b) => [...b.decls.values()].some((v) => v.includes("var(--glow-key)"))).map((b) => b.path[0]);
+    expect([...new Set(glows)]).toEqual(["@utility key-lit"]);
+    const glow = (path: string) => blocks.find((b) => b.path.length === 1 && b.path[0] === path && b.decls.has("--glow-key"))?.decls.get("--glow-key");
+    expect(glow(":root")).toContain("rgb(108 255 58 / .45)");
+    expect(glow('body:has([data-area="admin"])')).toBe("0 0 0 transparent");
+  });
+});

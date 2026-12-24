@@ -20,7 +20,9 @@ describe("shared fields: the invalid border class", () => {
     render(<Input aria-label="Name" aria-invalid />);
     const cls = classesOf(screen.getByRole("textbox", { name: "Name" }));
     expect(cls).toContain(INVALID_BORDER);
-    expect(cls).toContain("aria-invalid:focus-visible:ring-destructive");
+    // D63: the ring takes the text token too. It is the only sign of focus on a field that is already red, and the fill
+    // measured 2.66:1 on a panel (3:1 needed).
+    expect(cls).toContain("aria-invalid:focus-visible:ring-destructive-text");
     expect(cls).toContain("border-input");
   });
 
