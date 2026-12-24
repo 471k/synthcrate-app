@@ -214,15 +214,13 @@ describe("PublicPageHeader", () => {
       renderHeader(null, null, "/discover");
       expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
       expect(screen.getByRole("link", { name: "Discover" })).toHaveClass("font-medium", "text-foreground");
-      expect(screen.getByRole("link", { name: "Charts" })).not.toHaveAttribute("aria-current");
+      expect(screen.getByRole("button", { name: "Charts" })).not.toHaveAttribute("aria-current");
     });
 
-    it("marks Charts as the current page on any chart, though it links to the Top 100", () => {
+    it("marks Charts as the current section on any chart, a genre's too (D64: a menu, so \"true\", not \"page\")", () => {
       for (const path of ["/charts/hype", "/charts/top-100", "/charts/genre-top-100?genre=house"]) {
         renderHeader(null, null, path);
-        const charts = screen.getByRole("link", { name: "Charts" });
-        expect(charts, path).toHaveAttribute("aria-current", "page");
-        expect(charts).toHaveAttribute("href", "/charts/top-100");
+        expect(screen.getByRole("button", { name: "Charts" }), path).toHaveAttribute("aria-current", "true");
         expect(screen.getByRole("link", { name: "Discover" })).not.toHaveAttribute("aria-current");
         cleanup();
       }
@@ -236,11 +234,11 @@ describe("PublicPageHeader", () => {
       }
     });
 
-    it("gives every header link a 44 px target, 14 px text from 400 px (12 px below) and the focus ring", () => {
+    it("gives every header control a 44 px target, 14 px text from 400 px (12 px below) and the focus ring", () => {
       renderHeader(null, null, "/discover");
       const links = Array.from(nav().querySelectorAll("a"));
-      expect(links.map(linkName)).toEqual(["Search", "Discover", "Charts", "Sign in", "Sign up", "For creators"]);
-      for (const a of links) {
+      expect(links.map(linkName)).toEqual(["Search", "Discover", "Sign in", "Sign up", "For creators"]);
+      for (const a of [...links, screen.getByRole("button", { name: "Charts" })]) {
         expect(a, a.textContent ?? "").toHaveClass("min-h-11", "text-xs", "min-[400px]:text-sm", "focus-visible:ring-2", "focus-visible:ring-ring", "focus-visible:outline-none");
       }
       expect(screen.getByRole("link", { name: "SynthCrate home" })).toHaveClass("focus-visible:ring-2");
@@ -248,7 +246,7 @@ describe("PublicPageHeader", () => {
 
     it("keeps Charts hidden below sm (risk-areas P8, unchanged)", () => {
       renderHeader(null, null, "/discover");
-      expect(screen.getByRole("link", { name: "Charts" })).toHaveClass("hidden", "sm:inline-flex");
+      expect(screen.getByRole("button", { name: "Charts" })).toHaveClass("hidden", "sm:inline-flex");
     });
 
     it("makes the account button 44 px around the 32 px initials circle", () => {
@@ -286,12 +284,13 @@ describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", (
     const discover = screen.getByRole("link", { name: "Discover" });
     expect(discover).toHaveAttribute("aria-current", "page");
     expect(discover).toHaveClass(...INDICATOR, "min-h-11", "font-medium", "text-foreground");
-    for (const name of ["Charts", "Sign in", "Sign up", "For creators"]) {
+    for (const name of ["Sign in", "Sign up", "For creators"]) {
       expect(screen.getByRole("link", { name }).className, name).not.toContain("after:bg-primary");
     }
+    expect(screen.getByRole("button", { name: "Charts" }).className).not.toContain("after:bg-primary");
     cleanup();
     renderHeader(null, null, "/charts/hype");
-    expect(screen.getByRole("link", { name: "Charts" })).toHaveClass(...INDICATOR, "hidden", "sm:inline-flex");
+    expect(screen.getByRole("button", { name: "Charts" })).toHaveClass(...INDICATOR, "hidden", "sm:inline-flex");
     expect(screen.getByRole("link", { name: "Discover" }).className).not.toContain("after:bg-primary");
     cleanup();
     renderHeader(null, null, "/track/night-drive");
@@ -347,10 +346,11 @@ describe("PublicPageHeader fold (D26 DP15)", () => {
   it("unfolded, keeps every link inline and shows no menu", () => {
     renderHeader(null, null, "/discover");
     expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
-    expect(Array.from(nav().querySelectorAll("a")).map(linkName)).toEqual(["Search", "Discover", "Charts", "Sign in", "Sign up", "For creators"]);
+    expect(Array.from(nav().querySelectorAll("a")).map(linkName)).toEqual(["Search", "Discover", "Sign in", "Sign up", "For creators"]);
+    expect(within(nav()).getByRole("button", { name: "Charts" })).toBeInTheDocument();
   });
 
-  it("folded and signed out, keeps the brand and Discover, and moves Charts, Sign in, Sign up and For creators into Menu", async () => {
+  it("folded and signed out, keeps the brand and Discover, and moves the charts, Sign in, Sign up and For creators into Menu", async () => {
     fold.folded = true;
     renderHeader(null, null, "/discover");
     expect(screen.getByRole("link", { name: "SynthCrate home" })).toBeInTheDocument();
@@ -362,26 +362,73 @@ describe("PublicPageHeader fold (D26 DP15)", () => {
     await userEvent.setup().click(trigger);
     const menu = await screen.findByRole("menu");
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Charts", "Sign in", "Sign up", "For creators"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Top 100", "Hype", "Staff picks", "Sign in", "Sign up", "For creators"]);
     expect(within(menu).getByRole("menuitem", { name: "Sign up" })).toHaveAttribute("href", "/register");
-    expect(within(menu).getByRole("menuitem", { name: "Charts" })).not.toHaveAttribute("aria-current");
+    expect(menu.querySelectorAll("[aria-current]")).toHaveLength(0);
   });
 
-  it("folded, marks Charts as the current page inside the menu on a chart", async () => {
+  it("folded, marks the open chart as the current page inside the menu", async () => {
     fold.folded = true;
     renderHeader(null, null, "/charts/hype");
     await userEvent.setup().click(screen.getByRole("button", { name: "Site menu" }));
-    const charts = within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Charts" });
-    expect(charts).toHaveAttribute("aria-current", "page");
-    expect(charts).toHaveAttribute("href", "/charts/top-100");
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Hype" })).toHaveAttribute("aria-current", "page");
+    expect(within(menu).getByRole("menuitem", { name: "Hype" })).toHaveAttribute("href", "/charts/hype");
+    expect(menu.querySelectorAll("[aria-current]")).toHaveLength(1);
   });
 
   it("folded but signed in, never shows the menu and keeps Charts and the account menu", () => {
     fold.folded = true;
     renderHeader("fake-token", null, "/discover");
     expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Charts" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Charts" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
+  });
+});
+
+describe("PublicPageHeader charts menu (D64, PD160)", () => {
+  it("opens the three charts on a click, each named by its title and described by what it holds", async () => {
+    renderHeader(null, null, "/discover");
+    const trigger = screen.getByRole("button", { name: "Charts" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await userEvent.setup().click(trigger);
+    const items = within(await screen.findByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((i) => i.getAttribute("href"))).toEqual(["/charts/top-100", "/charts/hype", "/charts/staff-picks"]);
+    expect(items[0]).toHaveAccessibleName("Top 100");
+    expect(items[0]).toHaveAccessibleDescription("The tracks the most different listeners played this week.");
+    expect(items[2]).toHaveAccessibleName("Staff picks");
+    for (const item of items) expect(item).not.toHaveAttribute("aria-current");
+  });
+
+  it.each(["{Enter}", " ", "{ArrowDown}"])("opens from the keyboard with %j, and Escape gives the focus back", async (key) => {
+    const user = userEvent.setup();
+    renderHeader(null, null, "/discover");
+    const trigger = screen.getByRole("button", { name: "Charts" });
+    trigger.focus();
+    await user.keyboard(key);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("does not open when the pointer only passes over it", async () => {
+    renderHeader(null, null, "/discover");
+    await userEvent.setup().hover(screen.getByRole("button", { name: "Charts" }));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("marks the open chart as the current page; a genre's chart is none of the three", async () => {
+    renderHeader(null, null, "/charts/hype");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Charts" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Hype" })).toHaveAttribute("aria-current", "page");
+    expect(menu.querySelectorAll("[aria-current]")).toHaveLength(1);
+    cleanup();
+    renderHeader(null, null, "/charts/genre-top-100?genre=house");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Charts" }));
+    expect((await screen.findByRole("menu")).querySelectorAll("[aria-current]")).toHaveLength(0);
   });
 });
 

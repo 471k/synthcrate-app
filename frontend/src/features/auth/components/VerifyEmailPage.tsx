@@ -82,7 +82,7 @@ export function VerifyEmailPage() {
         )}
         {status === "error" && (
           <>
-            <XCircle className="h-10 w-10 mx-auto text-destructive" />
+            <XCircle className="h-10 w-10 mx-auto text-destructive-text" />
             <p className="font-semibold">Verification failed</p>
             <p className="text-sm text-muted-foreground">
               The link may have expired. Request a new one from your account settings.

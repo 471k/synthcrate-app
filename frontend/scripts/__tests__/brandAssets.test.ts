@@ -19,6 +19,17 @@ describe("brand assets", () => {
     expect(readFileSync(resolve(PUBLIC_DIR, "og-image.png")).length).toBeLessThan(300 * 1024);
   });
 
+  it("the share image's script has today's palette, its fonts and no small text (D64)", () => {
+    const script = readFileSync(resolve(import.meta.dirname, "../generate-og-image.mjs"), "utf8");
+    expect(script).toContain("#131314");
+    expect(script).not.toMatch(/#3b1d7a|#863bff|#a78bfa|Georgia/i);
+    for (const file of ["bodoni-moda-700.woff2", "bricolage-grotesque-700.woff2", "dm-sans-500.woff2"]) expect(script).toContain(file);
+    expect(script).toContain("did not load; refusing to write");
+    const sizes = [...script.matchAll(/font: \d+ (\d+)px/g)].map((m) => Number(m[1]));
+    expect(sizes).toHaveLength(3);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(28);
+  });
+
   it.each([192, 512])("icon-%i.png is %ix%i", (size) => {
     expect(pngSize(`icons/icon-${size}.png`)).toEqual({ width: size, height: size });
   });

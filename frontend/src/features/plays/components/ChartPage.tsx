@@ -1,8 +1,9 @@
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { PublicCatalogLayout } from "@/features/public/components/PublicCatalogLayout";
 import { useMemo } from "react";
 import { SITE_URL } from "@/shared/constants/legalEntity";
+import { LinkTabs } from "@/shared/components/LinkTabs";
 import { Button } from "@/shared/components/ui/button";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
@@ -14,9 +15,7 @@ import { useSeoHead } from "@/features/seo/useSeoHead";
 import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
 import type { SeoPayload } from "@/features/seo/seoApi";
 import { useGetChartQuery } from "../playsApi";
-import { CHART_DESCRIPTIONS, CHART_TITLES, isChartSlug, type ChartEntry, type ChartSlug } from "../plays.types";
-
-const NAV: ChartSlug[] = ["top-100", "hype", "staff-picks"];
+import { CHART_DESCRIPTIONS, CHART_TITLES, WEEKLY_CHARTS, isChartSlug, type ChartEntry } from "../plays.types";
 
 function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
@@ -83,20 +82,9 @@ export function ChartPage() {
       {type !== "genre-top-100" && <SeoHead type="chart" slug={type} />}
       <div className="space-y-6">
         <header className="space-y-3">
-          <h1 className="font-display text-2xl font-bold tracking-tight">{title}</h1>
+          <h1 className="font-display break-words text-4xl font-bold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{CHART_DESCRIPTIONS[type]}</p>
-          <nav aria-label="Charts" className="flex flex-wrap gap-2">
-            {NAV.map((slug) => (
-              <Link
-                key={slug}
-                to={`/charts/${slug}`}
-                aria-current={slug === type ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-md border px-3 text-sm ${slug === type ? "bg-muted font-medium" : "hover:bg-muted/40"}`}
-              >
-                {CHART_TITLES[slug]}
-              </Link>
-            ))}
-          </nav>
+          <LinkTabs label="Charts" items={WEEKLY_CHARTS.map((slug) => ({ to: `/charts/${slug}`, label: CHART_TITLES[slug], current: slug === type }))} />
         </header>
 
         {needsGenre && <p className="text-sm text-muted-foreground">Open a genre's chart from that genre's page.</p>}

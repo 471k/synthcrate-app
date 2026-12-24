@@ -55,7 +55,15 @@ async function mocks(page: Page, previewDelay?: Promise<void>) {
     if (previewDelay) await previewDelay;
     await r.fulfill(json(link(slug)));
   });
-  await page.route(`${AUDIO_HOST}/**`, (r) => r.fulfill({ status: 200, contentType: "audio/wav", body: CLIP }));
+  // Ranges answered as R2 does: without them Chromium can't seek, and the position falls back to 0.
+  await page.route(`${AUDIO_HOST}/**`, (r) => {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(r.request().headers().range ?? "");
+    if (!range) return r.fulfill({ status: 200, contentType: "audio/wav", headers: { "Accept-Ranges": "bytes" }, body: CLIP });
+    const from = Number(range[1]);
+    const to = range[2] ? Math.min(Number(range[2]), CLIP.length - 1) : CLIP.length - 1;
+    return r.fulfill({ status: 206, contentType: "audio/wav", body: CLIP.subarray(from, to + 1),
+      headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${from}-${to}/${CLIP.length}` } });
+  });
   return requested;
 }
 
@@ -152,6 +160,79 @@ test("axe: the open bar and the rows pass WCAG 2.1 AA", async ({ page }) => {
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   const results = await new AxeBuilder({ page }).include('[data-testid="player-bar"]').include("main").withTags(WCAG_TAGS).analyze();
   expect(results.violations, results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
+});
+
+// D64: the sliders are channels, green up to a grey key. What a browser paints there can't be read from the DOM, so the
+// colours are read from a picture of the slider: at its lit end, on the key, and at its unlit end.
+async function sliderColours(page: Page, name: string) {
+  const slider = bar(page).getByRole("slider", { name });
+  const [value, max] = await slider.evaluate((el: HTMLInputElement) => [Number(el.value), Number(el.max)]);
+  const box = (await slider.boundingBox())!;
+  const png = (await slider.screenshot()).toString("base64");
+  const key = 8 + (box.width - 16) * (value / max);
+  return page.evaluate(async ({ png, xs, y }) => {
+    const img = new Image();
+    // Not a data: URL in fetch, which the CSP refuses; images may be.
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width; canvas.height = img.height;
+    const c = canvas.getContext("2d")!;
+    c.drawImage(img, 0, 0);
+    return xs.map((x) => Array.from(c.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3)));
+  }, { png, xs: [6, key, box.width - 6], y: box.height / 2 });
+}
+const luminance = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+test("the sliders: keyboard steps, a 44 px target, lit up to the key, and the same in forced colours", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/charts/top-100");
+  await page.getByRole("button", { name: "Play Piece 0 by Maria Silva" }).click();
+  await expect.poll(async () => (await audioState(page)).paused).toBe(false);
+  await bar(page).getByRole("button", { name: "Pause Piece 0" }).click();
+  const seek = bar(page).getByRole("slider", { name: "Preview" });
+  const volume = bar(page).getByRole("slider", { name: "Volume" });
+  for (const slider of [seek, volume]) expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await seek.focus();
+  const before = Number(await seek.inputValue());
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThanOrEqual(before + 11000);
+  await volume.focus();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowLeft");
+  await expect(volume).toHaveValue("50");
+  expect(await volume.evaluate((el) => el.style.getPropertyValue("--range-fill"))).toBe("0.5");
+  await volume.blur();
+
+  for (const name of ["Preview", "Volume"]) {
+    const [on, key, off] = await sliderColours(page, name);
+    expect(on[1], `${name}: green before the key`).toBeGreaterThan(on[0] + 60);
+    expect(on[1], `${name}: green before the key`).toBeGreaterThan(on[2] + 60);
+    expect(Math.max(...key) - Math.min(...key), `${name}: a grey key`).toBeLessThan(20);
+    expect(luminance(key), `${name}: a light key`).toBeGreaterThan(150);
+    expect(luminance(off), `${name}: dark after it`).toBeLessThan(40);
+  }
+
+  await page.emulateMedia({ forcedColors: "active" });
+  for (const name of ["Preview", "Volume"]) {
+    const [on, key, off] = await sliderColours(page, name);
+    const apart = (a: number[], b: number[]) => a.some((v, i) => Math.abs(v - b[i]) > 60);
+    expect(apart(on, key), `${name}: fill and key differ, ${on} and ${key}`).toBe(true);
+    expect(apart(on, off), `${name}: fill and channel differ, ${on} and ${off}`).toBe(true);
+    expect(apart(key, off), `${name}: key and channel differ, ${key} and ${off}`).toBe(true);
+  }
+});
+
+test("a preview that can't load says so in a red that can be read", async ({ page }) => {
+  await mocks(page);
+  await page.route("**/api/v1/tracks/*/preview", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  await page.goto("/charts/top-100");
+  await page.getByRole("button", { name: "Play Piece 0 by Maria Silva" }).click();
+  await expect(bar(page).getByRole("alert")).toHaveText("Couldn't load this preview.");
+  const results = await new AxeBuilder({ page }).include('[data-testid="player-bar"]').withTags(WCAG_TAGS).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
 });
 
 test("reduced motion: the loading spinner doesn't spin", async ({ page }) => {

@@ -6,44 +6,26 @@
 <title>SynthCrate — User Manual</title>
 <style>
 :root {
-  --bg:          #0a0a0f;
-  --bg-card:     #111118;
-  --bg-sidebar:  #0d0d14;
-  --border:      rgba(255,255,255,.08);
-  --text:        #f4f4f5;
-  --text-muted:  rgba(244,244,245,.55);
-  --accent:      #7c3aed;
-  --green:       #22c55e;
-  --amber:       #f59e0b;
-  --red:         #ef4444;
-  --blue:        #3b82f6;
+  /* The site's palette (frontend/src/index.css, D63): dark for everyone (PD162). --border only divides; what can be
+     pressed has --control around it. Text on --accent is always --accent-ink, never white. */
+  color-scheme: dark;
+  --bg:          #131314;
+  --bg-card:     #1A1A1B;
+  --bg-sidebar:  #1A1A1B;
+  --popover:     #202022;
+  --raised:      #2A2A2C;
+  --hover:       #303033;
+  --border:      #363638;
+  --control:     #838388;
+  --text:        #F1F1F2;
+  --text-muted:  #A9A9AD;
+  --link:        #B4FF93;
+  --accent:      #6CFF3A;
+  --accent-ink:  #0E1F07;
+  --warn:        #FF9A8F;
   --radius:      8px;
   --sidebar-w:   270px;
   --topbar-h:    52px;
-  --role-everyone: #94a3b8;
-  --role-listener: #3b82f6;
-  --role-creator: #a855f7;
-  --role-admin: #f59e0b;
-  --popover:     #17171f;
-}
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg:         #f8fafc;
-    --bg-card:    #ffffff;
-    --bg-sidebar: #f1f5f9;
-    --border:     rgba(0,0,0,.1);
-    --text:       #0f172a;
-    --text-muted: rgba(15,23,42,.55);
-    --popover:    #ffffff;
-  }
-}
-:root[data-theme="dark"] {
-  --bg:#0a0a0f; --bg-card:#111118; --bg-sidebar:#0d0d14; --border:rgba(255,255,255,.08);
-  --text:#f4f4f5; --text-muted:rgba(244,244,245,.55); --popover:#17171f;
-}
-:root[data-theme="light"] {
-  --bg:#f8fafc; --bg-card:#ffffff; --bg-sidebar:#f1f5f9; --border:rgba(0,0,0,.1);
-  --text:#0f172a; --text-muted:rgba(15,23,42,.55); --popover:#ffffff;
 }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -56,7 +38,7 @@ body {
 }
 a { color: inherit; }
 .skip-link {
-  position:absolute; left:-999px; top:0; background:var(--accent); color:#fff;
+  position:absolute; left:-999px; top:0; background:var(--accent); color:var(--accent-ink);
   padding:8px 14px; z-index:1000; border-radius:0 0 6px 0;
 }
 .skip-link:focus { left:0; }
@@ -71,10 +53,10 @@ a { color: inherit; }
 #topbar .brand svg { width:20px; height:20px; }
 #topbar .spacer { flex:1; }
 .icon-btn {
-  background:none; border:1px solid var(--border); color:var(--text); border-radius:6px;
+  background:none; border:1px solid var(--control); color:var(--text); border-radius:6px;
   padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:6px;
 }
-.icon-btn:hover { background: rgba(124,58,237,.12); }
+.icon-btn:hover { background: var(--hover); }
 kbd {
   font-family: monospace; background:rgba(127,127,127,.15); border:1px solid var(--border);
   border-radius:4px; padding:1px 5px; font-size:11px;
@@ -94,21 +76,16 @@ kbd {
 .role-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
 .role-tab {
   flex:1 1 auto; min-width:56px; font-size:11px; font-weight:600; text-align:center;
-  padding:6px 4px; border-radius:6px; border:1px solid var(--border); background:transparent;
+  padding:6px 4px; border-radius:6px; border:1px solid var(--control); background:transparent;
   color: var(--text-muted); cursor:pointer;
 }
-.role-tab[aria-selected="true"] { color:#fff; border-color:transparent; }
-.role-tab[data-role="everyone"][aria-selected="true"] { background: var(--role-everyone); }
-.role-tab[data-role="listener"][aria-selected="true"] { background: var(--role-listener); }
-.role-tab[data-role="creator"][aria-selected="true"] { background: var(--role-creator); }
-.role-tab[data-role="admin"][aria-selected="true"] { background: var(--role-admin); }
-.role-tab[data-role="reference"][aria-selected="true"] { background:#64748b; }
+.role-tab[aria-selected="true"] { background:var(--raised); color:var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .intro-link {
   display:block; padding:8px 10px; margin-bottom:8px; border-radius:6px; font-weight:600;
   font-size:13px; border:1px dashed var(--border);
 }
-.intro-link:hover { background: rgba(124,58,237,.1); }
+.intro-link:hover { background: var(--hover); }
 
 .role-nav-group { display:none; }
 .role-nav-group.active { display:block; }
@@ -135,7 +112,7 @@ kbd {
 }
 .nav-section-list a:hover { color:var(--text); background: rgba(127,127,127,.08); }
 .nav-section-list a.current {
-  color:var(--text); background: rgba(124,58,237,.14); border-left-color: var(--accent); font-weight:600;
+  color:var(--text); background: var(--raised); border-left-color: var(--accent); font-weight:600;
 }
 
 /* ── Sections & content ─────────────────────────────────────── */
@@ -149,12 +126,9 @@ p { margin: 8px 0; }
 
 .role-badge {
   display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase;
-  letter-spacing:.04em; padding:2px 8px; border-radius:999px; color:#fff; vertical-align:middle;
+  letter-spacing:.04em; padding:2px 8px; border-radius:999px; vertical-align:middle;
+  background: var(--raised); color: var(--text);
 }
-.role-badge.role-everyone { background: var(--role-everyone); }
-.role-badge.role-listener { background: var(--role-listener); }
-.role-badge.role-creator { background: var(--role-creator); }
-.role-badge.role-admin { background: var(--role-admin); }
 
 .access-table { border-collapse:collapse; margin:12px 0; font-size:12.5px; }
 .access-table th, .access-table td {
@@ -178,15 +152,15 @@ ol.steps li { margin: 6px 0; }
   border-left:3px solid; border-radius: 0 6px 6px 0; padding:10px 14px; margin:14px 0; font-size:13px;
   background: rgba(127,127,127,.06);
 }
-.callout-tip  { border-color: var(--blue); }
-.callout-warn { border-color: var(--red); }
+.callout-tip  { border-color: var(--accent); }
+.callout-warn { border-color: var(--warn); }
 
 .crosslinks { font-size:12.5px; color:var(--text-muted); margin-top:10px; }
-.crosslinks a { color: var(--accent); text-decoration:none; }
+.crosslinks a { color: var(--link); text-decoration:none; }
 .crosslinks a:hover { text-decoration:underline; }
 
 .print-btn {
-  float:right; background:none; border:1px solid var(--border); border-radius:6px;
+  float:right; background:none; border:1px solid var(--control); border-radius:6px;
   font-size:11px; padding:3px 8px; cursor:pointer; color:var(--text-muted);
 }
 
@@ -209,12 +183,18 @@ ol.steps li { margin: 6px 0; }
   display:block; width:100%; text-align:left; background:none; border:none; color:var(--text);
   padding:10px 16px; cursor:pointer; font-size:13px; border-bottom:1px solid var(--border);
 }
-#search-results button:hover, #search-results button.sel { background: rgba(124,58,237,.15); }
+#search-results button:hover, #search-results button.sel { background: var(--hover); }
 #search-results .muted { color:var(--text-muted); font-size:11px; }
 #search-empty { padding:16px; color:var(--text-muted); font-size:13px; }
 
 /* ── Print ──────────────────────────────────────────────────── */
 @media print {
+  /* Black on white: browsers leave a page's background out of a print. */
+  :root {
+    color-scheme: light;
+    --bg:#fff; --bg-card:#fff; --raised:#fff; --border:#999; --control:#999; --text:#000; --text-muted:#333; --link:#000;
+    --accent:#000; --warn:#000;
+  }
   #topbar, #sidebar, .print-btn, #search-overlay { display:none !important; }
   #main-content { max-width:100%; padding:0; }
   body.printing-single section[id] { display:none; }
@@ -223,6 +203,7 @@ ol.steps li { margin: 6px 0; }
 }
 
 @media (max-width: 860px) {
+  #search-open-btn span { display: none; }
   #app-shell { flex-direction:column; }
   #sidebar { position:static; width:100%; height:auto; max-height:340px; }
   #main-content { padding:16px; max-width:100%; }
@@ -237,8 +218,7 @@ ol.steps li { margin: 6px 0; }
 <header id="topbar">
   <div class="brand">SynthCrate — User Manual</div>
   <div class="spacer"></div>
-  <button class="icon-btn" id="theme-toggle" aria-label="Toggle light/dark theme">🌓 Theme</button>
-  <button class="icon-btn" id="search-open-btn" aria-label="Search manual"> Search <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
+  <button class="icon-btn" id="search-open-btn" aria-keyshortcuts="Control+K Meta+K">Search manual <span aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>K</kbd></span></button>
 </header>
 
 <div id="app-shell">
@@ -472,17 +452,19 @@ ol.steps li { margin: 6px 0; }
 
 <section id="catalog-home" data-role="everyone">
 <h2><span class="role-badge role-everyone">Everyone</span> Browse the home page</h2>
-<p class="lede">The home page shows this week's Top 10, Hype 10 and Staff picks, the newest tracks, and the genres to explore.</p>
+<p class="lede">The home page features one track, usually this week's number one, then shows how it was made, the Top 10, Staff picks, Hype 10, the newest tracks and the genres to explore.</p>
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
 <p><strong>Where:</strong> <code>/</code></p>
 <h3>Steps</h3>
 <ol class="steps">
 <li>Open SynthCrate's home page. You don't need an account.</li>
-<li>Each list links to its full chart.</li>
+<li>At the top, select the play button to hear a preview of the featured track, or &quot;Open track&quot; for its page. The play button shows only when the track has a preview.</li>
+<li>Each list links to its full chart or to Discover, beside its title. Staff picks and New tracks scroll sideways.</li>
 <li>Open a track to see how it was made, or a creator to hear more of their music.</li>
 <li>Pick a genre to see its newest tracks and its Top 100. Where a genre has sub-genres with tracks, use &quot;Sub-genre&quot; on its page to narrow the list.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> Help is linked at the bottom of every page and in your account menu.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> The bottom of every page also links to Discover, the charts and search.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> A track&#x27;s page shows its genre and, when it has one, its sub-genre, for example &quot;House › Deep House&quot;.</div>
 <p><strong>Related:</strong> <a href="#listener-charts" data-nav-link>How the charts work</a> · <a href="#listener-ai-labels" data-nav-link>What “Fully AI” and “AI-assisted” mean</a> · <a href="#creator-page" data-nav-link>View a creator's page</a></p>
 </section>
@@ -497,7 +479,7 @@ ol.steps li { margin: 6px 0; }
 <li>Open Discover. You don&#x27;t need an account.</li>
 <li>Use Genre, Made with, Vocals, AI use and Released to narrow the list. The Genre filter lists the genres that have tracks; Released keeps the tracks released in the past week, month or year. Change the order with Sort, above the list on a computer, or in &quot;Filters&quot; on a phone. Each filter you set shows above the list; select it to remove it, or choose &quot;Clear all&quot;.</li>
 <li>Select anywhere on a track&#x27;s row to open its page. The creator&#x27;s name opens their page.</li>
-<li>The small AI icon before a title shows how the track was made. &quot;More actions&quot; (…) lets you share the track, copy its link or report it.</li>
+<li>The small AI icon before a title shows how the track was made. &quot;More actions&quot; (…) lets you share the track, copy its link or report it. A track&#x27;s own page has these buttons under its title.</li>
 <li>Use the page numbers at the bottom for more tracks, and &quot;Per page&quot; to show 20 or 50 at a time.</li>
 </ol>
 <p><strong>Related:</strong> <a href="#catalog-search" data-nav-link>Search for music</a> · <a href="#catalog-home" data-nav-link>Browse the home page</a> · <a href="#listener-charts" data-nav-link>How the charts work</a> · <a href="#listener-ai-labels" data-nav-link>What “Fully AI” and “AI-assisted” mean</a></p>
@@ -574,7 +556,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>For:</strong> Listener, Creator, Label manager, Admin</p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open a track page. The detector&#x27;s result is the &quot;Detected&quot; part of &quot;How this track was made&quot;, under what the creator declared.</li>
+<li>Open a track page. The detector&#x27;s result is the &quot;Detected&quot; part of &quot;How this track was made&quot;, after what the creator declared.</li>
 <li>The percentage is the share of the track&#x27;s 10-second sections that the detector scored as AI. It isn&#x27;t a quality score, and it isn&#x27;t a certainty.</li>
 <li>&quot;Verdict&quot; is the detector&#x27;s overall call: fully AI-generated, or AI-generated and processed. &quot;Likely generator&quot; names the AI tool it thinks was used, when it can tell.</li>
 <li>&quot;Inconclusive&quot; means the detector wasn&#x27;t confident enough to give a number. &quot;Not scanned yet&quot; means the scan hasn&#x27;t run. &quot;Under review&quot; means our team is checking a disputed score.</li>
@@ -609,7 +591,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/discover</code>, every list of tracks and every track page</p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>On a list of tracks (Discover, the charts, a genre, creator or release page, search), point at a track&#x27;s cover, or move to it with Tab, and select the play button. On a touch screen the button is always shown. A track&#x27;s own page has it next to the title.</li>
+<li>On a list of tracks (Discover, the charts, a genre, creator or release page, search), point at a track&#x27;s cover, or move to it with Tab, and select the play button. On a touch screen the button is always shown. In the home page&#x27;s Top 10 and Hype 10 it is at the end of the row. A track&#x27;s own page has it under the title.</li>
 <li>The player opens at the bottom of the screen and keeps playing while you move to other pages.</li>
 <li>Pause, or go to the previous or next track of the list you played from, with the player&#x27;s buttons. Move through the preview with the slider labelled &quot;Preview&quot;. On a computer you can also change the volume or mute.</li>
 <li>When a preview ends, the next track of the list plays. At the end of the list the player stops.</li>
@@ -633,7 +615,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> <code>/charts/top-100</code></p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open &quot;Charts&quot; in the menu, or in the site header on wider screens (on a phone with large text, under &quot;Menu&quot;), to see this week&#x27;s Top 100.</li>
+<li>Open &quot;Charts&quot; in the menu, or in the site header on wider screens, and choose Top 100, Hype or Staff picks. On a phone with large text, the three are under &quot;Menu&quot;.</li>
 <li>Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre&#x27;s chart opens from that genre&#x27;s page.</li>
 <li>Each row shows the rank, the movement since last week (an arrow up or down, or &quot;New&quot;), the release cover, the track and its creator, the track&#x27;s five lines, and on wide screens its genre, release date and length. Select anywhere on a row to open the track&#x27;s page.</li>
 </ol>
@@ -652,7 +634,7 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Where:</strong> any track page</p>
 <h3>Steps</h3>
 <ol class="steps">
-<li>On the track&#x27;s page, choose &quot;Report&quot; under the track details.</li>
+<li>On the track&#x27;s page, choose &quot;Report&quot; under the title.</li>
 <li>Choose what is wrong and describe it in &quot;Details&quot;.</li>
 <li>If the track uses your work without permission, or impersonates you or another artist, also give your name, an email we can reply to, and confirm the good-faith statement. For a rights claim you can add a link to your original work.</li>
 <li>Choose &quot;Send report&quot;. You see a confirmation when it has been sent.</li>

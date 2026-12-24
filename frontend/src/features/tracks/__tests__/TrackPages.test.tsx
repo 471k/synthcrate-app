@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -14,6 +14,7 @@ import { seoApi } from "@/features/seo/seoApi";
 import { PublicTrackPage } from "@/features/tracks/components/PublicTrackPage";
 import { CreatorCatalogPage } from "@/features/tracks/components/CreatorCatalogPage";
 import { AiGeneratorsAdminPage } from "@/features/tracks/components/AiGeneratorsAdminPage";
+import { SITE_URL } from "@/shared/constants/legalEntity";
 import { v1Parts } from "./provenanceFixtures";
 
 const API = "http://localhost/api/v1";
@@ -92,26 +93,78 @@ describe("PublicTrackPage", () => {
     expect(document.querySelector("main#main-content")).not.toBeNull();
   });
 
-  // D50: the genre line names the genre, then the sub-genre when the track has one.
+  // D64: the facts are a list of names and values; D50: the genre's value holds the sub-genre when the track has one.
+  const facts = async () => {
+    await screen.findByRole("heading", { level: 1, name: "Night Drive" });
+    const dl = screen.getByTestId("track-facts");
+    return Array.from(dl.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+  };
+
   it("shows the genre with its sub-genre, the genre alone without one, and neither for a track with no genre", async () => {
-    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, genreName: "House", subGenreName: "Deep House" })));
+    for (const [genre, value] of [
+      [{ genreName: "House", subGenreName: "Deep House" }, "House › Deep House"],
+      [{ genreName: "House", subGenreName: null }, "House"],
+      [{ genreName: null }, undefined],
+    ] as const) {
+      server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, ...genre })));
+      renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+      expect((await facts()).find(([name]) => name === "Genre")?.[1]).toBe(value);
+      cleanup();
+    }
+  });
+
+  it("leaves out each fact the track doesn't have, and always links to its release", async () => {
+    server.use(http.get(`${API}/tracks/night-drive`, () =>
+      HttpResponse.json({ ...TRACK, genreName: "House", publishedAt: "2026-11-27T12:00:00Z" })));
     renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
-    const heading = await screen.findByRole("heading", { level: 1, name: "Night Drive" });
-    const line = heading.parentElement!.querySelector("p")!;
-    expect(line).toHaveTextContent("from Night Drive · House › Deep House · 3:05");
+    expect((await facts()).map(([name]) => name)).toEqual(["Release", "Genre", "Released", "Length"]);
     cleanup();
 
-    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, genreName: "House", subGenreName: null })));
+    server.use(http.get(`${API}/tracks/night-drive`, () =>
+      HttpResponse.json({ ...TRACK, genreName: null, publishedAt: null, durationMs: null })));
     renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
-    const second = (await screen.findByRole("heading", { level: 1, name: "Night Drive" })).parentElement!.querySelector("p")!;
-    expect(second).toHaveTextContent("from Night Drive · House · 3:05");
-    expect(second).not.toHaveTextContent("›");
-    cleanup();
+    expect(await facts()).toEqual([["Release", TRACK.releaseTitle]]);
+    expect(within(screen.getByTestId("track-facts")).getByRole("link", { name: TRACK.releaseTitle })).toHaveAttribute("href", `/release/${TRACK.releaseSlug}`);
+  });
 
-    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json(TRACK)));
+  it("gives a long title smaller letters, and never cuts it", async () => {
+    const title = "An Uncommonly Long Title For A Piece About Counterrevolutionaries And Rain";
+    server.use(http.get(`${API}/tracks/night-drive`, () => HttpResponse.json({ ...TRACK, title })));
     renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
-    const third = (await screen.findByRole("heading", { level: 1, name: "Night Drive" })).parentElement!.querySelector("p")!;
-    expect(third).toHaveTextContent("from Night Drive · 3:05");
+    const heading = await screen.findByRole("heading", { level: 1, name: title });
+    expect(heading).toHaveClass("break-words", "text-[1.75rem]", "page-lg:text-[2.5rem]");
+    expect(heading).not.toHaveClass("truncate");
+  });
+
+  describe("sharing (D64)", () => {
+    const URL_OF_TRACK = `${SITE_URL}/track/night-drive`;
+    afterEach(() => { Reflect.deleteProperty(navigator, "share"); });
+
+    it("offers Share where the browser can share, and shares the track's own address", async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "share", { configurable: true, value: share });
+      renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Share" }));
+      expect(share).toHaveBeenCalledWith({ title: "Night Drive", url: URL_OF_TRACK });
+      expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+    });
+
+    it("offers Copy link elsewhere, and copies the same address", async () => {
+      const user = userEvent.setup();
+      const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+      renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+      await user.click(await screen.findByRole("button", { name: "Copy link" }));
+      expect(writeText).toHaveBeenCalledWith(URL_OF_TRACK);
+      expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("points each of the listener tour's track-page steps at one element", async () => {
+    renderAt("/track/night-drive", "/track/:slug", <PublicTrackPage />);
+    await screen.findByRole("heading", { level: 1, name: "Night Drive" });
+    for (const anchor of ["listener-report-button", "listener-provenance-lines", "listener-ai-score", "listener-provenance-badge"]) {
+      expect(document.querySelectorAll(`[data-tour="${anchor}"]`), anchor).toHaveLength(1);
+    }
   });
 
   // D50 GS7b: an admin changes a published track's genre on the track's own page; the public page links there.

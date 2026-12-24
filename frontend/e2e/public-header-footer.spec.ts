@@ -54,7 +54,7 @@ test("the current section has a 2 px line in the primary colour inside its link,
   await page.goto("/discover");
   await ready(page);
   const nav = page.getByRole("navigation", { name: "Site navigation" });
-  const line = (name: string) => nav.getByRole("link", { name, exact: true }).evaluate((el) => {
+  const line = (role: "link" | "button", name: string) => nav.getByRole(role, { name, exact: true }).evaluate((el) => {
     const after = getComputedStyle(el, "::after");
     const link = el.getBoundingClientRect();
     return {
@@ -70,14 +70,14 @@ test("the current section has a 2 px line in the primary colour inside its link,
     probe.remove();
     return colour;
   });
-  const current = await line("Discover");
+  const current = await line("link", "Discover");
   expect(current.content).toBe('""');
   expect(current.position).toBe("absolute");
   expect(current.height).toBe("2px");
   expect(current.background).toBe(primary);
   expect(current.linkHeight).toBeGreaterThanOrEqual(44);
   expect(current.bottom, "inside the link").toBeGreaterThanOrEqual(0);
-  expect((await line("Charts")).content).toBe("none");
+  expect((await line("button", "Charts")).content).toBe("none");
 });
 
 test("the footer's first link is Help, and it opens the user manual", async ({ page }) => {
@@ -117,4 +117,65 @@ test("a signed-in listener's account menu offers Account and Help, and passes ax
   await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+});
+
+// D64 (PD160): Charts is a menu of the three charts.
+test("the Charts menu opens from the keyboard, inside the window, passes axe and leads to a chart", async ({ page }) => {
+  await mocks(page);
+  for (const width of [640, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/discover");
+    await ready(page);
+    const trigger = page.getByRole("button", { name: "Charts", exact: true });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem")).toHaveCount(3);
+    await expect(menu.getByRole("menuitem", { name: "Top 100" })).toBeFocused();
+    const box = (await menu.boundingBox())!;
+    expect(box.x, `on screen at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `on screen at ${width}`).toBeLessThanOrEqual(width);
+    for (const item of await menu.getByRole("menuitem").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Top 100" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Hype" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/charts\/hype$/);
+  await expect(page.getByRole("button", { name: "Charts", exact: true })).toHaveAttribute("aria-current", "true");
+});
+
+// D64 (PD158): the footer sits at the content's width, its links are 32 px tall, and the player bar never covers its end.
+test("the grouped footer: content width, 32 px links, two columns on a phone, clear of the player bar", async ({ page }) => {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TRACKS.map((t) => ({ ...t, hasPreview: true })), page: 1, pageSize: 20, totalCount: 6 })));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const footer = page.getByRole("contentinfo", { name: "Site footer" });
+  const listen = footer.getByRole("navigation", { name: "Listen" });
+  const create = footer.getByRole("navigation", { name: "Create" });
+  const help = footer.getByRole("navigation", { name: "Help and policy links" });
+  const left = (await footer.getByText("SynthCrate", { exact: true }).boundingBox())!;
+  const h1 = (await page.getByRole("heading", { level: 1, name: "Discover" }).boundingBox())!;
+  expect(Math.abs(left.x - h1.x), "the footer starts where the page does").toBeLessThanOrEqual(1);
+  const top = async (nav: typeof listen) => Math.round((await nav.boundingBox())!.y);
+  expect(new Set([await top(listen), await top(create), await top(help)]).size, "one row of groups").toBe(1);
+  for (const link of await footer.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await top(listen)).toBe(await top(create));
+  expect(await top(help)).toBeGreaterThan(await top(listen));
+
+  await page.getByRole("button", { name: /^Play Long Form Piece Number 0/ }).click();
+  const bar = page.getByRole("region", { name: "Player" });
+  await expect(bar).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const contact = (await help.getByRole("link", { name: "Contact" }).boundingBox())!;
+  expect(contact.y + contact.height, "the last link is above the bar").toBeLessThanOrEqual((await bar.boundingBox())!.y);
 });

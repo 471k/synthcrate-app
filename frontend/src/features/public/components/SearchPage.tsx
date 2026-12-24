@@ -8,8 +8,8 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { CoverArt } from "@/shared/components/CoverArt";
 import { ResourceEmptyState } from "@/shared/components/ResourceEmptyState";
+import { LinkTabs } from "@/shared/components/LinkTabs";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
-import { cn } from "@/shared/utils/cn";
 import { useSearchCatalogQuery } from "@/features/tracks/tracksApi";
 import {
   SEARCH_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_MIN_LENGTH, SEARCH_TYPES,
@@ -99,7 +99,7 @@ export function SearchPage() {
     <PublicCatalogLayout width="wide">
       <div className="space-y-6">
         <header className="space-y-3">
-          <h1 className="font-display text-2xl font-bold tracking-tight">Search</h1>
+          <h1 className="font-display text-4xl font-bold tracking-tight">Search</h1>
           <form role="search" aria-label="Search the catalog" onSubmit={submit} className="flex max-w-2xl gap-2">
             <Input type="search" name="q" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={SEARCH_MAX_LENGTH}
               aria-label="Search tracks, releases and creators" placeholder="Search tracks, releases and creators"
@@ -112,18 +112,7 @@ export function SearchPage() {
         </header>
 
         {ready && (
-          <nav aria-label="Result types" className="flex flex-wrap gap-1 border-b">
-            {SEARCH_TYPES.map((t) => (
-              <Link key={t} to={href({ type: t })} aria-current={t === type ? "page" : undefined}
-                className={cn(
-                  "-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  t === type ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-                )}>
-                {TYPE_LABELS[t]}
-              </Link>
-            ))}
-          </nav>
+          <LinkTabs label="Result types" items={SEARCH_TYPES.map((t) => ({ to: href({ type: t }), label: TYPE_LABELS[t], current: t === type }))} />
         )}
         <LiveAnnouncement message={announcement} />
 
@@ -199,8 +188,8 @@ export function SearchPage() {
 function GroupHeading({ id, title, count, more }: { id: string; title: string; count: string; more?: { to: string; label: string } }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id={id} className="text-lg font-semibold">
-        {title} <span className="text-sm font-normal text-muted-foreground">{count}</span>
+      <h2 id={id} className="font-display text-2xl font-bold tracking-tight">
+        {title} <span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">{count}</span>
       </h2>
       {more && (
         <Link to={more.to} aria-label={more.label}

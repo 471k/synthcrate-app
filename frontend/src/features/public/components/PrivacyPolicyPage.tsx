@@ -7,7 +7,7 @@ import { ROUTE_META } from "@/shared/seo/siteRoutes";
 function Section({ heading, children }: { heading: string; children: React.ReactNode }) {
   return (
     <section className="mt-6">
-      <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
+      <h2 className="font-display text-lg font-bold tracking-tight">{heading}</h2>
       <div className="mt-2 space-y-2 text-sm text-muted-foreground">{children}</div>
     </section>
   );

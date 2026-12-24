@@ -3,11 +3,15 @@ import { Disc3 } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { coverGradientClass } from "@/shared/utils/coverPlaceholder";
 
-export type CoverArtSize = "sm" | "md" | "lg";
+export type CoverArtSize = "sm" | "row" | "md" | "lg";
 
-/** Pixel sizes: `sm` for track rows, `md` for release lists and the track page, `lg` for the release page (D18 P4). */
+/**
+ * Pixel sizes (D18 P4): `sm` for track rows, `row` for a row on a plate (D64), `md` for lists of releases, `lg` as wide as
+ * its box, for a record's sleeve and the crates.
+ */
 const SIZES: Record<CoverArtSize, { px: number; box: string; icon: string }> = {
   sm: { px: 40, box: "h-10 w-10", icon: "h-5 w-5" },
+  row: { px: 48, box: "h-12 w-12", icon: "h-6 w-6" },
   md: { px: 96, box: "h-24 w-24", icon: "h-8 w-8" },
   lg: { px: 320, box: "aspect-square w-full max-w-80", icon: "h-16 w-16" },
 };
@@ -29,6 +33,8 @@ interface CoverArtProps {
   className?: string;
   /** Rows load their images lazily; the release page's large cover loads at once. */
   loading?: "lazy" | "eager";
+  /** D64: the one cover on the first screen, which the browser should fetch before the rest. */
+  priority?: boolean;
 }
 
 /**
@@ -36,7 +42,7 @@ interface CoverArtProps {
  * eight two-colour gradients picked by `placeholderKey` (D53, L6), with the `Disc3` icon at reduced opacity. Explicit
  * width and height keep rows from shifting while images arrive; the placeholder has the same box.
  */
-export function CoverArt({ url, size, releaseTitle, placeholderKey, className, loading = "lazy" }: CoverArtProps) {
+export function CoverArt({ url, size, releaseTitle, placeholderKey, className, loading = "lazy", priority = false }: CoverArtProps) {
   const [failed, setFailed] = useState(false);
   const { px, box, icon } = SIZES[size];
   const alt = releaseTitle ? `Cover of ${releaseTitle}` : "";
@@ -68,6 +74,7 @@ export function CoverArt({ url, size, releaseTitle, placeholderKey, className, l
       width={px}
       height={px}
       loading={loading}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       className={cn("shrink-0 rounded-md bg-muted object-cover", box, className)}
       onError={() => setFailed(true)}

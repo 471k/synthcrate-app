@@ -155,7 +155,16 @@ describe("surfaces and keys (index.css utilities)", () => {
     }
   });
 
-  it.each(["surface-plate", "surface-quiet"])("%s: text and control edges keep their ratios at every stop", (name) => {
+  // D64: a gradient on the ground hides every text on a public page from axe's contrast check, so it is computed here. The
+  // rings behind the first screen lighten the ground by 5% white, still darker than the lightest surface.
+  it("page-ground with the rings on it: no lighter than the surfaces checked above", () => {
+    const light = (colour: Rgb) => contrast(colour, [0, 0, 0]);
+    const lightest = Math.max(...SURFACES.map((s) => light(c(s))));
+    for (const stop of stops("page-ground")) expect(light(over([255, 255, 255], 0.05, stop))).toBeLessThan(lightest);
+    expect(utility("page-grooves").get("background-image")).toContain("rgb(255 255 255 / .05)");
+  });
+
+  it.each(["surface-plate", "surface-quiet", "page-ground"])("%s: text and control edges keep their ratios at every stop", (name) => {
     for (const stop of stops(name)) {
       for (const token of ["--color-card-foreground", "--color-muted-foreground", "--color-link", "--color-destructive-text", "--color-success-text",
         "--color-warning-text", "--color-info-text"]) expect(contrast(c(token), stop), token).toBeGreaterThanOrEqual(TEXT);
@@ -165,7 +174,7 @@ describe("surfaces and keys (index.css utilities)", () => {
     }
   });
 
-  it.each(["surface-plate", "surface-quiet", "surface-well", "key-raised", "key-lit", "key-danger"])(
+  it.each(["surface-plate", "surface-quiet", "surface-well", "key-raised", "key-lit", "key-danger", "record-disc"])(
     "%s gives its shadow to Tailwind's composed box-shadow, so a focus ring is drawn on top of it", (name) => {
       const decls = utility(name);
       expect(decls.get("--tw-shadow")).toBeTruthy();

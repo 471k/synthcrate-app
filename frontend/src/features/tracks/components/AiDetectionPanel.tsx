@@ -20,7 +20,10 @@ function HelpLink() {
   );
 }
 
-/** The meter: colour plus the number in text, never colour alone (`role="meter"` with its value and name). */
+/**
+ * The meter: colour plus the number in text, never colour alone (`role="meter"` with its value and name). Its fill is the
+ * text colour (D64): green would read as "good", and blue and orange belong to the five lines.
+ */
 function InvolvementMeter({ percent }: { percent: number }) {
   return (
     <div
@@ -32,7 +35,7 @@ function InvolvementMeter({ percent }: { percent: number }) {
       className="h-3 w-full overflow-hidden rounded-full border bg-muted"
     >
       {/* A runtime percentage, which Tailwind classes can't express (the same exception as BillingPage's bar). */}
-      <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+      <div className="h-full rounded-full bg-foreground" style={{ width: `${percent}%` }} />
     </div>
   );
 }
@@ -110,7 +113,7 @@ export function DetectedPart({ detection, headingId }: { detection: PublicAiDete
   const scanned = detection.scannedAt ? `, scanned ${formatDate(detection.scannedAt)}` : "";
   return (
     <div role="group" aria-labelledby={headingId} className="space-y-2" data-tour="listener-ai-score">
-      <h3 id={headingId} className="text-sm font-semibold">Detected</h3>
+      <h3 id={headingId} className="text-base font-semibold">Detected</h3>
       {scored && detection.aiInvolvementPercent !== null ? (
         <>
           <p className="text-lg font-semibold tabular-nums">{detection.aiInvolvementPercent}% AI involvement</p>

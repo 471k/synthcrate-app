@@ -244,6 +244,21 @@ public class SeoPayloadTests
     }
 
     [Fact]
+    public async Task TheEmbedCard_HasTheSitesColours_AndStaysASelfContainedPage()
+    {
+        await PlaySeed.VisibleTrackAsync(_db, Now, slug: "night-drive");
+        SeoPayloadResponse p = await Sut().BuildAsync(SeoPageType.Track, "night-drive", default);
+        string html = EmbedRenderer.Render(p, p.Og.Image);
+
+        html.Should().Contain("background:#131314;color:#F1F1F2").And.Contain("color:#A9A9AD").And.Contain("background:#6CFF3A;color:#0E1F07");
+        html.Should().Contain("a:focus-visible{outline:3px solid #F1F1F2");
+        html.Should().Contain("min-height:44px").And.Contain("Listen on SynthCrate").And.Contain($"href=\"{p.Canonical}\" target=\"_blank\"");
+        html.Should().NotContain("<script").And.NotContain("url(").And.NotContain("@import").And.NotContain(" style=").And.NotContain("rel=\"stylesheet\"");
+        System.Text.RegularExpressions.Regex.Matches(html, "#[0-9A-Fa-f]{3,6}(?=[;}])").Select(m => m.Value).Distinct()
+            .Should().BeEquivalentTo(["#131314", "#F1F1F2", "#A9A9AD", "#6CFF3A", "#0E1F07"], "the card uses the site's palette and nothing else");
+    }
+
+    [Fact]
     public async Task RobotsTxt_ListsTheSitemap_AndKeepsAppPagesCrawlableForTheirNoindex()
     {
         string robots = await new GetRobotsTxtHandler(_settings).Handle(new GetRobotsTxtQuery(), default);

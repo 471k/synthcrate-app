@@ -138,7 +138,7 @@ async function expectNoAxeViolations(page: Page, where: string) {
 async function expectSettledOnHome(page: Page) {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.waitForURL(/\/login/, { timeout: 2_000 }), "no redirect to the sign-in page").rejects.toThrow(/Timeout/);
-  await expect(page.getByText("New music made with AI, charted every week.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "New music made with AI, charted every week." })).toBeVisible();
 }
 
 test("a Google account deletes itself with the emailed link, end to end", async ({ page }) => {

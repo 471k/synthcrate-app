@@ -73,6 +73,23 @@ describe("TrackOriginBlock (D39 LD1, LD2)", () => {
     expect(anchors[0]).toBe(detected());
   });
 
+  it("puts each part on a plate of its own, side by side only when there are two (D64)", () => {
+    const { unmount } = render(<TrackOriginBlock provenance={PROVENANCE} detection={SCORED} />);
+    const plate = (name: string) => screen.getByRole("group", { name }).parentElement!;
+    expect(plate("Declared by the creator")).toHaveClass("surface-plate");
+    expect(plate("Detected")).toHaveClass("surface-plate");
+    expect(plate("Detected").parentElement).toBe(plate("Declared by the creator").parentElement);
+    expect(plate("Detected").parentElement).toHaveClass("page-lg:grid-cols-2");
+    unmount();
+    render(<TrackOriginBlock provenance={null} detection={SCORED} />);
+    expect(plate("Detected").parentElement).not.toHaveClass("page-lg:grid-cols-2");
+  });
+
+  it("fills the detection meter with the text colour: not green, and not a colour of the five lines (D64)", () => {
+    render(<TrackOriginBlock provenance={null} detection={SCORED} />);
+    expect(screen.getByRole("meter").firstElementChild).toHaveClass("bg-foreground");
+  });
+
   it("with no declaration, shows the detected part only", () => {
     render(<TrackOriginBlock provenance={null} detection={SCORED} />);
     expect(screen.getByRole("heading", { level: 2, name: "How this track was made" })).toBeInTheDocument();
@@ -128,12 +145,12 @@ describe("TrackOriginBlock five lines (D58 PD131)", () => {
     expect(visibleDds).toHaveLength(6);
   });
 
-  it("uses three columns from sm (the line beside the value) and two below it (the line under the value)", () => {
+  it("puts the line beside the value where the box has room, under it where it has not, and stacks everything in a very narrow one", () => {
     render(<TrackOriginBlock provenance={MIXED} detection={EMPTY} seed="t1" />);
     const dl = declaredList();
-    expect(dl).toHaveClass("grid-cols-[auto_1fr]", "sm:grid-cols-[auto_1fr_auto]");
-    expect(dl.querySelector("dd")).toHaveClass("sm:col-span-2");
-    for (const line of screen.getAllByTestId("provenance-line")) expect(line.parentElement).toHaveClass("col-start-2", "sm:col-start-auto");
+    expect(dl).toHaveClass("@[14rem]:grid-cols-[auto_minmax(0,1fr)]", "@[26rem]:grid-cols-[auto_minmax(0,1fr)_auto]");
+    expect(dl.querySelector("dd")).toHaveClass("@[26rem]:col-span-2");
+    for (const line of screen.getAllByTestId("provenance-line")) expect(line.parentElement).toHaveClass("@[14rem]:col-start-2", "@[26rem]:col-start-auto");
   });
 
   it("leaves the detected part unchanged", () => {

@@ -565,3 +565,61 @@ describe("TrackRowSkeleton five lines (D58)", () => {
     }
   });
 });
+
+describe("TrackRow on a plate (D64)", () => {
+  const PLATE: TrackRowTrack = { ...FULL, partOrigins: "AHSNH", aiClassification: "AiAssisted", hasPreview: true };
+
+  it("draws the track's lines on the provenance button: the same name and panel, no icon", async () => {
+    renderRow(<TrackRow track={PLATE} />, { variant: "plate" });
+    const button = screen.getByRole("button", { name: "How Night Drive was made" });
+    expect(within(button).getByTestId("provenance-lines")).toHaveAttribute("aria-hidden", "true");
+    expect(button.querySelector(".lucide-sparkles")).toBeNull();
+    // Once: not under the creator line too.
+    expect(screen.getAllByTestId("provenance-lines")).toHaveLength(1);
+    await userEvent.click(button);
+    const panel = screen.getByRole("group", { name: "How this track was made" });
+    expect(panel).toHaveTextContent("Made with Suno");
+    expect(within(panel).getByTestId("row-provenance-parts")).toHaveTextContent("LyricsMade by a person");
+  });
+
+  it("keeps the icon when the lines can't be drawn, so the button is never empty", () => {
+    renderRow(<TrackRow track={{ ...PLATE, partOrigins: null }} />, { variant: "plate" });
+    expect(screen.getByRole("button", { name: "How Night Drive was made" }).querySelector(".lucide-sparkles")).not.toBeNull();
+  });
+
+  it("has a round play key at the end, not over the cover, and nothing there without a preview", () => {
+    renderRow(<TrackRow track={PLATE} />, { variant: "plate" });
+    const play = screen.getByRole("button", { name: "Play Night Drive by Ana Kola" });
+    expect(play.className).toContain("rounded-full");
+    expect(play.className).not.toContain("opacity-0");
+    cleanup();
+    renderRow(<TrackRow track={{ ...PLATE, hasPreview: false }} />, { variant: "plate" });
+    expect(screen.queryByRole("button", { name: /^Play/ })).not.toBeInTheDocument();
+  });
+
+  it("says how the track was made first in its menu, for the widths where the button has no room", async () => {
+    renderRow(<TrackRow track={PLATE} />, { variant: "plate" });
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    const menu = screen.getByRole("menu");
+    const lines = [...menu.querySelectorAll("span.block")].map((el) => [el.textContent, el.className.includes("page-md:hidden")]);
+    expect(lines).toEqual([
+      ["AI-assisted", true], ["Made with Suno", true],
+      ["Genre: Synthwave", false], ["Released 27 Nov 2026", false], ["Length 4:05", false],
+    ]);
+  });
+
+  it("leaves the other lists' menus as they were", async () => {
+    renderRow(<TrackRow track={PLATE} />, { variant: "compact" });
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Night Drive" }));
+    expect(screen.getByRole("menu")).not.toHaveTextContent("Made with");
+  });
+
+  it("loads at the plate's own height, laid out like the list", () => {
+    render(<TrackRowSkeleton rows={2} variant="plate" leading listClassName="page-lg:grid" />);
+    const rows = screen.getAllByTestId("track-row-skeleton-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].className).toContain("min-h-16");
+    expect(rows[0].parentElement?.className).toContain("page-lg:grid");
+    expect(screen.queryByTestId("track-row-skeleton-strip")).not.toBeInTheDocument();
+  });
+});

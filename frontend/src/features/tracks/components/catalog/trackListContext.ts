@@ -1,7 +1,11 @@
 import { createContext, useContext } from "react";
 import type { QueueTrack } from "@/features/player/player.types";
 
-export type TrackListVariant = "table" | "compact";
+/**
+ * `table`: the catalog's lists, with columns from page-lg. `compact`: a short list with no columns. `plate` (D64): the home
+ * page's charts, on a raised panel: a larger cover, the five lines in a channel and the play button at the row's end.
+ */
+export type TrackListVariant = "table" | "compact" | "plate";
 /**
  * The optional columns a `table` list shows from `page-lg` (D24 DP5). A page lists only the columns its data has.
  * D58 (PD131): "parts" is the track's five lines, first among the columns; a list without it draws the lines under the

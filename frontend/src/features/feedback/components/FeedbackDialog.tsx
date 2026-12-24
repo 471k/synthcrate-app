@@ -298,7 +298,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                       )}
                       {a.status === "error" && (
                         <span title="Upload failed" className="shrink-0">
-                          <AlertCircle className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+                          <AlertCircle className="h-3.5 w-3.5 text-destructive-text" aria-hidden="true" />
                         </span>
                       )}
                       <button

@@ -1,21 +1,10 @@
-/* The user manual's behaviour (theme, role tabs, collapsible nav and the rest). A file, not an inline <script>:
+/* The user manual's behaviour (role tabs, collapsible nav, search and the rest). A file, not an inline <script>:
    the enforced Content-Security-Policy (script-src 'self', no 'unsafe-inline') refuses inline scripts (D21). */
 (function () {
   "use strict";
 
-  /* ── Theme ─────────────────────────────────────────────────── */
-  var root = document.documentElement;
-  var savedTheme = null;
-  try { savedTheme = localStorage.getItem("manualTheme"); } catch (e) {}
-  if (savedTheme) root.setAttribute("data-theme", savedTheme);
-  document.getElementById("theme-toggle").addEventListener("click", function () {
-    var current = root.getAttribute("data-theme");
-    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var isDarkNow = current ? current === "dark" : prefersDark;
-    var next = isDarkNow ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    try { localStorage.setItem("manualTheme", next); } catch (e) {}
-  });
+  /* The manual is dark for everyone since D64 (PD162), and had a light/dark button before: forget what it saved. */
+  try { localStorage.removeItem("manualTheme"); } catch (e) {}
 
   /* ── Role tabs ─────────────────────────────────────────────── */
   var roleTabs = Array.prototype.slice.call(document.querySelectorAll(".role-tab"));

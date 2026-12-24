@@ -233,6 +233,12 @@ follow buttons for each artist and the label.
 
 States today (loading, 404 "Track not found", 410 "This track was removed") are already right; keep the wording.
 
+**Done since (D64, 2026-12-24).** Items 1 and 2 without queue and Embed, and item 3's Genre, Length and Released, plus the
+release: record and cover, title, creator, badge, play, Share or Copy link, Report on the first screen, the facts in a strip
+under it, as Beatport does (captured above on 2026-11-28; on 2026-12-24 its pages and Bandcamp's refused automated visits, so
+neither was looked at again). "Made with" and "Vocals" stay in the badge and in "Declared by the creator". Detection beside
+declaration has no peer: a known divergence (§15). Still open: items 5, 6 and 7, the Embed action.
+
 ---
 
 ## §7 Release page (`/release/:slug`)
@@ -292,6 +298,12 @@ New tracks and a genre index, with neutral copy replacing the tattoo-studio text
 Marketing stays at `/features`, `/pricing`, `/faq`. Signed-in role redirects are unchanged (a listener still lands on
 `/discover`, where the onboarding tour mounts). Two small public reads are added: newest tracks and the genre list.
 Implementation: `overnight-prompt-public-catalog-ux-2026-11-28.md` P2.
+
+**Done since (D64, PD158, PD159, 2026-12-24).** One featured track on a first screen (this week's No. 1, else a staff pick,
+else the newest) with a record that lights up while it plays; Top 10 and Hype 10 as plates with the five lines in every row;
+staff picks and new tracks as crates that scroll sideways. A single featured track in place of the benchmarks' banner grids is
+our own choice: it needs no artwork team and no hand-picked dates (§18). Charts opens as a menu in the header
+(PD160), as Beatport's Genres does.
 
 ---
 

@@ -1,7 +1,8 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { Button } from "@/shared/components/ui/button";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { CoverArt } from "@/shared/components/CoverArt";
 import { cn } from "@/shared/utils/cn";
 import { formatDuration } from "@/shared/utils/catalogFormat";
@@ -12,14 +13,20 @@ import type { PlayerControls } from "./PlayerHost";
 const ICON_BUTTON =
   "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
-/** The native range input, in theme colours: no new package (no slider primitive in the repo). */
-const RANGE = "h-11 w-full cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md";
+/** Previous and next: round grey keys (D64). */
+const KEY = cn(buttonVariants({ variant: "outline", size: "icon" }), "h-11 w-11 shrink-0 rounded-full");
+
+/** The native range input (no new package, no slider primitive in the repo), as a channel with a key in it. */
+const RANGE = "range-cut h-11 w-full rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+/** How far the channel is lit, 0 to 1. A custom property set by script, which the CSP allows (a `style=""` attribute it doesn't). */
+const lit = (fraction: number) => ({ "--range-fill": Math.min(1, Math.max(0, fraction)) }) as CSSProperties;
 
 /**
  * The player bar (D60, spec §4.5): fixed to the bottom of the viewport, after the page in the tab order, never trapping
  * focus. One row from `page-md`; below it two rows (the track and its controls over the seek slider), and the volume
  * hides on touch screens, where the device's own volume applies. States: loading (`aria-busy`, a spinner on the play
  * button), error (a message and "Try again"), playing and paused. Not rendered while idle (`PlayerHost`).
+ * D64: the bar is a plate; play is the green key, previous and next are grey ones, close and mute stay flat.
  */
 export function PlayerBar({ controls }: { controls: PlayerControls }) {
   const dispatch = useAppDispatch();
@@ -41,7 +48,7 @@ export function PlayerBar({ controls }: { controls: PlayerControls }) {
 
   return (
     <section aria-label="Player" aria-busy={loading} data-testid="player-bar"
-      className="fixed inset-x-0 bottom-0 z-[90] border-t border-rule bg-background text-foreground shadow-md">
+      className="fixed inset-x-0 bottom-0 z-[90] border-t border-rule bg-card text-foreground surface-plate">
       <div className="mx-auto grid max-w-screen-xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-1
         page-md:grid-cols-[minmax(0,18rem)_auto_minmax(0,1fr)_auto] page-md:gap-x-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -66,18 +73,18 @@ export function PlayerBar({ controls }: { controls: PlayerControls }) {
             aiClassification={track.aiClassification} partOrigins={track.partOrigins} />
         </div>
 
-        <div className="flex items-center gap-1">
-          <button type="button" className={ICON_BUTTON} aria-label="Previous" onClick={controls.previous}>
+        <div className="flex items-center gap-1 page-md:gap-2">
+          <button type="button" className={KEY} aria-label="Previous" onClick={controls.previous}>
             <SkipBack className="h-5 w-5" aria-hidden="true" />
           </button>
           <button type="button" aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} aria-pressed={playing}
             onClick={status === "error" ? () => dispatch(retryRequested()) : controls.toggle}
-            className={cn(ICON_BUTTON, "h-[46px] w-[46px] rounded-full bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground")}>
+            className={cn(buttonVariants({ variant: "default", size: "icon" }), "h-[46px] w-[46px] shrink-0 rounded-full")}>
             {loading
               ? <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
               : playing ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
           </button>
-          <button type="button" className={ICON_BUTTON} aria-label="Next" onClick={controls.next} disabled={index >= count - 1}>
+          <button type="button" className={KEY} aria-label="Next" onClick={controls.next} disabled={index >= count - 1}>
             <SkipForward className="h-5 w-5" aria-hidden="true" />
           </button>
           <button type="button" className={ICON_BUTTON} aria-label="Close player" onClick={() => dispatch(stopped())}>
@@ -88,7 +95,7 @@ export function PlayerBar({ controls }: { controls: PlayerControls }) {
         <div className="col-span-2 flex min-w-0 items-center gap-2 page-md:col-span-1">
           {status === "error" ? (
             <div className="flex flex-1 items-center justify-between gap-3">
-              <p role="alert" className="text-sm text-destructive">Couldn't load this preview.</p>
+              <p role="alert" className="text-sm text-destructive-text">Couldn't load this preview.</p>
               <Button variant="outline" className="min-h-11" onClick={() => dispatch(retryRequested())}>Try again</Button>
             </div>
           ) : (
@@ -97,7 +104,7 @@ export function PlayerBar({ controls }: { controls: PlayerControls }) {
                 {formatDuration(position)}
               </span>
               <input type="range" aria-label="Preview" min={0} max={Math.max(total, 1)} step={1000} value={position}
-                aria-valuetext={timeText} disabled={total === 0} className={RANGE}
+                aria-valuetext={timeText} disabled={total === 0} className={RANGE} style={lit(total > 0 ? position / total : 0)}
                 onChange={(e) => controls.seek(Number(e.currentTarget.value))} />
               <span aria-hidden="true" className="w-10 shrink-0 text-xs tabular-nums text-muted-foreground">
                 {formatDuration(total)}
@@ -113,7 +120,8 @@ export function PlayerBar({ controls }: { controls: PlayerControls }) {
               {muted || volume === 0 ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
             </button>
             <input type="range" aria-label="Volume" min={0} max={100} step={5} value={muted ? 0 : Math.round(volume * 100)}
-              className={cn(RANGE, "w-24")} onChange={(e) => dispatch(volumeChanged(Number(e.currentTarget.value) / 100))} />
+              className={cn(RANGE, "w-24")} style={lit(muted ? 0 : volume)}
+              onChange={(e) => dispatch(volumeChanged(Number(e.currentTarget.value) / 100))} />
           </div>
         </div>
       </div>
