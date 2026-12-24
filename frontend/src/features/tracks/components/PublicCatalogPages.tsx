@@ -7,16 +7,28 @@ import { Label } from "@/shared/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { cn } from "@/shared/utils/cn";
 import { SeoHead } from "@/features/seo/SeoHead";
-import { CoverArt } from "@/shared/components/CoverArt";
+import { useAppSelector } from "@/app/hooks";
+import { selectTrackStatus } from "@/features/player/playerSlice";
+import { RecordArt } from "@/shared/components/RecordArt";
 import { TrackList } from "./catalog/TrackList";
 import { TrackRow } from "./catalog/TrackRow";
 import { apiErrorMessage, useGetPublicGenreQuery, useGetPublicReleaseQuery } from "../tracksApi";
+import type { PublicRelease } from "../tracks.types";
 
 /** Radix Select items cannot have an empty value, so "All" uses this sentinel and maps to "no sub-genre". */
 const ALL_SUB_GENRES = "__all__";
 
 function errorStatus(error: unknown): number | undefined {
   return typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
+}
+
+/** The release's cover as a record (D64), whose rings turn while any of its tracks plays. */
+function ReleaseRecord({ release }: { release: PublicRelease }) {
+  const playing = useAppSelector((s) => release.tracks.some((t) => selectTrackStatus(s, t.id) === "playing"));
+  return (
+    <RecordArt coverUrl={release.coverUrl} releaseTitle={release.title} placeholderKey={release.slug} playing={playing} priority
+      className="mx-auto max-w-80 shrink-0 page-md:mx-0 page-md:w-80" />
+  );
 }
 
 /** A public release page (risk-areas P6): its tracks, with the SEO head from the shared payload. */
@@ -44,10 +56,10 @@ export function PublicReleasePage() {
       {data && (
         <article className="space-y-4">
           {/* D18: the cover above the title on small screens, beside it from the md breakpoint. */}
-          <header className="flex flex-col gap-4 page-md:flex-row page-md:items-end">
-            <CoverArt url={data.coverUrl} size="lg" releaseTitle={data.title} placeholderKey={data.slug} loading="eager" className="page-md:w-64" />
+          <header className="flex flex-col gap-6 pb-2 page-md:flex-row page-md:items-center">
+            <ReleaseRecord release={data} />
             <div className="min-w-0 space-y-1">
-              <h1 className="font-display break-words text-2xl font-bold tracking-tight">{data.title}</h1>
+              <h1 className="font-display break-words text-4xl font-bold tracking-tight">{data.title}</h1>
               <p className="text-sm text-muted-foreground">
                 by {data.creatorSlug ? <Link to={`/artist/${data.creatorSlug}`} className="underline">{data.creatorName}</Link> : data.creatorName}
                 {data.publishedAt && <> · {new Date(data.publishedAt).getFullYear()}</>}
@@ -112,7 +124,7 @@ export function GenrePage() {
       {data && !isError && (
         <section className="space-y-4" aria-labelledby="genre-heading">
           <header className="space-y-1">
-            <h1 id="genre-heading" className="font-display text-2xl font-bold tracking-tight">{data.name}</h1>
+            <h1 id="genre-heading" className="font-display break-words text-4xl font-bold tracking-tight">{data.name}</h1>
             <p className="text-sm">
               <Link to={`/charts/genre-top-100?genre=${encodeURIComponent(data.slug)}`} className="underline">This week&apos;s {data.name} Top 100</Link>
             </p>

@@ -179,7 +179,8 @@ for (const [width, height] of [[1280, 900], [390, 844]] as const) {
       order.forEach((name, i) => { delays[name] = 300 + i * 450; });
       await mocks(page, { delays });
       await page.goto("/");
-      await expect(hero(page)).toBeVisible();
+      // This measures how far things move, not how fast they come: a busy machine gets time to load.
+      await expect(hero(page)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("list", { name: "New tracks" })).toBeVisible();
       await expect(page.getByRole("list", { name: "Staff picks" })).toBeVisible();
       await page.waitForTimeout(200);

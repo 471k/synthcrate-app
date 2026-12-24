@@ -1,10 +1,10 @@
 import { Link, useParams } from "react-router-dom";
 import { Music, UserRound } from "lucide-react";
+import { CrateSleeve } from "./CrateSleeve";
 import { PublicCatalogLayout } from "./PublicCatalogLayout";
 import { SeoHead } from "@/features/seo/SeoHead";
 import { useGetPublicCreatorQuery } from "@/features/tracks/tracksApi";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
-import { CoverArt } from "@/shared/components/CoverArt";
 import { TrackList } from "@/features/tracks/components/catalog/TrackList";
 import { COLUMNS_WITHOUT_PARTS } from "@/features/tracks/components/catalog/trackListContext";
 import { TrackRow } from "@/features/tracks/components/catalog/TrackRow";
@@ -55,7 +55,7 @@ export function PublicCreatorPage() {
               fallbackClassName="hidden"
             />
           )}
-          <header className="flex flex-col gap-4 page-md:flex-row page-md:items-start">
+          <header className="surface-plate flex flex-col gap-4 rounded-xl border border-transparent bg-card p-4 page-md:flex-row page-md:items-start page-md:p-5">
             {data.profileImageUrl ? (
               <ImageWithFallback
                 src={data.profileImageUrl}
@@ -69,7 +69,7 @@ export function PublicCreatorPage() {
               </div>
             )}
             <div className="min-w-0 space-y-3">
-              <h1 className="font-display text-2xl font-bold tracking-tight">{data.name}</h1>
+              <h1 className="font-display break-words text-4xl font-bold tracking-tight">{data.name}</h1>
               {data.bio && <ShowMoreText text={data.bio} className="text-sm text-muted-foreground" />}
               {data.socialLinks.length > 0 && (
                 <ul className="flex flex-wrap gap-x-4" aria-label="Social accounts">
@@ -82,7 +82,7 @@ export function PublicCreatorPage() {
                           href={link.profileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                          className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
                         >
                           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                           <span className="font-medium">{label}</span>
@@ -98,7 +98,7 @@ export function PublicCreatorPage() {
           </header>
 
           <section aria-labelledby="creator-tracks" className="space-y-3">
-            <h2 id="creator-tracks" className="text-lg font-semibold">Tracks</h2>
+            <h2 id="creator-tracks" className="font-display text-2xl font-bold tracking-tight">Tracks</h2>
             {data.tracks.length === 0 ? (
               <ResourceEmptyState icon={<Music className="h-10 w-10" />} heading="No tracks yet" body={`${data.name} hasn't published any tracks yet.`} />
             ) : (
@@ -110,13 +110,17 @@ export function PublicCreatorPage() {
 
           {data.releases.length > 0 && (
             <section aria-labelledby="creator-releases" className="space-y-3">
-              <h2 id="creator-releases" className="text-lg font-semibold">Releases</h2>
-              <ul className="divide-y rounded-md border" aria-label={`Releases by ${data.name}`}>
+              <h2 id="creator-releases" className="font-display text-2xl font-bold tracking-tight">Releases</h2>
+              {/* D64: a crate of sleeves, standing still: every release is on the page, nothing scrolls sideways. */}
+              <ul className="surface-well grid grid-cols-2 gap-x-4 gap-y-6 rounded-xl p-4 page-sm:grid-cols-3 page-md:grid-cols-4" aria-label={`Releases by ${data.name}`}>
                 {data.releases.map((r) => (
-                  <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                    <CoverArt url={r.coverUrl} size="md" placeholderKey={r.slug} />
-                    <Link to={`/release/${r.slug}`} className="min-w-0 flex-1 truncate font-medium underline-offset-2 hover:underline">{r.title}</Link>
-                    <span className="tabular-nums text-muted-foreground">
+                  <li key={r.id} className="relative min-w-0 rounded-md focus-within:ring-2 focus-within:ring-ring">
+                    <CrateSleeve coverUrl={r.coverUrl} placeholderKey={r.slug} />
+                    <Link to={`/release/${r.slug}`}
+                      className="mt-2 block truncate text-sm font-semibold leading-5 underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-hidden">
+                      {r.title}
+                    </Link>
+                    <span className="block text-xs leading-6 tabular-nums text-muted-foreground">
                       {r.publishedAt && <>{new Date(r.publishedAt).getFullYear()} · </>}
                       {r.trackCount === 1 ? "1 track" : `${r.trackCount} tracks`}
                     </span>

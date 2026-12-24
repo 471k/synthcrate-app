@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { CoverArt } from "@/shared/components/CoverArt";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 import { PlayButton } from "@/features/player/components/PlayButton";
 import { toQueue, toQueueTrack } from "@/features/player/queue";
 import { CLASSIFICATION_LABELS } from "@/features/tracks/provenanceParts";
 import type { PublicCatalogTrack } from "@/features/tracks/tracks.types";
+import { CrateSleeve } from "./CrateSleeve";
 
 /** The box and the scrolling list, shared with the loading state so nothing moves when the tracks arrive. */
 const CRATE = "surface-well rounded-xl";
@@ -32,17 +32,13 @@ export function TrackCrate({ label, tracks }: { label: string; tracks: PublicCat
           const index = queue.findIndex((q) => q.id === track.id);
           return (
             <li key={track.id} className={cn(ITEM, "group relative rounded-md focus-within:ring-2 focus-within:ring-ring")}>
-              <div className="relative pt-8">
-                <div aria-hidden="true" className="record-disc pointer-events-none absolute inset-x-[7%] top-0 aspect-square" />
-                <div className="relative">
-                  <CoverArt url={track.coverUrl} size="lg" placeholderKey={track.id} className="max-w-none" />
-                  {track.hasPreview && (
-                    <PlayButton variant="overlay" className="bottom-2 left-auto right-2 top-auto"
-                      track={index >= 0 ? queue[index] : toQueueTrack(track)} queue={index >= 0 ? queue : undefined}
-                      index={index >= 0 ? index : undefined} />
-                  )}
-                </div>
-              </div>
+              <CrateSleeve coverUrl={track.coverUrl} placeholderKey={track.id}>
+                {track.hasPreview && (
+                  <PlayButton variant="overlay" className="bottom-2 left-auto right-2 top-auto"
+                    track={index >= 0 ? queue[index] : toQueueTrack(track)} queue={index >= 0 ? queue : undefined}
+                    index={index >= 0 ? index : undefined} />
+                )}
+              </CrateSleeve>
               <Link to={`/track/${track.slug}`} data-row-link=""
                 className="mt-2 block truncate text-sm font-semibold leading-5 after:absolute after:inset-0 after:content-[''] focus-visible:outline-hidden">
                 {track.title}

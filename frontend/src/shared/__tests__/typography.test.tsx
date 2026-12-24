@@ -108,8 +108,10 @@ describe("typography (slice 5)", () => {
       [...src.matchAll(/<(\w+)\b[^>]*\bfont-display\b/g)].filter((m) => m[1] !== "h1").map((m) => `${path.split("/").pop()} ${m[1]}`));
     expect(others.sort()).toEqual([
       "ChangePasswordPage.tsx CardTitle", "ClientRegisterPage.tsx CardTitle", "CreatorRegisterPage.tsx CardTitle",
-      "ForgotPasswordPage.tsx CardTitle", "HomePage.tsx TrackRow", "HomePage.tsx h2", "HomePage.tsx h2", "LoginPage.tsx CardTitle", "RequestChangeEmailPage.tsx CardTitle",
-      "ResetPasswordPage.tsx CardTitle",
+      "ForgotPasswordPage.tsx CardTitle", "HomePage.tsx TrackRow", "HomePage.tsx h2", "HomePage.tsx h2", "LoginPage.tsx CardTitle",
+      "PrivacyPolicyPage.tsx h2", "PublicCreatorPage.tsx h2", "PublicCreatorPage.tsx h2",
+      "RequestChangeEmailPage.tsx CardTitle", "ResetPasswordPage.tsx CardTitle", "SearchPage.tsx h2", "TermsOfServicePage.tsx h2",
+      "TrackOriginBlock.tsx h2",
     ]);
   });
 

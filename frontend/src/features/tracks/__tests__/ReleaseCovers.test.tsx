@@ -135,6 +135,8 @@ describe("Public pages with release covers", () => {
     renderAt("/artist/ana", "/artist/:slug", <PublicCreatorPage />);
     const releases = await screen.findByRole("list", { name: "Releases by Ana Kola" });
     const releaseItems = within(releases).getAllByRole("listitem");
+    expect(within(releaseItems[0]).getByRole("link", { name: "Night Drive EP" })).toHaveAttribute("href", "/release/night-drive-ep");
+    expect(releaseItems[0]).toHaveTextContent("2026 · 1 track");
     expect(releaseItems[0].querySelector("img")).toHaveAttribute("src", COVER);
     expect(within(releaseItems[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
 

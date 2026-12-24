@@ -39,6 +39,8 @@ async function mocks(page: Page) {
   await page.route("**/api/v1/ai-generators", (r) => r.fulfill(json([{ id: "a1", name: "Suno", slug: "suno", isOther: false }])));
 }
 
+/** The header's magnifying glass. The footer has a "Search" link too, at every width (D64). */
+const headerSearchLink = (page: Page) => page.getByRole("banner").getByRole("link", { name: "Search", exact: true });
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function expectNoAxe(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
@@ -53,7 +55,7 @@ test("from 1100 the header has a search box; Enter opens the results, which pass
     const box = page.getByRole("search", { name: "Site search" }).getByRole("searchbox");
     await expect(box).toBeVisible();
     expect(Math.round((await box.boundingBox())!.height), `a 44 px box at ${width}`).toBeGreaterThanOrEqual(44);
-    await expect(page.getByRole("link", { name: "Search", exact: true })).toBeHidden();
+    await expect(headerSearchLink(page)).toBeHidden();
     // The header keeps its height and doesn't fold.
     expect(Math.round((await page.locator("header[aria-label='Site header']").boundingBox())!.height)).toBe(57);
     await expect(page.getByRole("button", { name: "Site menu" })).toHaveCount(0);
@@ -76,7 +78,7 @@ test("below 1100 a 44 px search link replaces the box, at 100 % and 200 % text, 
   for (const width of [320, 390, 800, 1099]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/discover");
-    const link = page.getByRole("link", { name: "Search", exact: true });
+    const link = headerSearchLink(page);
     await expect(link, `the link at ${width}`).toBeVisible();
     const b = (await link.boundingBox())!;
     expect(Math.round(b.height), `44 px tall at ${width}`).toBeGreaterThanOrEqual(44);
@@ -87,7 +89,7 @@ test("below 1100 a 44 px search link replaces the box, at 100 % and 200 % text, 
   await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/discover");
-  await expect(page.getByRole("link", { name: "Search", exact: true })).toBeVisible();
+  await expect(headerSearchLink(page)).toBeVisible();
   const row = await page.getByTestId("public-header-row").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(row, "the header row fits at 390 with 200 % text").toBeLessThanOrEqual(0);
 });
@@ -96,7 +98,7 @@ test("at 390 the search page: tabs, a type's page with Next, and axe", async ({ 
   await mocks(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/discover");
-  await page.getByRole("link", { name: "Search", exact: true }).click();
+  await headerSearchLink(page).click();
   await expect(page).toHaveURL(/\/search$/);
   await expect(page.getByText("Search the catalog")).toBeVisible();
   await expectNoAxe(page, "/search empty at 390");
