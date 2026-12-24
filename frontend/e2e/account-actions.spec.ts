@@ -131,6 +131,16 @@ async function expectNoAxeViolations(page: Page, where: string) {
   expect(results.violations, `${where}\n` + results.violations.map((v) => `- [${v.id}] ${v.help} (${v.nodes.length})`).join("\n")).toEqual([]);
 }
 
+/**
+ * On the home page, and staying there. The URL alone is not enough: it was "/" for up to half a second before the account
+ * guard's redirect to the sign-in page landed, so a check of the URL mostly passed on that bug.
+ */
+async function expectSettledOnHome(page: Page) {
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.waitForURL(/\/login/, { timeout: 2_000 }), "no redirect to the sign-in page").rejects.toThrow(/Timeout/);
+  await expect(page.getByText("New music made with AI, charted every week.")).toBeVisible();
+}
+
 test("a Google account deletes itself with the emailed link, end to end", async ({ page }) => {
   const server = await accountServer(page);
   await signInWithGoogle(page);
@@ -162,7 +172,7 @@ test("a Google account deletes itself with the emailed link, end to end", async 
   await dialog.getByRole("button", { name: "Delete permanently" }).click();
 
   // Signed out, on the home page; the request carried the link's token and nothing else.
-  await expect(page).toHaveURL(/\/$/);
+  await expectSettledOnHome(page);
   expect(server.deleted).toEqual([{ confirmationToken: server.outbox[0].split("confirm=")[1] }]);
   expect(await page.evaluate(() => localStorage.getItem("auth_token") ?? sessionStorage.getItem("auth_token"))).toBeNull();
 });
@@ -214,7 +224,7 @@ test("a Google account deletes itself by confirming with Google", async ({ page 
 
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete permanently" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expectSettledOnHome(page);
   // The ID token carried the nonce the server issued for this action.
   expect(server.deleted).toEqual([{ googleIdToken: "stub-id-token:nonce-1" }]);
 });

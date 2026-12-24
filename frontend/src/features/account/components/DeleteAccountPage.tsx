@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Trash2 } from "lucide-react";
+import { flushSync } from "react-dom";
 import { useForm } from "react-hook-form";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -72,14 +73,12 @@ function useDeleteAndSignOut() {
   async function send(request: DeleteMyAccountRequest): Promise<unknown> {
     const result = await deleteMyAccount(request);
     if ("error" in result) return result.error;
-    // The home page first, the sign-out once it is showing. Signing out while this page (behind the account guard) is
-    // still the current one made the guard send the person to the sign-in page, with this page to come back to.
-    // The account is gone either way, so the sign-out happens even if the navigation fails.
-    try {
-      await navigate("/", { replace: true });
-    } finally {
-      dispatch(logout());
-    }
+    // The account is gone, so sign out first, whatever happens to the navigation. This page is behind the account guard,
+    // which answers a sign-out with its own redirect to the sign-in page. `flushSync` makes it do that now, so the way
+    // home starts after it and replaces it. (Going home first doesn't work: React Router's promise resolves before the
+    // home page is on screen, so the guard was still there to see the sign-out, and its redirect came last.)
+    flushSync(() => { dispatch(logout()); });
+    await navigate("/", { replace: true });
     return null;
   }
 
