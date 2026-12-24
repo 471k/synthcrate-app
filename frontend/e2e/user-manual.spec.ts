@@ -21,20 +21,20 @@ test("is dark on every device, has no theme button, and forgets an old choice", 
   expect(await page.evaluate(() => localStorage.getItem("manualTheme"))).toBeNull();
 });
 
-test("passes axe at 1280 and 360, with each role open and with the search open", async ({ page }) => {
-  for (const width of [1280, 360]) {
+for (const width of [1280, 360]) {
+  test(`passes axe at ${width}, with each role open and with the search open`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(MANUAL);
     for (const role of ["Listener", "Creator", "Admin", "Everyone"]) {
       await page.getByRole("tab", { name: role }).click();
       const results = await new AxeBuilder({ page }).include("#topbar").include("#sidebar").withTags(WCAG_TAGS).analyze();
-      expect(results.violations.map((v) => `${v.id} ${v.nodes.length}`), `${role} at ${width}`).toEqual([]);
+      expect(results.violations.map((v) => `${v.id} ${v.nodes.length}`), role).toEqual([]);
     }
     expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations.map((v) => `${v.id} ${v.nodes[0].target}`)).toEqual([]);
     await page.getByRole("button", { name: "Search manual" }).click();
     expect((await new AxeBuilder({ page }).include("#search-modal").withTags(WCAG_TAGS).analyze()).violations.map((v) => `${v.id} ${v.nodes[0].target}`)).toEqual([]);
-  }
-});
+  });
+}
 
 test("search finds a guide and opens it, and a guide's address opens it directly", async ({ page }) => {
   await page.goto(MANUAL);
