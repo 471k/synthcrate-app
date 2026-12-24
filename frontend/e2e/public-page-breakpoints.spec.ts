@@ -176,6 +176,8 @@ test("Discover: at 1280x900 rows are 56 px plus the hairline and at least 10 of 
 
 // PD156: the key's sentence and link make it 784 px long. It stays one 16 px line at 1280 on Discover and on a chart, whose
 // column is 736 px (there it takes its smaller gaps), and its link is a 24 px target that doesn't make the line taller.
+// The line must end at least 16 px before the column does: text is wider on Linux (11 px over this line), so a line that
+// only just fits on one system wraps on another.
 test("the five-lines key is one 16 px line at 1280 on Discover and on a chart, with a 24 px link; it wraps at 320", async ({ page }) => {
   await mocks(page);
   await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TWENTY, page: 1, pageSize: 20, totalCount: 20 })));
@@ -190,8 +192,11 @@ test("the five-lines key is one 16 px line at 1280 on Discover and on a chart, w
     const link = key.getByRole("link", { name: "What the five parts are" });
     await expect(link).toHaveAttribute("href", "/user-manual/index.html#listener-ai-labels");
     await page.evaluate(() => document.fonts.ready);
-    expect((await key.boundingBox())!.height, `one line on ${path}`).toBe(16);
-    expect((await link.boundingBox())!.height, `the link's target on ${path}`).toBeGreaterThanOrEqual(24);
+    const box = (await key.boundingBox())!;
+    const linkBox = (await link.boundingBox())!;
+    expect(box.height, `one line on ${path}`).toBe(16);
+    expect(box.x + box.width - (linkBox.x + linkBox.width), `room to spare on ${path}`).toBeGreaterThanOrEqual(16);
+    expect(linkBox.height, `the link's target on ${path}`).toBeGreaterThanOrEqual(24);
     await page.setViewportSize({ width: 320, height: 900 });
     expect((await key.boundingBox())!.height, `wrapped on ${path}`).toBeGreaterThan(16);
     expect(await overflow(page), `no sideways scroll on ${path}`).toBeLessThanOrEqual(0);

@@ -13,19 +13,20 @@ const KEY_ORIGINS: PartOrigin[] = ["AiGenerated", "Human", "AiAssisted", "NotApp
  * decorative. PD156: the sentence says what the lines are, and a link opens the manual's section on the five parts. The
  * link is a 24 px target on a 16 px line (`-my-1 py-1`), so the key stays one line high.
  *
- * One line needs 784 px (49rem). The charts' reading column is 736 px, so between 44 and 49rem the gaps and swatches are
- * a little smaller (730 px); narrower than that the key wraps at its normal spacing.
+ * One line needs 784 px on Windows and about 795 px on Linux, whose text is wider. The charts' reading column is 736 px
+ * (46rem), so between 45 and 51rem the gaps and swatches are smaller (704 px, about 715 px on Linux); narrower than that
+ * the key wraps at its normal spacing.
  */
 export function ProvenanceLinesKey({ className }: { className?: string }) {
   return (
     <div data-testid="provenance-lines-key" className={cn("@container text-xs text-muted-foreground", className)}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 @min-[44rem]:@max-[49rem]:gap-x-2.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 @min-[45rem]:@max-[51rem]:gap-x-2">
         <p>Five lines show who made each part:</p>
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 @min-[44rem]:@max-[49rem]:gap-x-2.5">
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 @min-[45rem]:@max-[51rem]:gap-x-2">
           {KEY_ORIGINS.map((origin) => (
-            <li key={origin} className="flex items-center gap-1.5 @min-[44rem]:@max-[49rem]:gap-1">
+            <li key={origin} className="flex items-center gap-1.5 @min-[45rem]:@max-[51rem]:gap-1">
               <ProvenanceLine origin={origin} seed="key" index={0} pitch={8} width={24}
-                className="h-2 w-6 text-foreground @min-[44rem]:@max-[49rem]:w-5" />
+                className="h-2 w-6 text-foreground @min-[45rem]:@max-[51rem]:w-4" />
               <span>{ORIGIN_SHORT_LABELS[origin]}</span>
             </li>
           ))}
