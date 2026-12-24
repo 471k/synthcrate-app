@@ -323,6 +323,48 @@ body:has([data-area="admin"]) {
   --glow-key: 0 0 0 transparent;
 }
 
+/* ── The record (D64, PD161, PD163) ──────────────────────────────────────────────────────
+   Decoration only: what carries the last three is `aria-hidden` and takes no pointer. A public page's ground is a little
+   lighter at the top (`page-ground`); `page-grooves` spreads rings from the record behind the first screen. */
+@utility page-ground {
+  background-image: linear-gradient(180deg, #19191A 0, var(--color-background) 560px);
+}
+@utility page-grooves {
+  background-image: repeating-radial-gradient(circle at var(--groove-x, 74%) 400px, rgb(255 255 255 / .05) 0 1px, transparent 1.5px 11px);
+  mask-image: radial-gradient(circle at var(--groove-x, 74%) 400px, #000 200px, transparent 900px);
+}
+@utility record-disc {
+  border-radius: 9999px;
+  background-image:
+    conic-gradient(from 20deg, transparent 0 6%, rgb(242 242 244 / .2) 11%, transparent 17% 48%, rgb(242 242 244 / .26) 57%, transparent 65% 100%),
+    repeating-radial-gradient(circle, #0B0B0B 0 2px, #1F1F20 2.6px 4px);
+  --tw-shadow: 0 0 0 2px #050505, inset 0 0 0 5px #111112, 0 40px 70px -20px #000;
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+/* A soft ring of light; the element's mask sets where. The motion rule (PD163) is here and nowhere else: a ring turns
+   only while its element says `data-playing="true"`, stops where it is on pause, and never moves under reduced motion.
+   Below page-md it never moves, for anyone: on a phone slowed 6 times the turning rings added half again to what the
+   page works while a track plays (1.35 s against 0.90 s in 10 s; the limit was 5%).
+   Only `transform` changes. `--flare-turn` and `--flare-way` give a ring its own pace and direction. */
+@utility flare {
+  border-radius: 9999px;
+  pointer-events: none;
+  background-image: conic-gradient(rgb(108 255 58 / .14), rgb(108 255 58 / .95) 14%, rgb(108 255 58 / .14) 34%, rgb(108 255 58 / .62) 58%, rgb(108 255 58 / .14) 80%, rgb(108 255 58 / .14));
+  animation: flare-turn var(--flare-turn, 13s) linear infinite var(--flare-way, normal) paused;
+  &[data-playing="true"] {
+    animation-play-state: running;
+  }
+  @variant max-page-md {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes flare-turn {
+  to { transform: rotate(360deg); }
+}
+
 /* ── Fade-in animation (used by tab transitions in DiscoverPage) ─────────── */
 @keyframes fade-in {
   from { opacity: 0; }
