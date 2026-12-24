@@ -77,6 +77,15 @@ export async function mockApiFallback(page: Page) {
       body: JSON.stringify({ hasCompletedTour: true }),
     });
   });
+  // D64: a chart is an object with `entries`, and on the generic `[]` that name is Array.prototype.entries, a function: the
+  // home page would crash on it. An empty chart instead; a test about charts registers its own.
+  await page.route("**/api/v1/charts/*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ chartType: "OverallTop100", genreSlug: null, periodStart: null, periodEnd: null, version: 0, computedAt: null, nextCursor: null, entries: [] }),
+    });
+  });
   // D51: the account pages read GET account/me and branch on it; the generic `[]` isn't an account. An account with a
   // password is the default; a test about a Google or Apple account registers its own with mockMyAccount.
   await mockMyAccount(page, PASSWORD_ACCOUNT);

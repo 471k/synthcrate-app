@@ -108,13 +108,17 @@ test("FeedbackDialog submitted empty: title and description are red, the Type se
 test("an element with a border and no colour class still computes --color-border (the base-layer default)", async ({ page }) => {
   await discoverMocks(page);
   await page.goto("/discover");
-  const header = page.getByRole("banner").first();
-  await expect(header).toBeVisible();
-  const cls = await classes(header);
-  expect(cls).toMatch(/(^|\s)border-b(\s|$)/);
-  expect(cls, "no border colour class on it").not.toMatch(/(^|\s|:)border-(?!b(\s|$))[a-z]/);
-  const colour = await header.evaluate((node) => getComputedStyle(node).borderBottomColor);
-  expect(colour).toBe(await tokenColour(header, "border"));
+  await expect(page.getByRole("banner").first()).toBeVisible();
+  // An element of the test's own: the header stood here until D64 gave it a colour class, and any other could get one too.
+  await page.evaluate(() => {
+    const box = document.createElement("div");
+    box.id = "plain-border";
+    box.className = "border-b";
+    document.querySelector("main")!.append(box);
+  });
+  const box = page.locator("#plain-border");
+  const colour = await box.evaluate((node) => getComputedStyle(node).borderBottomColor);
+  expect(colour).toBe(await tokenColour(box, "border"));
   // Not preflight's currentColor, which is what would show if the default rule were lost.
-  expect(colour).not.toBe(await header.evaluate((node) => getComputedStyle(node).color));
+  expect(colour).not.toBe(await box.evaluate((node) => getComputedStyle(node).color));
 });
