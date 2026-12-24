@@ -124,6 +124,24 @@ describe("hard-coded text colours meet WCAG AA", () => {
     }
   });
 
+  // D64: `text-destructive` is the red a button is filled with, 2.84:1 as text on this canvas. Words and icons in red are
+  // `text-destructive-text`. Only a dormant module may still have it (left alone, PD128).
+  const FILL_AS_TEXT = /(?<![\w-])(?:[a-z0-9-]+:)*text-destructive(?![\w-])/;
+  const DORMANT = ["features/platform/components/PlatformReferralPage.tsx"];
+
+  it("never writes in the red that fills a button", () => {
+    const fill = must(themeBlock?.decls.get("--color-destructive"), "@theme --color-destructive");
+    const text = must(themeBlock?.decls.get("--color-destructive-text"), "@theme --color-destructive-text");
+    for (const [name, page] of Object.entries(PAGES)) {
+      expect(contrast(parseColour(fill), page), name).toBeLessThan(4.5);
+      expect(contrast(parseColour(text), page), name).toBeGreaterThanOrEqual(4.5);
+    }
+    const found = Object.entries(sources).filter(([, src]) => FILL_AS_TEXT.test(src)).map(([path]) => path.replace(/^\/src\//, ""));
+    expect(found).toEqual(DORMANT);
+    expect(FILL_AS_TEXT.test('"hover:text-destructive"')).toBe(true);
+    expect(FILL_AS_TEXT.test('"text-destructive-text text-destructive-foreground"')).toBe(false);
+  });
+
   it("would catch a regression: shades written for a white page fail, with or without a tint", () => {
     const sample = [
       '<p className="text-xs text-green-800">Paid</p>',

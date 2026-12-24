@@ -59,7 +59,7 @@ export function ConfirmChangeEmailPage() {
         )}
         {status === "error" && (
           <>
-            <XCircle className="h-10 w-10 mx-auto text-destructive" />
+            <XCircle className="h-10 w-10 mx-auto text-destructive-text" />
             <p className="font-semibold">Confirmation failed</p>
             <p className="text-sm text-muted-foreground">
               The link may have expired or already been used. Request a new one from your account settings.
