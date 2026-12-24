@@ -376,6 +376,19 @@ describe("DiscoverPage (D24: wide browse listing)", () => {
     expect(screen.getByRole("combobox", { name: "Made with" })).toHaveAccessibleDescription("The AI tool the creator used.");
   });
 
+  // D62: two of the five filters have a hint, which made the row ragged. In the row it is for screen readers only.
+  it("shows a hint in the Filters sheet and keeps it for screen readers in the filter row", async () => {
+    renderAt();
+    await screen.findByRole("link", { name: "Night Drive" });
+    const row = screen.getByRole("group", { name: "Filters" });
+    expect(within(row).getByText("The AI tool the creator used.")).toHaveClass("sr-only");
+    expect(within(row).getByText("From the creator's declaration.")).toHaveClass("sr-only");
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filter tracks" });
+    expect(within(sheet).getByText("The AI tool the creator used.")).not.toHaveClass("sr-only");
+    expect(within(sheet).getByText(/^From the creator's declaration: Fully AI means/)).not.toHaveClass("sr-only");
+  });
+
   it("marks a set filter as active", async () => {
     renderAt("/discover?vocals=Instrumental");
     await screen.findByRole("link", { name: "Night Drive" });

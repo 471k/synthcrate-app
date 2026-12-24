@@ -247,6 +247,74 @@ describe("TrackList header (D26 DP13)", () => {
   });
 });
 
+describe("RowProvenance's visible name (D62, WCAG 1.4.13)", () => {
+  const NAME = "How Night Drive was made";
+  const button = () => screen.getByRole("button", { name: NAME });
+  const label = () => screen.queryByTestId("row-provenance-name");
+
+  it("shows the button's own words while a mouse points at it, or at the label, and hides them when it leaves", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    expect(label()).not.toBeInTheDocument();
+    await user.hover(button());
+    expect(label()).toHaveTextContent(NAME);
+    expect(label()).toHaveAttribute("aria-hidden", "true");
+    expect(button()).not.toHaveAttribute("title");
+    // user-event leaves out `relatedTarget`, which browsers set and React reads, so this crossing is sent by hand.
+    fireEvent.pointerOut(button(), { relatedTarget: label() });
+    expect(label()).toBeInTheDocument();
+    fireEvent.pointerOut(label()!, { relatedTarget: screen.getByRole("link", { name: "Night Drive" }) });
+    expect(label()).not.toBeInTheDocument();
+  });
+
+  it("shows them on keyboard focus and hides them on blur", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    while (document.activeElement !== button()) await user.tab();
+    expect(label()).toHaveTextContent(NAME);
+    await user.tab();
+    expect(label()).not.toBeInTheDocument();
+  });
+
+  it("hides them on Escape, from a mouse or from the keyboard, and leaves the focus where it was", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    await user.hover(button());
+    await user.keyboard("{Escape}");
+    expect(label()).not.toBeInTheDocument();
+    while (document.activeElement !== button()) await user.tab();
+    expect(label()).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(label()).not.toBeInTheDocument();
+    expect(button()).toHaveFocus();
+  });
+
+  it("is absent while the panel is open, and on touch", async () => {
+    renderRow(<TrackRow track={FULL} />);
+    const user = userEvent.setup();
+    await user.hover(button());
+    await user.click(button());
+    expect(screen.getByRole("group", { name: "How this track was made" })).toBeInTheDocument();
+    expect(label()).not.toBeInTheDocument();
+    cleanup();
+    renderRow(<TrackRow track={FULL} />);
+    fireEvent.pointerEnter(button(), { pointerType: "touch" });
+    expect(label()).not.toBeInTheDocument();
+  });
+});
+
+describe("TrackList's column headers (PD157)", () => {
+  it("are plain labels: nothing to press, no sort state, normal weight", () => {
+    renderRow(<TrackRow track={FULL} />);
+    const header = screen.getByTestId("track-list-header");
+    expect(within(header).queryAllByRole("button", { hidden: true })).toEqual([]);
+    expect(within(header).queryAllByRole("link", { hidden: true })).toEqual([]);
+    expect(header.querySelector("[aria-sort], [tabindex], svg")).toBeNull();
+    expect(header).toHaveClass("font-normal", "cursor-default");
+    for (const cell of Array.from(header.children)) expect(cell.className).not.toMatch(/hover:|cursor-pointer|font-(medium|semibold|bold)/);
+  });
+});
+
 describe("RowProvenance (D24 DP6)", () => {
   it("opens on click with the generator, vocals, the source and a link; closes on a second click", async () => {
     renderRow(<TrackRow track={FULL} />);

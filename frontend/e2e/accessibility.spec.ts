@@ -434,6 +434,21 @@ test.describe("Shared track row (D24)", () => {
     });
   }
 
+  // PD156: the key above the list holds a link now.
+  test("Discover and a chart pass axe with the five-lines key and its link, at 1280 and 360", async ({ page }) => {
+    await mockApiFallback(page);
+    await mockDiscover(page);
+    await page.route("**/api/v1/charts/top-100*", (r) => r.fulfill(json(CATALOG_CHART)));
+    for (const path of ["/discover", "/charts/top-100"]) {
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        await expect(page.getByTestId("provenance-lines-key").getByRole("link", { name: "What the five parts are" })).toBeVisible();
+        await assertNoViolations(new AxeBuilder({ page }), page);
+      }
+    }
+  });
+
   test("at 360 px a chart has no sideways scroll, and each row's two buttons measure at least 44×44", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await mockApiFallback(page);

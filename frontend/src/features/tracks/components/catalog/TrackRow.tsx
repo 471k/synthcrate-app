@@ -164,10 +164,12 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
           )}
         </div>
         {creator && (
-          <span className="block truncate text-xs text-muted-foreground">
+          // The link's target is 24 px high (WCAG 2.5.8): it grows 8 px down, into the row's own space, so it doesn't
+          // cover the title. The span's padding keeps `truncate` from cutting that off; its margin gives the space back.
+          <span className="-mb-2 block truncate pb-2 text-xs text-muted-foreground">
             {track.creatorSlug ? (
               <Link to={`/artist/${track.creatorSlug}`}
-                className="relative z-10 rounded-sm hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                className="relative z-10 rounded-sm pb-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {track.creatorName}
               </Link>
             ) : track.creatorName}

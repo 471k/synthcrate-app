@@ -72,8 +72,32 @@ test("at 1100, 1280 and 1920 the five filters share one row, and Sort sits in th
   }
 });
 
-// DA4: the hint under a filter must not read as the caption of the column label below it (15 px apart before D48).
-test("at 1280 and 1920 the column labels sit at least 24 px below the filter row, hints included, with and without a filter", async ({ page }) => {
+// D62: two filters have a hint. In the row it is for screen readers only, so the five are one height; the sheet shows it.
+test("at 1280 the five filters share one top and one bottom edge, their hints unseen; at 390 the Filters sheet shows them", async ({ page }) => {
+  await mocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const boxes = await Promise.all(FILTERS.map(async (name) => (await page.getByRole("combobox", { name }).boundingBox())!));
+  expect(new Set(boxes.map((b) => b.y)).size, "one top edge").toBe(1);
+  expect(new Set(boxes.map((b) => b.y + b.height)).size, "one bottom edge").toBe(1);
+  const row = page.getByRole("group", { name: "Filters" });
+  expect((await row.boundingBox())!.height, "nothing hangs below the triggers").toBe(boxes[0].height);
+  for (const hint of ["The AI tool the creator used.", "From the creator's declaration."]) {
+    expect((await row.getByText(hint, { exact: true }).boundingBox())!.width, `"${hint}" is not seen`).toBeLessThanOrEqual(1);
+  }
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.getByRole("button", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter tracks" });
+  for (const hint of [/^The AI tool the creator used\.$/, /^From the creator's declaration: /]) {
+    await expect(sheet.getByText(hint)).toBeVisible();
+    expect((await sheet.getByText(hint).boundingBox())!.width, `${hint} is seen in the sheet`).toBeGreaterThan(100);
+  }
+});
+
+// DA4: the column labels keep their distance from the filter row (15 px from its hints before D48).
+test("at 1280 and 1920 the column labels sit at least 24 px below the filter row, with and without a filter", async ({ page }) => {
   await mocks(page);
   for (const width of [1280, 1920]) {
     for (const path of ["/discover", "/discover?genre=ambient"]) {
@@ -81,9 +105,7 @@ test("at 1280 and 1920 the column labels sit at least 24 px below the filter row
       await page.goto(path);
       await ready(page);
       const filters = (await page.getByRole("group", { name: "Filters" }).boundingBox())!;
-      const hint = (await page.getByText("From the creator's declaration.", { exact: true }).boundingBox())!;
       const label = (await page.getByTestId("track-list-header").getByText("Genre", { exact: true }).boundingBox())!;
-      expect(Math.round(hint.y + hint.height), "the hint is the row's last line").toBeLessThanOrEqual(Math.round(filters.y + filters.height));
       expect(label.y - (filters.y + filters.height), `filter row to column labels at ${width}, ${path}`).toBeGreaterThanOrEqual(24);
     }
   }

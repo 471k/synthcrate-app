@@ -411,6 +411,34 @@ public class PreviewJobTests(DatabaseFixture fixture)
         {
             File.Delete(probe);
         }
+
+        // PD154, PD148: a track published before previews existed, found by the daily sweep, gets its preview and its
+        // duration from the same render.
+        FakeBackfillMarks marks = new();
+        await using (AppDbContext db = fixture.CreateDbContext())
+            await marks.MarkAsync(await db.Tracks.IgnoreQueryFilters().Select(t => t.Id).ToListAsync(), TimeSpan.FromDays(1), default);
+        (_, Track old) = await CatalogSeed.PublishedTrackAsync(fixture, await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid()));
+        string original = $"audio/original/{old.Id:N}/x.wav";
+        audio.Put(original, Wav(3));
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            Track t = await db.Tracks.SingleAsync(x => x.Id == old.Id);
+            typeof(Track).GetProperty(nameof(Track.OriginalObjectKey))!.SetValue(t, original);
+            await db.SaveChangesAsync();
+        }
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+        await using (AppDbContext db = fixture.CreateDbContext())
+            await new PreviewBackfillJob(db, audio, renderer, marks, jobs, Options.Create(options), new ListLogger<PreviewBackfillJob>()).RunAsync();
+        jobs.Received(1).EnqueuePreviewSync(Arg.Is<Guid[]>(ids => ids.SequenceEqual(new[] { old.Id })));
+        await SyncAsync(audio, jobs, old.Id);
+        jobs.Received(1).EnqueuePreviewRender(old.Id);
+
+        await RenderAsync(old.Id, audio, renderer, options: options);
+
+        Track backfilled = await ReloadAsync(old.Id);
+        backfilled.Status.Should().Be(TrackStatus.Published);
+        backfilled.HasPreview.Should().BeTrue();
+        backfilled.DurationMs.Should().Be(3_000);
     }
 }
 

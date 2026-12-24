@@ -344,16 +344,18 @@ inside the trigger as an `aria-hidden` muted prefix ("Genre  All"), the `Label` 
 truncates in its own wrapper, because Radix's `SelectValue` drops `className`. The Filters sheet keeps the visible
 label above. Sort is not a filter and keeps its label: in the grid its cell takes `-mt-6`, so its trigger lines up with
 the filters beside it (D54-C1).
+**One height (D62, N54):** in the grid a filter's hint is `sr-only` (it still describes the select), so all five filters
+are their 44 px trigger and share one top and one bottom edge. Only the Filters sheet shows hints. Between `page-md` and
+`page-lg` the grid's two rows are `gap-y-8` apart, which keeps Sort's lifted label clear of the Vocals filter.
 **Spacing (DA4, F5):** with Sort in the header, the list wrapper is `page-lg:mt-3` and the filter grid
-`page-lg:mt-4`: the column labels' text box starts 26 px under the filter row, hints included (8 px before D48),
-and the lede's text was 24 px above the filter labels' until D54; the filters' triggers start there now. Filtered, the line with the chips sits between them (94 px
-from the filter row to the column labels). **Density:** the header row is 53 px with the 44 px control
-(25 px before), the list starts at y = 282 at 1280×900 (306 before D54 took out the
-filters' label line) and 10 rows fit whole (PD40 allows 10; the guard in
-`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 282). **Filtered (D49):** the list starts at
-y = 350 (374 before D54) and 9 rows fit whole, as before; the same
-spec guards "at least 9", with the list top at most 350. A hint under a select still gets one
-line inline (D37-C1); longer text goes in the sheet or Help. The count in the header row keeps `text-foreground`:
+`page-lg:mt-4`: the five-lines key starts 12 px under the filters and the column labels' text box 50 px under them, and the
+lede's text was 24 px above the filter labels' until D54; the filters' triggers start there now. Filtered, the line with
+the chips sits in between too (118 px from the filters to the column labels). **Density:** the header row is 53 px with
+the 44 px control (25 px before), the list starts at y = 286 at 1280×900 (306 before D62 hid the filters' hints; D58's key had added 24 px
+to D54's 282) and 10 rows fit whole (PD40 allows 10; the guard in
+`e2e/public-page-breakpoints.spec.ts` is 10, with the list top at most 286). **Filtered (D49):** the list starts at
+y = 354 (374 before D62) and 9 rows fit whole, as before; the same
+spec guards "at least 9", with the list top at most 354. The count in the header row keeps `text-foreground`:
 it is data, and the column labels beside it are `text-muted-foreground` labels. **Every new public catalog page
 uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 
@@ -362,7 +364,9 @@ uses `PublicCatalogLayout`** rather than building its own header/main/footer.
 page's lists. Never hand-build a track `<li>` again.
 - `TrackList` sets `variant` (`table`: genre, released and length cells from `page-lg`, under an `aria-hidden`
   column header; `compact`: none, those values move into the row's actions menu) and `columns` (a page drops a
-  column every row would repeat: the genre page has no genre column, the release page only length). `ordered`
+  column every row would repeat: the genre page has no genre column, the release page only length). The column headers
+  are plain labels (PD157): normal weight, the default cursor, no hover style, no icon, no `aria-sort`; Sort is the
+  control. "Length" and its values end at the same edge (measured, 0 px apart). `ordered`
   renders an `<ol>`. No outer border; hairlines use `divide-rule`. `headerStart` replaces "Title" as the header row's
   first cell and is read by screen readers (the column labels stay `aria-hidden`): Discover puts its result count there
   when no filter is set, and hides its standalone count line from `page-lg` (D26 DP13). With filters, the line with the
@@ -400,7 +404,11 @@ page's lists. Never hand-build a track `<li>` again.
   change) make the text column the stretched link's containing block, so there a click opens the track only from
   the title's column; Chromium 159 and Firefox 159 were checked and cover the whole row.
 - **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
-- `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package); the track page keeps
+- **Targets (D62, WCAG 2.5.8):** every target in a row is at least 24 px. The creator link is 16 px of text plus 8 px of
+  padding below it, given back by the line's `-mb-2`, so the row keeps its height; `e2e/track-row-tag.spec.ts` runs axe's
+  `target-size` rule on Discover, a chart and a genre page.
+- `RowProvenance` is the compact provenance form (a 44 px icon toggletip, no new package; its name shows under the icon on
+  hover and keyboard focus, never on touch, D62); the track page keeps
   `ProvenanceBadge` (the header pill) and shows `TrackOriginBlock` (D39 LD1/LD2): one "How this track was made"
   section with "Declared by the creator" (`DeclaredPart`) and "Detected" (`DetectedPart`, the listener's condensed
   detection; the creator view keeps `AiDetectionPanel`). `TrackRowActions`: Share (only with `navigator.share`), Copy link,
@@ -548,7 +556,10 @@ mastering). D58 draws them as five lines, inside the After Hours theme (PD130).
   Shape: AI straight, person hand-drawn. AI-assisted alternates thin AI and heavy person runs;
   none draws two short ticks in the ink. Under forced colours the strokes take `CanvasText` (D58-C5).
 - **Components:** `ProvenanceLines` (a track's five lanes in one SVG), `ProvenanceLine` (one lane, or a faint
-  `--color-rule` rule when no origin is chosen), `ProvenanceLinesKey` (the key, real text). All are `aria-hidden` except
+  `--color-rule` rule when no origin is chosen), `ProvenanceLinesKey` (the key, real text). The key reads "Five lines
+  show who made each part:", the four swatches, then a link, "What the five parts are", to the manual's AI labels section
+  (`FIVE_PARTS_HELP_HREF`, PD156). It is one 16 px line from 736 px of its own width up (a container query takes smaller
+  gaps between 44 and 49rem, for the charts' reading column) and wraps below that; the link is a 24 px target. All are `aria-hidden` except
   the key's text; the facts are always in words nearby. SVG only: `viewBox` plus `preserveAspectRatio="none"` and
   `vector-effect="non-scaling-stroke"`, widths as SVG attributes, no inline `style`, no effect, no measurement. The
   wobble is seeded by the track id and the part's index (never `Math.random`), so a track draws the same lines everywhere.

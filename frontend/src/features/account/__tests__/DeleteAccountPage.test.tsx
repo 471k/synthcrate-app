@@ -1,12 +1,16 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { RoleGuard } from "@/app/router";
+import { useAppSelector } from "@/app/hooks";
+import { setCredentials } from "@/features/auth/authSlice";
 import { DeleteAccountPage } from "@/features/account/components/DeleteAccountPage";
+import { Role } from "@/shared/types/roles";
 import {
   API, APPLE_ACCOUNT, GENERIC_FAILURE, GOOGLE_ACCOUNT, PASSWORD_ACCOUNT, UNRECORDED_ACCOUNT, makeAccountStore,
   myAccount, refusal,
@@ -314,6 +318,45 @@ describe("DeleteAccountPage, an account without a password (D51)", () => {
 
     expect(await screen.findByText("Your account could not be deleted. Please try again.")).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent("?confirm=link-token-1");
+  });
+});
+
+describe("DeleteAccountPage behind the account guard", () => {
+  function HomeProbe() {
+    return <p>{useAppSelector((s) => s.auth.role) ? "Home, signed in" : "Home, signed out"}</p>;
+  }
+
+  // The app's shape: a data router, the real guard round the page, and pages that load on their first visit. The guard
+  // answers a sign-out with its own redirect to the sign-in page, which used to win over the way home.
+  it("ends on the home page, signed out, not on the sign-in page", async () => {
+    const user = userEvent.setup();
+    const store = makeAccountStore();
+    store.dispatch(setCredentials({
+      token: "t", refreshToken: null, role: Role.Listener,
+      user: { id: "u1", email: "lena@example.com" },
+    }));
+    const router = createMemoryRouter([
+      { path: "/", lazy: () => Promise.resolve({ element: <HomeProbe /> }) },
+      { path: "/login", lazy: () => Promise.resolve({ element: <p>Sign-in page</p> }) },
+      {
+        element: <RoleGuard allowedRoles={[Role.Listener]} />,
+        children: [{ path: "/account/delete", element: <DeleteAccountPage /> }],
+      },
+    ], { initialEntries: ["/account/delete"] });
+    render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+
+    await user.type(await screen.findByLabelText(/your password/i), "Password1!");
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    await user.click(await screen.findByRole("button", { name: /delete permanently/i }));
+
+    await waitFor(() => expect(store.getState().auth.role).toBeNull());
+    await waitFor(() => expect(router.state.navigation.state).toBe("idle"));
+    expect(await screen.findByText("Home, signed out")).toBeInTheDocument();
+    // Any redirect still on its way has had time to land.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(router.state.location.pathname + router.state.location.search).toBe("/");
+    expect(screen.queryByText("Sign-in page")).not.toBeInTheDocument();
+    expect(deleteBodies).toEqual([{ password: "Password1!" }]);
   });
 });
 

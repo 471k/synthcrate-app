@@ -43,6 +43,15 @@ public class PreviewOptions
     /// <summary>ffprobe, shipped with ffmpeg: measures the original's duration while no audio inspector exists (F12).</summary>
     public string FfprobePath { get; set; } = "ffprobe";
 
+    /// <summary>
+    /// PD154: how many tracks without a preview the daily sweep (<c>PreviewBackfillJob</c>) queues a run. 0 turns the
+    /// sweep off.
+    /// </summary>
+    public int BackfillBatchSize { get; set; } = 25;
+
+    /// <summary>PD154: how long the sweep leaves a track alone after queueing it (7 days), whatever came of the render.</summary>
+    public int BackfillRetryHours { get; set; } = 168;
+
     public PreviewWorkerOptions Worker { get; set; } = new();
 
     /// <summary>The worker mode in force: the configured one, else <c>InProcess</c> while previews are enabled.</summary>
@@ -77,6 +86,8 @@ public class PreviewOptionsValidator : AbstractValidator<PreviewOptions>
             .WithMessage("Preview:ShortTrackFullSeconds must be 900 or less.");
         RuleFor(o => o.FfmpegPath).NotEmpty().WithMessage("Preview:FfmpegPath must name the ffmpeg binary.");
         RuleFor(o => o.FfprobePath).NotEmpty().WithMessage("Preview:FfprobePath must name the ffprobe binary.");
+        RuleFor(o => o.BackfillBatchSize).InclusiveBetween(0, 200).WithMessage("Preview:BackfillBatchSize must be between 0 and 200.");
+        RuleFor(o => o.BackfillRetryHours).InclusiveBetween(24, 720).WithMessage("Preview:BackfillRetryHours must be between 24 and 720.");
         RuleFor(o => o.Worker.MaxAttempts).InclusiveBetween(1, 3).WithMessage("Preview:Worker:MaxAttempts must be between 1 and 3.");
         RuleFor(o => o.Worker.TimeoutSeconds).InclusiveBetween(10, 300).WithMessage("Preview:Worker:TimeoutSeconds must be between 10 and 300.");
     }

@@ -658,7 +658,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator, the track's five lines, and on wide screens its genre, release date and length. Select anywhere on a row to open the track's page.",
     ],
     tips: [
-      "\"Five lines per track.\" above the chart is the key to the lines on each row: they show how the composition, lyrics, vocals, instruments and mixing and mastering were made. See \"What “Fully AI” and “AI-assisted” mean\".",
+      "\"Five lines show who made each part\" above the chart is the key to the lines on each row: they show how the composition, lyrics, vocals, instruments and mixing and mastering were made. Select \"What the five parts are\" there to read more. See \"What “Fully AI” and “AI-assisted” mean\".",
       "A week runs Monday to Sunday (UTC). Charts are updated once a day; on Mondays the chart shows the week that just ended, complete.",
       "What counts is the number of different listeners, not repeat plays: playing one track over and over moves it very little.",
       "Plays filtered as automated, repeated plays, and a creator playing their own track never count.",

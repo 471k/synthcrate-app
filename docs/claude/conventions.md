@@ -171,6 +171,9 @@ describe("ModerationNoticesPage", () => {
     and the Media Session with the current track. It is device synchronisation, not data fetching: the preview link
     comes from RTK Query (`previewApi`), and the element's events go back to the slice through its props. Nothing else
     in the player may use an effect
+  - **Approved exception (D62): the provenance button's Escape listener.** `RowProvenance.tsx` listens for Escape on the
+    document while the button's visible name is shown, because a mouse can show it without moving the focus there (WCAG
+    1.4.13). A keyboard event, like `PublicPageHeader.tsx`'s; the listener exists only while the label does
 - No direct `store.getState()` outside Redux middleware
 - No `console.log` committed to the repo
 - No hardcoded API URLs — always from environment config
