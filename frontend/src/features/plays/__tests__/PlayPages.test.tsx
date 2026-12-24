@@ -86,7 +86,8 @@ describe("ChartPage", () => {
     expect(screen.getByText("New")).toBeInTheDocument();
     expect(screen.getByText("Down from 2")).toBeInTheDocument();
     expect(screen.getByText(/Week of/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Top 100" })).toHaveAttribute("aria-current", "page");
+    // D64: the footer links to the charts too.
+    expect(within(screen.getByRole("navigation", { name: "Charts" })).getByRole("link", { name: "Top 100" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText(/neither do plays by visitors who aren't signed in/)).toBeInTheDocument();
   });
 

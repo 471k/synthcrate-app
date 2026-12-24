@@ -198,6 +198,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Help is linked at the bottom of every page and in your account menu.",
+      "The bottom of every page also links to Discover, the charts and search.",
       "A track's page shows its genre and, when it has one, its sub-genre, for example \"House › Deep House\".",
     ],
     relatedArticleIds: ["catalog-search", "listener-charts", "listener-ai-labels", "creator-page"],

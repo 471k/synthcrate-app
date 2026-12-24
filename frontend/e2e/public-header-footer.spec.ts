@@ -149,3 +149,33 @@ test("the Charts menu opens from the keyboard, inside the window, passes axe and
   await expect(page).toHaveURL(/\/charts\/hype$/);
   await expect(page.getByRole("button", { name: "Charts", exact: true })).toHaveAttribute("aria-current", "true");
 });
+
+// D64 (PD158): the footer sits at the content's width, its links are 32 px tall, and the player bar never covers its end.
+test("the grouped footer: content width, 32 px links, two columns on a phone, clear of the player bar", async ({ page }) => {
+  await mocks(page);
+  await page.route("**/api/v1/tracks?*", (r) => r.fulfill(json({ tracks: TRACKS.map((t) => ({ ...t, hasPreview: true })), page: 1, pageSize: 20, totalCount: 6 })));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/discover");
+  await ready(page);
+  const footer = page.getByRole("contentinfo", { name: "Site footer" });
+  const listen = footer.getByRole("navigation", { name: "Listen" });
+  const create = footer.getByRole("navigation", { name: "Create" });
+  const help = footer.getByRole("navigation", { name: "Help and policy links" });
+  const left = (await footer.getByText("SynthCrate", { exact: true }).boundingBox())!;
+  const h1 = (await page.getByRole("heading", { level: 1, name: "Discover" }).boundingBox())!;
+  expect(Math.abs(left.x - h1.x), "the footer starts where the page does").toBeLessThanOrEqual(1);
+  const top = async (nav: typeof listen) => Math.round((await nav.boundingBox())!.y);
+  expect(new Set([await top(listen), await top(create), await top(help)]).size, "one row of groups").toBe(1);
+  for (const link of await footer.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await top(listen)).toBe(await top(create));
+  expect(await top(help)).toBeGreaterThan(await top(listen));
+
+  await page.getByRole("button", { name: /^Play Long Form Piece Number 0/ }).click();
+  const bar = page.getByRole("region", { name: "Player" });
+  await expect(bar).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const contact = (await help.getByRole("link", { name: "Contact" }).boundingBox())!;
+  expect(contact.y + contact.height, "the last link is above the bar").toBeLessThanOrEqual((await bar.boundingBox())!.y);
+});
