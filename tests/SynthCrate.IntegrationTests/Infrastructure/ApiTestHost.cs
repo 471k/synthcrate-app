@@ -33,13 +33,14 @@ namespace SynthCrate.IntegrationTests.Infrastructure;
 /// </summary>
 public static class ApiTestHost
 {
-    private const string SigningKeyValue = "api-test-host-signing-key-at-least-32-bytes!";
+    internal const string SigningKeyValue = "api-test-host-signing-key-at-least-32-bytes!";
 
     public static async Task<IHost> StartAsync(
         DatabaseFixture fixture,
         Action<IEndpointRouteBuilder> mapEndpoints,
         Action<IServiceCollection>? configureServices = null,
-        Action<IApplicationBuilder>? configurePipeline = null)
+        Action<IApplicationBuilder>? configurePipeline = null,
+        Action<IServiceCollection>? authentication = null)
     {
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>
@@ -80,17 +81,7 @@ public static class ApiTestHost
                     services.AddValidatorsFromAssembly(applicationAssembly);
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
-                    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                        .AddJwtBearer(o =>
-                        {
-                            o.TokenValidationParameters = new TokenValidationParameters
-                            {
-                                ValidIssuer = "iss",
-                                ValidAudience = "aud",
-                                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
-                                ClockSkew = TimeSpan.Zero,
-                            };
-                        });
+                    (authentication ?? AddTestAuthentication)(services);
                     services.AddApiAuthorization();
                     // D50: a track edit drops cached pages when a published track's genre changes. A test that looks at
                     // the cache registers its own after these (the last registration wins).
@@ -111,6 +102,19 @@ public static class ApiTestHost
 
         return await builder.StartAsync();
     }
+
+    private static void AddTestAuthentication(IServiceCollection services) =>
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(o =>
+            {
+                o.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = "iss",
+                    ValidAudience = "aud",
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                    ClockSkew = TimeSpan.Zero,
+                };
+            });
 
     public static string Token(Guid userId, string role) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(

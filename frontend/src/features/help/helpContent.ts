@@ -72,7 +72,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Sign in, and reset a forgotten password",
     route: "/login",
-    keywords: ["sign in", "log in", "login", "password", "forgot password", "reset password", "google", "apple", "locked out", "log out", "sign out"],
+    keywords: ["sign in", "log in", "login", "password", "forgot password", "reset password", "google", "apple", "locked out", "log out", "sign out", "several devices", "phone and computer"],
     summary: "Sign in with your email and password, or with Google or Apple. If you've forgotten your password, you can reset it by email.",
     steps: [
       "Open the sign-in page and enter your email and password.",
@@ -81,6 +81,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "To sign out, open your account menu (your initial or name, top right) and choose Log out.",
     ],
     tips: [
+      "You can be signed in on several devices at the same time. Signing in on one doesn't sign you out on another.",
       "If a page sent you to sign in, you're taken back to it afterwards.",
       "If your session runs out while you're working, you're asked to sign in again and returned to the page you were on.",
     ],

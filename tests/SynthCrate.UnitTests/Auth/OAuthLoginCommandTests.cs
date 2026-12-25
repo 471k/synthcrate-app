@@ -16,10 +16,12 @@ public class OAuthLoginCommandTests
 
     private readonly IOAuthTokenValidator _validator = Substitute.For<IOAuthTokenValidator>();
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
+    private readonly IUserSessionService _sessions = Substitute.For<IUserSessionService>();
     private readonly ILogger<OAuthLoginHandler> _logger = Substitute.For<ILogger<OAuthLoginHandler>>();
     private readonly Guid _userId = Guid.NewGuid();
+    private readonly Guid _sessionId = Guid.NewGuid();
 
-    private OAuthLoginHandler CreateSut() => new(_validator, _identity, _logger);
+    private OAuthLoginHandler CreateSut() => new(_validator, _identity, _sessions, _logger);
 
     private static OAuthUserInfo Info(string email = Email, bool verified = true, string? firstName = "Rui") =>
         new(email, Sub, firstName, verified, DateTime.UtcNow, null);
@@ -27,12 +29,12 @@ public class OAuthLoginCommandTests
     private void GoogleTokenIs(OAuthUserInfo info) =>
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>()).Returns(info);
 
-    /// <summary>An account with this email exists and signs in.</summary>
-    private void AccountExists(string accountEmail = Email)
+    /// <summary>The account exists and may sign in.</summary>
+    private void AccountExists()
     {
-        _identity.GetUserEmailAsync(_userId, Arg.Any<CancellationToken>()).Returns(accountEmail);
-        _identity.LoginWithVerifiedEmailAsync(accountEmail).Returns((true, "access-token", (string?)null));
-        _identity.CreateRefreshTokenAsync(accountEmail).Returns("refresh-token");
+        _identity.CanSignInAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+        _sessions.StartAsync(_userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(_sessionId, "refresh-token"));
+        _identity.CreateAccessTokenAsync(_userId, _sessionId, Arg.Any<CancellationToken>()).Returns("access-token");
         _identity.AddLoginAsync(_userId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
@@ -118,7 +120,7 @@ public class OAuthLoginCommandTests
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
         await _identity.DidNotReceiveWithAnyArgs().FindUserIdByLoginAsync(default!, default!, default);
         await _identity.DidNotReceiveWithAnyArgs().GetUserIdByEmailAsync(default!, default);
-        await _identity.DidNotReceiveWithAnyArgs().LoginWithVerifiedEmailAsync(default!);
+        await _sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
     }
 
     // ── D51 (PD112, AC3): the provider's account id first, then the verified email ──
@@ -137,17 +139,16 @@ public class OAuthLoginCommandTests
     }
 
     [Fact]
-    public async Task Handle_AccountFoundByItsStoredLogin_SignsInWithTheAccountsOwnEmail_NotTheTokens()
+    public async Task Handle_AccountFoundByItsStoredLogin_SignsIn_WhateverEmailTheTokenHas()
     {
         GoogleTokenIs(Info("old-address@example.com"));
         _identity.FindUserIdByLoginAsync("google", Sub, Arg.Any<CancellationToken>()).Returns(_userId);
-        AccountExists("new-address@example.com");
+        AccountExists();
 
         AuthResponse response = await SignInWithGoogleAsync();
 
         response.AccessToken.Should().Be("access-token");
-        await _identity.Received(1).LoginWithVerifiedEmailAsync("new-address@example.com");
-        await _identity.Received(1).CreateRefreshTokenAsync("new-address@example.com");
+        await _sessions.Received(1).StartAsync(_userId, Arg.Any<CancellationToken>());
         await _identity.DidNotReceiveWithAnyArgs().GetUserIdByEmailAsync(default!, default);
         await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
     }
@@ -163,7 +164,7 @@ public class OAuthLoginCommandTests
         Func<Task> act = SignInWithGoogleAsync;
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
-        await _identity.DidNotReceiveWithAnyArgs().LoginWithVerifiedEmailAsync(default!);
+        await _sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
         await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
     }
 
@@ -172,8 +173,7 @@ public class OAuthLoginCommandTests
     {
         GoogleTokenIs(Info());
         _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
-        _identity.GetUserEmailAsync(_userId, Arg.Any<CancellationToken>()).Returns(Email);
-        _identity.LoginWithVerifiedEmailAsync(Email).Returns((false, (string?)null, OAuthLoginHandler.NoAccountMessage));
+        _identity.CanSignInAsync(_userId, Arg.Any<CancellationToken>()).Returns(false);
 
         Func<Task> act = SignInWithGoogleAsync;
 

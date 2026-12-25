@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { renewExpiredSession } from "@/shared/api/baseQuery";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { isTokenExpired } from "@/shared/utils/jwt";
@@ -34,7 +35,7 @@ export function useLiveTrafficHub(enabled: boolean): {
     // Direct to the local backend only for a dev browser on this machine; relative otherwise (see hubBaseUrl).
     const hubBase = hubBaseUrl();
 
-    const connection = createHubConnection(`${hubBase}/hubs/traffic`, token!);
+    const connection = createHubConnection(`${hubBase}/hubs/traffic`, token!, () => { void dispatch(renewExpiredSession()); });
 
     connection.onreconnecting(() => setConnectionState("reconnecting"));
     connection.onreconnected(() => setConnectionState("connected"));

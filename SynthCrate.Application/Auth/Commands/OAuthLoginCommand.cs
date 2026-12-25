@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
+using SynthCrate.Application.Auth.Sessions;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Exceptions;
@@ -22,6 +23,7 @@ public record OAuthLoginCommand(OAuthLoginRequest Request) : IRequest<AuthRespon
 public class OAuthLoginHandler(
     IOAuthTokenValidator validator,
     IIdentityService identity,
+    IUserSessionService sessions,
     ILogger<OAuthLoginHandler> logger) : IRequestHandler<OAuthLoginCommand, AuthResponse>
 {
     /// <summary>One message for every refusal that must not say which check failed (AS1, AC3).</summary>
@@ -54,23 +56,14 @@ public class OAuthLoginHandler(
             storeLogin = match == ExternalLoginMatch.None;
         }
 
-        // The account's own address, which is not the token's once the account changed its email (PD112).
-        string? accountEmail = await identity.GetUserEmailAsync(userId.Value, ct);
-        if (accountEmail is null) throw new BusinessRuleViolationException(NoAccountMessage);
+        // A locked-out account (e.g. after erasure) can't sign in with a provider either.
+        if (!await identity.CanSignInAsync(userId.Value, ct)) throw new BusinessRuleViolationException(NoAccountMessage);
 
-        (bool success, string? accessToken, string? error) =
-            await identity.LoginWithVerifiedEmailAsync(accountEmail);
-
-        if (!success)
-            throw new BusinessRuleViolationException(
-                error ?? "No account found. Please register first.");
-
-        // Only after a successful sign-in (AC3), so a locked-out account gains no login.
+        // Only for an account that may sign in (AC3), so a locked-out one gains no login.
         if (storeLogin && !await identity.AddLoginAsync(userId.Value, provider, info.ProviderUserId, ct))
             logger.LogWarning("Could not store the {Provider} login for user {UserId}", provider, userId.Value);
 
-        string refreshToken = await identity.CreateRefreshTokenAsync(accountEmail);
-        return new AuthResponse(accessToken!, refreshToken);
+        return await sessions.SignInAsync(identity, userId.Value, ct);
     }
 
     /// <summary>

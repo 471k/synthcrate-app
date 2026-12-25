@@ -58,6 +58,9 @@ public interface IAppDbContext
     // Help search analytics — soft-delete filtered; admin aggregate reads via IgnoreQueryFilters
     DbSet<HelpSearchLog> HelpSearchLogs { get; }
 
+    // Sign-in sessions (D68) — no filter; every read names the user it is for
+    DbSet<UserSession> UserSessions { get; }
+
     // Onboarding tour completion — no filter; per user
     DbSet<UserOnboardingState> UserOnboardingStates { get; }
 

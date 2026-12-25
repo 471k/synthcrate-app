@@ -19,22 +19,37 @@ public interface IIdentityService
     Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(string email, string password, string role, string? firstName = null);
 
     /// <summary>
-    /// Disables login for a user (account-erasure): locks the account out indefinitely and revokes
-    /// its refresh token so no existing or new session can authenticate. Idempotent; a no-op if no
+    /// Disables login for a user (account-erasure): locks the account out indefinitely and ends all its
+    /// sessions so no existing or new session can authenticate. Idempotent; a no-op if no
     /// such user exists.
     /// </summary>
     Task DisableLoginAsync(Guid userId, CancellationToken ct);
 
     /// <summary>
     /// Reverses DisableLoginAsync: clears the account lockout so the user can sign in again.
-    /// Does not restore a refresh token — the user must sign in fresh with their password. No-op
+    /// Does not bring a session back — the user must sign in fresh with their password. No-op
     /// if no such user exists or the account was never locked out.
     /// </summary>
     Task EnableLoginAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Permanently deletes the Identity user (used by the retention hard-purge). No-op if absent.</summary>
     Task DeleteUserAsync(Guid userId, CancellationToken ct);
-    Task<(bool Success, string? Token, string? Error)> LoginAsync(string email, string password);
+
+    /// <summary>
+    /// Whether this email and password sign in: the account exists, isn't locked out, and the password is right.
+    /// Starts no session and issues nothing (D68): the caller does, with <see cref="IUserSessionService"/>.
+    /// </summary>
+    Task<(bool Success, Guid UserId, string? Error)> LoginAsync(string email, string password);
+
+    /// <summary>Whether the account exists and isn't locked out. For a caller that has verified the person another way.</summary>
+    Task<bool> CanSignInAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// D68 (SE4): an access token for this session of this user, with the session's id as its <c>sid</c> claim. Null when
+    /// the account no longer exists or is locked out.
+    /// </summary>
+    Task<string?> CreateAccessTokenAsync(Guid userId, Guid sessionId, CancellationToken ct);
+
     Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email);
     /// <summary>
     /// <paramref name="TokenInvalid"/> is true when the failure is due to the reset
@@ -43,8 +58,6 @@ public interface IIdentityService
     /// distinguish "expired" from "malformed", so both surface the same flag.
     /// </summary>
     Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(string email, string token, string newPassword);
-    Task<string> CreateRefreshTokenAsync(string email);
-    Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshTokenAsync(string refreshToken);
     Task<(bool Success, string[] Errors)> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct);
     Task<string> GenerateEmailConfirmationTokenAsync(Guid userId);
     Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
@@ -79,13 +92,6 @@ public interface IIdentityService
     /// WHEN it is appropriate: it renames the login identity shared by every role the person holds.
     /// </summary>
     Task SetUserGivenNameAsync(Guid userId, string givenName, CancellationToken ct);
-
-    /// <summary>
-    /// Issues a JWT for a user identified only by their verified email address.
-    /// The caller is responsible for having already validated the OAuth ID token.
-    /// Returns an error if no account exists with that email.
-    /// </summary>
-    Task<(bool Success, string? AccessToken, string? Error)> LoginWithVerifiedEmailAsync(string email);
 
     /// <summary>
     /// Creates an Identity user without a password (OAuth-only account).

@@ -70,6 +70,9 @@ public class AppDbContext(
     // --- Onboarding tour completion (no filter; per user) ---
     public DbSet<UserOnboardingState> UserOnboardingStates => Set<UserOnboardingState>();
 
+    // --- Sign-in sessions (D68; no filter, every read names the user it is for) ---
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     // --- Structured audit log (no filter; admin-only reads) ---
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();

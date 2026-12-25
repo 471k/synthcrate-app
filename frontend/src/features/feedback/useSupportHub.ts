@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { renewExpiredSession } from "@/shared/api/baseQuery";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { isTokenExpired } from "@/shared/utils/jwt";
@@ -17,7 +18,7 @@ export function useSupportHub(feedbackReportId: string | null) {
     if (!feedbackReportId || !token || isTokenExpired(token)) return;
 
     const hubBase = hubBaseUrl();
-    const conn = createHubConnection(`${hubBase}/hubs/support`, token!);
+    const conn = createHubConnection(`${hubBase}/hubs/support`, token!, () => { void dispatch(renewExpiredSession()); });
 
     // Block body required — see useSignalR.ts for why an implicit-return arrow breaks
     // SignalR's client (it tries to send dispatch's return value back as an invocation result).

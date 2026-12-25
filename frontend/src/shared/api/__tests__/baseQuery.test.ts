@@ -5,7 +5,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
-import { baseQuery } from "../baseQuery";
+import { baseQuery, renewExpiredSession } from "../baseQuery";
 
 const server = setupServer(
   http.get("http://localhost/api/v1/ok", () => HttpResponse.json({ hello: "world" })),
@@ -257,5 +257,28 @@ describe("baseQuery — session renewal", () => {
 
     expect(result.data).toEqual({ ok: true });
     expect(refreshCalls).toBe(1);
+  });
+
+  // D68: the API closes a hub connection with its token, and an idle page has no request that would renew it.
+  it("renewExpiredSession renews an expired session without any request", async () => {
+    useRenewalHandlers("rt-old");
+    localStorage.setItem("auth_token", EXPIRED);
+    localStorage.setItem("auth_refresh_token", "rt-old");
+    const store = makeSignedInStore(EXPIRED, "rt-old");
+
+    await store.dispatch(renewExpiredSession());
+
+    expect(refreshCalls).toBe(1);
+    expect(store.getState().auth.token).toBe(RENEWED);
+  });
+
+  it("renewExpiredSession does nothing while the token is still valid, or when signed out", async () => {
+    useRenewalHandlers("rt-old");
+    const signedIn = makeSignedInStore(RENEWED, "rt-old");
+    await signedIn.dispatch(renewExpiredSession());
+    await makeStore().dispatch(renewExpiredSession());
+
+    expect(refreshCalls).toBe(0);
+    expect(signedIn.getState().auth.token).toBe(RENEWED);
   });
 });

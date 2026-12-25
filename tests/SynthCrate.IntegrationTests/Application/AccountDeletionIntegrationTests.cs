@@ -51,7 +51,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
     {
         RoleManager<IdentityRole> roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole(role));
-        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), JwtConfig);
+        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), Substitute.For<IUserSessionService>(), JwtConfig, TimeProvider.System);
         (bool ok, Guid userId, string[] errors) = await identity.CreateUserAsync($"{Guid.NewGuid():N}@test.local", Password, role);
         ok.Should().BeTrue(string.Join("; ", errors));
         return userId;
@@ -60,7 +60,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
     private static async Task DeleteAsync(AsyncServiceScope scope, Guid userId, string role)
     {
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), JwtConfig);
+        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), Substitute.For<IUserSessionService>(), JwtConfig, TimeProvider.System);
         ICurrentUser caller = Substitute.For<ICurrentUser>();
         caller.UserId.Returns(userId);
         caller.Role.Returns(role);
@@ -89,7 +89,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
 
         await using (AsyncServiceScope after = sp.CreateAsyncScope())
         {
-            IdentityService identity = new(after.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), JwtConfig);
+            IdentityService identity = new(after.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), Substitute.For<IUserSessionService>(), JwtConfig, TimeProvider.System);
             (bool canSignIn, _, _) = await identity.LoginAsync(email, Password);
             canSignIn.Should().BeFalse();
         }

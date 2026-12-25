@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { renewExpiredSession } from "@/shared/api/baseQuery";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
@@ -19,7 +20,7 @@ export function useSignalR() {
     if (!token || isTokenExpired(token)) return;
 
     // Direct to the local backend only for a dev browser on this machine; relative otherwise (see hubBaseUrl).
-    const notifConn = createHubConnection(`${hubBaseUrl()}/hubs/notification`, token);
+    const notifConn = createHubConnection(`${hubBaseUrl()}/hubs/notification`, token, () => { void dispatch(renewExpiredSession()); });
 
     // Handlers must have a block body: a single-expression arrow returns dispatch's value, which SignalR's
     // client tries to send back as an invocation result and which can drop the next message.

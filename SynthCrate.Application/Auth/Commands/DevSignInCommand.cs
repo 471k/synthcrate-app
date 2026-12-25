@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using SynthCrate.Application.Auth.Sessions;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Exceptions;
@@ -16,7 +17,7 @@ namespace SynthCrate.Application.Auth.Commands;
 /// </summary>
 public record DevSignInCommand(DevSignInRequest Request) : IRequest<AuthResponse>;
 
-public class DevSignInHandler(IIdentityService identity) : IRequestHandler<DevSignInCommand, AuthResponse>
+public class DevSignInHandler(IIdentityService identity, IUserSessionService sessions) : IRequestHandler<DevSignInCommand, AuthResponse>
 {
     public const string MissingAccountMessage =
         "The demo account for this role does not exist. Start the API with demo seeding on (the run skill's start.sh).";
@@ -25,11 +26,11 @@ public class DevSignInHandler(IIdentityService identity) : IRequestHandler<DevSi
     {
         string email = DevAccounts.EmailByRole[command.Request.Role];
 
-        (bool success, string? accessToken, string? _) = await identity.LoginWithVerifiedEmailAsync(email);
-        if (!success) throw new BusinessRuleViolationException(MissingAccountMessage);
+        Guid? userId = await identity.GetUserIdByEmailAsync(email, ct);
+        if (userId is null || !await identity.CanSignInAsync(userId.Value, ct))
+            throw new BusinessRuleViolationException(MissingAccountMessage);
 
-        string refreshToken = await identity.CreateRefreshTokenAsync(email);
-        return new AuthResponse(accessToken!, refreshToken);
+        return await sessions.SignInAsync(identity, userId.Value, ct);
     }
 }
 

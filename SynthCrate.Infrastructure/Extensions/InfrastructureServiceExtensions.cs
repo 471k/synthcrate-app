@@ -189,6 +189,14 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IDormantStudioContext, DormantStudioContext>();
         services.AddScoped<ICurrentUser, CurrentUserService>();
         services.AddScoped<IIdentityService, IdentityService>();
+        // Sign-in sessions (D68): rows in user_sessions, ended ones marked in Redis while an access token could still work.
+        services.AddOptions<SynthCrate.Application.Auth.Sessions.SessionOptions>()
+            .Bind(configuration.GetSection(SynthCrate.Application.Auth.Sessions.SessionOptions.SectionName))
+            .Validate(o => o.KeepEndedDays is >= 1 and <= 365, "Sessions:KeepEndedDays must be between 1 and 365.")
+            .ValidateOnStart();
+        services.AddScoped<IClientDevice, HttpClientDevice>();
+        services.AddSingleton<IEndedSessionMarks, RedisEndedSessionMarks>();
+        services.AddScoped<IUserSessionService, UserSessionService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();
         // Flow A card provider: POK (ADR-0001). Per-studio credentials, resolved inside the

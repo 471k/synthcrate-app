@@ -25,8 +25,8 @@ public class DeleteMyAccountHandlerTests
     {
         _identity.GetUserEmailAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(Email);
         _identity.HasPasswordAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(true);
-        _identity.LoginAsync(Email, "right").Returns((true, "jwt", (string?)null));
-        _identity.LoginAsync(Email, "wrong").Returns((false, (string?)null, "Invalid credentials."));
+        _identity.LoginAsync(Email, "right").Returns((true, _user.UserId, (string?)null));
+        _identity.LoginAsync(Email, "wrong").Returns((false, Guid.Empty, "Invalid credentials."));
         // The substitute verifier runs the password check it is given, as the real one does when not locked out (D53, A4).
         _verifier.ConfirmWithPasswordAsync(default, default!, default!, default)
             .ReturnsForAnyArgs(async call =>

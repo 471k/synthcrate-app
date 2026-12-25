@@ -19,6 +19,7 @@ vi.mock("@microsoft/signalr", () => {
   const connection = {
     on:            noop,
     onreconnected: noop,
+    onreconnecting: noop,
     start:         () => Promise.resolve(),
     stop:          () => Promise.resolve(),
     invoke:        () => Promise.resolve(),

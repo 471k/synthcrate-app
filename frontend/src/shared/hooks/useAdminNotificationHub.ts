@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { renewExpiredSession } from "@/shared/api/baseQuery";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
@@ -21,7 +22,7 @@ export function useAdminNotificationHub() {
     // Direct to the local backend only for a dev browser on this machine; relative otherwise (see hubBaseUrl).
     const hubBase = hubBaseUrl();
 
-    const connection = createHubConnection(`${hubBase}/hubs/notification`, token!);
+    const connection = createHubConnection(`${hubBase}/hubs/notification`, token!, () => { void dispatch(renewExpiredSession()); });
 
     // See useSignalR.ts: a single-expression arrow handler implicitly returns
     // dispatch's return value, which SignalR tries to send back as an invocation

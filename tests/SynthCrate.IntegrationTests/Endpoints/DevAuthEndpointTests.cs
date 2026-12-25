@@ -31,10 +31,15 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
     public async Task SignIn_Anonymous_ReturnsTheDemoAccountsTokens()
     {
         IIdentityService identity = Substitute.For<IIdentityService>();
-        identity.LoginWithVerifiedEmailAsync(DevAccounts.CreatorEmail).Returns((true, "access", null));
-        identity.CreateRefreshTokenAsync(DevAccounts.CreatorEmail).Returns("refresh");
+        IUserSessionService sessions = Substitute.For<IUserSessionService>();
+        Guid userId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        identity.GetUserIdByEmailAsync(DevAccounts.CreatorEmail, Arg.Any<CancellationToken>()).Returns(userId);
+        identity.CanSignInAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        sessions.StartAsync(userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(sessionId, "refresh"));
+        identity.CreateAccessTokenAsync(userId, sessionId, Arg.Any<CancellationToken>()).Returns("access");
         using IHost host = await ApiTestHost.StartAsync(fixture, e => e.MapDevAuthEndpoints(),
-            services => services.AddSingleton(identity));
+            services => services.AddSingleton(identity).AddSingleton(sessions));
         using HttpClient client = host.GetTestServer().CreateClient();
 
         HttpResponseMessage response = await ApiTestHost.SendAsync(
@@ -50,15 +55,16 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
     public async Task SignIn_UnknownRole_Is422AndSignsNobodyIn()
     {
         IIdentityService identity = Substitute.For<IIdentityService>();
+        IUserSessionService sessions = Substitute.For<IUserSessionService>();
         using IHost host = await ApiTestHost.StartAsync(fixture, e => e.MapDevAuthEndpoints(),
-            services => services.AddSingleton(identity));
+            services => services.AddSingleton(identity).AddSingleton(sessions));
         using HttpClient client = host.GetTestServer().CreateClient();
 
         HttpResponseMessage response = await ApiTestHost.SendAsync(
             client, HttpMethod.Post, "/api/v1/dev/sign-in", token: null, new { role = "label_manager" });
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        await identity.DidNotReceiveWithAnyArgs().LoginWithVerifiedEmailAsync(default!);
+        await sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
     }
 
     [Fact]
