@@ -195,9 +195,10 @@ function navClass({ isActive }: { isActive: boolean }) {
 // Self-contained sticky header for the public catalog (PublicCatalogLayout, UX1) and the public content pages.
 // Signed out it offers Sign in, Sign up and "For creators" (UX2). Reads auth state from Redux internally — no props needed.
 //
-// D26 DP15: signed out, when the links don't fit (useHeaderFold, measured in rem so 200 % text folds too), the charts, Sign in,
-// Sign up and For creators fold into one "Menu"; the brand and Discover stay. Signed in it never folds: only Charts could
-// move, and a one-item menu saves nothing (the HeaderActions rule), so the avatar menu always stays.
+// Three states, signed out (D26 DP15, D69 PD197). From `sm` everything is in the row. Below `sm`, a phone, the charts, Sign in and For
+// creators are in the "Menu" and Sign up stays in the row; classes switch, so nothing jumps on load. When even that doesn't fit
+// (useHeaderFold, measured in rem so 200 % text folds too), Sign up goes into the Menu as well. An entry is never in both.
+// Signed in there is no Menu: only Charts could move, and the avatar menu always stays. On a phone Charts shows when it fits.
 
 export function PublicPageHeader() {
   const token = useAppSelector((s) => s.auth.token);
@@ -217,38 +218,35 @@ export function PublicPageHeader() {
       <div ref={ref} data-testid="public-header-row" className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-1.5">
         <BrandMark />
 
-        {/* D53: below 400 px, and whenever the row is narrow (folded, or signed in at 200 % text), the links sit without
-            the 4 px gaps (each has its own padding), so the search link fits 320 px inline and a 390 px phone at 200 %
-            text, signed in or out. */}
-        <nav className={cn("flex items-center", narrow ? "gap-0" : "gap-0 min-[400px]:gap-1")} aria-label="Site navigation">
+        {/* D53, D69: on a phone, and whenever the row is narrow (folded, or signed in at 200 % text), the links sit without
+            the 4 px gaps (each has its own padding), so the search link fits a 390 px phone at 200 % text, and at 400 px,
+            where the full name and the word "Menu" appear, 12 px are left. */}
+        <nav className={cn("flex items-center", narrow ? "gap-0" : "gap-0 sm:gap-1")} aria-label="Site navigation">
           <HeaderSearch />
           {/* NavLink sets aria-current="page" on the current section. */}
           <NavLink to="/discover" end className={navClass}>
             Discover
           </NavLink>
-          {/* Risk-areas P8: hidden below the sm breakpoint, where it pushed the header past the screen edge; the footer links
-              to the charts there (D64), listeners reach them from their menu, and the chart pages link to each other. */}
-          {folded ? (
-            <SiteMenu />
-          ) : (
-            <ChartsMenu />
-          )}
+          {/* Hidden on phones signed out, where the Menu has the charts, and signed in when the row is narrow. */}
+          {!folded && <ChartsMenu className={cn((!token || narrow) && "hidden sm:inline-flex")} />}
 
           {token ? (
             <AuthenticatedNav user={user} role={role} />
-          ) : folded ? null : (
+          ) : folded ? (
+            <SiteMenu withSignUp />
+          ) : (
             <>
-              <Link to="/login" className={cn(HEADER_LINK, QUIET_LINK)}>
+              <Link to="/login" className={cn(HEADER_LINK, QUIET_LINK, "hidden sm:inline-flex")}>
                 Sign in
               </Link>
               <Link to="/register" className={cn(HEADER_LINK, QUIET_LINK)}>
                 Sign up
               </Link>
-              {/* D64: a raised key; below 400 px its two words may still take two lines, like the other links. */}
-              <Link to="/creator-register"
-                className={cn(buttonVariants({ variant: "outline" }), HEADER_LINK, "h-auto whitespace-normal py-1 font-medium")}>
+              {/* D64: a raised key. */}
+              <Link to="/creator-register" className={cn(buttonVariants({ variant: "outline" }), HEADER_LINK, "hidden h-auto py-1 font-medium sm:inline-flex")}>
                 For creators
               </Link>
+              <SiteMenu className="sm:hidden" />
             </>
           )}
         </nav>
@@ -257,14 +255,19 @@ export function PublicPageHeader() {
   );
 }
 
-/** The folded header's one menu (D26 DP15): the three charts (D64), Sign in, Sign up and For creators. */
-function SiteMenu() {
+/**
+ * A phone's menu, signed out (D26 DP15, D69 PD197): the three charts, Sign in and For creators, and Sign up when the row has no room
+ * for it. It is the current section on every `/charts/*` page, like the Charts button it stands in for.
+ */
+function SiteMenu({ withSignUp = false, className }: { withSignUp?: boolean; className?: string }) {
   const { pathname } = useLocation();
+  const active = pathname.startsWith("/charts/");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label="Site menu"
-          className="min-h-11 min-w-11 gap-1.5 px-2 text-muted-foreground hover:text-foreground focus-visible:ring-offset-0">
+        <Button variant="ghost" aria-label="Site menu" aria-current={active ? "true" : undefined}
+          className={cn("min-h-11 min-w-11 gap-1.5 px-2 focus-visible:ring-offset-0 min-[400px]:px-3",
+            active ? ACTIVE_LINK : "text-muted-foreground hover:text-foreground", className)}>
           <Menu className="h-4 w-4" aria-hidden="true" />
           <span className="hidden min-[400px]:inline">Menu</span>
         </Button>
@@ -282,9 +285,11 @@ function SiteMenu() {
         <DropdownMenuItem asChild className="min-h-11">
           <Link to="/login">Sign in</Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="min-h-11">
-          <Link to="/register">Sign up</Link>
-        </DropdownMenuItem>
+        {withSignUp && (
+          <DropdownMenuItem asChild className="min-h-11">
+            <Link to="/register">Sign up</Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild className="min-h-11">
           <Link to="/creator-register" className="font-medium text-link">For creators</Link>
         </DropdownMenuItem>
@@ -341,7 +346,7 @@ function HeaderSearch() {
  * gives the focus back. The button is the current section on every `/charts/*` page (D24 DP9), a genre's chart too; the
  * open chart is the current page in the list. Each item is named by its chart; what the chart holds is its description.
  */
-function ChartsMenu() {
+function ChartsMenu({ className }: { className?: string }) {
   const { pathname } = useLocation();
   const id = useId();
   const active = pathname.startsWith("/charts/");
@@ -349,7 +354,7 @@ function ChartsMenu() {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-current={active ? "true" : undefined}
-          className={cn(navClass({ isActive: active }), "hidden gap-1 sm:inline-flex")}>
+          className={cn(navClass({ isActive: active }), "gap-1", className)}>
           Charts
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </button>
