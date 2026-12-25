@@ -26,7 +26,7 @@ public class ResetPasswordHandler(IIdentityService identity, ISignInAttempts att
         if (success)
         {
             await attempts.ClearAsync(req.Email, CancellationToken.None);
-            Guid? userId = await identity.GetUserIdByEmailAsync(req.Email, CancellationToken.None);
+            Guid? userId = await identity.FindUserIdAsync(req.Email, CancellationToken.None);
             if (userId is not null) await notices.PasswordChangedAsync(userId.Value, req.Email);
             return;
         }

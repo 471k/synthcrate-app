@@ -108,8 +108,9 @@ public class SignInAttempts(
         }
     }
 
+    /// <summary>As Identity normalises an address, so every way to write one that finds the same account has the same count.</summary>
     private static string AccountKey(string email) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(email.Trim().ToUpperInvariant())));
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(email.Trim().Normalize().ToUpperInvariant())));
 
     private async Task<string> AddressKeyAsync(string account, CancellationToken ct) =>
         $"{account}:{await store.CountAsync(RoundCounter, account, ct)}:{client.Hash}";

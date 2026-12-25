@@ -48,7 +48,7 @@ public class OAuthLoginHandler(
         bool storeLogin = false;
         if (userId is null)
         {
-            userId = await identity.GetUserIdByEmailAsync(info.Email, ct);
+            userId = await identity.FindUserIdAsync(info.Email, ct);
             if (userId is null) throw new NoOAuthAccountException(NoAccountMessage);
 
             ExternalLoginMatch match = await identity.GetLoginMatchAsync(userId.Value, provider, info.ProviderUserId, ct);

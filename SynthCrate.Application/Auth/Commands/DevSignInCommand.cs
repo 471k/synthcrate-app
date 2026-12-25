@@ -26,7 +26,7 @@ public class DevSignInHandler(IIdentityService identity, IUserSessionService ses
     {
         string email = DevAccounts.EmailByRole[command.Request.Role];
 
-        Guid? userId = await identity.GetUserIdByEmailAsync(email, ct);
+        Guid? userId = await identity.FindUserIdAsync(email, ct);
         if (userId is null || !await identity.CanSignInAsync(userId.Value, ct))
             throw new BusinessRuleViolationException(MissingAccountMessage);
 

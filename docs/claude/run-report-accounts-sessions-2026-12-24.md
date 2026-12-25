@@ -9,6 +9,10 @@
 Google or Apple (listeners), a limit on wrong passwords, a confirmed email before uploading or publishing, and the missing limits and
 validators.
 
+**Found and fixed, not in the prompt, and serious:** "Forgot password?" for an address that only *looks* like an account's (an accent, an
+invisible character) sent that other address the account's reset link. Whoever owned it could take the account over, an admin's too.
+A Google sign-in with such an address opened the account directly. Both are on `main` until this merges; nothing is deployed. See §4, item 11.
+
 **Recorded, not fixed:** the items in §8 (known gaps) and §9 (open decisions). In particular, a permanent stop after many wrong
 passwords, private storage for support attachments, admin session tools and two-step sign-in for admins are not built (§6 of the prompt).
 
@@ -22,6 +26,8 @@ passwords, private storage for support attachments, admin session tools and two-
 | `d0936e1` | D: wrong passwords are counted per account |
 | `4670676` | E: a confirmed email before uploading or publishing |
 | `7810f92` | F: hashed limiter keys, missing limits and validators |
+| `4b96c2f` | The feedback dialog's thumbnail without an object URL (a CodeQL alert on the pull request) |
+| the last `fix(auth)` | An account is found only by exactly its address |
 
 ## 1. What each phase does
 
@@ -52,8 +58,8 @@ passwords, private storage for support attachments, admin session tools and two-
 
 | Suite | Baseline (`aa73118`) | This branch |
 |---|---|---|
-| .NET unit | 2514 | 2577 |
-| .NET integration | 713 | 770 |
+| .NET unit | 2514 | 2578 |
+| .NET integration | 713 | 774 |
 | Vitest | 2121 | 2186 |
 | Playwright, dev server | 255 | 262 |
 | Playwright, built site | 45 | 45 |
@@ -84,6 +90,9 @@ passwords, private storage for support attachments, admin session tools and two-
   URL to an `<img>`. Nothing could run that way, but the thumbnail is now drawn on a canvas from the file, so there is no such address, and nothing to
   give back. New browser test `feedback-attachment.spec.ts`; the whole Vitest suite ran again. Of the whole browser suite's 262 tests, 261 ran here before
   this fix; the new one and `border-colours.spec.ts`, which opens the same dialog, ran after it, and CI runs all 262.
+- **Before the merge,** reading the sign-in code once more turned up item 11 of §4. The .NET suites ran again in full after that fix. CodeQL's
+  C# scan then raised three medium alerts: log lines with a **user id** that came from a method called `GetUserIdByEmailAsync`. As D53-C5 did, the name
+  changed (`FindUserIdAsync`), and no alert was dismissed. After the rename: a clean build, the unit suite and the 63 integration tests that use it.
 - **After F:** another project's dev server had started on port 5173 and Playwright used it, so four tests failed on the wrong site. On
   `PLAYWRIGHT_PORT=5183` they passed.
 
@@ -102,6 +111,10 @@ passwords, private storage for support attachments, admin session tools and two-
 9. **The validator test's list** holds 30 names: dormant billing and payments requests, and reads without input.
 10. **Tours:** `creatorTour`'s step on releases and tracks now says the email has to be confirmed before an upload. No other tour has a step on
     anything this run changed.
+
+11. **An account is found only by exactly its address** (PD210, `LookalikeEmailTests`). MySQL's comparison ignores accents, width and invisible
+    characters. On the code before, all three kinds of look-alike address got the reset email. The new limit on wrong passwords could be passed
+    the same way, with five more tries for each spelling. Nobody can open an account with a look-alike address, as before.
 
 ## 5. Benchmarks
 

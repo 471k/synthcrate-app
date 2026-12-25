@@ -71,7 +71,8 @@ public interface IIdentityService
     Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
     Task<bool> IsEmailConfirmedAsync(Guid userId, CancellationToken ct);
     Task<string?> GetUserEmailAsync(Guid userId, CancellationToken ct);
-    Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct);
+    /// <summary>The account with exactly this address, or null (D68, PD210).</summary>
+    Task<Guid?> FindUserIdAsync(string email, CancellationToken ct);
 
     /// <summary>
     /// Returns the Identity roles held by the given user (e.g. "label_manager", "creator", "listener",

@@ -45,7 +45,7 @@ public class LoginHandler(
 
     private async Task TellTheOwnerAsync(string email, CancellationToken ct)
     {
-        Guid? userId = await identity.GetUserIdByEmailAsync(email, ct);
+        Guid? userId = await identity.FindUserIdAsync(email, ct);
         // Nobody to tell without an account, and a blocked one can't use the reset link the notice offers.
         if (userId is not null && await identity.CanSignInAsync(userId.Value, ct))
             await notices.SignInBlockedAsync(userId.Value, email);

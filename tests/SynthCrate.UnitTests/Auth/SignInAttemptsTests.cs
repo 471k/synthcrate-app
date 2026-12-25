@@ -81,6 +81,17 @@ public class SignInAttemptsTests
     }
 
     [Fact]
+    public async Task TwoWaysToWriteTheSameLetter_AreOneAccount()
+    {
+        // One character, and a letter with a combining accent: Identity reads both as the same address.
+        const string composed = "l\u00e9na@example.com";
+        const string combining = "le\u0301na@example.com";
+        for (int i = 0; i < 5; i++) (await _sut.BeginAsync(composed, default)).Should().BeNull();
+
+        (await _sut.BeginAsync(combining, default)).Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task RightPasswords_NeverUseUpTheAccountsLimit()
     {
         for (int i = 0; i < 50; i++)

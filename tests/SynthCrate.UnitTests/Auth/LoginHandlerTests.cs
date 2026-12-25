@@ -69,7 +69,7 @@ public class LoginHandlerTests
     {
         _identity.LoginAsync(Arg.Any<string>(), Arg.Any<string>()).Returns((false, Guid.Empty, "Invalid credentials."));
         _attempts.FailedAsync("user@example.com", Arg.Any<CancellationToken>()).Returns(due);
-        _identity.GetUserIdByEmailAsync("user@example.com", Arg.Any<CancellationToken>()).Returns(exists ? _userId : null);
+        _identity.FindUserIdAsync("user@example.com", Arg.Any<CancellationToken>()).Returns(exists ? _userId : null);
         _identity.CanSignInAsync(_userId, Arg.Any<CancellationToken>()).Returns(maySignIn);
 
         Func<Task> act = () => SignInAsync("wrong");

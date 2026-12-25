@@ -39,10 +39,21 @@ public class IdentityService(
         return (true, Guid.Parse(user.Id), []);
     }
 
+    /// <summary>
+    /// The account with this address. D68 (PD210): MySQL compares without accents, width or invisible characters, so its answer
+    /// can be the account of an address that only looks like this one, whose owner is somebody else. Whether an address is
+    /// taken still asks MySQL's way (<see cref="UserManager{TUser}.FindByEmailAsync"/>), so no two accounts look alike.
+    /// </summary>
+    private async Task<IdentityUser?> FindByExactEmailAsync(string email)
+    {
+        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        return string.Equals(user?.NormalizedEmail, userManager.NormalizeEmail(email), StringComparison.Ordinal) ? user : null;
+    }
+
     public async Task<(bool Success, Guid UserId, string? Error)> LoginAsync(string email, string password)
     {
         const string invalid = "Invalid credentials.";
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null) return (false, Guid.Empty, invalid);
 
         // A locked-out account (e.g. after account erasure) can never log in. CheckPasswordAsync
@@ -101,7 +112,7 @@ public class IdentityService(
 
     public async Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null)
             return (true, null, null); // don't reveal user existence
 
@@ -112,7 +123,7 @@ public class IdentityService(
     public async Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(
         string email, string token, string newPassword)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null)
             return (false, ["Invalid reset request."], true);
 
@@ -188,9 +199,9 @@ public class IdentityService(
         return user?.Email;
     }
 
-    public async Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct)
+    public async Task<Guid?> FindUserIdAsync(string email, CancellationToken ct)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null) return null;
         return Guid.TryParse(user.Id, out Guid id) ? id : null;
     }
@@ -207,7 +218,7 @@ public class IdentityService(
 
     public async Task<string?> GetUserDisplayNameAsync(string email, CancellationToken ct)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null) return null;
 
         IList<Claim> claims = await userManager.GetClaimsAsync(user);

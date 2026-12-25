@@ -34,7 +34,7 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
         IUserSessionService sessions = Substitute.For<IUserSessionService>();
         Guid userId = Guid.NewGuid();
         Guid sessionId = Guid.NewGuid();
-        identity.GetUserIdByEmailAsync(DevAccounts.CreatorEmail, Arg.Any<CancellationToken>()).Returns(userId);
+        identity.FindUserIdAsync(DevAccounts.CreatorEmail, Arg.Any<CancellationToken>()).Returns(userId);
         identity.CanSignInAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         sessions.StartAsync(userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(sessionId, "refresh"));
         identity.CreateAccessTokenAsync(userId, sessionId, Arg.Any<CancellationToken>()).Returns("access");

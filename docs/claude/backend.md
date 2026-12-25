@@ -429,7 +429,7 @@ production registration with a movable clock; `LogCapture` collects log lines fo
 
 ## Sessions, sign-in limits and the confirmed email (D68, 2026-12-25)
 
-Decisions: `architecture.md` Decisions Log, PD191, SE1 to SE13 and PD198 to PD209.
+Decisions: `architecture.md` Decisions Log, PD191, SE1 to SE13 and PD198 to PD210.
 
 ### A session per device
 
@@ -459,6 +459,12 @@ Decisions: `architecture.md` Decisions Log, PD191, SE1 to SE13 and PD198 to PD20
   erased account keeps the generic answer without a code. `oauth/register` on an address with an account answers
   `ALREADY_REGISTERED`.
 - **`AccountNotices`** sends every notice. It never throws, and logs the user id and the exception's type only.
+
+### Finding an account by its address
+
+MySQL compares addresses without accents, width or invisible characters, so `UserManager.FindByEmailAsync` also finds an account for an
+address that only looks like its own. In `IdentityService`, use `FindByExactEmailAsync` to find **whose** account an address is, and
+`FindByEmailAsync` only to ask whether an address is **taken** (PD210, `LookalikeEmailTests`).
 
 ### Wrong passwords at sign-in
 

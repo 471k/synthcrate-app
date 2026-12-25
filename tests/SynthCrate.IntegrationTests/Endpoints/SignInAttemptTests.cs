@@ -163,7 +163,7 @@ public class SignInAttemptTests(DatabaseFixture fixture, RedisContainerFixture r
         await using (AsyncServiceScope scope = host.Services.CreateAsyncScope())
         {
             IIdentityService identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
-            await identity.AddLoginAsync((await identity.GetUserIdByEmailAsync(email, default))!.Value, "google", sub, default);
+            await identity.AddLoginAsync((await identity.FindUserIdAsync(email, default))!.Value, "google", sub, default);
         }
 
         // Far more tries than the whole account takes: the blocked ones don't count against anybody else.

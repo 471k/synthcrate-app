@@ -34,7 +34,7 @@ public class RegisterOAuthUserHandler(
         if (await identity.FindUserIdByLoginAsync(req.Provider, info.ProviderUserId, ct) is not null)
             throw new AlreadyRegisteredException(AlreadyRegisteredMessage);
         // D68: nor when the address has one. Identity's own refusal would repeat the address.
-        if (await identity.GetUserIdByEmailAsync(info.Email, ct) is not null)
+        if (await identity.FindUserIdAsync(info.Email, ct) is not null)
             throw new AlreadyRegisteredException(AlreadyRegisteredMessage);
 
         // Same as RegisterUserHandler: the template's studio-owner self-registration went with the studios (P2).
@@ -44,7 +44,7 @@ public class RegisterOAuthUserHandler(
         if (!success)
         {
             // Two sign-ups at the same moment: the other one won.
-            if (await identity.GetUserIdByEmailAsync(info.Email, ct) is not null)
+            if (await identity.FindUserIdAsync(info.Email, ct) is not null)
                 throw new AlreadyRegisteredException(AlreadyRegisteredMessage);
             throw new BusinessRuleViolationException(string.Join("; ", errors));
         }

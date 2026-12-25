@@ -51,7 +51,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_GoogleHappyPath_ReturnsAuthResponse()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         AccountExists();
 
         AuthResponse response = await SignInWithGoogleAsync();
@@ -64,7 +64,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_AppleHappyPath_ReturnsAuthResponse_AndStoresTheAppleLogin()
     {
         _validator.ValidateAppleTokenAsync("apple-token", Arg.Any<CancellationToken>()).Returns(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         AccountExists();
 
         AuthResponse response = await CreateSut().Handle(
@@ -118,14 +118,14 @@ public class OAuthLoginCommandTests
     public async Task Handle_UnverifiedEmail_IsRefused_BeforeAnyAccountIsLookedUp()
     {
         GoogleTokenIs(Info(verified: false));
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         AccountExists();
 
         Func<Task> act = SignInWithGoogleAsync;
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
         await _identity.DidNotReceiveWithAnyArgs().FindUserIdByLoginAsync(default!, default!, default);
-        await _identity.DidNotReceiveWithAnyArgs().GetUserIdByEmailAsync(default!, default);
+        await _identity.DidNotReceiveWithAnyArgs().FindUserIdAsync(default!, default);
         await _sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
     }
 
@@ -135,7 +135,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_FirstSignInOfAnEmailAccount_StoresTheLogin()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         _identity.GetLoginMatchAsync(_userId, "google", Sub, Arg.Any<CancellationToken>()).Returns(ExternalLoginMatch.None);
         AccountExists();
 
@@ -150,7 +150,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_FirstSignInOnAnUnconfirmedAccount_TakesItOver_AndTellsTheOwner()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         AccountExists();
         _identity.IsEmailConfirmedAsync(_userId, Arg.Any<CancellationToken>()).Returns(false);
         _identity.TakeOverUnconfirmedAccountAsync(_userId, "google", Sub, Arg.Any<CancellationToken>()).Returns(true);
@@ -165,7 +165,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_ATakeOverThatChangedNothing_IsRefused_AndStartsNoSession()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         AccountExists();
         _identity.IsEmailConfirmedAsync(_userId, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -180,7 +180,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_ANoticeThatCannotBeSent_NeverStopsTheSignIn()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         AccountExists();
         _notifications.SendEmailAsync(default!, default!, default!, Arg.Any<CancellationToken>())
             .ReturnsForAnyArgs<Task>(_ => throw new InvalidOperationException("The mail server is down."));
@@ -200,7 +200,7 @@ public class OAuthLoginCommandTests
 
         response.AccessToken.Should().Be("access-token");
         await _sessions.Received(1).StartAsync(_userId, Arg.Any<CancellationToken>());
-        await _identity.DidNotReceiveWithAnyArgs().GetUserIdByEmailAsync(default!, default);
+        await _identity.DidNotReceiveWithAnyArgs().FindUserIdAsync(default!, default);
         await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
     }
 
@@ -208,7 +208,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_AccountLinkedToAnotherProviderAccount_IsRefused_AndGainsNoLogin()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         _identity.GetLoginMatchAsync(_userId, "google", Sub, Arg.Any<CancellationToken>()).Returns(ExternalLoginMatch.Different);
         AccountExists();
 
@@ -223,7 +223,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_ALockedOutAccount_IsRefused_AndGainsNoLogin()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         _identity.CanSignInAsync(_userId, Arg.Any<CancellationToken>()).Returns(false);
 
         Func<Task> act = SignInWithGoogleAsync;
@@ -237,7 +237,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_ARefusal_LogsTheUserIdOnly_NeverTheEmailOrTheProviderAccountId()
     {
         GoogleTokenIs(Info());
-        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        _identity.FindUserIdAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
         _identity.GetLoginMatchAsync(_userId, "google", Sub, Arg.Any<CancellationToken>()).Returns(ExternalLoginMatch.Different);
 
         Func<Task> act = SignInWithGoogleAsync;

@@ -114,7 +114,7 @@ public class RegisterOAuthUserCommandTests
     public async Task Handle_AnAddressThatAlreadyHasAnAccount_IsToldToSignIn_AndNoSecondAccountIsCreated()
     {
         ValidatorReturns("listener@example.com");
-        _identity.GetUserIdByEmailAsync("listener@example.com", Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        _identity.FindUserIdAsync("listener@example.com", Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
         IdentitySucceeds();
 
         Func<Task> act = SignUpAsync;

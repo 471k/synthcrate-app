@@ -27,7 +27,7 @@ public class DevSignInTests
     {
         Guid userId = Guid.NewGuid();
         Guid sessionId = Guid.NewGuid();
-        _identity.GetUserIdByEmailAsync(email, Arg.Any<CancellationToken>()).Returns(userId);
+        _identity.FindUserIdAsync(email, Arg.Any<CancellationToken>()).Returns(userId);
         _identity.CanSignInAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         _sessions.StartAsync(userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(sessionId, "refresh"));
         _identity.CreateAccessTokenAsync(userId, sessionId, Arg.Any<CancellationToken>()).Returns("access");
@@ -43,7 +43,7 @@ public class DevSignInTests
     [Fact]
     public async Task Handle_DemoAccountMissing_ThrowsAndStartsNoSession()
     {
-        _identity.GetUserIdByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _identity.FindUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
 
         Func<Task> act = () => new DevSignInHandler(_identity, _sessions).Handle(
             new DevSignInCommand(new DevSignInRequest("creator")), default);
