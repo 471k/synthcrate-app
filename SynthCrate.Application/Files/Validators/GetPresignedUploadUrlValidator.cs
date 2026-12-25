@@ -7,7 +7,7 @@ public class GetPresignedUploadUrlValidator : AbstractValidator<GetPresignedUplo
 {
     private static readonly HashSet<string> AllowedContentTypes =
     [
-        "image/jpeg", "image/png", "image/webp", "application/pdf"
+        "image/jpeg", "image/png", "image/webp"
     ];
 
     public GetPresignedUploadUrlValidator()
@@ -31,7 +31,7 @@ public class GetPresignedUploadUrlValidator : AbstractValidator<GetPresignedUplo
         RuleFor(x => x.Request.ContentType)
             .NotEmpty()
             .Must(ct => AllowedContentTypes.Contains(ct))
-            .WithMessage("ContentType must be one of: image/jpeg, image/png, image/webp, application/pdf.");
+            .WithMessage("ContentType must be one of: image/jpeg, image/png, image/webp.");
     }
 
     public static bool HasIdentifierOnlyFolders(string? objectKey)

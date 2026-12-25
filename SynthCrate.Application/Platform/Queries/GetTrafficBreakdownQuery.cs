@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
@@ -89,4 +90,9 @@ public class GetTrafficBreakdownHandler(IAppDbContextFactory dbContextFactory)
 
         return counts.Select(c => new TrafficNamedCount(c.Name, c.Count)).ToList();
     }
+}
+
+public class GetTrafficBreakdownValidator : AbstractValidator<GetTrafficBreakdownQuery>
+{
+    public GetTrafficBreakdownValidator() => RuleFor(x => x.Days).InclusiveBetween(1, 90);
 }

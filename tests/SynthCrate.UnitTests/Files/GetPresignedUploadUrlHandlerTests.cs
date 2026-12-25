@@ -144,7 +144,6 @@ public class GetPresignedUploadUrlHandlerTests
     [InlineData("image/jpeg", "jpg")]
     [InlineData("image/png", "png")]
     [InlineData("image/webp", "webp")]
-    [InlineData("application/pdf", "pdf")]
     public async Task Handle_AllowedContentType_GeneratedKeyExtensionMatchesContentType(
         string contentType, string expectedExtension)
     {

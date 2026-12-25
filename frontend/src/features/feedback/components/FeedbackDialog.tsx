@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, CheckCircle, FileVideo, ImageUp, Loader2, X } from "lucide-react";
+import { AlertCircle, CheckCircle, ImageUp, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -35,22 +35,18 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-// Mirrors SubmitFeedbackValidator.cs's MaxAttachments.
+// Mirrors SubmitFeedbackValidator.cs's MaxAttachments and GetPresignedUploadUrlValidator.cs's content types.
 const MAX_ATTACHMENTS = 3;
 const ACCEPTED_TYPES: Record<string, string> = {
-  "image/jpeg":      "jpg",
-  "image/png":       "png",
-  "image/webp":      "webp",
-  "video/mp4":       "mp4",
-  "video/webm":      "webm",
-  "video/quicktime": "mov",
+  "image/jpeg": "jpg",
+  "image/png":  "png",
+  "image/webp": "webp",
 };
 
 interface Attachment {
   id:         string;
-  kind:       "image" | "video";
   fileName:   string;
-  previewUrl: string | null;
+  previewUrl: string;
   status:     "uploading" | "done" | "error";
   publicUrl:  string | null;
 }
@@ -71,7 +67,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => {
-    attachments.forEach((a) => { if (a.previewUrl) URL.revokeObjectURL(a.previewUrl); });
+    attachments.forEach((a) => { URL.revokeObjectURL(a.previewUrl); });
     // Only revoke on unmount — not on every `attachments` change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -104,16 +100,14 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
     for (const file of picked.slice(0, Math.max(room, 0))) {
       const ext = ACCEPTED_TYPES[file.type];
       if (!ext) {
-        setAttachmentError("Only JPEG/PNG/WebP images or MP4/WebM/MOV videos are accepted.");
+        setAttachmentError("Only JPEG, PNG and WebP images are accepted.");
         continue;
       }
 
-      const kind = file.type.startsWith("video/") ? "video" : "image";
       const id = generateUuid();
-      const previewUrl = kind === "image" ? URL.createObjectURL(file) : null;
       setAttachments((prev) => [
         ...prev,
-        { id, kind, fileName: file.name, previewUrl, status: "uploading", publicUrl: null },
+        { id, fileName: file.name, previewUrl: URL.createObjectURL(file), status: "uploading", publicUrl: null },
       ]);
 
       const objectKey = `feedback/pending/${uploadSessionId}/${Date.now()}-${id}.${ext}`;
@@ -129,13 +123,13 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
   function removeAttachment(id: string) {
     setAttachments((prev) => {
       const target = prev.find((a) => a.id === id);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      if (target) URL.revokeObjectURL(target.previewUrl);
       return prev.filter((a) => a.id !== id);
     });
   }
 
   function clearAttachments() {
-    attachments.forEach((a) => { if (a.previewUrl) URL.revokeObjectURL(a.previewUrl); });
+    attachments.forEach((a) => { URL.revokeObjectURL(a.previewUrl); });
     setAttachments([]);
     setAttachmentError(null);
   }
@@ -152,8 +146,10 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
       setSubmitted(true);
       reset();
       clearAttachments();
-    } catch {
-      toast.error("Failed to submit. Please try again.");
+    } catch (error) {
+      toast.error((error as { status?: unknown }).status === 429
+        ? "You've sent several messages. Wait an hour, then try again."
+        : "Failed to submit. Please try again.");
     }
   }
 
@@ -265,13 +261,13 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                 )}
               >
                 <ImageUp className="h-5 w-5" aria-hidden="true" />
-                <span>Add a screenshot or short video (up to {MAX_ATTACHMENTS})</span>
+                <span>Add a screenshot (up to {MAX_ATTACHMENTS})</span>
               </div>
               <input
                 ref={fileRef}
                 id="feedback-attachments"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                accept={Object.keys(ACCEPTED_TYPES).join(",")}
                 multiple
                 className="sr-only"
                 onChange={(e) => { void handlePickFiles(e.target.files); e.target.value = ""; }}
@@ -287,11 +283,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                       key={a.id}
                       className="flex items-center gap-2 rounded-md border border-border/40 bg-muted/30 px-2 py-1.5"
                     >
-                      {a.kind === "image" && a.previewUrl ? (
-                        <img src={a.previewUrl} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
-                      ) : (
-                        <FileVideo className="h-8 w-8 p-1.5 rounded bg-muted shrink-0" aria-hidden="true" />
-                      )}
+                      <img src={a.previewUrl} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
                       <span className="text-xs truncate flex-1">{a.fileName}</span>
                       {a.status === "uploading" && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" aria-hidden="true" />

@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using SynthCrate.Application.Persistence;
 using SynthCrate.Domain.Entities;
@@ -50,5 +51,20 @@ public class RecordTrafficEventHandler(IAppDbContext db) : IRequestHandler<Recor
 
         db.TrafficEvents.Add(trafficEvent);
         await db.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>The lengths of the columns. Not the path's: <see cref="TrafficEvent.Create"/> cuts a long one.</summary>
+public class RecordTrafficEventValidator : AbstractValidator<RecordTrafficEventCommand>
+{
+    public RecordTrafficEventValidator()
+    {
+        RuleFor(x => x.VisitorId).NotEmpty();
+        RuleFor(x => x.Path).NotEmpty();
+        RuleFor(x => x.Role).MaximumLength(20);
+        RuleFor(x => x.IpHash).MaximumLength(64);
+        RuleFor(x => x.DeviceType).MaximumLength(20);
+        RuleFor(x => x.Browser).MaximumLength(50);
+        RuleFor(x => x.Os).MaximumLength(50);
     }
 }

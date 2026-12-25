@@ -12,7 +12,7 @@ public static class FileEndpoints
         RouteGroupBuilder group = app.MapGroup("/api/v1/files")
             .RequireAuthorization();
 
-        group.MapPost("presign", GetPresignedUrl).RequireAuthorization("ListenerAndAbove");
+        group.MapPost("presign", GetPresignedUrl).RequireAuthorization("ListenerAndAbove").RequireRateLimiting("support-attachment");
     }
 
     private static async Task<IResult> GetPresignedUrl(

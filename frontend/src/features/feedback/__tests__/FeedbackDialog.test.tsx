@@ -197,7 +197,9 @@ describe("FeedbackDialog", () => {
 
   it("renders the attachments dropzone", () => {
     renderDialog();
-    expect(screen.getByText(/add a screenshot or short video/i)).toBeInTheDocument();
+    expect(screen.getByText("Add a screenshot (up to 3)")).toBeInTheDocument();
+    // D68 (SE12): what the server accepts, and nothing else.
+    expect(getFileInput()).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
     expect(getFileInput()).toBeInTheDocument();
   });
 
@@ -217,13 +219,13 @@ describe("FeedbackDialog", () => {
     expect(screen.queryByText("screenshot.png")).not.toBeInTheDocument();
   });
 
-  it("shows an error for an unsupported file type", () => {
+  it.each([["notes.pdf", "application/pdf"], ["screen.mp4", "video/mp4"]])("refuses %s before anything is uploaded", (name, type) => {
     renderDialog();
-    const pdf = new File(["pdf"], "notes.pdf", { type: "application/pdf" });
     const input = getFileInput();
-    Object.defineProperty(input, "files", { value: [pdf], configurable: true });
+    Object.defineProperty(input, "files", { value: [new File(["x"], name, { type })], configurable: true });
     fireEvent.change(input);
-    expect(screen.getByText(/only jpeg\/png\/webp images or mp4\/webm\/mov videos/i)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Only JPEG, PNG and WebP images are accepted.");
+    expect(screen.queryByText(name)).not.toBeInTheDocument();
   });
 
   it("includes the uploaded attachment URL in the submit payload", async () => {
@@ -280,5 +282,19 @@ describe("FeedbackDialog", () => {
     await user.click(screen.getByRole("button", { name: /send feedback/i }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("says to wait after too many messages (D68)", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("http://localhost/api/v1/feedback", () => HttpResponse.json({ status: 429, message: "Too many requests." }, { status: 429 })),
+    );
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/title/i), "Broken button");
+    await user.type(screen.getByLabelText(/description/i), "The submit button does nothing on Safari.");
+    await user.click(screen.getByRole("button", { name: /send feedback/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You've sent several messages. Wait an hour, then try again."));
   });
 });

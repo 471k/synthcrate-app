@@ -37,7 +37,6 @@ public class GetPresignedUploadUrlHandler(IR2Service r2, ICurrentUser currentUse
         ["image/jpeg"] = "jpg",
         ["image/png"] = "png",
         ["image/webp"] = "webp",
-        ["application/pdf"] = "pdf",
     };
 
     public async Task<PresignUploadResponse> Handle(

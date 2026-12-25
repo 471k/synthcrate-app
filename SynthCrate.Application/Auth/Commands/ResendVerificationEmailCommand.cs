@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using SynthCrate.Domain.Exceptions;
@@ -40,4 +41,9 @@ public class ResendVerificationEmailHandler(
             throw new ServiceUnavailableException("The link could not be sent. Try again in a few minutes.");
         }
     }
+}
+
+public class ResendVerificationEmailValidator : AbstractValidator<ResendVerificationEmailCommand>
+{
+    public ResendVerificationEmailValidator() => RuleFor(x => x.UserId).NotEmpty();
 }
