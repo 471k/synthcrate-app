@@ -435,16 +435,22 @@ page's lists. Never hand-build a track `<li>` again.
 - **The tag gives way on a narrow row (D48-C2, a Code decision that narrows DA2's "on every surface").** The row's
   text column is a size container (`@container`), and the tag is `hidden @[9.5rem]:block`: it shows only when that
   column is at least 152 px (the widest tag, 81 px, its 8 px gap, and 63 px of title). Without this the `shrink-0`
-  tag took the whole column on a chart row at 360 (60 px of text column) and the title, the row link's only visible
+  tag took the whole column on a chart row at 360 (60 px of text column then) and the title, the row link's only visible
   name, had no width at all. Measured text columns: Discover, genre and creator rows 156 px at 360 (tag shown, also
-  at every wider width); chart rows 60 / 90 / 114 px at 360 / 390 / 414 and 128 px from `page-lg` (no tag; shown
-  between `page-md` and `page-lg`, 468 px); home rail rows 120 / 150 px at 360 / 390 and 121 / 139 px at 1100 / 1280
+  at every wider width); chart rows 104 / 134 / 158 px at 360 / 390 / 414 since D69 put the movement under the rank
+  (tag at 414), and 128 px from `page-lg` (no tag; shown between `page-md` and `page-lg`, 468 px); home rail rows
+  120 / 150 px at 360 / 390 and 121 / 139 px at 1100 / 1280
   (no tag; shown at 414, 174 px, and at 800, 560 px); release page rows (no cover, no creator line) 172 / 202 /
   226 px at 360 / 390 / 414, 580 px at 800 and 520 px from `page-lg` (tag shown at every width; D49,
   `e2e/track-row-tag.spec.ts`). Where the tag is hidden the label is still the first line of
   the provenance toggletip. Browsers that still apply layout containment to `container-type` (before the 2024 spec
   change) make the text column the stretched link's containing block, so there a click opens the track only from
   the title's column; Chromium 159 and Firefox 159 were checked and cover the whole row.
+- **Rows in a narrow list (D69, PP2, PD212).** `TrackList` is a size container. In a list under 17rem wide (a 390 px phone
+  from about 132 % text; never at normal text size) a `table` row takes two lines: the rank and the text, then play,
+  provenance and the actions menu on one line. The cover goes, and `PlayButton`'s `overlay` turns into a bordered button there. On charts below
+  `page-md` the movement sits under the rank (`Place` in `ChartPage`, `data-testid="chart-place"`); `TrackRowSkeleton`
+  takes `leading="place"` for the same shape. `e2e/rows-on-phones.spec.ts` holds covers, titles and 125 to 200 % text.
 - **Catalog-list type scale (DP10):** title 16 px semibold (`text-base font-semibold`), meta 12 px (`text-xs`).
 - **Targets (D62, WCAG 2.5.8):** every target in a row is at least 24 px. The creator link is 16 px of text plus 8 px of
   padding below it, given back by the line's `-mb-2`, so the row keeps its height; `e2e/track-row-tag.spec.ts` runs axe's
@@ -484,11 +490,19 @@ The header's brand mark is `Wordmark variant="monogram"` (a Bodoni "S", `aria-hi
 shown only where the full wordmark is hidden. It is a **placeholder pending a real logo**.
 
 **The public header folds (D26 DP15).** `PublicPageHeader` measures its inner row with `useHeaderFold`
-(`HEADER_FOLD_BELOW_REM.public` = 20rem: the signed-out links fit on one line, 44 px tall, down to a 320 px header at 100 %
-text; the hook also folds on real overflow). Folded and signed out: the brand and Discover stay, and the three charts, Sign in,
-Sign up and For creators move into one "Menu" (`aria-label="Site menu"`, icon only below 400 px). Signed in it never
-folds: only Charts could move, and the account menu always stays (the `HeaderActions` "save at least two controls"
-rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
+(`HEADER_FOLD_BELOW_REM.public` = 17rem, measured for D69; the hook also folds on real overflow). Signed out it has three
+states (PD197, `e2e/phone-menu.spec.ts`):
+
+| Header | In the row, after the brand | In the "Menu" |
+|---|---|---|
+| From `sm`, fits | Search, Discover, Charts, Sign in, Sign up, For creators | no Menu |
+| Below `sm`, fits | Search, Discover, Sign up, Menu | Top 100, Hype, Staff picks, Sign in, For creators |
+| Folded (enlarged text) | Search, Discover, Menu | the same, and Sign up |
+
+The `sm` switch is classes, so nothing jumps on load; folding is the measured value. One `SiteMenu` (`aria-label="Site menu"`,
+the icon alone below 400 px) is told whether it holds Sign up (`withSignUp`). Signed in there is no Menu: Charts shows on
+phones too and hides only while the row is narrow, and the account menu always stays (the `HeaderActions` "save at
+least two controls" rule). Below `sm` the links have no gaps between them (PD213).
 
 **The public header and footer since D48 (PD92, DA5, DA6, DA7).**
 
@@ -505,7 +519,8 @@ rule). Charts stays hidden below `sm` when unfolded (risk-areas P8).
   width's styles for one frame (also before D64): a browser test must wait two frames before it measures.
 - **Current section (DA7).** The inline nav link with `aria-current="page"` keeps its weight and colour and adds a
   2 px line in `bg-primary` under its text (`ACTIVE_LINK`: an `after:` pseudo-element at `inset-x-3 bottom-1.5`,
-  inside the 44 px link). The line is a non-text indicator: primary on the canvas is 14.15:1 (3:1 needed). The folded "Site menu" marks the current item with weight and colour only, as before.
+  inside the 44 px link). The line is a non-text indicator: primary on the canvas is 14.15:1 (3:1 needed). The "Site menu"
+  button gets the line and `aria-current="true"` on `/charts/*` (D69); its items mark the open chart with weight and colour only.
 - **Initials circle.** Theme tokens, not raw `violet-*`: `bg-primary/15 border text-link`, hover
   `bg-primary/25`. Its border is the default `--color-border`. Initials on the circle: 11.01:1 at rest (alpha composited
   on the canvas first).
@@ -665,7 +680,7 @@ mastering). D58 draws them as five lines (PD130); D63 kept them as they were.
   `vector-effect="non-scaling-stroke"`, widths as SVG attributes, no inline `style`, no effect, no measurement. The
   wobble is seeded by the track id and the part's index (never `Math.random`), so a track draws the same lines everywhere.
 - **Where:** `TrackRow` (the Parts column, 40 × 96 px at pitch 8, from page-lg where the list has it; otherwise under
-  the creator line, 35 px at pitch 7, full width of the text column; charts and creator pages never get the column,
+  the creator line, 35 px at pitch 7, as wide as the text column up to 20rem (PP3); charts and creator pages never get the column,
   D58-C3), `RowProvenance` (the five parts in words), the track page's `DeclaredPart` (one line per part, pitch 12),
   `ProvenanceForm` (a live preview under the selects), and the key before the list on Discover and the charts.
 
@@ -853,7 +868,8 @@ has "Account" first; the listener sidebar's Account section has "Overview".
 - **Data:** `previewApi` (`getTrackPreview`, `getCreatorTrackPreview`); its `onQueryStarted` writes the clip window, a 404
   (`unavailable`, or `previewsOff` on the `PREVIEWS_OFF` code) or a failure into the slice. No fetching in effects; the
   one approved effect syncs the element and the Media Session (`conventions.md`).
-- **Row control:** `PlayButton` over the 40 px cover (`overlay`, a 44 px target, shown on hover, focus and touch) or a
+- **Row control:** `PlayButton` over the 40 px cover (`overlay`, a 44 px target with a 28 px dark disc behind the icon
+  so the cover stays visible, PP1; shown on hover, focus and touch), over a crate's large cover (`corner`, PD211) or a
   visible button (`standalone`: release rows with no cover, the creator's audition on `/creator/tracks/:id`; `round`, D64:
   plate rows; `dome`, D64: the 110 px key of the home page and the track page). Rendered only for `hasPreview` tracks. The queue
   is the list's (`TrackList tracks=…`, through

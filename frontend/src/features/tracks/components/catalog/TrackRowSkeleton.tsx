@@ -15,8 +15,8 @@ export function TrackRowSkeleton({ rows, variant = "table", columns = ALL_TRACK_
   rows: number;
   variant?: TrackListVariant;
   columns?: readonly TrackColumn[];
-  /** Reserve the rank column of a chart. */
-  leading?: boolean;
+  /** Reserve the rank column; "place" also holds a chart's movement: under the rank, and beside it from page-md (D69). */
+  leading?: boolean | "place";
   showCover?: boolean;
   label?: string;
   listClassName?: string;
@@ -29,7 +29,7 @@ export function TrackRowSkeleton({ rows, variant = "table", columns = ALL_TRACK_
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} data-testid="track-row-skeleton-row"
             className={cn("flex items-center py-1.5", plate ? "min-h-16 gap-2 px-1 page-md:gap-3 page-md:px-2" : "min-h-14 gap-3 px-3")}>
-            {leading && <Skeleton className={cn("h-4 shrink-0", plate ? "w-6 page-md:w-7" : "w-8")} />}
+            {leading && <Skeleton className={cn("h-4 shrink-0", plate ? "w-6 page-md:w-7" : leading === "place" ? "w-10 page-md:w-21" : "w-8")} />}
             {showCover && <Skeleton className={cn("shrink-0", plate ? "h-12 w-12" : "h-10 w-10")} />}
             {/* The provenance button's footprint (44 px less its negative margins). */}
             {!plate && <Skeleton className="h-4 w-4 shrink-0 mx-1.5" />}
@@ -38,7 +38,7 @@ export function TrackRowSkeleton({ rows, variant = "table", columns = ALL_TRACK_
               <div className="flex h-4 items-center"><Skeleton className="h-3 w-1/3" /></div>
               {!plate && (
                 <Skeleton data-testid="track-row-skeleton-strip"
-                  className={cn("mt-1 h-[35px] w-full", variant === "table" && columns.includes("parts") && "page-lg:hidden")} />
+                  className={cn("mt-1 h-[35px] w-full max-w-80", variant === "table" && columns.includes("parts") && "page-lg:hidden")} />
               )}
             </div>
             {variant === "table" && (

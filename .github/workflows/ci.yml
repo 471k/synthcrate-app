@@ -195,7 +195,7 @@ jobs:
         env:
           CI: true
 
-      # D67: the suite above runs on the dev server, whose load order hides bugs that visitors get. This runs four of its
+      # D67: the suite above runs on the dev server, whose load order hides bugs that visitors get. This runs five of its
       # files on the `dist` that "Typecheck + build" made. Which files, and the rule for adding one:
       # frontend/playwright.built.config.ts.
       - name: E2E tests on the built site

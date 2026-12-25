@@ -83,6 +83,15 @@ describe("SearchPage (D53, PD85)", () => {
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toMatch(/\/search$/);
   });
 
+  it("lists tracks as a table on All too, and draws release covers square (D69, PP3)", async () => {
+    renderAt("/search?q=nebula");
+    expect(await screen.findByRole("link", { name: "Nebula Drive" })).toBeInTheDocument();
+    expect(screen.getByTestId("track-list-header")).toHaveTextContent(/Genre.*Released.*Length/);
+    const cover = screen.getByRole("link", { name: "Nebula Sessions" }).firstElementChild;
+    expect(cover).toHaveClass("aspect-square", "w-full", "max-w-none");
+    expect(cover).not.toHaveClass("h-24");
+  });
+
   it("shows All as three groups with their counts, 50+ when capped, and See all links", async () => {
     renderAt("/search?q=nebula");
     expect(await screen.findByRole("link", { name: "Nebula Drive" })).toBeInTheDocument();

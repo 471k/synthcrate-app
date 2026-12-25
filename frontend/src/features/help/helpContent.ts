@@ -56,7 +56,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["creator", "sign up", "register", "publish", "tracks", "profile", "create account", "artist"],
     summary: "A creator account comes with a public profile and lets you upload and publish tracks.",
     steps: [
-      "On the sign-in page, choose \"Create a creator account\". Discover links to it too: \"For creators\" in the site header (under \"Menu\" on a phone with large text).",
+      "On the sign-in page, choose \"Create a creator account\". Discover links to it too: \"For creators\" in the site header (under \"Menu\" on a phone).",
       "Enter your first name, last name, email and a password (twice), then create the account.",
       "Your public profile is created at the same time, with an address made from your name. You can change that address later on your profile.",
       "We send a verification email. Open the link in it to confirm your address: you need that to upload audio and to publish.",
@@ -664,7 +664,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["charts", "top 100", "hype", "staff picks", "genre chart", "ranking", "most played", "trending", "weekly", "new entry", "arrow"],
     summary: "SynthCrate's charts are weekly: Top 100, Hype (emerging creators), each genre's Top 100, and Staff picks chosen by the team. Tracks are ranked by how many different listeners played them.",
     steps: [
-      "Open \"Charts\" in the menu, or in the site header on wider screens, and choose Top 100, Hype or Staff picks. On a phone with large text, the three are under \"Menu\".",
+      "Open \"Charts\" in the menu, or in the site header. On a phone, the three are under \"Menu\", or under \"Charts\" when you're signed in. Choose Top 100, Hype or Staff picks.",
       "Switch between Top 100, Hype and Staff picks with the buttons under the title. A genre's chart opens from that genre's page.",
       "Each row shows the rank, the movement since last week (an arrow up or down, or \"New\"), the release cover, the track and its creator, the track's five lines, and on wide screens its genre, release date and length. Select anywhere on a row to open the track's page.",
     ],

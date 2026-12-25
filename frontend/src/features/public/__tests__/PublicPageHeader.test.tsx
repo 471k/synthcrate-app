@@ -238,14 +238,26 @@ describe("PublicPageHeader", () => {
       renderHeader(null, null, "/discover");
       const links = Array.from(nav().querySelectorAll("a"));
       expect(links.map(linkName)).toEqual(["Search", "Discover", "Sign in", "Sign up", "For creators"]);
+      expect(screen.getByRole("button", { name: "Site menu" })).toHaveClass("min-h-11", "min-w-11");
       for (const a of [...links, screen.getByRole("button", { name: "Charts" })]) {
         expect(a, a.textContent ?? "").toHaveClass("min-h-11", "text-xs", "min-[400px]:text-sm", "focus-visible:ring-2", "focus-visible:ring-ring", "focus-visible:outline-none");
       }
       expect(screen.getByRole("link", { name: "SynthCrate home" })).toHaveClass("focus-visible:ring-2");
     });
 
-    it("keeps Charts hidden below sm (risk-areas P8, unchanged)", () => {
+    it("signed out, hides Charts below sm, where the Menu has the charts (risk-areas P8, D69)", () => {
       renderHeader(null, null, "/discover");
+      expect(screen.getByRole("button", { name: "Charts" })).toHaveClass("hidden", "sm:inline-flex");
+    });
+
+    it("signed in, shows Charts on a phone too, unless the row is narrow (D69, PP4)", () => {
+      renderHeader("fake-token", null, "/discover");
+      const charts = screen.getByRole("button", { name: "Charts" });
+      expect(charts).not.toHaveClass("hidden");
+      expect(charts).toHaveClass("inline-flex");
+      cleanup();
+      fold.folded = true;
+      renderHeader("fake-token", null, "/discover");
       expect(screen.getByRole("button", { name: "Charts" })).toHaveClass("hidden", "sm:inline-flex");
     });
 
@@ -343,11 +355,30 @@ describe("PublicPageHeader (D48: contained row, nav indicator, account menu)", (
 describe("PublicPageHeader fold (D26 DP15)", () => {
   const nav = () => screen.getByRole("navigation", { name: "Site navigation" });
 
-  it("unfolded, keeps every link inline and shows no menu", () => {
+  it("unfolded, everything is in the row from sm; below it Charts, Sign in and For creators are in the Menu (D69, PD197)", async () => {
     renderHeader(null, null, "/discover");
-    expect(screen.queryByRole("button", { name: "Site menu" })).not.toBeInTheDocument();
     expect(Array.from(nav().querySelectorAll("a")).map(linkName)).toEqual(["Search", "Discover", "Sign in", "Sign up", "For creators"]);
-    expect(within(nav()).getByRole("button", { name: "Charts" })).toBeInTheDocument();
+    // jsdom has no widths: what switches at sm is read from the classes, and e2e/phone-menu.spec.ts sees it in a browser.
+    const moved = [within(nav()).getByRole("button", { name: "Charts" }), screen.getByRole("link", { name: "Sign in" }),
+      screen.getByRole("link", { name: "For creators" })];
+    for (const el of moved) expect(el, el.textContent ?? "").toHaveClass("hidden", "sm:inline-flex");
+    for (const name of ["Discover", "Sign up"]) expect(screen.getByRole("link", { name })).not.toHaveClass("hidden");
+    const trigger = screen.getByRole("button", { name: "Site menu" });
+    expect(trigger).toHaveClass("sm:hidden");
+    await userEvent.setup().click(trigger);
+    // Sign up is in the row, so not in the menu.
+    expect(within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent))
+      .toEqual(["Top 100", "Hype", "Staff picks", "Sign in", "For creators"]);
+  });
+
+  it("marks the Menu as the current section on any chart, like the Charts button", () => {
+    for (const [path, current] of [["/charts/hype", "true"], ["/charts/genre-top-100?genre=house", "true"], ["/discover", null], ["/", null]] as const) {
+      renderHeader(null, null, path);
+      const trigger = screen.getByRole("button", { name: "Site menu" });
+      expect(trigger.getAttribute("aria-current"), path).toBe(current);
+      expect(trigger.className.includes("after:bg-primary"), path).toBe(current !== null);
+      cleanup();
+    }
   });
 
   it("folded and signed out, keeps the brand and Discover, and moves the charts, Sign in, Sign up and For creators into Menu", async () => {
@@ -358,6 +389,7 @@ describe("PublicPageHeader fold (D26 DP15)", () => {
     expect(Array.from(nav().querySelectorAll("a")).map(linkName)).toEqual(["Search", "Discover"]);
     const trigger = screen.getByRole("button", { name: "Site menu" });
     expect(trigger).toHaveClass("min-h-11", "min-w-11");
+    expect(trigger).not.toHaveClass("sm:hidden");
     expect(trigger).toHaveTextContent("Menu");
     await userEvent.setup().click(trigger);
     const menu = await screen.findByRole("menu");

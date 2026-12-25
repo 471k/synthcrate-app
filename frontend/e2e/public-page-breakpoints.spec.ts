@@ -267,8 +267,8 @@ test("public product pages: no sideways scroll at ten widths", async ({ page }) 
 // D24 P5 (DP9): the public header's links are 44 px targets (project target). Signed out, it has the most links. Checked
 // at the reflow widths, and at 390 px with 200 % text (set before the app loads, as a browser setting would be); no
 // control may sit past the edge and nothing may scroll sideways. (mobile-header.spec.ts covers the signed-in app header;
-// this is the public one.) D26 DP15: below 20rem (a 390 px phone at 200 % text is 12.2rem) the signed-out header folds
-// Charts, Sign in, Sign up and For creators into "Menu"; at 100 % text 320, 360 and 1280 px stay inline.
+// this is the public one.) D69 (PD197): below 640 px the charts, Sign in and For creators are in "Menu" and Sign up is in the
+// row. D26 DP15: in a header too narrow for that too (a 390 px phone at 200 % text is 12.2rem), Sign up goes into the Menu.
 async function openAt(page: Page, width: number, textSize: string) {
   await page.setViewportSize({ width, height: 800 });
   await page.addInitScript((size) => {
@@ -283,22 +283,18 @@ async function headerControls(page: Page) {
     .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent, height: el.getBoundingClientRect().height, right: el.getBoundingClientRect().right })));
 }
 
-for (const [width, textSize, folded] of [[320, "100%", false], [360, "100%", false], [390, "200%", true], [1280, "100%", false]] as const) {
-  test(`public header at ${width}px and ${textSize} text: ${folded ? "folded into Menu" : "inline"}, 44 px controls, nothing past the edge, no sideways scroll`, async ({ page }) => {
+for (const [width, textSize, state] of [[320, "100%", "phone"], [360, "100%", "phone"], [390, "200%", "folded"], [1280, "100%", "inline"]] as const) {
+  test(`public header at ${width}px and ${textSize} text: ${{ phone: "a Menu beside Sign up", folded: "all in the Menu", inline: "inline" }[state]}, 44 px controls, nothing past the edge, no sideways scroll`, async ({ page }) => {
     await openAt(page, width, textSize);
     await page.goto("/discover");
     const nav = page.getByRole("navigation", { name: "Site navigation" });
     await expect(nav.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
     const menu = page.getByRole("button", { name: "Site menu" });
-    if (folded) {
-      await expect(menu).toBeVisible();
-      await expect(nav.getByRole("link", { name: "Sign up" })).toHaveCount(0);
-    } else {
-      await expect(menu).toHaveCount(0);
-      await expect(nav.getByRole("link", { name: "For creators" })).toBeVisible();
-    }
+    await expect(menu).toBeVisible({ visible: state !== "inline" });
+    await expect(nav.getByRole("link", { name: "Sign up" })).toBeVisible({ visible: state !== "folded" });
+    await expect(nav.getByRole("link", { name: "For creators" })).toBeVisible({ visible: state === "inline" });
     const boxes = await headerControls(page);
-    expect(boxes.length).toBeGreaterThanOrEqual(folded ? 3 : 5);
+    expect(boxes.length).toBeGreaterThanOrEqual({ phone: 5, folded: 4, inline: 6 }[state]);
     for (const b of boxes) {
       if (b.name !== "SynthCrate home") expect(b.height, `${b.name} height`).toBeGreaterThanOrEqual(44);
       expect(b.right, `${b.name} past the edge`).toBeLessThanOrEqual(width);

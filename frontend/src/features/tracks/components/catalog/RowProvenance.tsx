@@ -30,7 +30,7 @@ const LINES_WIDTH = 116;
  * D64: `trigger="lines"` draws the button as the track's five lines in a channel (a row on a plate) instead of the icon:
  * same name, same panel. A track whose lines can't be drawn keeps the icon, in the same box.
  */
-export function RowProvenance({ trackId, title, slug, generatorName, vocalsMode, aiClassification, partOrigins, trigger = "icon" }: {
+export function RowProvenance({ trackId, title, slug, generatorName, vocalsMode, aiClassification, partOrigins, trigger = "icon", className }: {
   /** The seed of the hand-drawn lines (`trigger="lines"`), so they match the track's lines elsewhere. */
   trackId?: string;
   title: string;
@@ -40,6 +40,7 @@ export function RowProvenance({ trackId, title, slug, generatorName, vocalsMode,
   aiClassification?: AiClassification | null;
   partOrigins?: string | null;
   trigger?: "icon" | "lines";
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [named, setNamed] = useState(false);
@@ -87,7 +88,7 @@ export function RowProvenance({ trackId, title, slug, generatorName, vocalsMode,
 
   return (
     // Raised above the next rows while something hangs from it, and kept under the sticky site header (z-100).
-    <div ref={containerRef} className={cn("relative shrink-0", open || showName ? "z-[60]" : "z-10")}
+    <div ref={containerRef} className={cn("relative shrink-0", open || showName ? "z-[60]" : "z-10", className)}
       onPointerEnter={(e) => { if (e.pointerType !== "touch") setNamed(true); }}
       onPointerLeave={() => setNamed(false)}>
       <button
