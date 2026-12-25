@@ -427,6 +427,70 @@ Unit: `OAuthLoginCommandTests`, `RegisterOAuthUserCommandTests`, `OAuthTokenVali
 `RedisReauthProofStoreTests`, `AccountProofEndpointTests`, `AccountActionEndpointTests`. `AccountProofHost` wires the
 production registration with a movable clock; `LogCapture` collects log lines for the PII assertions.
 
+## Sessions, sign-in limits and the confirmed email (D68, 2026-12-25)
+
+Decisions: `architecture.md` Decisions Log, PD191, SE1 to SE13 and PD198 to PD209.
+
+### A session per device
+
+- `IUserSessionService` (`UserSessionService`) is the only way to start, renew, end or list sessions. One row per
+  sign-in in `user_sessions` (`database.md`). The refresh token is `{session id}.{32 random bytes, base64url}`; only its
+  SHA-256 is stored.
+- **Renewal** replaces the token in one conditional update on the stored hash, so of two renewals at once one wins. The
+  token before it still works for 60 seconds; used later, it ends that session. Any other wrong secret is refused and
+  ends nothing. Refusals stay 422 "Invalid refresh token.": `baseQuery.ts` depends on it.
+- **The access token** carries `sid` (`ICurrentUser.SessionId`). Ending a session writes a mark in Redis
+  (`IEndedSessionMarks`) that lives as long as an access token; `JwtBearerEvents.OnTokenValidated` refuses a marked
+  one. Redis down: the token passes and a Warning is logged. A token without `sid` passes until it expires.
+- **Inside a transaction** use `EndAllInTransactionAsync`, and pass its ids to `StopAccessTokensAsync` after the commit.
+- **What ends sessions** (`SessionEndReason`): sign-out, "Sign out" and "Sign out everywhere else" on Your devices, a
+  password change (all others), a password reset, a takeover, blocking an account (`DisableLoginAsync`), the 21st
+  sign-in (the oldest), and a replaced token used again. Deleting an account deletes its rows.
+- **Your devices:** `GET /api/v1/account/sessions`, `DELETE …/sessions/{id}`, `POST …/sessions/end-others`. The row is
+  loaded by id and the caller's user id: 404 for everybody else, admins included (PD198).
+- Hubs are mapped with `CloseOnAuthenticationExpiration`.
+
+### Provider sign-in on an account that exists
+
+- Matched by email and **never confirmed**: `IIdentityService` takes the account over in one transaction (password and
+  other logins removed, sessions ended, email confirmed, login stored, security stamp renewed), writes the audit row
+  `account.taken_over_by_verified_email` and sends a notice. **Confirmed:** the login is added and a notice sent.
+- No account: 422 with the code `NO_ACCOUNT`; the sign-in page then asks before it calls `oauth/register`. A blocked or
+  erased account keeps the generic answer without a code. `oauth/register` on an address with an account answers
+  `ALREADY_REGISTERED`.
+- **`AccountNotices`** sends every notice. It never throws, and logs the user id and the exception's type only.
+
+### Wrong passwords at sign-in
+
+`ISignInAttempts` (`Application/Auth/SignIn`), asked by `LoginHandler` only; never inside `LoginAsync`, which account
+deletion also calls under its own lockout. Counters live in Redis through `IReauthProofStore`; keys hold a SHA-256 of
+the normalised email and of the client address (`IClientAddress`). Over the limit: 429 `TOO_MANY_ATTEMPTS` with
+`Retry-After`, the same for an unknown address and for a right password. A reset clears every count. Redis down: people
+are let in, with a Warning.
+
+### Requests that need a confirmed email
+
+Put `IRequiresConfirmedEmail` on the command. `ConfirmedEmailBehavior` runs after validation, reads the database, lets
+admins pass and otherwise throws `EmailNotConfirmedException` (403, code `EMAIL_NOT_CONFIRMED`). Today:
+`StartOriginalUploadCommand`, `CompleteOriginalUploadCommand`, `PublishTrackCommand`. A new way to make a track public
+needs the marker too. The pipeline is registered in `AddApplicationPipeline`; its order is tested.
+
+### Limits and validators
+
+- Every rate-limit key is a user id or a hashed address. Per user and hour: `resend-verification` 5,
+  `support-attachment` 10, `feedback-create` 10, `feedback-message` 60, `help-search-log` 120.
+- `Architecture/RequestValidatorTests`: a MediatR request without a validator fails the build's tests. Its list of
+  exceptions can only shrink.
+
+| Key | Use |
+|---|---|
+| `Jwt:RefreshTokenExpiryDays` | A session's life after its last renewal |
+| `Sessions:KeepEndedDays` | When `UserSessionCleanupJob` deletes an ended session's row |
+| `SignInAttempts:PerAddress`, `AddressWindowMinutes`, `PerAccount`, `AccountWindowMinutes`, `NoticeHours` | The two limits and how often the owner is told |
+| `RateLimits:<policy>:*` | Overrides for the per-user limits above |
+
+---
+
 ## Catalog search (D53, PD85, 2026-12-09)
 
 `GET /api/v1/search?q=&type=all|tracks|releases|creators&page=` (`SearchCatalogQuery`, `Application/Catalog/Search/`).

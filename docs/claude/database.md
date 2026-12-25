@@ -205,7 +205,20 @@ the risk-areas run). Retention and erasure periods are Legal's (L1, L10).
 
 Redis backs SignalR's backplane, the distributed cache and the fixed-window rate limiter. Key prefixes in use:
 `pok:token:{studioId}` and `pok:token-lock:{studioId}` (dormant Payments), plus the rate limiter's own keys. The
-template's slot-lock keys went with booking.
+template's slot-lock keys went with booking. D68 adds the marks of ended sessions and the sign-in counters
+(`backend.md`, "Sessions"); their keys hold ids and hashes only.
+
+---
+
+## Sessions (D68, 2026-12-25)
+
+`user_sessions`, one row per sign-in: `Id`, `UserId`, `TokenHash` and `PreviousTokenHash` (SHA-256, hex, 64), `RotatedAt`,
+`CreatedAt`, `LastUsedAt`, `ExpiresAt`, `EndedAt`, `EndReason` (enum as a string, 30), `DeviceLabel` (100, "Firefox on
+Windows"). Index `(UserId, EndedAt)`. No query filter, and no foreign key on `UserId` (as `UserOnboardingState`):
+account deletion removes the rows by hand. No column holds a usable token, an IP address or a raw user agent.
+
+Migration `20261225001758_AddUserSessions` creates the table and deletes the refresh tokens the Identity user-token table
+held (`LoginProvider` `App`), so everybody signs in once more. `Down` drops the table; the old tokens don't come back.
 
 ---
 
