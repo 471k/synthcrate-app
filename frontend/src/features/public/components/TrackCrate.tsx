@@ -34,7 +34,7 @@ export function TrackCrate({ label, tracks }: { label: string; tracks: PublicCat
             <li key={track.id} className={cn(ITEM, "group relative rounded-md focus-within:ring-2 focus-within:ring-ring")}>
               <CrateSleeve coverUrl={track.coverUrl} placeholderKey={track.id}>
                 {track.hasPreview && (
-                  <PlayButton variant="overlay" className="bottom-2 left-auto right-2 top-auto"
+                  <PlayButton variant="corner" className="bottom-2 right-2"
                     track={index >= 0 ? queue[index] : toQueueTrack(track)} queue={index >= 0 ? queue : undefined}
                     index={index >= 0 ? index : undefined} />
                 )}

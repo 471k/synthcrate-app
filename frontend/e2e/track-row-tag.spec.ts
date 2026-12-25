@@ -109,6 +109,7 @@ test("Discover at 360: the tag stays whole, the title truncates, the row doesn't
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
+// D69 (PP2): the movement moved under the rank below page-md, so the column is wider on a phone, but still under 9.5rem.
 test("a chart at 360 and 1280: the text column is too narrow for both, so the title stays and the tag gives way", async ({ page }) => {
   await mocks(page);
   await page.setViewportSize({ width: 360, height: 800 });

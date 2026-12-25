@@ -18,6 +18,8 @@ import {
  * style, no icon. `headerStart` replaces "Title" as the first cell (D26 DP13: Discover's result count) and,
  * unlike the labels, is read out. `ordered` renders an `<ol>` (chart ranks, a release's track order).
  *
+ * The list is a size container: in a narrow one (enlarged text on a phone) rows take two lines (PD180, D69).
+ *
  * D60: `tracks` (the list's tracks, in order) makes its play queue: a row played from here goes on to the next track
  * with a preview, and back. `queueExtra` fills what the rows lack (a release page's creator and cover).
  */
@@ -59,7 +61,7 @@ export function TrackList({ label, variant, columns = ALL_TRACK_COLUMNS, ordered
             <span aria-hidden="true" className="w-11 shrink-0" />
           </div>
         )}
-        <List aria-label={label} className={cn("divide-y divide-rule", variant === "plate" && "@container", listClassName)}>{children}</List>
+        <List aria-label={label} className={cn("divide-y divide-rule", variant !== "compact" && "@container", listClassName)}>{children}</List>
       </div>
     </TrackListContext.Provider>
   );

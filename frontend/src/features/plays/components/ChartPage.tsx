@@ -13,6 +13,7 @@ import { COLUMNS_WITHOUT_PARTS } from "@/features/tracks/components/catalog/trac
 import { ProvenanceLinesKey } from "@/features/tracks/components/ProvenanceLinesKey";
 import { useSeoHead } from "@/features/seo/useSeoHead";
 import { DEFAULT_OG_IMAGE } from "@/shared/seo/siteRoutes";
+import { cn } from "@/shared/utils/cn";
 import type { SeoPayload } from "@/features/seo/seoApi";
 import { useGetChartQuery } from "../playsApi";
 import { CHART_DESCRIPTIONS, CHART_TITLES, WEEKLY_CHARTS, isChartSlug, type ChartEntry } from "../plays.types";
@@ -44,6 +45,23 @@ function Movement({ entry }: { entry: ChartEntry }) {
     <span className="inline-flex items-center text-xs text-muted-foreground">
       <Minus className="h-3 w-3" aria-hidden="true" />
       <span className="sr-only">Same position as last week</span>
+    </span>
+  );
+}
+
+/**
+ * The rank and how it moved (D69, PP2). Below page-md the movement goes under the rank, which leaves the title 44 px more
+ * on a phone; from page-md they stand side by side. Staff picks don't move: the rank alone.
+ */
+function Place({ entry, moves }: { entry: ChartEntry; moves: boolean }) {
+  const rank = (
+    <span className={cn("w-8 shrink-0 text-right text-sm font-semibold tabular-nums", moves && "max-page-md:text-center")}>{entry.rank}</span>
+  );
+  if (!moves) return rank;
+  return (
+    <span data-testid="chart-place" className="flex w-10 shrink-0 flex-col items-center page-md:w-auto page-md:flex-row page-md:gap-3">
+      {rank}
+      <span className="flex justify-center page-md:w-10 page-md:justify-start"><Movement entry={entry} /></span>
     </span>
   );
 }
@@ -88,7 +106,7 @@ export function ChartPage() {
         </header>
 
         {needsGenre && <p className="text-sm text-muted-foreground">Open a genre's chart from that genre's page.</p>}
-        {isLoading && <TrackRowSkeleton rows={10} leading columns={COLUMNS_WITHOUT_PARTS} label="Loading the chart" />}
+        {isLoading && <TrackRowSkeleton rows={10} leading={type === "staff-picks" || "place"} columns={COLUMNS_WITHOUT_PARTS} label="Loading the chart" />}
         {isError && (
           <div role="alert" className="space-y-2 text-sm">
             <p className="text-destructive-text">This chart could not be loaded.</p>
@@ -115,10 +133,7 @@ export function ChartPage() {
                   tracks={data.entries.map((e) => e.track)}>
                   {data.entries.map((entry) => (
                     <TrackRow key={entry.track.id} track={entry.track} leading={
-                      <>
-                        <span className="w-8 shrink-0 text-right text-sm font-semibold tabular-nums">{entry.rank}</span>
-                        {type !== "staff-picks" && <span className="w-10 shrink-0"><Movement entry={entry} /></span>}
-                      </>
+                      <Place entry={entry} moves={type !== "staff-picks"} />
                     } />
                   ))}
                 </TrackList>

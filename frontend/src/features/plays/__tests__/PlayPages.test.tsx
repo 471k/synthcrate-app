@@ -38,6 +38,7 @@ const server = setupServer(
   // Risk-areas P6: public pages read their head from the SEO payload; 404 here leaves the head untouched.
   http.get(`${API}/public/seo/:type/:slug`, () => HttpResponse.json({ message: "Not found" }, { status: 404 })),
   http.get(`${API}/charts/top-100`, () => HttpResponse.json(CHART)),
+  http.get(`${API}/charts/staff-picks`, () => HttpResponse.json({ ...CHART, chartType: "StaffPicks" })),
   http.get(`${API}/charts/hype`, () => HttpResponse.json({ ...CHART, chartType: "Hype", entries: [], version: null, periodStart: null, periodEnd: null })),
   http.get(`${API}/creator/tracks/t1/stats`, () => HttpResponse.json(STATS)),
   http.get(`${API}/platform/staff-picks`, () => HttpResponse.json([
@@ -105,6 +106,26 @@ describe("ChartPage", () => {
     expect(screen.getByRole("list", { name: "Top 100 entries" }).tagName).toBe("OL");
     expect(screen.getByTestId("track-list-header")).toHaveTextContent(/Genre.*Released.*Length/);
     expect(screen.getByRole("button", { name: "More actions for Night Drive" })).toBeInTheDocument();
+  });
+
+  // D69 (PP2): one box, the rank first, then the movement; the movement is under the rank below page-md, beside it from there.
+  it("says the rank, then how it moved", async () => {
+    renderAt("/charts/top-100", "/charts/:type", <ChartPage />);
+    await screen.findByRole("link", { name: "Night Drive" });
+    const places = screen.getAllByTestId("chart-place");
+    // The number beside the arrow is hidden from screen readers, which hear "Up from 4".
+    expect(places.map((p) => Array.from(p.querySelectorAll("span:not(:has(*)):not([aria-hidden])")).map((s) => s.textContent)))
+      .toEqual([["1", "Up from 4"], ["2", "New"], ["3", "Down from 2"]]);
+    expect(places[0]).toHaveClass("w-10", "flex-col", "page-md:flex-row");
+  });
+
+  it("shows only the rank on Staff picks", async () => {
+    renderAt("/charts/staff-picks", "/charts/:type", <ChartPage />);
+    await screen.findByRole("link", { name: "Night Drive" });
+    expect(screen.queryByTestId("chart-place")).not.toBeInTheDocument();
+    expect(screen.queryByText("Up from 4")).not.toBeInTheDocument();
+    const rank = within(screen.getByRole("list", { name: "Staff picks entries" })).getByText("1", { exact: true });
+    expect(rank).toHaveClass("w-8");
   });
 
   it("says so when nothing has charted yet", async () => {

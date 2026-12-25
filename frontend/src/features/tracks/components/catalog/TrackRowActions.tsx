@@ -34,11 +34,13 @@ export interface TrackRowActionsTrack {
  * compact row), the menu starts with them. D64: `sayHowMade` puts how the track was made before them, below `page-md`,
  * where a row on a plate has no room for the button that says it.
  */
-export function TrackRowActions({ track, infoBlock, sayHowMade = false }: {
+export function TrackRowActions({ track, infoBlock, sayHowMade = false, className }: {
   track: TrackRowActionsTrack;
   /** "narrow" shows the info block below page-lg only; "always" in compact rows; "never" hides it. */
   infoBlock: "narrow" | "always" | "never";
   sayHowMade?: boolean;
+  /** For the menu's button. */
+  className?: string;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,7 @@ export function TrackRowActions({ track, infoBlock, sayHowMade = false }: {
             variant="ghost"
             size="icon"
             aria-label={`More actions for ${track.title}`}
-            className="relative z-10 h-11 w-11 shrink-0 text-muted-foreground"
+            className={cn("relative z-10 h-11 w-11 shrink-0 text-muted-foreground", className)}
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </Button>
