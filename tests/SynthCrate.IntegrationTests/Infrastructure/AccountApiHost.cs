@@ -156,6 +156,15 @@ public static class AccountApiHost
         return userId;
     }
 
+    /// <summary>What a press on the link in the confirmation email does, without the email.</summary>
+    public static async Task ConfirmEmailAsync(IHost host, Guid userId)
+    {
+        await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
+        IIdentityService identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        (bool ok, string[] errors) = await identity.ConfirmEmailAsync(userId, await identity.GenerateEmailConfirmationTokenAsync(userId), CancellationToken.None);
+        if (!ok) throw new InvalidOperationException(string.Join("; ", errors));
+    }
+
     /// <summary>An account without a password, as Google or Apple sign-up creates one; with that provider's login when a sub is given.</summary>
     public static async Task<Guid> CreatePasswordlessAccountAsync(
         IHost host, string email, string? provider = null, string? sub = null, string role = "listener")

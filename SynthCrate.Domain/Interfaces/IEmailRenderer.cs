@@ -26,4 +26,13 @@ public interface IEmailRenderer
     /// D68 (SE5): the notice sent after a password was changed or reset. Holds no link with a token and never the password.
     /// </summary>
     string RenderPasswordChangedNotice();
+
+    /// <summary>
+    /// D68 (SE7): the notice sent when a first Google or Apple sign-in took over an account whose email was never
+    /// confirmed: the password was removed, everyone was signed out, and the profile is worth a look.
+    /// </summary>
+    string RenderAccountTakenOverNotice(string providerName);
+
+    /// <summary>D68 (SE8): the notice sent when Google or Apple was added to a confirmed account.</summary>
+    string RenderSignInMethodAddedNotice(string providerName);
 }

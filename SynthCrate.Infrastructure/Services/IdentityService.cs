@@ -1,11 +1,13 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.Infrastructure.Persistence;
@@ -19,6 +21,8 @@ public class IdentityService(
     IConfiguration configuration,
     TimeProvider clock) : IIdentityService
 {
+    private const string TakenOverAuditAction = "account.taken_over_by_verified_email";
+
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, string? firstName = null)
     {
@@ -273,6 +277,41 @@ public class IdentityService(
         // The display name is the provider's own name: never the person's name or email.
         IdentityResult result = await userManager.AddLoginAsync(user, new UserLoginInfo(provider, providerUserId, provider));
         return result.Succeeded;
+    }
+
+    public async Task<bool> TakeOverUnconfirmedAccountAsync(
+        Guid userId, string provider, string providerUserId, CancellationToken ct)
+    {
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(ct);
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || user.EmailConfirmed) return false;
+
+        // Any step that fails leaves here, and the transaction is rolled back. A concurrent change is such a failure:
+        // each of these saves checks the user's concurrency stamp.
+        if (!(await userManager.RemovePasswordAsync(user)).Succeeded) return false;
+        foreach (UserLoginInfo login in await userManager.GetLoginsAsync(user))
+            if (!(await userManager.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey)).Succeeded) return false;
+        if (!(await userManager.AddLoginAsync(user, new UserLoginInfo(provider, providerUserId, provider))).Succeeded) return false;
+        user.EmailConfirmed = true;
+        // Saves the confirmation too. The new stamp ends every reset and email-change link sent before now.
+        if (!(await userManager.UpdateSecurityStampAsync(user)).Succeeded) return false;
+
+        IReadOnlyList<Guid> ended = await sessions.EndAllInTransactionAsync(userId, SessionEndReason.AccountTakenOver, null, ct);
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        // Written here and not by AuditLogBehavior: only this kind of sign-in is audited, the caller isn't signed in yet,
+        // and the row must hold or fall with the change. The provider's name only, never its account id.
+        db.AuditLogEntries.Add(AuditLogEntry.Create(
+            actorUserId: userId,
+            actorRole: roles.FirstOrDefault() ?? string.Empty,
+            action: TakenOverAuditAction,
+            targetType: "User",
+            targetId: userId,
+            metadata: JsonSerializer.Serialize(new { method = provider })));
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        await sessions.StopAccessTokensAsync(ended, CancellationToken.None);
+        return true;
     }
 
     public async Task<ExternalLoginMatch> GetLoginMatchAsync(

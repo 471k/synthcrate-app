@@ -100,6 +100,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The page that opens says \"Email confirmed!\" and offers a Sign in button, or says \"Verification failed\".",
       "No email? Check your spam folder. If the link fails or never arrives, contact support from Help.",
     ],
+    tips: [
+      "Not confirmed yet, and you sign in with Google or Apple for the first time? That confirms your address. It also removes a password set before then and signs out every device, so nobody else can keep using the account. You can set a new password on your Account page.",
+    ],
     relatedArticleIds: ["contact-support"],
   },
   {

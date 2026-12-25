@@ -153,6 +153,8 @@ public class AccountProofEndpointTests(DatabaseFixture fixture, RedisContainerFi
         string email = AccountApiHost.NewEmail();
         string sub = NewSub();
         Guid userId = await AccountApiHost.CreatePasswordAccountAsync(host, email);
+        // Otherwise this first Google sign-in takes the account over and removes the password (D68, SE7).
+        await AccountApiHost.ConfirmEmailAsync(host, userId);
         string idToken = _validator.TokenFor(new OAuthUserInfo(email, sub, "Gia", true, DateTime.UtcNow, null));
         (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/auth/oauth/login", null, new OAuthLoginRequest("google", idToken)))
             .StatusCode.Should().Be(HttpStatusCode.OK);

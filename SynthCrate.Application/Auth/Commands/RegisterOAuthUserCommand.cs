@@ -33,13 +33,20 @@ public class RegisterOAuthUserHandler(
         // account for the same person would never be reachable by this provider, so none is created.
         if (await identity.FindUserIdByLoginAsync(req.Provider, info.ProviderUserId, ct) is not null)
             throw new BusinessRuleViolationException(AlreadyRegisteredMessage);
+        // D68: nor when the address has one. Identity's own refusal would repeat the address.
+        if (await identity.GetUserIdByEmailAsync(info.Email, ct) is not null)
+            throw new BusinessRuleViolationException(AlreadyRegisteredMessage);
 
         // Same as RegisterUserHandler: the template's studio-owner self-registration went with the studios (P2).
         (bool success, Guid userId, string[] errors) =
             await identity.CreateOAuthUserAsync(info.Email, req.Role, info.FirstName);
 
         if (!success)
-            throw new BusinessRuleViolationException(string.Join("; ", errors));
+        {
+            // Two sign-ups at the same moment: the other one won.
+            bool taken = await identity.GetUserIdByEmailAsync(info.Email, ct) is not null;
+            throw new BusinessRuleViolationException(taken ? AlreadyRegisteredMessage : string.Join("; ", errors));
+        }
 
         if (!await identity.AddLoginAsync(userId, req.Provider, info.ProviderUserId, ct))
             logger.LogWarning("Could not store the {Provider} login for new user {UserId}", req.Provider, userId);

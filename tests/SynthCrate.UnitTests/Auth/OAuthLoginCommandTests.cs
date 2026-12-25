@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using SynthCrate.Application.Account;
 using SynthCrate.Application.Auth.Commands;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
@@ -17,11 +19,14 @@ public class OAuthLoginCommandTests
     private readonly IOAuthTokenValidator _validator = Substitute.For<IOAuthTokenValidator>();
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly IUserSessionService _sessions = Substitute.For<IUserSessionService>();
+    private readonly IEmailRenderer _renderer = Substitute.For<IEmailRenderer>();
+    private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly ILogger<OAuthLoginHandler> _logger = Substitute.For<ILogger<OAuthLoginHandler>>();
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _sessionId = Guid.NewGuid();
 
-    private OAuthLoginHandler CreateSut() => new(_validator, _identity, _sessions, _logger);
+    private OAuthLoginHandler CreateSut() => new(
+        _validator, _identity, _sessions, new AccountNotices(_renderer, _notifications, NullLogger<AccountNotices>.Instance), _logger);
 
     private static OAuthUserInfo Info(string email = Email, bool verified = true, string? firstName = "Rui") =>
         new(email, Sub, firstName, verified, DateTime.UtcNow, null);
@@ -29,9 +34,10 @@ public class OAuthLoginCommandTests
     private void GoogleTokenIs(OAuthUserInfo info) =>
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>()).Returns(info);
 
-    /// <summary>The account exists and may sign in.</summary>
+    /// <summary>The account exists, its email is confirmed and it may sign in.</summary>
     private void AccountExists()
     {
+        _identity.IsEmailConfirmedAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
         _identity.CanSignInAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
         _sessions.StartAsync(_userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(_sessionId, "refresh-token"));
         _identity.CreateAccessTokenAsync(_userId, _sessionId, Arg.Any<CancellationToken>()).Returns("access-token");
@@ -135,6 +141,51 @@ public class OAuthLoginCommandTests
 
         await SignInWithGoogleAsync();
 
+        await _identity.Received(1).AddLoginAsync(_userId, "google", Sub, Arg.Any<CancellationToken>());
+    }
+
+    // ── D68 (SE7, SE8): an unconfirmed account is taken over, a confirmed one only linked ──
+
+    [Fact]
+    public async Task Handle_FirstSignInOnAnUnconfirmedAccount_TakesItOver_AndTellsTheOwner()
+    {
+        GoogleTokenIs(Info());
+        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        AccountExists();
+        _identity.IsEmailConfirmedAsync(_userId, Arg.Any<CancellationToken>()).Returns(false);
+        _identity.TakeOverUnconfirmedAccountAsync(_userId, "google", Sub, Arg.Any<CancellationToken>()).Returns(true);
+
+        await SignInWithGoogleAsync();
+
+        await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
+        await _notifications.Received(1).SendEmailAsync(Email, AccountNotices.TakenOverSubject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ATakeOverThatChangedNothing_IsRefused_AndStartsNoSession()
+    {
+        GoogleTokenIs(Info());
+        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        AccountExists();
+        _identity.IsEmailConfirmedAsync(_userId, Arg.Any<CancellationToken>()).Returns(false);
+
+        Func<Task> act = SignInWithGoogleAsync;
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(OAuthLoginHandler.GenericFailureMessage);
+        await _sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ANoticeThatCannotBeSent_NeverStopsTheSignIn()
+    {
+        GoogleTokenIs(Info());
+        _identity.GetUserIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(_userId);
+        AccountExists();
+        _notifications.SendEmailAsync(default!, default!, default!, Arg.Any<CancellationToken>())
+            .ReturnsForAnyArgs<Task>(_ => throw new InvalidOperationException("The mail server is down."));
+
+        (await SignInWithGoogleAsync()).AccessToken.Should().Be("access-token");
         await _identity.Received(1).AddLoginAsync(_userId, "google", Sub, Arg.Any<CancellationToken>());
     }
 

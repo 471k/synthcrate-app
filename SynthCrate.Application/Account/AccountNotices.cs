@@ -11,9 +11,22 @@ namespace SynthCrate.Application.Account;
 public class AccountNotices(IEmailRenderer renderer, INotificationService notifications, ILogger<AccountNotices> logger)
 {
     public const string PasswordChangedSubject = "Your SynthCrate password was changed";
+    public const string TakenOverSubject = "Your SynthCrate account is now yours alone";
+
+    public static string SignInMethodAddedSubject(string provider) => $"{ProviderName(provider)} was added to your SynthCrate account";
 
     public Task PasswordChangedAsync(Guid userId, string email) =>
         SendAsync(userId, email, PasswordChangedSubject, renderer.RenderPasswordChangedNotice());
+
+    /// <summary>SE7: the first verified sign-in took over an account whose email was never confirmed.</summary>
+    public Task TakenOverAsync(Guid userId, string email, string provider) =>
+        SendAsync(userId, email, TakenOverSubject, renderer.RenderAccountTakenOverNotice(ProviderName(provider)));
+
+    /// <summary>SE8: a confirmed account now also signs in with this provider.</summary>
+    public Task SignInMethodAddedAsync(Guid userId, string email, string provider) =>
+        SendAsync(userId, email, SignInMethodAddedSubject(provider), renderer.RenderSignInMethodAddedNotice(ProviderName(provider)));
+
+    private static string ProviderName(string provider) => provider == "apple" ? "Apple" : "Google";
 
     // No cancellation token: the change is made, so the notice goes out even if the page is closed meanwhile.
     private async Task SendAsync(Guid userId, string email, string subject, string body)

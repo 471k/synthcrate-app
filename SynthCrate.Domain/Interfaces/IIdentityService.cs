@@ -102,6 +102,19 @@ public interface IIdentityService
     Task SetUserGivenNameAsync(Guid userId, string givenName, CancellationToken ct);
 
     /// <summary>
+    /// D68 (SE7): gives an account whose email was never confirmed to the person who has just proved the address with
+    /// this provider. In one transaction: the password and every stored provider login go, this provider's login is
+    /// stored, the email is confirmed, every session ends, older emailed links stop working (new security stamp) and an
+    /// audit row is written. The profile stays. The caller has checked the provider's token and that the account may
+    /// sign in.
+    /// <para>
+    /// False, and nothing changed, when the account is gone, already confirmed, or was changed by another request at
+    /// the same moment.
+    /// </para>
+    /// </summary>
+    Task<bool> TakeOverUnconfirmedAccountAsync(Guid userId, string provider, string providerUserId, CancellationToken ct);
+
+    /// <summary>
     /// Creates an Identity user without a password (OAuth-only account).
     /// The caller must have already verified the user's email via an OAuth ID token.
     /// </summary>

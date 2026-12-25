@@ -113,6 +113,37 @@ public class EmailRenderer : IEmailRenderer
         </html>
         """;
 
+    public string RenderAccountTakenOverNotice(string providerName) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Your account is now yours alone</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Your account is now yours alone</h1>
+          <p>You signed in to SynthCrate with {System.Net.WebUtility.HtmlEncode(providerName)}. An account with your address already existed, but nobody had ever confirmed the address. To be sure that only you can use it, we removed its password and signed out every device that was using it.</p>
+          <p>The profile and everything in it stayed. Look through it, and change what you didn't write. To sign in with a password as well, choose "Set a password" on your Account page.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If you didn't sign in just now, contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
+    public string RenderSignInMethodAddedNotice(string providerName) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>{System.Net.WebUtility.HtmlEncode(providerName)} was added to your account</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">{System.Net.WebUtility.HtmlEncode(providerName)} was added to your account</h1>
+          <p>Someone signed in to your SynthCrate account with {System.Net.WebUtility.HtmlEncode(providerName)}, using this address. You can now sign in that way too. The way you signed in before still works.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If this wasn't you, contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderEmailChangedNotice(string newEmail) =>
         $"""
         <!DOCTYPE html>
