@@ -198,6 +198,10 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<IEndedSessionMarks, RedisEndedSessionMarks>();
         services.AddScoped<IUserSessionService, UserSessionService>();
         services.AddScoped<SynthCrate.Application.Account.AccountNotices>();
+        services.AddOptions<SynthCrate.Application.Auth.SignIn.SignInAttemptOptions>()
+            .Bind(configuration.GetSection(SynthCrate.Application.Auth.SignIn.SignInAttemptOptions.SectionName));
+        services.AddScoped<IClientAddress, HttpClientAddress>();
+        services.AddScoped<SynthCrate.Application.Auth.SignIn.ISignInAttempts, SynthCrate.Application.Auth.SignIn.SignInAttempts>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();
         // Flow A card provider: POK (ADR-0001). Per-studio credentials, resolved inside the

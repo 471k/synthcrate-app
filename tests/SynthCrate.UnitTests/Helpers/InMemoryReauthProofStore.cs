@@ -40,9 +40,12 @@ public sealed class InMemoryReauthProofStore(TimeProvider clock) : IReauthProofS
         return Task.FromResult(true);
     }
 
-    public Task<long> IncrementAsync(string counter, Guid userId, TimeSpan window, CancellationToken ct)
+    public Task<long> IncrementAsync(string counter, Guid userId, TimeSpan window, CancellationToken ct) =>
+        IncrementAsync(counter, userId.ToString("N"), window, ct);
+
+    public Task<long> IncrementAsync(string counter, string subject, TimeSpan window, CancellationToken ct)
     {
-        string key = $"{counter}:{userId:N}";
+        string key = $"{counter}:{subject}";
         (long Value, DateTimeOffset ExpiresAt) next = Alive(key)
             ? (_entries[key].Value + 1, _entries[key].ExpiresAt)
             : (1, clock.GetUtcNow() + window);
@@ -50,14 +53,32 @@ public sealed class InMemoryReauthProofStore(TimeProvider clock) : IReauthProofS
         return Task.FromResult(next.Value);
     }
 
-    public Task ResetAsync(string counter, Guid userId, CancellationToken ct)
+    public Task DecrementAsync(string counter, string subject, CancellationToken ct)
     {
-        _entries.Remove($"{counter}:{userId:N}");
+        string key = $"{counter}:{subject}";
+        if (Alive(key)) _entries[key] = (_entries[key].Value - 1, _entries[key].ExpiresAt);
+        return Task.CompletedTask;
+    }
+
+    public Task<long> CountAsync(string counter, string subject, CancellationToken ct)
+    {
+        string key = $"{counter}:{subject}";
+        return Task.FromResult(Alive(key) ? _entries[key].Value : 0);
+    }
+
+    public Task ResetAsync(string counter, Guid userId, CancellationToken ct) => ResetAsync(counter, userId.ToString("N"), ct);
+
+    public Task ResetAsync(string counter, string subject, CancellationToken ct)
+    {
+        _entries.Remove($"{counter}:{subject}");
         return Task.CompletedTask;
     }
 
     public Task<TimeSpan?> WindowRemainingAsync(string counter, Guid userId, CancellationToken ct) =>
-        Task.FromResult(Remaining($"{counter}:{userId:N}"));
+        WindowRemainingAsync(counter, userId.ToString("N"), ct);
+
+    public Task<TimeSpan?> WindowRemainingAsync(string counter, string subject, CancellationToken ct) =>
+        Task.FromResult(Remaining($"{counter}:{subject}"));
 
     public Task LockOutAsync(Guid userId, TimeSpan duration, CancellationToken ct)
     {

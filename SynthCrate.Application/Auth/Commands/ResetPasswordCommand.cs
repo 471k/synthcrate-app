@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using SynthCrate.Application.Account;
+using SynthCrate.Application.Auth.SignIn;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
@@ -11,9 +12,9 @@ public record ResetPasswordCommand(ResetPasswordRequest Request) : IRequest;
 
 /// <summary>
 /// Sets a new password with the emailed link. D68: that also signs every device out (SE5) and confirms the address
-/// (SE9), and the owner is told by email.
+/// (SE9), wrong passwords counted at sign-in are forgotten (SE10), and the owner is told by email.
 /// </summary>
-public class ResetPasswordHandler(IIdentityService identity, AccountNotices notices)
+public class ResetPasswordHandler(IIdentityService identity, ISignInAttempts attempts, AccountNotices notices)
     : IRequestHandler<ResetPasswordCommand>
 {
     public async Task Handle(ResetPasswordCommand command, CancellationToken ct)
@@ -24,6 +25,7 @@ public class ResetPasswordHandler(IIdentityService identity, AccountNotices noti
 
         if (success)
         {
+            await attempts.ClearAsync(req.Email, CancellationToken.None);
             Guid? userId = await identity.GetUserIdByEmailAsync(req.Email, CancellationToken.None);
             if (userId is not null) await notices.PasswordChangedAsync(userId.Value, req.Email);
             return;

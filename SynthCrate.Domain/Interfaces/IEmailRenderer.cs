@@ -28,6 +28,12 @@ public interface IEmailRenderer
     string RenderPasswordChangedNotice();
 
     /// <summary>
+    /// D68 (SE10): the notice sent when an account took its last wrong password of the hour: what happened, and that a
+    /// reset link works.
+    /// </summary>
+    string RenderSignInBlockedNotice();
+
+    /// <summary>
     /// D68 (SE7): the notice sent when a first Google or Apple sign-in took over an account whose email was never
     /// confirmed: the password was removed, everyone was signed out, and the profile is worth a look.
     /// </summary>

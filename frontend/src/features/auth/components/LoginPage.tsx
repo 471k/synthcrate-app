@@ -14,6 +14,7 @@ import { Label } from "@/shared/components/ui/label";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { OAuthButtons } from "@/shared/components/OAuthButtons";
 import { GuestAuthHeader } from "@/shared/components/GuestAuthHeader";
+import { hasErrorCode } from "@/shared/utils/hasErrorCode";
 import { decodeToken } from "@/shared/utils/jwt";
 import { safeRedirect } from "@/shared/utils/safeRedirect";
 import { useLoginMutation } from "../authApi";
@@ -30,6 +31,21 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
+
+const RESET_PHRASE = "reset your password";
+
+/** The server's own sentence for too many wrong passwords (D68, SE10), with the reset page behind its last words. */
+function BlockedMessage({ message }: { message: string }) {
+  const at = message.indexOf(RESET_PHRASE);
+  if (at < 0) return <>{message}</>;
+  return (
+    <>
+      {message.slice(0, at)}
+      <Link to="/forgot-password" className="underline underline-offset-4">{RESET_PHRASE}</Link>
+      {message.slice(at + RESET_PHRASE.length)}
+    </>
+  );
+}
 
 export function LoginPage() {
   useDocumentMeta({
@@ -92,9 +108,10 @@ export function LoginPage() {
     }
   }
 
+  const blocked = hasErrorCode(error, "TOO_MANY_ATTEMPTS");
   const serverError = error
     ? "data" in error
-      ? error.status === 429
+      ? error.status === 429 && !blocked
         ? "Too many sign-in attempts. Please try again in a few minutes."
         : (error.data as { message?: string; detail?: string })?.message ??
           (error.data as { message?: string; detail?: string })?.detail ??
@@ -201,7 +218,9 @@ export function LoginPage() {
                 {serverError && (
                   <Alert variant="destructive" role="alert">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{serverError}</AlertDescription>
+                    <AlertDescription>
+                      {blocked ? <BlockedMessage message={serverError} /> : serverError}
+                    </AlertDescription>
                   </Alert>
                 )}
 

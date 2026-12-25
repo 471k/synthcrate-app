@@ -113,6 +113,22 @@ public class EmailRenderer : IEmailRenderer
         </html>
         """;
 
+    public string RenderSignInBlockedNotice() =>
+        """
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Too many wrong passwords</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Too many wrong passwords</h1>
+          <p>Someone entered a wrong password for your SynthCrate account many times in the last hour. Signing in with a password is off for up to an hour. Nobody got in that way.</p>
+          <p>You can still get in now: choose "Forgot password?" on the sign-in page, and the link we email you sets a new password right away. Google and Apple sign-in work too, and devices that are already signed in stay signed in.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If it was you, there is nothing else to do. If it wasn't, choose a password you use nowhere else.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderAccountTakenOverNotice(string providerName) =>
         $"""
         <!DOCTYPE html>

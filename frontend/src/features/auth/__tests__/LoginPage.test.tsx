@@ -308,6 +308,29 @@ describe("LoginPage", () => {
     ).toBeInTheDocument();
   });
 
+  // D68 (SE10): too many wrong passwords for this account, unlike the request limit above.
+  it("says how long to wait after too many wrong passwords, with a link to reset the password", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/login", () =>
+        HttpResponse.json(
+          { status: 429, code: "TOO_MANY_ATTEMPTS", message: "Too many wrong tries. Wait 12 minutes, or reset your password." },
+          { status: 429, headers: { "Retry-After": "700" } },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText(/email/i), "owner@test.com");
+    await user.type(screen.getByLabelText("Password"), "wrongpass");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Too many wrong tries. Wait 12 minutes, or reset your password.");
+    expect(within(alert).getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
+  });
+
   it("server error is rendered inside an Alert with role=alert", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>

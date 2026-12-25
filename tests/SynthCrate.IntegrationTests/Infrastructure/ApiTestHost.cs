@@ -59,6 +59,8 @@ public static class ApiTestHost
                     services.AddScoped<ICurrentUser, CurrentUserService>();
                     services.AddSingleton(Substitute.For<IIdentityService>());
                     services.AddSingleton(Substitute.For<IRealtimeNotifier>());
+                    // D68: no limit on wrong passwords unless a test registers the real counters.
+                    services.AddSingleton(Substitute.For<SynthCrate.Application.Auth.SignIn.ISignInAttempts>());
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<IR2Service>());
                     services.AddSingleton(Substitute.For<IAudioStorage>());

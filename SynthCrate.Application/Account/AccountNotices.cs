@@ -11,12 +11,17 @@ namespace SynthCrate.Application.Account;
 public class AccountNotices(IEmailRenderer renderer, INotificationService notifications, ILogger<AccountNotices> logger)
 {
     public const string PasswordChangedSubject = "Your SynthCrate password was changed";
+    public const string SignInBlockedSubject = "Too many wrong passwords for your SynthCrate account";
     public const string TakenOverSubject = "Your SynthCrate account is now yours alone";
 
     public static string SignInMethodAddedSubject(string provider) => $"{ProviderName(provider)} was added to your SynthCrate account";
 
     public Task PasswordChangedAsync(Guid userId, string email) =>
         SendAsync(userId, email, PasswordChangedSubject, renderer.RenderPasswordChangedNotice());
+
+    /// <summary>SE10: password sign-in is off for up to an hour. At most once a day.</summary>
+    public Task SignInBlockedAsync(Guid userId, string email) =>
+        SendAsync(userId, email, SignInBlockedSubject, renderer.RenderSignInBlockedNotice());
 
     /// <summary>SE7: the first verified sign-in took over an account whose email was never confirmed.</summary>
     public Task TakenOverAsync(Guid userId, string email, string provider) =>

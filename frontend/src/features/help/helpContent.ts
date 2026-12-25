@@ -83,6 +83,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "You can be signed in on several devices at the same time. Signing in on one doesn't sign you out on another. Your Account page lists them under \"Your devices\", where you can sign any of them out.",
       "Resetting your password signs you out on every device. Sign in again with the new password. We'll email you to say it was changed.",
+      "Too many wrong passwords? The sign-in page says how long to wait. You can still sign in with Google or Apple, or reset your password with \"Forgot password?\", which works at once.",
       "If a page sent you to sign in, you're taken back to it afterwards.",
       "If your session runs out while you're working, you're asked to sign in again and returned to the page you were on.",
     ],
@@ -123,7 +124,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A device you don't recognize? Sign it out, then change your password. We don't store or show where a device is.",
       "Signed up with Google or Apple? Your account has no password. Before you change your email, set a password or delete your account, we ask you to confirm it's you with Google or with a link we email you.",
       "An older Google or Apple account can show \"Google or Apple, the one you signed up with\" until the next time you sign in with it.",
-      "Too many wrong tries at confirming it's you (5 within 15 minutes, with your password, Google or an emailed link) lock deleting your account, changing your email and changing your password for 15 minutes. Wait 15 minutes, then try again. Signing in still works.",
+      "Too many wrong tries at confirming it's you (5 within 15 minutes, with your password, Google or an emailed link) lock deleting your account, changing your email and changing your password for 15 minutes. Wait 15 minutes, then try again. Signing in has a limit of its own: 5 wrong passwords within 15 minutes from one place, or 20 within an hour in all, and you wait until that time is over.",
     ],
     relatedArticleIds: ["account-change-email", "account-change-password", "account-delete"],
   },
@@ -993,9 +994,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "faq-too-many-attempts",
     roles: EVERYONE,
-    question: "It says \"Too many attempts\". What do I do?",
-    answer: "Wait 15 minutes, then try again. After 5 wrong tries within 15 minutes at confirming it's you (your password, Google or an emailed link), deleting your account, changing your email and changing your password are locked for 15 minutes. Signing in still works.",
-    relatedArticleIds: ["account-overview", "account-change-password"],
+    question: "It says \"Too many attempts\" or \"Too many wrong tries\". What do I do?",
+    answer: "There are two limits. Confirming it's you: after 5 wrong tries within 15 minutes (your password, Google or an emailed link), deleting your account, changing your email and changing your password are locked for 15 minutes; signing in still works. Signing in with a password: after 5 wrong passwords within 15 minutes from one place, or 20 within an hour in all, wait until that time is over. You can still sign in with Google or Apple, or reset your password with \"Forgot password?\", which works at once.",
+    relatedArticleIds: ["sign-in", "account-overview", "account-change-password"],
   },
   {
     id: "faq-no-verification-email",
