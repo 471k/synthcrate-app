@@ -38,7 +38,7 @@ export function TrackRowSkeleton({ rows, variant = "table", columns = ALL_TRACK_
               <div className="flex h-4 items-center"><Skeleton className="h-3 w-1/3" /></div>
               {!plate && (
                 <Skeleton data-testid="track-row-skeleton-strip"
-                  className={cn("mt-1 h-[35px] w-full", variant === "table" && columns.includes("parts") && "page-lg:hidden")} />
+                  className={cn("mt-1 h-[35px] w-full max-w-80", variant === "table" && columns.includes("parts") && "page-lg:hidden")} />
               )}
             </div>
             {variant === "table" && (

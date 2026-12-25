@@ -106,7 +106,7 @@ function Cell({ column, track }: { column: TrackColumn; track: TrackRowTrack }) 
  *
  * D58 (PD131, PD133): a row whose `partOrigins` parses draws the track's five lines. A `table` row whose list has the
  * "parts" column draws them in that column from `page-lg`; below that, in a `compact` row, and in a list without the
- * column, the strip sits under the creator line, the full width of the text column. The strip is `aria-hidden`, not
+ * column, the strip sits under the creator line, the full width of the text column up to 20rem (D69, PP3). The strip is `aria-hidden`, not
  * focusable and under the stretched link (a click on it opens the track); the words are in the provenance panel.
  *
  * D60 (spec §4.5): a track with a preview (`hasPreview`) has a play control over its cover (`PlayButton`, 44 px, shown on
@@ -199,7 +199,7 @@ export function TrackRow({ track, variant, leading, showCover = true, showCreato
         )}
         {origins && !plate && (
           <ProvenanceLines origins={origins} seed={track.id} pitch={STACKED_PITCH} width={STACKED_WIDTH}
-            className={cn("mt-1 h-[35px] w-full", inColumn && "page-lg:hidden")} />
+            className={cn("mt-1 h-[35px] w-full max-w-80", inColumn && "page-lg:hidden")} />
         )}
       </div>
       {v === "table" && list.columns.length > 0 && (

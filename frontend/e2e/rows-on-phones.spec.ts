@@ -172,7 +172,7 @@ for (const percent of [125, 150, 175]) {
 }
 
 for (const [name, path] of [["a chart", "/charts/top-100"], ["a release", "/release/harbour-lights"], ["a creator", "/artist/maria-silva"],
-  ["a genre", "/genre/ambient"]] as const) {
+  ["a genre", "/genre/ambient"], ["the search page", "/search?q=ferry"]] as const) {
   test(`at 200% text on a 390 px phone ${name} doesn't scroll sideways, and every control in a row can be seen`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enlargeText(page, 200);

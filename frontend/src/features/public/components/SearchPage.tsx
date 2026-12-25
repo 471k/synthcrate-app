@@ -37,7 +37,8 @@ function countLabel(kind: keyof typeof GROUP_NOUNS, group: CatalogSearchGroup<un
 
 /**
  * D53 (PD85, DS6): catalog search, `/search?q=&type=&page=`. Tracks by title, releases by title, creators by name;
- * "All" shows five of each with their counts ("50+" past 50), one type pages by 20 (pages 1–10). The page is
+ * "All" shows five of each with their counts ("50+" past 50), one type pages by 20 (pages 1–10). Tracks are the same rows
+ * on both tabs (D69, PP3). The page is
  * `noindex,follow`: a search page is never a landing page, its results are. The text stays in the URL only.
  */
 export function SearchPage() {
@@ -139,7 +140,7 @@ export function SearchPage() {
               <section aria-labelledby="search-tracks" className="space-y-2">
                 <GroupHeading id="search-tracks" title="Tracks" count={countLabel("tracks", data.tracks)}
                   more={data.tracks.hasMore ? { to: href({ type: "tracks" }), label: `View all tracks for ${q}` } : undefined} />
-                <TrackList label="Tracks" variant="compact" tracks={data.tracks.items}>
+                <TrackList label="Tracks" variant="table" tracks={data.tracks.items}>
                   {data.tracks.items.map((t) => <TrackRow key={t.id} track={t} />)}
                 </TrackList>
               </section>
@@ -209,7 +210,7 @@ function ReleaseGrid({ group }: { group: CatalogSearchGroup<CatalogSearchRelease
           <Link to={`/release/${encodeURIComponent(r.slug)}`}
             className="group block space-y-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {/* Decorative here: the title beside it names the link. */}
-            <CoverArt url={r.coverUrl} size="md" placeholderKey={r.slug} className="w-full" />
+            <CoverArt url={r.coverUrl} size="lg" placeholderKey={r.slug} className="max-w-none" />
             <span className="block truncate text-sm font-medium group-hover:underline">{r.title}</span>
           </Link>
           {r.creatorSlug ? (
