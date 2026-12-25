@@ -54,7 +54,7 @@ describe("AccountPage (D51, AS8)", () => {
   });
 
   it("lists every way the account signs in", async () => {
-    server.use(myAccount({ email: "lena@example.com", hasPassword: true, signInMethods: ["password", "google", "apple"] }));
+    server.use(myAccount({ email: "lena@example.com", hasPassword: true, signInMethods: ["password", "google", "apple"], emailConfirmed: true }));
     renderPage();
 
     const methods = within((await screen.findByText("How you sign in")).parentElement as HTMLElement).getAllByRole("listitem");
@@ -102,5 +102,19 @@ describe("AccountPage (D51, AS8)", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("lena@example.com")).toBeInTheDocument();
+  });
+
+  // D68 (SE11): everyone sees it here, not only creators.
+  it("shows the notice under an email that isn't confirmed yet", async () => {
+    server.use(myAccount({ ...PASSWORD_ACCOUNT, emailConfirmed: false }));
+    renderPage();
+    expect(await screen.findByRole("region", { name: "Confirm your email" })).toBeInTheDocument();
+  });
+
+  it("shows no notice under a confirmed email", async () => {
+    server.use(myAccount(PASSWORD_ACCOUNT));
+    renderPage();
+    expect(await screen.findByText(PASSWORD_ACCOUNT.email)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Confirm your email" })).not.toBeInTheDocument();
   });
 });

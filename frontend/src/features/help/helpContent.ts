@@ -59,7 +59,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "On the sign-in page, choose \"Create a creator account\". Discover links to it too: \"For creators\" in the site header (under \"Menu\" on a phone with large text).",
       "Enter your first name, last name, email and a password (twice), then create the account.",
       "Your public profile is created at the same time, with an address made from your name. You can change that address later on your profile.",
-      "We send a verification email. Open the link in it to confirm your address.",
+      "We send a verification email. Open the link in it to confirm your address: you need that to upload audio and to publish.",
       "Sign in, then open \"My profile\" in the menu to fill in your profile, and \"My Tracks\" to add music.",
     ],
     warnings: [
@@ -94,12 +94,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Verify your email address",
     route: "/verify-email",
-    keywords: ["verify", "verification", "confirm email", "email link", "didn't get email", "spam", "verification failed"],
-    summary: "After you sign up we email you a link. Opening it confirms the address is yours.",
+    keywords: ["verify", "verification", "confirm email", "email link", "didn't get email", "spam", "verification failed", "send again", "resend", "link expired", "can't upload"],
+    summary: "After you sign up we email you a link. Opening it confirms the address is yours. Creators need a confirmed email to upload and publish.",
     steps: [
       "Open the email from SynthCrate and click the verification link.",
-      "The page that opens says \"Email confirmed!\" and offers a Sign in button, or says \"Verification failed\".",
-      "No email? Check your spam folder. If the link fails or never arrives, contact support from Help.",
+      "The page that opens says \"Email confirmed!\" and lets you go on, or says \"Verification failed\". A link works once, for one hour.",
+      "No email, or the link has expired? Check your spam folder. Then sign in and choose \"Send the link again\" on your Account page. Creators also find it at the top of their pages.",
     ],
     tips: [
       "Not confirmed yet, and you sign in with Google or Apple for the first time? That confirms your address. It also removes a password set before then and signs out every device, so nobody else can keep using the account. You can set a new password on your Account page.",
@@ -511,6 +511,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["upload", "audio", "add track", "new track", "wav", "flac", "aiff", "mp3", "my tracks", "where do i upload", "genre", "sub-genre", "choose a genre"],
     summary: "Create a release on My Tracks, add a track to it, then choose \"Upload audio\" on the track's row.",
     steps: [
+      "Confirm your email first: \"Upload audio\" and \"Publish track\" need it. Until then, \"Send the link again\" is at the top of your pages.",
       "Open \"My Tracks\" in the menu. Create a release (a single is a release with one track).",
       "Under the release, type the track's title in \"New track title\" and choose \"Add track\".",
       "Choose \"Upload audio\" on the track's row, then pick the file (WAV, FLAC, AIFF or MP3, within your upload limits).",
@@ -1002,7 +1003,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-no-verification-email",
     roles: EVERYONE,
     question: "I didn't get the verification email.",
-    answer: "Check your spam folder first. If it still hasn't arrived, or the link fails, contact support from Help.",
+    answer: "Check your spam folder first. Then sign in and choose \"Send the link again\" on your Account page. If nothing arrives, contact support from Help.",
     relatedArticleIds: ["account-verify-email"],
   },
   {

@@ -140,7 +140,7 @@ public static class ProvenanceParsing
 /// version. Publishing a track also publishes its release while that is still a draft, so a single goes live in
 /// one step. Owner or admin; another creator gets 404; a suspended owner 403.
 /// </summary>
-public record PublishTrackCommand(Guid TrackId) : IRequest<CreatorTrackResponse>, IAuditableCommand
+public record PublishTrackCommand(Guid TrackId) : IRequest<CreatorTrackResponse>, IAuditableCommand, IRequiresConfirmedEmail
 {
     public string AuditAction => "track.published";
     public string AuditTargetType => nameof(Track);

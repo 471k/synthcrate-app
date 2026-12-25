@@ -59,6 +59,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
                                                 "This action was already completed by another request. Refresh and try again.", null),
             CancellationQuoteChangedException => (StatusCodes.Status409Conflict, ex.Message, "CANCELLATION_QUOTE_CHANGED"),
             ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message, null),
+            // D68 (SE11): the page offers to send the confirmation link again.
+            EmailNotConfirmedException => (StatusCodes.Status403Forbidden, ex.Message, "EMAIL_NOT_CONFIRMED"),
             SubscriptionRequiredException => (StatusCodes.Status402PaymentRequired, ex.Message, null),
             // Upload quotas (risk-areas P3.3): time-based ones are 429 with Retry-After, the rest 403.
             QuotaExceededException { RetryAfter: not null } => (StatusCodes.Status429TooManyRequests, ex.Message, "QUOTA_EXCEEDED"),

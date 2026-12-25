@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import authReducer from "@/features/auth/authSlice";
+import { accountApi } from "@/features/account/accountApi";
+import authReducer, { TOKEN_KEY } from "@/features/auth/authSlice";
 import { authApi } from "@/features/auth/authApi";
 import { VerifyEmailPage } from "@/features/auth/components/VerifyEmailPage";
 
@@ -40,8 +42,9 @@ function makeStore(preloaded?: { token: string; refreshToken: string | null }) {
     reducer: {
       auth:                  authReducer,
       [authApi.reducerPath]: authApi.reducer,
+      [accountApi.reducerPath]: accountApi.reducer,
     },
-    middleware: (gd) => gd().concat(authApi.middleware),
+    middleware: (gd) => gd().concat(authApi.middleware, accountApi.middleware),
     preloadedState: preloaded
       ? {
           auth: {
@@ -57,13 +60,17 @@ function makeStore(preloaded?: { token: string; refreshToken: string | null }) {
   });
 }
 
+function LoginProbe() {
+  return <div data-testid="login-page">{useLocation().search}</div>;
+}
+
 function renderAt(path: string, store = makeStore()) {
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/login" element={<div data-testid="login-page" />} />
+          <Route path="/login" element={<LoginProbe />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -135,5 +142,58 @@ describe("VerifyEmailPage", () => {
 
     await screen.findByText(/email confirmed!/i);
     expect(refreshCalled).toBe(false);
+  });
+
+  // ── D68 (SE11, F9) ─────────────────────────────────────────────────────────
+
+  const refused = http.get("http://localhost/api/v1/auth/verify-email", () =>
+    HttpResponse.json({ message: "Invalid confirmation request." }, { status: 422 }));
+  const account = (emailConfirmed: boolean) => http.get("http://localhost/api/v1/account/me", () =>
+    HttpResponse.json({ email: "client@test.com", hasPassword: true, signInMethods: ["password"], emailConfirmed }));
+
+  it("keeps a session meant for one browser window in that window", async () => {
+    sessionStorage.setItem(TOKEN_KEY, "stale-token");
+    server.use(
+      http.get("http://localhost/api/v1/auth/verify-email", () => new HttpResponse(null, { status: 204 })),
+      http.post("http://localhost/api/v1/auth/refresh", () =>
+        HttpResponse.json({ accessToken: makeFakeJwt(true), refreshToken: "new-refresh-token", tokenType: "Bearer" })),
+    );
+
+    const store = makeStore({ token: "stale-token", refreshToken: "old-refresh-token" });
+    renderAt("/verify-email?userId=u1&token=abc", store);
+
+    await waitFor(() => { expect(store.getState().auth.refreshToken).toBe("new-refresh-token"); });
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(sessionStorage.getItem(TOKEN_KEY)).not.toBe("stale-token");
+  });
+
+  it("offers to send the link again when it failed and somebody is signed in", async () => {
+    let asked = 0;
+    server.use(refused, account(false),
+      http.post("http://localhost/api/v1/auth/resend-verification", () => { asked += 1; return new HttpResponse(null, { status: 204 }); }));
+
+    renderAt("/verify-email?userId=u1&token=old", makeStore({ token: makeFakeJwt(false), refreshToken: "r" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Send the link again" }));
+    await waitFor(() => { expect(screen.getByRole("status")).toHaveTextContent("Sent."); });
+    expect(asked).toBe(1);
+  });
+
+  it("sends somebody who isn't signed in to sign in first, and then to the Account page", async () => {
+    server.use(refused);
+    renderAt("/verify-email?userId=u1&token=old");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in to get a new link" }));
+    expect(screen.getByTestId("login-page")).toHaveTextContent("?redirect=%2Faccount");
+    expect(screen.queryByRole("button", { name: "Send the link again" })).not.toBeInTheDocument();
+  });
+
+  it("says the email is confirmed when the same link is opened a second time", async () => {
+    server.use(refused, account(true));
+    renderAt("/verify-email?userId=u1&token=used", makeStore({ token: makeFakeJwt(false), refreshToken: "r" }));
+
+    expect(await screen.findByText("Email confirmed!")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
+    expect(screen.queryByText("Verification failed")).not.toBeInTheDocument();
   });
 });

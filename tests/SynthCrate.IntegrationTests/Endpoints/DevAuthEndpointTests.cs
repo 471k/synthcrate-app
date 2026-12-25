@@ -73,6 +73,17 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
         await using ServiceProvider sp = await BuildSeederProviderAsync();
 
         await DataSeeder.SeedAsync(sp);
+        // An account seeded before D68 has an unconfirmed email; the next start confirms it.
+        using (IServiceScope older = sp.CreateScope())
+        {
+            UserManager<IdentityUser> seeded = older.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            foreach (string email in DevAccounts.EmailByRole.Values)
+            {
+                IdentityUser account = (await seeded.FindByEmailAsync(email))!;
+                account.EmailConfirmed = false;
+                await seeded.UpdateAsync(account);
+            }
+        }
         await DataSeeder.SeedAsync(sp);
 
         using IServiceScope scope = sp.CreateScope();
@@ -82,6 +93,7 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
             IdentityUser? user = await users.FindByEmailAsync(email);
             user.Should().NotBeNull(email);
             (await users.GetRolesAsync(user!)).Should().Equal(role);
+            user!.EmailConfirmed.Should().BeTrue("the demo creator uploads and publishes (D68)");
         }
 
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

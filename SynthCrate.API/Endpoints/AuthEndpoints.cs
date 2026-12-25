@@ -28,7 +28,7 @@ public static class AuthEndpoints
         group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ListenerAndAbove").RequireRateLimiting("auth");
         group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous();
         group.MapGet("/verify-email", VerifyEmail).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ListenerAndAbove");
+        group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ListenerAndAbove").RequireRateLimiting("resend-verification");
 
     }
 

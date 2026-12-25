@@ -57,7 +57,10 @@ public static class ApiTestHost
                     services.AddHttpContextAccessor();
                     services.AddSingleton(TimeProvider.System);
                     services.AddScoped<ICurrentUser, CurrentUserService>();
-                    services.AddSingleton(Substitute.For<IIdentityService>());
+                    // Every caller's email is confirmed (D68); a test about that registers the real service after this one.
+                    IIdentityService identity = Substitute.For<IIdentityService>();
+                    identity.IsEmailConfirmedAsync(default, default).ReturnsForAnyArgs(true);
+                    services.AddSingleton(identity);
                     services.AddSingleton(Substitute.For<IRealtimeNotifier>());
                     // D68: no limit on wrong passwords unless a test registers the real counters.
                     services.AddSingleton(Substitute.For<SynthCrate.Application.Auth.SignIn.ISignInAttempts>());
@@ -82,6 +85,7 @@ public static class ApiTestHost
                     services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
                     services.AddValidatorsFromAssembly(applicationAssembly);
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+                    services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ConfirmedEmailBehavior<,>));
 
                     (authentication ?? AddTestAuthentication)(services);
                     services.AddApiAuthorization();

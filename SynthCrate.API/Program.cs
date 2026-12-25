@@ -51,9 +51,7 @@ try
     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
     builder.Services.AddValidatorsFromAssembly(applicationAssembly);
-    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(PlanLimitBehavior<,>));
-    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
+    builder.Services.AddApplicationPipeline();
 
     builder.Services.AddApiAuthentication(builder.Configuration);
     builder.Services.AddApiAuthorization();

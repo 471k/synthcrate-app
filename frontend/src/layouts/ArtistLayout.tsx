@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { PenLine } from "lucide-react";
 import { ReadOnlyBanner } from "@/shared/components/ReadOnlyBanner";
@@ -13,6 +13,7 @@ import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withNavBadges } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
+import { useAppSelector } from "@/app/hooks";
 import { useSignOut } from "@/features/auth/useSignOut";
 import { FeedbackDialog } from "@/features/feedback/components/FeedbackDialog";
 import { useSignalR } from "@/shared/hooks/useSignalR";
@@ -20,6 +21,10 @@ import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
 import { useGetMyNoticesQuery } from "@/features/moderation/moderationApi";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
+
+/** Loaded only when the token doesn't say the email is confirmed: this layout is in the entry chunk (D68). */
+const UnconfirmedEmailNotice = lazy(() =>
+  import("@/features/account/components/UnconfirmedEmailNotice").then((m) => ({ default: m.UnconfirmedEmailNotice })));
 
 export function ArtistLayout() {
   const navigate = useNavigate();
@@ -29,6 +34,7 @@ export function ArtistLayout() {
 
   const { data: myArtist } = useGetMyArtistQuery();
   const { data: notices } = useGetMyNoticesQuery();
+  const emailConfirmed = useAppSelector((s) => s.auth.user?.emailVerified === true);
   const appealableCount = (notices ?? []).filter((n) => n.canAppeal).length;
   const navSections: NavSection[] = withNavBadges(
     buildArtistSections({
@@ -70,6 +76,7 @@ export function ArtistLayout() {
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={navSections} revealTourId={revealTourId} />
         <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
+          {!emailConfirmed && <Suspense fallback={null}><UnconfirmedEmailNotice /></Suspense>}
           <Outlet />
         </div>
       </div>

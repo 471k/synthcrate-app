@@ -40,7 +40,7 @@ function sessionServer() {
       return r.fulfill({ status: 204, body: "" });
     });
     await page.route("**/api/v1/account/me", (r) =>
-      callerOf(r) ? r.fulfill(json({ email: "lena@example.com", hasPassword: true, signInMethods: ["password"] })) : unauthorized(r));
+      callerOf(r) ? r.fulfill(json({ email: "lena@example.com", hasPassword: true, signInMethods: ["password"], emailConfirmed: true })) : unauthorized(r));
     await page.route("**/api/v1/account/sessions", (r) => {
       const caller = callerOf(r);
       if (!caller) return unauthorized(r);

@@ -20,7 +20,7 @@ public class EmailRenderer : IEmailRenderer
             Confirm Email
           </a>
           <p style="color:#6b7280;font-size:12px;margin-top:24px">
-            If you did not create an account, you can ignore this email.
+            This link works for 1 hour. If you did not create an account, you can ignore this email.
           </p>
         </body>
         </html>

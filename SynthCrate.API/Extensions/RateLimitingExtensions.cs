@@ -72,6 +72,9 @@ public static class RateLimitingExtensions
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "image-presign", 30, 3600);
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "image-complete", 60, 3600);
 
+                    // D68 (SE11): the link that confirms an email, sent again.
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "resend-verification", 5, 3600);
+
                     // D32 (EP1): email preview links, one per opened email. Per signed-in user, 60 an hour by default;
                     // RateLimits:preview-link overrides.
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "preview-link", 60, 3600);

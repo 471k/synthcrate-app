@@ -7,7 +7,7 @@ using SynthCrate.Domain.Interfaces;
 namespace SynthCrate.Application.Account.Queries;
 
 /// <summary>
-/// D51 (AS7): the caller's own account: its email, whether it has a password, and how it signs in. Always the
+/// D51 (AS7): the caller's own account: its email and whether it is confirmed (D68), whether it has a password, and how it signs in. Always the
 /// current user: the query takes no id. The provider's account id is never returned.
 /// </summary>
 public record GetMyAccountQuery : IRequest<MyAccountResponse>;
@@ -32,7 +32,7 @@ public class GetMyAccountHandler(ICurrentUser currentUser, IIdentityService iden
         List<string> methods = [];
         if (hasPassword) methods.Add(PasswordMethod);
         methods.AddRange(KnownProviders.Where(providers.Contains));
-        return new MyAccountResponse(email, hasPassword, methods);
+        return new MyAccountResponse(email, hasPassword, methods, await identity.IsEmailConfirmedAsync(userId, ct));
     }
 }
 

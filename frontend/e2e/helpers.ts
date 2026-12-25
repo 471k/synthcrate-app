@@ -105,11 +105,12 @@ export interface MockAccount {
   email: string;
   hasPassword: boolean;
   signInMethods: ("password" | "google" | "apple")[];
+  emailConfirmed: boolean;
 }
 
-export const PASSWORD_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: true, signInMethods: ["password"] };
+export const PASSWORD_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: true, signInMethods: ["password"], emailConfirmed: true };
 /** Signed up with Google: no password. */
-export const GOOGLE_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: false, signInMethods: ["google"] };
+export const GOOGLE_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: false, signInMethods: ["google"], emailConfirmed: true };
 
 /** Pass a function when the account changes during the test (a password was set). */
 export async function mockMyAccount(page: Page, account: MockAccount | (() => MockAccount)) {

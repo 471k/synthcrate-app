@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { accountApi } from "@/features/account/accountApi";
 import authReducer from "@/features/auth/authSlice";
 import { artistsApi } from "@/features/artists/artistsApi";
 import { tracksApi } from "@/features/tracks/tracksApi";
@@ -103,8 +104,9 @@ function renderAt(path: string, role: Role = "creator") {
       [tracksApi.reducerPath]: tracksApi.reducer,
       [playsApi.reducerPath]: playsApi.reducer,
       [filesApi.reducerPath]: filesApi.reducer,
+      [accountApi.reducerPath]: accountApi.reducer,
     },
-    middleware: (gd) => gd().concat(artistsApi.middleware, tracksApi.middleware, playsApi.middleware, filesApi.middleware),
+    middleware: (gd) => gd().concat(artistsApi.middleware, tracksApi.middleware, playsApi.middleware, filesApi.middleware, accountApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u-maria", email: "x@example.com" }, token: "t", role } as any,
@@ -410,5 +412,24 @@ describe("My Tracks: the reminder for published tracks with no genre (GS8)", () 
     renderAt("/creator/tracks/t1");
     await genreField();
     expect(genreCalls).toBe(1);
+  });
+});
+
+// D68 (PD191): publishing also needs a confirmed email.
+describe("Publish, for a creator whose email isn't confirmed", () => {
+  it("can be focused and says why it doesn't work, and nothing is sent", async () => {
+    let publishes = 0;
+    current = track({ genreId: "g-house" });
+    server.use(
+      http.get(`${API}/account/me`, () => HttpResponse.json({ email: "x@example.com", hasPassword: true, signInMethods: ["password"], emailConfirmed: false })),
+      http.post(`${API}/creator/tracks/:id/publish`, () => { publishes += 1; return HttpResponse.json(current); }),
+    );
+    renderAt("/creator/tracks/t1");
+
+    const button = await screen.findByRole("button", { name: "Publish track" });
+    await waitFor(() => { expect(button).toHaveAccessibleDescription("Confirm your email to upload and publish."); });
+    await userEvent.click(screen.getByRole("button", { name: "Publish track" }));
+    expect(screen.getByRole("button", { name: "Publish track" })).toHaveFocus();
+    expect(publishes).toBe(0);
   });
 });

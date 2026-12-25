@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -7,6 +7,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { accountApi } from "@/features/account/accountApi";
 import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import notificationsReducer from "@/features/notifications/notificationsSlice";
@@ -81,10 +82,11 @@ function makeStore(overrides: StoreOverrides = {}) {
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [moderationApi.reducerPath]:     moderationApi.reducer,
+      [accountApi.reducerPath]:     accountApi.reducer,
     },
     middleware: (gd) => gd().concat(
       notificationsApi.middleware, artistsApi.middleware, onboardingApi.middleware,
-      authApi.middleware, moderationApi.middleware,
+      authApi.middleware, moderationApi.middleware, accountApi.middleware,
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -143,6 +145,28 @@ describe("ArtistLayout", () => {
     expect(within(header).getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
     const aside = screen.getByRole("complementary", { name: /sidebar/i });
     expect(within(aside).queryByRole("button", { name: /collapse sidebar/i })).not.toBeInTheDocument();
+  });
+
+  // D68 (PD191): the token of these tests doesn't say the email is confirmed, so the server is asked.
+  it("asks a creator whose email isn't confirmed to confirm it, above the page", async () => {
+    server.use(http.get("http://localhost/api/v1/account/me", () =>
+      HttpResponse.json({ email: "artist@ink.test", hasPassword: true, signInMethods: ["password"], emailConfirmed: false })));
+    renderLayout();
+    const notice = await screen.findByRole("region", { name: "Confirm your email" });
+    expect(document.getElementById(MAIN_CONTENT_ID)).toContainElement(notice);
+    expect(within(notice).getByRole("button", { name: "Send the link again" })).toBeInTheDocument();
+  });
+
+  it("asks nothing of a creator whose email is confirmed", async () => {
+    let asked = false;
+    server.use(http.get("http://localhost/api/v1/account/me", () => {
+      asked = true;
+      return HttpResponse.json({ email: "artist@ink.test", hasPassword: true, signInMethods: ["password"], emailConfirmed: true });
+    }));
+    renderLayout();
+    await vi.waitFor(() => { expect(asked).toBe(true); });
+    await screen.findByRole("link", { name: /my profile/i });
+    expect(screen.queryByRole("region", { name: "Confirm your email" })).not.toBeInTheDocument();
   });
 
   it("renders the brand name", () => {

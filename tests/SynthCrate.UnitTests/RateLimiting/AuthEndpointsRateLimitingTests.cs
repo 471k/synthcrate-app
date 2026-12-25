@@ -42,6 +42,16 @@ public class AuthEndpointsRateLimitingTests
         attribute!.PolicyName.Should().Be("auth");
     }
 
+    // D68 (SE11): 5 an hour per signed-in user, not the per-address limit sign-in uses.
+    [Fact]
+    public void SendingTheConfirmationLinkAgain_HasItsOwnLimit()
+    {
+        using WebApplication app = BuildApp();
+
+        FindEndpoint(app, "POST", "/api/v1/auth/resend-verification")
+            .Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName.Should().Be("resend-verification");
+    }
+
     private static RouteEndpoint FindEndpoint(WebApplication app, string method, string pattern) =>
         ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(ds => ds.Endpoints)

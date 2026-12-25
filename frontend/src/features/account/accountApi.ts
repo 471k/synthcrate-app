@@ -12,6 +12,8 @@ export interface MyAccount {
   email: string;
   hasPassword: boolean;
   signInMethods: SignInMethod[];
+  /** The email was confirmed with the link we sent (D68). Uploading and publishing need it. */
+  emailConfirmed: boolean;
 }
 
 /**

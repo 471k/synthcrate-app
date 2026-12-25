@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SynthCrate.Application.Auth.Commands;
+using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
 
 namespace SynthCrate.UnitTests.Auth;
@@ -58,13 +59,14 @@ public class ResendVerificationEmailHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DoesNotThrow_WhenEmailSendFails()
+    public async Task Handle_SaysSo_WhenTheEmailCannotBeSent()
     {
         _notifications.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                       .Returns(Task.FromException(new Exception("SMTP error")));
 
         Func<Task> act = () => CreateSut().Handle(new ResendVerificationEmailCommand(_userId), default);
 
-        await act.Should().NotThrowAsync();
+        // D68: the person who asked is told, with nothing of the mail server's own message.
+        await act.Should().ThrowAsync<ServiceUnavailableException>().WithMessage("The link could not be sent. Try again in a few minutes.");
     }
 }

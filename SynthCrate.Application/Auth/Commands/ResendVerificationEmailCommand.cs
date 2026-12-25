@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
+using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
 
 namespace SynthCrate.Application.Auth.Commands;
@@ -31,9 +32,12 @@ public class ResendVerificationEmailHandler(
             await notifications.SendEmailAsync(
                 email, "Confirm your SynthCrate account", body, ct);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Failed to resend verification email for user {@UserId}", command.UserId);
+            // D68: only the exception's type, because a mail error can repeat the address. The person asked for this email
+            // and is told it didn't go out; no one else can ask in their name.
+            logger.LogWarning("Failed to resend verification email for user {UserId}: {ExceptionType}", command.UserId, ex.GetType().Name);
+            throw new ServiceUnavailableException("The link could not be sent. Try again in a few minutes.");
         }
     }
 }

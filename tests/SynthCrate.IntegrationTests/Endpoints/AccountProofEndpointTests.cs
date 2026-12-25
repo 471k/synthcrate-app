@@ -139,7 +139,7 @@ public class AccountProofEndpointTests(DatabaseFixture fixture, RedisContainerFi
         string json = await response.Content.ReadAsStringAsync();
         json.Should().NotContain(sub);
         using JsonDocument body = JsonDocument.Parse(json);
-        body.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("email", "hasPassword", "signInMethods");
+        body.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("email", "hasPassword", "signInMethods", "emailConfirmed");
         body.RootElement.GetProperty("email").GetString().Should().Be(email);
         body.RootElement.GetProperty("hasPassword").GetBoolean().Should().BeFalse();
         body.RootElement.GetProperty("signInMethods").EnumerateArray().Select(m => m.GetString()).Should().Equal("google");

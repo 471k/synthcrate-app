@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { useGetMyAccountQuery, type MyAccount, type SignInMethod } from "../accountApi";
 import { AccountLoadError, AccountLoading } from "./AccountLoadState";
+import { ConfirmEmailNotice } from "./ConfirmEmailNotice";
 import { YourDevicesCard } from "./YourDevicesCard";
 
 const METHOD_LABELS: Record<SignInMethod, string> = {
@@ -49,7 +50,7 @@ const ICON = "h-4 w-4 text-muted-foreground shrink-0";
 /**
  * D51 (AS8): the Account page, for every role. The account's email, how it signs in, and the three account actions.
  * An account without a password (Google or Apple sign-up) is offered "Set a password" where the others have
- * "Change password". D68 adds the devices signed in to the account.
+ * "Change password". D68 adds the devices signed in to the account, and the notice while its email isn't confirmed.
  */
 export function AccountPage() {
   const { data: account, isLoading, isError, refetch } = useGetMyAccountQuery();
@@ -74,6 +75,7 @@ export function AccountPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Email</dt>
                   <dd className="text-sm break-all">{account.email}</dd>
+                  {account.emailConfirmed === false && <dd className="mt-2"><ConfirmEmailNotice inCard /></dd>}
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">How you sign in</dt>
