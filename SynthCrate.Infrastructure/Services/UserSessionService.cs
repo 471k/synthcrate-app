@@ -99,6 +99,18 @@ public class UserSessionService(
         return null;
     }
 
+    public async Task SignOutAsync(string refreshToken, CancellationToken ct)
+    {
+        if (!TryReadSessionId(refreshToken, out Guid sessionId)) return;
+        UserSession? session = await db.UserSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+        if (session is null) return;
+
+        string presented = Hash(refreshToken);
+        bool theirs = SameHash(session.TokenHash, presented)
+            || (session.PreviousTokenHash is not null && SameHash(session.PreviousTokenHash, presented));
+        if (theirs) await EndAsync(session.UserId, sessionId, SessionEndReason.SignedOut, ct);
+    }
+
     public async Task<bool> EndAsync(Guid userId, Guid sessionId, SessionEndReason reason, CancellationToken ct)
     {
         DateTime now = Now();

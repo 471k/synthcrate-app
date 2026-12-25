@@ -51,7 +51,7 @@ public class RegisterCreatorIntegrationTests(DatabaseFixture fixture)
             if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole(role));
 
         UserManager<IdentityUser> users = sp.GetRequiredService<UserManager<IdentityUser>>();
-        return (new IdentityService(users, Substitute.For<IUserSessionService>(), Config, TimeProvider.System), users);
+        return (new IdentityService(users, fixture.CreateDbContext(), Substitute.For<IUserSessionService>(), Config, TimeProvider.System), users);
     }
 
     private static RegisterCreatorHandler Handler(IIdentityService identity, AppDbContext db)

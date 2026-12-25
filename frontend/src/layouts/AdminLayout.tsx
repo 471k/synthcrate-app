@@ -9,8 +9,7 @@ import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withNavBadges } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
-import { useAppDispatch } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { useSignOut } from "@/features/auth/useSignOut";
 import { useGetFeedbackReportsQuery } from "@/features/feedback/feedbackApi";
 import { AudioCostBanner } from "@/features/platform/components/AudioCostBanner";
 import { useGetReportsQuery } from "@/features/moderation/moderationApi";
@@ -69,7 +68,6 @@ const NAV_SECTIONS: NavSection[] = [
 
 export function AdminLayout() {
   useAdminNotificationHub();
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
   const { data: openFeedback } = useGetFeedbackReportsQuery({ status: "Open" });
@@ -81,8 +79,9 @@ export function AdminLayout() {
     "Moderation": openReportCount,
   });
 
+  const signOut = useSignOut();
   function handleLogout() {
-    dispatch(logout());
+    signOut();
     navigate("/login", { replace: true });
   }
 

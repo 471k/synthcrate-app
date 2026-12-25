@@ -25,6 +25,12 @@ public interface IUserSessionService
     /// </summary>
     Task<RenewedSession?> RenewAsync(string refreshToken, CancellationToken ct);
 
+    /// <summary>
+    /// Ends the session this refresh token belongs to (sign-out). The token it replaced counts too, whatever its age:
+    /// whoever holds it can only end the session with it. Anything else is ignored.
+    /// </summary>
+    Task SignOutAsync(string refreshToken, CancellationToken ct);
+
     /// <summary>Ends one session of this user. False when there is no such live session.</summary>
     Task<bool> EndAsync(Guid userId, Guid sessionId, SessionEndReason reason, CancellationToken ct);
 

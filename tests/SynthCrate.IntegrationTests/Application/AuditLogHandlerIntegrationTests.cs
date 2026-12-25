@@ -102,7 +102,7 @@ public class AuditLogHandlerIntegrationTests(DatabaseFixture fixture)
         services.AddScoped<Microsoft.AspNetCore.Http.IHttpContextAccessor, Microsoft.AspNetCore.Http.HttpContextAccessor>();
         services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<AppDbContext>();
         UserManager<IdentityUser> users = services.BuildServiceProvider().GetRequiredService<UserManager<IdentityUser>>();
-        return (new IdentityService(users, Substitute.For<IUserSessionService>(), Config, TimeProvider.System), users);
+        return (new IdentityService(users, fixture.CreateDbContext(), Substitute.For<IUserSessionService>(), Config, TimeProvider.System), users);
     }
 
     private static async Task<Guid> CreateAccount(UserManager<IdentityUser> users, string givenName)

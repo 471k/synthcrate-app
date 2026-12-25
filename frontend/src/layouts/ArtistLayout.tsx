@@ -13,8 +13,7 @@ import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withNavBadges } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
-import { useAppDispatch } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { useSignOut } from "@/features/auth/useSignOut";
 import { FeedbackDialog } from "@/features/feedback/components/FeedbackDialog";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
@@ -23,7 +22,6 @@ import { Wordmark } from "@/shared/components/Wordmark";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 
 export function ArtistLayout() {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   useSignalR();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -42,8 +40,9 @@ export function ArtistLayout() {
     { "Moderation notices": appealableCount },
   );
 
+  const signOut = useSignOut();
   function handleLogout() {
-    dispatch(logout());
+    signOut();
     navigate("/login", { replace: true });
   }
 

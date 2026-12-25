@@ -21,4 +21,9 @@ public interface IEmailRenderer
     /// no link with a token and never the password.
     /// </summary>
     string RenderPasswordAddedNotice();
+
+    /// <summary>
+    /// D68 (SE5): the notice sent after a password was changed or reset. Holds no link with a token and never the password.
+    /// </summary>
+    string RenderPasswordChangedNotice();
 }

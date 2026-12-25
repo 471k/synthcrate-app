@@ -12,8 +12,7 @@ import { AppSidebar } from "@/shared/components/AppSidebar";
 import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
 import type { NavSection } from "@/shared/types/navItem";
-import { useAppDispatch } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { useSignOut } from "@/features/auth/useSignOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import { FeedbackDialog } from "@/features/feedback/components/FeedbackDialog";
@@ -47,7 +46,6 @@ const OWNER_SECTIONS: NavSection[] = [
 ];
 
 export function OwnerLayout() {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   useSignalR();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -58,8 +56,9 @@ export function OwnerLayout() {
 
   const navSections: NavSection[] = OWNER_SECTIONS;
 
+  const signOut = useSignOut();
   function handleLogout() {
-    dispatch(logout());
+    signOut();
     navigate("/login", { replace: true });
   }
 

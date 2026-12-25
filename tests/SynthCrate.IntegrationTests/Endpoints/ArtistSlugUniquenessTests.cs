@@ -120,7 +120,7 @@ public class ArtistSlugUniquenessTests(DatabaseFixture fixture)
         string lastName = $"Race{Guid.NewGuid():N}"[..20];
         string expectedSlug = $"ana-{lastName.ToLowerInvariant()}";
         await using ServiceProvider identityServices = await BuildIdentityServicesAsync();
-        IdentityService identity = new(identityServices.GetRequiredService<UserManager<IdentityUser>>(), Substitute.For<SynthCrate.Domain.Interfaces.IUserSessionService>(), JwtConfig, TimeProvider.System);
+        IdentityService identity = new(identityServices.GetRequiredService<UserManager<IdentityUser>>(), fixture.CreateDbContext(), Substitute.For<SynthCrate.Domain.Interfaces.IUserSessionService>(), JwtConfig, TimeProvider.System);
         RaceInterceptor race = new(fixture);
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
             .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)

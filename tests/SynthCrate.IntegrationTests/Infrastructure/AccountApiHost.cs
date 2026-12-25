@@ -122,6 +122,7 @@ public static class AccountApiHost
             services.AddScoped<IClientDevice, HttpClientDevice>();
             services.AddSingleton<IEndedSessionMarks, FakeEndedSessionMarks>();
             services.AddScoped<IUserSessionService, UserSessionService>();
+            services.AddScoped<SynthCrate.Application.Account.AccountNotices>();
             services.AddSingleton<IOAuthTokenValidator>(validator);
             services.AddSingleton<IEmailRenderer, EmailRenderer>();
             services.AddSingleton<IAppSettings>(new TestAppSettings());

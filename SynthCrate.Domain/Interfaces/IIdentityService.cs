@@ -56,9 +56,17 @@ public interface IIdentityService
     /// token itself (missing user, malformed, or expired) rather than the new
     /// password failing policy — ASP.NET Core Identity's token provider does not
     /// distinguish "expired" from "malformed", so both surface the same flag.
+    /// A reset also confirms the email address, which the link proves (D68, SE9), and ends every session (SE5), or
+    /// changes nothing.
     /// </summary>
     Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(string email, string token, string newPassword);
-    Task<(bool Success, string[] Errors)> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct);
+
+    /// <summary>
+    /// Changes the password and ends every session except <paramref name="keepSessionId"/> (D68, SE5), or neither.
+    /// </summary>
+    Task<(bool Success, string[] Errors)> ChangePasswordAsync(
+        Guid userId, string currentPassword, string newPassword, Guid? keepSessionId, CancellationToken ct);
+
     Task<string> GenerateEmailConfirmationTokenAsync(Guid userId);
     Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
     Task<bool> IsEmailConfirmedAsync(Guid userId, CancellationToken ct);

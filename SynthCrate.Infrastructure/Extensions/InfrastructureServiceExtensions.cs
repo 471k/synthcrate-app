@@ -197,6 +197,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IClientDevice, HttpClientDevice>();
         services.AddSingleton<IEndedSessionMarks, RedisEndedSessionMarks>();
         services.AddScoped<IUserSessionService, UserSessionService>();
+        services.AddScoped<SynthCrate.Application.Account.AccountNotices>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();
         // Flow A card provider: POK (ADR-0001). Per-studio credentials, resolved inside the

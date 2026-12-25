@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import type { Location, RouteObject } from "react-router-dom";
@@ -28,11 +28,21 @@ export function loginPathFor(location: Pick<Location, "pathname" | "search">, re
   return query ? `/login?${query}` : "/login";
 }
 
+/**
+ * To the sign-in page, saying so when the session ran out or was ended from another device (D68). Decided once: AppRoot
+ * clears the flag while the sign-in page is still loading, and a second answer would drop the reason from the address.
+ */
+function SignInRedirect() {
+  const location = useLocation();
+  const sessionExpired = useAppSelector((s) => s.ui.sessionExpired);
+  const [to] = useState(() => loginPathFor(location, sessionExpired ? "session_expired" : undefined));
+  return <Navigate to={to} replace />;
+}
+
 export function RoleGuard({ allowedRoles }: { allowedRoles: Role[] }) {
   const role = useAppSelector((s) => s.auth.role);
-  const location = useLocation();
 
-  if (!role) return <Navigate to={loginPathFor(location)} replace />;
+  if (!role) return <SignInRedirect />;
   if (!allowedRoles.includes(role)) return <Navigate to={getRoleRedirectPath(role)} replace />;
 
   return <Outlet />;

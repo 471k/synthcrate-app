@@ -6,7 +6,7 @@ import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 
-import authReducer from "@/features/auth/authSlice";
+import authReducer, { logout } from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import { setSessionExpired } from "@/features/ui/uiSlice";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -21,7 +21,7 @@ import { tracksApi } from "@/features/tracks/tracksApi";
 function makeAuthStore(role: string | null) {
   return configureStore({
     // middleware registered even while skipped (signed out).
-    reducer: { auth: authReducer },
+    reducer: { auth: authReducer, ui: uiReducer },
     middleware: (getDefault) => getDefault().concat(),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -278,6 +278,34 @@ describe("AppRoot", () => {
     expect(await screen.findByTestId("location")).toHaveTextContent(
       "/login?reason=session_expired&redirect=%2Fpayments%2Fappt-1",
     );
+  });
+
+  // D68: a session ended from another device. The guard's own redirect used to win and drop the reason.
+  it("a refused session on a guarded page lands on the sign-in page with the reason", async () => {
+    const store = makeUiStore(false, "listener");
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={["/account"]}>
+          <Routes>
+            <Route path="/" element={<AppRoot />}>
+              <Route element={<RoleGuard allowedRoles={[Role.Listener]} />}>
+                <Route path="account" element={<div data-testid="account" />} />
+              </Route>
+            </Route>
+            <Route path="/login" element={<LocationDisplay />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(screen.getByTestId("account")).toBeInTheDocument();
+
+    act(() => {
+      store.dispatch(logout());
+      store.dispatch(setSessionExpired());
+    });
+
+    expect(await screen.findByTestId("location")).toHaveTextContent("/login?reason=session_expired&redirect=%2Faccount");
+    expect(store.getState().ui.sessionExpired).toBe(false);
   });
 
   it("clears sessionExpired in Redux after navigation triggered by post-mount dispatch", async () => {

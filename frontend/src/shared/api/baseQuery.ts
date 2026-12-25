@@ -82,6 +82,10 @@ async function renewSession(
         extraOptions,
       );
 
+      // Signed out (or in as someone else) while the answer was on its way: these tokens belong to nobody any more.
+      // Sign-out has already ended the session on the server (useSignOut.ts).
+      if ((api.getState() as RootState).auth.refreshToken !== refreshToken) return "unavailable";
+
       if (refreshResult.data) {
         const data = refreshResult.data as { accessToken: string; refreshToken: string; tokenType: string };
         const decoded = decodeToken(data.accessToken);
@@ -163,6 +167,10 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
         if (result.error?.status === 401) api.dispatch(setSessionExpired());
         return result;
       }
+
+      // Signed out since this request was asked for: the 401 is the ended session, not one that ran out. A renewal the
+      // server refused has already said so itself (renewSession).
+      if (token === null && before.token !== null) return result;
 
       if (!refreshToken) {
         api.dispatch(logout());

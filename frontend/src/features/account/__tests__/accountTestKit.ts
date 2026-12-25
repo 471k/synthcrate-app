@@ -20,6 +20,13 @@ export function myAccount(account: MyAccount) {
   return http.get(`${API}/account/me`, () => HttpResponse.json(account));
 }
 
+/** GET account/sessions with this browser only (D68). */
+export function onlyThisDevice() {
+  const now = new Date().toISOString();
+  return http.get(`${API}/account/sessions`, () =>
+    HttpResponse.json([{ id: "s-here", device: "Firefox on Windows", signedInAt: now, lastUsedAt: now, isCurrent: true }]));
+}
+
 export function refusal(status: number, message: string) {
   return HttpResponse.json({ status, message }, { status });
 }

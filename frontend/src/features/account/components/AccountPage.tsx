@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { useGetMyAccountQuery, type MyAccount, type SignInMethod } from "../accountApi";
 import { AccountLoadError, AccountLoading } from "./AccountLoadState";
+import { YourDevicesCard } from "./YourDevicesCard";
 
 const METHOD_LABELS: Record<SignInMethod, string> = {
   password: "Email and password",
@@ -48,7 +49,7 @@ const ICON = "h-4 w-4 text-muted-foreground shrink-0";
 /**
  * D51 (AS8): the Account page, for every role. The account's email, how it signs in, and the three account actions.
  * An account without a password (Google or Apple sign-up) is offered "Set a password" where the others have
- * "Change password".
+ * "Change password". D68 adds the devices signed in to the account.
  */
 export function AccountPage() {
   const { data: account, isLoading, isError, refetch } = useGetMyAccountQuery();
@@ -125,6 +126,8 @@ export function AccountPage() {
             </CardContent>
           </Card>
         )}
+
+        <YourDevicesCard />
       </main>
     </div>
   );

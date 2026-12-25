@@ -31,16 +31,39 @@ export interface ReauthNonce {
   expiresAt: string;
 }
 
+/** One of the caller's signed-in devices (D68): browser and system, never an address or a place. */
+export interface MySession {
+  id: string;
+  /** "Firefox on Windows"; null when the browser said nothing usable. */
+  device: string | null;
+  signedInAt: string;
+  lastUsedAt: string;
+  isCurrent: boolean;
+}
+
 export type SetPasswordRequest = { newPassword: string } & PasswordlessProof;
 
 export const accountApi = createApi({
   reducerPath: "accountApi",
   baseQuery,
-  tagTypes: ["MyAccount"],
+  tagTypes: ["MyAccount", "Sessions"],
   endpoints: (builder) => ({
     getMyAccount: builder.query<MyAccount, void>({
       query: () => "account/me",
       providesTags: ["MyAccount"],
+    }),
+    /** This device first, then the others, last used first. */
+    getMySessions: builder.query<MySession[], void>({
+      query: () => "account/sessions",
+      providesTags: ["Sessions"],
+    }),
+    endMySession: builder.mutation<void, string>({
+      query: (id) => ({ url: `account/sessions/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Sessions"],
+    }),
+    endMyOtherSessions: builder.mutation<void, void>({
+      query: () => ({ url: "account/sessions/end-others", method: "POST" }),
+      invalidatesTags: ["Sessions"],
     }),
     deleteMyAccount: builder.mutation<void, DeleteMyAccountRequest>({
       query: (body) => ({ url: "account/delete", method: "POST", body }),
@@ -62,6 +85,9 @@ export const accountApi = createApi({
 
 export const {
   useGetMyAccountQuery,
+  useGetMySessionsQuery,
+  useEndMySessionMutation,
+  useEndMyOtherSessionsMutation,
   useDeleteMyAccountMutation,
   useIssueReauthNonceMutation,
   useRequestAccountActionLinkMutation,

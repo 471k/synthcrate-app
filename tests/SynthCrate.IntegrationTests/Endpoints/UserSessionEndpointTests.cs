@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using StackExchange.Redis;
 using SynthCrate.API.Endpoints;
-using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Entities;
 using SynthCrate.Domain.Enums;
@@ -15,6 +13,7 @@ using SynthCrate.Domain.Interfaces;
 using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Infrastructure.Services;
 using SynthCrate.IntegrationTests.Infrastructure;
+using static SynthCrate.IntegrationTests.Infrastructure.SessionHttp;
 
 namespace SynthCrate.IntegrationTests.Endpoints;
 
@@ -25,9 +24,6 @@ namespace SynthCrate.IntegrationTests.Endpoints;
 [Collection("Database")]
 public class UserSessionEndpointTests(DatabaseFixture fixture, RedisContainerFixture redis) : IClassFixture<RedisContainerFixture>
 {
-    private const string LoginUrl = "/api/v1/auth/login";
-    private const string RefreshUrl = "/api/v1/auth/refresh";
-    private const string MeUrl = "/api/v1/account/me";
     private const string FirefoxOnWindows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0";
 
     private readonly MovableClock _clock = new(DateTimeOffset.UtcNow);
@@ -47,34 +43,6 @@ public class UserSessionEndpointTests(DatabaseFixture fixture, RedisContainerFix
                 services.AddSingleton<IEndedSessionMarks, RedisEndedSessionMarks>();
                 more?.Invoke(services);
             });
-
-    private static async Task<AuthResponse> SignInAsync(HttpClient client, string email)
-    {
-        using HttpResponseMessage response = await ApiTestHost.SendAsync(
-            client, HttpMethod.Post, LoginUrl, null, new LoginRequest(email, AccountApiHost.Password));
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
-    }
-
-    private static async Task<(HttpStatusCode Status, AuthResponse? Tokens)> RenewAsync(HttpClient client, string refreshToken)
-    {
-        using HttpResponseMessage response = await ApiTestHost.SendAsync(
-            client, HttpMethod.Post, RefreshUrl, null, new RefreshTokenRequest(refreshToken));
-        if (response.StatusCode == HttpStatusCode.OK) return (response.StatusCode, await response.Content.ReadFromJsonAsync<AuthResponse>());
-
-        // The web client reads exactly this refusal as "signed out" (baseQuery.ts).
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        (await ApiTestHost.ReadMessageAsync(response)).Should().Be("Invalid refresh token.");
-        return (response.StatusCode, null);
-    }
-
-    private static async Task<HttpStatusCode> StatusOfMeAsync(HttpClient client, string accessToken)
-    {
-        using HttpResponseMessage response = await ApiTestHost.SendAsync(client, HttpMethod.Get, MeUrl, accessToken);
-        return response.StatusCode;
-    }
-
-    private static Guid SessionIdOf(AuthResponse tokens) => Guid.Parse(tokens.RefreshToken.Split('.')[0]);
 
     private async Task<UserSession> RowAsync(AuthResponse tokens)
     {

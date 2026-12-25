@@ -29,7 +29,7 @@ public class IdentityServiceTests(DatabaseFixture fixture)
         .Build();
 
     private IdentityService CreateSut(UserManager<IdentityUser> userManager) =>
-        new(userManager, _sessions, Config, TimeProvider.System);
+        new(userManager, fixture.CreateDbContext(), _sessions, Config, TimeProvider.System);
 
     /// <summary>A verified sign-in, then the access token its session gets.</summary>
     private static async Task<string?> SignInAsync(IdentityService sut, string email)

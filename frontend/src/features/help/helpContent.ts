@@ -78,10 +78,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open the sign-in page and enter your email and password.",
       "Or use the Google button (and Apple, where it's offered) to sign in with that account.",
       "Forgotten your password? Click \"Forgot password?\", enter your email, and open the reset link we send you. The link lets you choose a new password.",
-      "To sign out, open your account menu (your initial or name, top right) and choose Log out.",
+      "To sign out, open your account menu (your initial or name, top right) and choose Log out. That signs out this device only.",
     ],
     tips: [
-      "You can be signed in on several devices at the same time. Signing in on one doesn't sign you out on another.",
+      "You can be signed in on several devices at the same time. Signing in on one doesn't sign you out on another. Your Account page lists them under \"Your devices\", where you can sign any of them out.",
+      "Resetting your password signs you out on every device. Sign in again with the new password. We'll email you to say it was changed.",
       "If a page sent you to sign in, you're taken back to it afterwards.",
       "If your session runs out while you're working, you're asked to sign in again and returned to the page you were on.",
     ],
@@ -106,15 +107,17 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: EVERYONE,
     title: "Your Account page",
     route: "/account",
-    keywords: ["account", "account page", "my account", "settings", "email", "sign-in method", "how I sign in", "google", "apple", "set a password", "too many attempts", "locked", "locked out"],
-    summary: "The Account page shows your email and how you sign in, and links to changing your email, changing or setting your password, and deleting your account.",
+    keywords: ["account", "account page", "my account", "settings", "email", "sign-in method", "how I sign in", "google", "apple", "set a password", "too many attempts", "locked", "locked out", "devices", "sessions", "sign out everywhere", "log out everywhere"],
+    summary: "The Account page shows your email, how you sign in and the devices you're signed in on, and links to changing your email, changing or setting your password, and deleting your account.",
     steps: [
       "Open your account menu (your initial or name, top right) and choose \"Account\". Listeners also find it in the menu under Account, as \"Overview\".",
       "\"Email\" is the address you sign in with and where we write to you.",
       "\"How you sign in\" lists your methods: email and password, Google, Apple, or several of them.",
       "Under \"Manage your account\", choose \"Change email\", \"Change password\" or \"Delete account\". An account without a password shows \"Set a password\" where the others have \"Change password\".",
+      "\"Your devices\" lists every browser signed in to your account, with when it was last used. Choose \"Sign out\" beside one, or \"Sign out everywhere else\" to keep only the device you're using.",
     ],
     tips: [
+      "A device you don't recognize? Sign it out, then change your password. We don't store or show where a device is.",
       "Signed up with Google or Apple? Your account has no password. Before you change your email, set a password or delete your account, we ask you to confirm it's you with Google or with a link we email you.",
       "An older Google or Apple account can show \"Google or Apple, the one you signed up with\" until the next time you sign in with it.",
       "Too many wrong tries at confirming it's you (5 within 15 minutes, with your password, Google or an emailed link) lock deleting your account, changing your email and changing your password for 15 minutes. Wait 15 minutes, then try again. Signing in still works.",
@@ -131,7 +134,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open your account menu (your initial or name, top right), choose \"Account\", then \"Change password\". The account menu and, for listeners, the menu under Account also link to it directly.",
       "Enter your current password, then the new one twice.",
-      "Save. You stay signed in on this device.",
+      "Save. You stay signed in on this device and are signed out everywhere else. We'll email you to say it was changed.",
     ],
     tips: [
       "Signed up with Google or Apple? You have no password yet, and your Account page shows \"Set a password\" instead. Choose it, then confirm it's you: choose \"Confirm with Google\" and continue with your Google account, or choose \"Email me a link instead\" and open the link we send to your address.",

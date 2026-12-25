@@ -1,5 +1,7 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using SynthCrate.Application.Account;
 using SynthCrate.Application.Auth.Commands;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Domain.Exceptions;
@@ -11,7 +13,11 @@ public class ResetPasswordHandlerTests
 {
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
 
-    private ResetPasswordHandler CreateSut() => new(_identity);
+    private readonly IEmailRenderer _renderer = Substitute.For<IEmailRenderer>();
+    private readonly INotificationService _notifications = Substitute.For<INotificationService>();
+
+    private ResetPasswordHandler CreateSut() => new(
+        _identity, new AccountNotices(_renderer, _notifications, NullLogger<AccountNotices>.Instance));
 
     [Fact]
     public async Task Handle_ValidReset_DoesNotThrow()

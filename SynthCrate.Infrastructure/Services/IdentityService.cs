@@ -3,15 +3,18 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Infrastructure.Persistence;
 
 namespace SynthCrate.Infrastructure.Services;
 
 public class IdentityService(
     UserManager<IdentityUser> userManager,
+    AppDbContext db,
     IUserSessionService sessions,
     IConfiguration configuration,
     TimeProvider clock) : IIdentityService
@@ -109,24 +112,45 @@ public class IdentityService(
         if (user is null)
             return (false, ["Invalid reset request."], true);
 
+        // One transaction (D68, SE5): the new password, the confirmed address and the end of every session hold together.
+        // The user manager and the sessions use this request's context, so they are all part of it.
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
         IdentityResult result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (result.Succeeded && !user.EmailConfirmed)
+        {
+            // SE9: the link was sent to this address and came back, which proves it as a confirmation link does.
+            user.EmailConfirmed = true;
+            result = await userManager.UpdateAsync(user);
+        }
         if (result.Succeeded)
+        {
+            IReadOnlyList<Guid> ended = await sessions.EndAllInTransactionAsync(
+                Guid.Parse(user.Id), SessionEndReason.PasswordReset, null, CancellationToken.None);
+            await transaction.CommitAsync();
+            await sessions.StopAccessTokensAsync(ended, CancellationToken.None);
             return (true, [], false);
+        }
 
         bool tokenInvalid = result.Errors.Any(e => e.Code == "InvalidToken");
         return (false, result.Errors.Select(e => e.Description).ToArray(), tokenInvalid);
     }
 
     public async Task<(bool Success, string[] Errors)> ChangePasswordAsync(
-        Guid userId, string currentPassword, string newPassword, CancellationToken ct)
+        Guid userId, string currentPassword, string newPassword, Guid? keepSessionId, CancellationToken ct)
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, ["User not found."]);
 
+        // One transaction, as in ResetPasswordAsync: a changed password never leaves another device signed in (SE5).
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(ct);
         IdentityResult result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        return result.Succeeded
-            ? (true, [])
-            : (false, result.Errors.Select(e => e.Description).ToArray());
+        if (!result.Succeeded) return (false, result.Errors.Select(e => e.Description).ToArray());
+
+        IReadOnlyList<Guid> ended = await sessions.EndAllInTransactionAsync(
+            userId, SessionEndReason.PasswordChanged, keepSessionId, ct);
+        await transaction.CommitAsync(ct);
+        await sessions.StopAccessTokensAsync(ended, CancellationToken.None);
+        return (true, []);
     }
 
     public async Task<string> GenerateEmailConfirmationTokenAsync(Guid userId)

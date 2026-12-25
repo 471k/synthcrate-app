@@ -98,6 +98,21 @@ public class EmailRenderer : IEmailRenderer
         </html>
         """;
 
+    public string RenderPasswordChangedNotice() =>
+        """
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Your password was changed</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Your password was changed</h1>
+          <p>The password of your SynthCrate account was changed, and your other devices were signed out. Sign in there again with the new password.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If this wasn't you, choose "Forgot password?" on the sign-in page to set a new one, then contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderEmailChangedNotice(string newEmail) =>
         $"""
         <!DOCTYPE html>

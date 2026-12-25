@@ -19,6 +19,7 @@ public class DeleteMyAccountHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly IAccountProofVerifier _verifier = Substitute.For<IAccountProofVerifier>();
+    private readonly IUserSessionService _sessions = Substitute.For<IUserSessionService>();
     private readonly FakeCurrentUser _user = FakeCurrentUser.Artist();
 
     public DeleteMyAccountHandlerTests()
@@ -36,7 +37,7 @@ public class DeleteMyAccountHandlerTests
             });
     }
 
-    private DeleteMyAccountHandler CreateSut() => new(_db, _user, _identity, _verifier, TimeProvider.System);
+    private DeleteMyAccountHandler CreateSut() => new(_db, _user, _identity, _verifier, _sessions, TimeProvider.System);
 
     private void AccountHasNoPassword() =>
         _identity.HasPasswordAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(false);
