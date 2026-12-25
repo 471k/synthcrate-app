@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -27,6 +27,7 @@ import { cn } from "@/shared/utils/cn";
 import { generateUuid } from "@/shared/utils/uuid";
 import { FEEDBACK_TYPE } from "../feedback.types";
 import { useSubmitFeedbackMutation } from "../feedbackApi";
+import { AttachmentThumbnail } from "./AttachmentThumbnail";
 
 const schema = z.object({
   type:  z.enum(["BugReport", "FeatureRequest", "General"]),
@@ -44,11 +45,10 @@ const ACCEPTED_TYPES: Record<string, string> = {
 };
 
 interface Attachment {
-  id:         string;
-  fileName:   string;
-  previewUrl: string;
-  status:     "uploading" | "done" | "error";
-  publicUrl:  string | null;
+  id:        string;
+  file:      File;
+  status:    "uploading" | "done" | "error";
+  publicUrl: string | null;
 }
 
 interface FeedbackDialogProps {
@@ -65,12 +65,6 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => () => {
-    attachments.forEach((a) => { URL.revokeObjectURL(a.previewUrl); });
-    // Only revoke on unmount — not on every `attachments` change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const {
     register,
@@ -105,10 +99,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
       }
 
       const id = generateUuid();
-      setAttachments((prev) => [
-        ...prev,
-        { id, fileName: file.name, previewUrl: URL.createObjectURL(file), status: "uploading", publicUrl: null },
-      ]);
+      setAttachments((prev) => [...prev, { id, file, status: "uploading", publicUrl: null }]);
 
       const objectKey = `feedback/pending/${uploadSessionId}/${Date.now()}-${id}.${ext}`;
       const publicUrl = await uploadFile(file, objectKey);
@@ -121,15 +112,10 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
   }
 
   function removeAttachment(id: string) {
-    setAttachments((prev) => {
-      const target = prev.find((a) => a.id === id);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((a) => a.id !== id);
-    });
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
   }
 
   function clearAttachments() {
-    attachments.forEach((a) => { URL.revokeObjectURL(a.previewUrl); });
     setAttachments([]);
     setAttachmentError(null);
   }
@@ -283,8 +269,8 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                       key={a.id}
                       className="flex items-center gap-2 rounded-md border border-border/40 bg-muted/30 px-2 py-1.5"
                     >
-                      <img src={a.previewUrl} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
-                      <span className="text-xs truncate flex-1">{a.fileName}</span>
+                      <AttachmentThumbnail file={a.file} />
+                      <span className="text-xs truncate flex-1">{a.file.name}</span>
                       {a.status === "uploading" && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" aria-hidden="true" />
                       )}
@@ -296,7 +282,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                       <button
                         type="button"
                         onClick={() => removeAttachment(a.id)}
-                        aria-label={`Remove ${a.fileName}`}
+                        aria-label={`Remove ${a.file.name}`}
                         className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />

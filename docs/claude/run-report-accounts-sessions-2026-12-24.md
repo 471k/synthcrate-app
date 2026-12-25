@@ -55,12 +55,12 @@ passwords, private storage for support attachments, admin session tools and two-
 | .NET unit | 2514 | 2577 |
 | .NET integration | 713 | 770 |
 | Vitest | 2121 | 2186 |
-| Playwright, dev server | 255 | 261 |
+| Playwright, dev server | 255 | 262 |
 | Playwright, built site | 45 | 45 |
 | `test:csp` | 18 | 18 |
 | ESLint | 0 errors, 7 warnings | 0 errors, 7 warnings |
 | `dotnet format` | clean | clean |
-| Entry chunk (gzip) | 304.3 KB | 305.6 KB (limit 305.8) |
+| Entry chunk (gzip) | 304.3 KB | 305.7 KB (limit 305.8) |
 
 **Runs that weren't green the first time,** each looked at before going on:
 
@@ -80,7 +80,12 @@ passwords, private storage for support attachments, admin session tools and two-
   folder. Reinstalled from the lockfile; `package.json` and the lockfile didn't change.
 - **E:** one accessibility test of `account-actions.spec.ts` (1280 px) passed its 30 seconds once, right after that reinstall had emptied Vite's
   cache. The one rerun: 8 of 8.
-- **F:** green the first time.
+- **F:** green the first time here. On the pull request CodeQL raised one alert (`js/xss-through-dom`): the feedback dialog gave a picked file's object
+  URL to an `<img>`. Nothing could run that way, but the thumbnail is now drawn on a canvas from the file, so there is no such address, and nothing to
+  give back. New browser test `feedback-attachment.spec.ts`; the whole Vitest suite ran again. Of the whole browser suite's 262 tests, 261 ran here before
+  this fix; the new one and `border-colours.spec.ts`, which opens the same dialog, ran after it, and CI runs all 262.
+- **After F:** another project's dev server had started on port 5173 and Playwright used it, so four tests failed on the wrong site. On
+  `PLAYWRIGHT_PORT=5183` they passed.
 
 ## 4. Deviations and choices the prompt left open
 
