@@ -68,6 +68,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             TooManyAttemptsException => (StatusCodes.Status429TooManyRequests, ex.Message, "TOO_MANY_ATTEMPTS"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
+            // D68 (SE13): the pages offer to create an account, or sign in instead.
+            NoOAuthAccountException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "NO_ACCOUNT"),
+            AlreadyRegisteredException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "ALREADY_REGISTERED"),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),

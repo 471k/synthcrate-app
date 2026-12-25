@@ -49,7 +49,7 @@ public class OAuthLoginHandler(
         if (userId is null)
         {
             userId = await identity.GetUserIdByEmailAsync(info.Email, ct);
-            if (userId is null) throw new BusinessRuleViolationException(NoAccountMessage);
+            if (userId is null) throw new NoOAuthAccountException(NoAccountMessage);
 
             ExternalLoginMatch match = await identity.GetLoginMatchAsync(userId.Value, provider, info.ProviderUserId, ct);
             if (match == ExternalLoginMatch.Different)
@@ -62,7 +62,8 @@ public class OAuthLoginHandler(
             storeLogin = match == ExternalLoginMatch.None;
         }
 
-        // A locked-out account (e.g. after erasure) can't sign in with a provider either.
+        // A locked-out account (e.g. after erasure) can't sign in with a provider either. The same sentence, without the
+        // code: the page must not offer to create a second account (D68, SE13).
         if (!await identity.CanSignInAsync(userId.Value, ct)) throw new BusinessRuleViolationException(NoAccountMessage);
 
         // Only for an account that may sign in (AC3), so a locked-out one gains no login.

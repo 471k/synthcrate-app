@@ -247,4 +247,50 @@ public class OAuthSignInHardeningTests(DatabaseFixture fixture)
         foreach (string secret in secrets)
             lines.Should().NotContain(l => l.Contains(secret, StringComparison.OrdinalIgnoreCase));
     }
+
+    // ── D68 (SE13): sign-up from the pages ──────────────────────────────────────
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response)
+    {
+        using System.Text.Json.JsonDocument body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.TryGetProperty("code", out System.Text.Json.JsonElement code) ? code.GetString() : null;
+    }
+
+    [Fact]
+    public async Task AnUnknownAddress_HasTheNoAccountCode_AndOneTokenThenSignsUpAndIn()
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        await AccountApiHost.EnsureRolesAsync(host);
+        string token = Token(AccountApiHost.NewEmail(), NewSub());
+
+        HttpResponseMessage refused = await SignInAsync(client, token);
+        refused.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await CodeAsync(refused)).Should().Be("NO_ACCOUNT");
+        (await ApiTestHost.ReadMessageAsync(refused)).Should().Be(OAuthLoginHandler.NoAccountMessage);
+
+        (await SignUpAsync(client, token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await SignInAsync(client, token)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        HttpResponseMessage again = await SignUpAsync(client, token);
+        again.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await CodeAsync(again)).Should().Be("ALREADY_REGISTERED");
+    }
+
+    [Fact]
+    public async Task ABlockedAccount_GetsTheSameSentence_WithoutTheCode()
+    {
+        using IHost host = await StartAsync();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string email = AccountApiHost.NewEmail();
+        Guid userId = await AccountApiHost.CreatePasswordAccountAsync(host, email);
+        await using (AsyncServiceScope scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<IIdentityService>().DisableLoginAsync(userId, default);
+
+        HttpResponseMessage response = await SignInAsync(client, Token(email, NewSub()));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await ApiTestHost.ReadMessageAsync(response)).Should().Be(OAuthLoginHandler.NoAccountMessage);
+        (await CodeAsync(response)).Should().BeNull();
+    }
 }

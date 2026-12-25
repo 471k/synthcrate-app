@@ -90,7 +90,7 @@ public class OAuthLoginCommandTests
 
         Func<Task> act = SignInWithGoogleAsync;
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>()
+        await act.Should().ThrowAsync<NoOAuthAccountException>()
             .WithMessage("*No account found*");
     }
 
@@ -228,7 +228,8 @@ public class OAuthLoginCommandTests
 
         Func<Task> act = SignInWithGoogleAsync;
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*No account found*");
+        // D68 (SE13): the same sentence, but never the kind that makes the page offer a second account.
+        await act.Should().ThrowExactlyAsync<BusinessRuleViolationException>().WithMessage("*No account found*");
         await _identity.DidNotReceiveWithAnyArgs().AddLoginAsync(default, default!, default!, default);
     }
 

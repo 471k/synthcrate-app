@@ -38,10 +38,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["sign up", "register", "create account", "new account", "join", "listener", "account"],
     summary: "A listener account makes your plays count toward the charts. Creating one takes your name, email and a password.",
     steps: [
-      "Open \"Sign up\" from the sign-in page, or go to the registration page directly.",
-      "Enter your first name, email and a password (twice), then create the account.",
+      "Open \"Sign up\" from the sign-in page, or go to the registration page directly. To sign up with Google (or Apple, where it's offered), use its button there: it creates your account and signs you in.",
+      "Or enter your first name, email and a password (twice), then create the account.",
       "We send a verification email. Open the link in it to confirm your address (see \"Verify your email address\").",
-      "You can also sign up with Google (or Apple, where it's offered) on the sign-in page; that creates a listener account too.",
+      "The Google button on the sign-in page works too (and Apple, where it's offered). If there is no account for your address yet, we ask before we create a listener account.",
     ],
     tips: [
       "Want to publish your own work instead? Use \"Create a creator account\" (see \"Create a creator account\").",
@@ -76,7 +76,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Sign in with your email and password, or with Google or Apple. If you've forgotten your password, you can reset it by email.",
     steps: [
       "Open the sign-in page and enter your email and password.",
-      "Or use the Google button (and Apple, where it's offered) to sign in with that account.",
+      "Or use the Google button (and Apple, where it's offered) to sign in with that account. If it has no SynthCrate account yet, we ask whether to create a listener account.",
       "Forgotten your password? Click \"Forgot password?\", enter your email, and open the reset link we send you. The link lets you choose a new password.",
       "To sign out, open your account menu (your initial or name, top right) and choose Log out. That signs out this device only.",
     ],

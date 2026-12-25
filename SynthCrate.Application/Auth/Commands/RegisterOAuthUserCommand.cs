@@ -32,10 +32,10 @@ public class RegisterOAuthUserHandler(
         // The provider account already has a SynthCrate account (whose email may have changed since): a second
         // account for the same person would never be reachable by this provider, so none is created.
         if (await identity.FindUserIdByLoginAsync(req.Provider, info.ProviderUserId, ct) is not null)
-            throw new BusinessRuleViolationException(AlreadyRegisteredMessage);
+            throw new AlreadyRegisteredException(AlreadyRegisteredMessage);
         // D68: nor when the address has one. Identity's own refusal would repeat the address.
         if (await identity.GetUserIdByEmailAsync(info.Email, ct) is not null)
-            throw new BusinessRuleViolationException(AlreadyRegisteredMessage);
+            throw new AlreadyRegisteredException(AlreadyRegisteredMessage);
 
         // Same as RegisterUserHandler: the template's studio-owner self-registration went with the studios (P2).
         (bool success, Guid userId, string[] errors) =
@@ -44,8 +44,9 @@ public class RegisterOAuthUserHandler(
         if (!success)
         {
             // Two sign-ups at the same moment: the other one won.
-            bool taken = await identity.GetUserIdByEmailAsync(info.Email, ct) is not null;
-            throw new BusinessRuleViolationException(taken ? AlreadyRegisteredMessage : string.Join("; ", errors));
+            if (await identity.GetUserIdByEmailAsync(info.Email, ct) is not null)
+                throw new AlreadyRegisteredException(AlreadyRegisteredMessage);
+            throw new BusinessRuleViolationException(string.Join("; ", errors));
         }
 
         if (!await identity.AddLoginAsync(userId, req.Provider, info.ProviderUserId, ct))

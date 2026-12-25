@@ -23,6 +23,16 @@ export function isTokenExpired(token: string, marginSeconds = 0): boolean {
   }
 }
 
+/** The email address in a Google or Apple ID token, to show to the person; null when it can't be read. */
+export function emailInIdToken(idToken: string): string | null {
+  try {
+    const { email } = jwtDecode<{ email?: unknown }>(idToken);
+    return typeof email === "string" && email !== "" ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 export function decodeToken(
   token: string,
 ): AuthPayload & { exp?: number } {

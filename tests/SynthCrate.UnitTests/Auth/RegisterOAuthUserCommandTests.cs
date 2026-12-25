@@ -119,7 +119,7 @@ public class RegisterOAuthUserCommandTests
 
         Func<Task> act = SignUpAsync;
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
+        await act.Should().ThrowAsync<AlreadyRegisteredException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
         await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
     }
 
@@ -132,7 +132,7 @@ public class RegisterOAuthUserCommandTests
 
         Func<Task> act = SignUpAsync;
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
+        await act.Should().ThrowAsync<AlreadyRegisteredException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
         await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
     }
 }
