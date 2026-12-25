@@ -20,17 +20,23 @@ public class GetPresignedUploadUrlValidatorTests
         _sut.ShouldBeValid(ValidQuery("designs/photo.png", "image/png"));
     }
 
-    [Fact]
-    public void Validate_ValidPdfQuery_IsValid()
+    // D68 (SE12): support attachments are images; nothing sends a PDF, and a video was never accepted.
+    [Theory]
+    [InlineData("application/pdf")]
+    [InlineData("video/mp4")]
+    [InlineData("video/webm")]
+    [InlineData("video/quicktime")]
+    [InlineData("image/svg+xml")]
+    [InlineData("image/gif")]
+    public void Validate_AnythingButThoseThreeImageTypes_FailsOnContentType(string contentType)
     {
-        _sut.ShouldBeValid(ValidQuery("consent-forms/form.pdf", "application/pdf"));
+        _sut.ShouldFailOn(ValidQuery(contentType: contentType), "Request.ContentType");
     }
 
     [Theory]
     [InlineData("image/jpeg")]
     [InlineData("image/png")]
     [InlineData("image/webp")]
-    [InlineData("application/pdf")]
     public void Validate_AllowedContentTypes_IsValid(string contentType)
     {
         _sut.ShouldBeValid(ValidQuery("file.bin", contentType));

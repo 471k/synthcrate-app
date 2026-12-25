@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { logout } from "@/features/auth/authSlice";
+import { logout, setCredentials } from "@/features/auth/authSlice";
 
 interface UiState {
   readOnlyError:   string | null;
@@ -39,6 +39,10 @@ const uiSlice = createSlice({
       state.readOnlyError   = null;
       state.sessionExpired  = false;
       state.planLimitError  = null;
+    });
+    // A late 401 on the sign-in page must not end the session that starts there.
+    builder.addCase(setCredentials, (state) => {
+      state.sessionExpired = false;
     });
   },
 });

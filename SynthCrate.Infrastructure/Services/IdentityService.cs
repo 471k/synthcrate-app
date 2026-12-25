@@ -1,20 +1,28 @@
-using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using SynthCrate.Domain.Entities;
+using SynthCrate.Domain.Enums;
 using SynthCrate.Domain.Interfaces;
+using SynthCrate.Infrastructure.Persistence;
 
 namespace SynthCrate.Infrastructure.Services;
 
 public class IdentityService(
     UserManager<IdentityUser> userManager,
-    IConfiguration configuration) : IIdentityService
+    AppDbContext db,
+    IUserSessionService sessions,
+    IConfiguration configuration,
+    TimeProvider clock) : IIdentityService
 {
+    private const string TakenOverAuditAction = "account.taken_over_by_verified_email";
+
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, string? firstName = null)
     {
@@ -31,22 +39,45 @@ public class IdentityService(
         return (true, Guid.Parse(user.Id), []);
     }
 
-    public async Task<(bool Success, string? Token, string? Error)> LoginAsync(string email, string password)
+    /// <summary>
+    /// The account with this address. D68 (PD210): MySQL compares without accents, width or invisible characters, so its answer
+    /// can be the account of an address that only looks like this one, whose owner is somebody else. Whether an address is
+    /// taken still asks MySQL's way (<see cref="UserManager{TUser}.FindByEmailAsync"/>), so no two accounts look alike.
+    /// </summary>
+    private async Task<IdentityUser?> FindByExactEmailAsync(string email)
     {
         IdentityUser? user = await userManager.FindByEmailAsync(email);
-        if (user is null) return (false, null, "Invalid credentials.");
+        return string.Equals(user?.NormalizedEmail, userManager.NormalizeEmail(email), StringComparison.Ordinal) ? user : null;
+    }
+
+    public async Task<(bool Success, Guid UserId, string? Error)> LoginAsync(string email, string password)
+    {
+        const string invalid = "Invalid credentials.";
+        IdentityUser? user = await FindByExactEmailAsync(email);
+        if (user is null) return (false, Guid.Empty, invalid);
 
         // A locked-out account (e.g. after account erasure) can never log in. CheckPasswordAsync
         // alone does NOT enforce lockout, so this check is required.
-        if (await userManager.IsLockedOutAsync(user)) return (false, null, "Invalid credentials.");
+        if (await userManager.IsLockedOutAsync(user)) return (false, Guid.Empty, invalid);
 
         bool valid = await userManager.CheckPasswordAsync(user, password);
-        if (!valid) return (false, null, "Invalid credentials.");
+        return valid ? (true, Guid.Parse(user.Id), null) : (false, Guid.Empty, invalid);
+    }
+
+    public async Task<bool> CanSignInAsync(Guid userId, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        return user is not null && !await userManager.IsLockedOutAsync(user);
+    }
+
+    public async Task<string?> CreateAccessTokenAsync(Guid userId, Guid sessionId, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || await userManager.IsLockedOutAsync(user)) return null;
 
         IList<string> roles = await userManager.GetRolesAsync(user);
         IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-
-        return (true, GenerateJwt(user, roles, userClaims), null);
+        return GenerateJwt(user, sessionId, roles, userClaims);
     }
 
     public async Task DisableLoginAsync(Guid userId, CancellationToken ct)
@@ -57,8 +88,8 @@ public class IdentityService(
         await userManager.SetLockoutEnabledAsync(user, true);
         // Far-future but within MySQL's datetime range (DateTimeOffset.MaxValue can overflow it).
         await userManager.SetLockoutEndDateAsync(user, new DateTimeOffset(9999, 12, 31, 23, 59, 59, TimeSpan.Zero));
-        // Kill any existing refresh token so an in-flight session can't refresh past the lockout.
-        await userManager.RemoveAuthenticationTokenAsync(user, "App", "RefreshToken");
+        // An open session must not outlive the lockout (D68, SE5): none can renew, and their access tokens stop too.
+        await sessions.EndAllAsync(userId, SessionEndReason.AccountBlocked, null, ct);
     }
 
     public async Task EnableLoginAsync(Guid userId, CancellationToken ct)
@@ -81,7 +112,7 @@ public class IdentityService(
 
     public async Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null)
             return (true, null, null); // don't reveal user existence
 
@@ -92,90 +123,49 @@ public class IdentityService(
     public async Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(
         string email, string token, string newPassword)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null)
             return (false, ["Invalid reset request."], true);
 
+        // One transaction (D68, SE5): the new password, the confirmed address and the end of every session hold together.
+        // The user manager and the sessions use this request's context, so they are all part of it.
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync();
         IdentityResult result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (result.Succeeded && !user.EmailConfirmed)
+        {
+            // SE9: the link was sent to this address and came back, which proves it as a confirmation link does.
+            user.EmailConfirmed = true;
+            result = await userManager.UpdateAsync(user);
+        }
         if (result.Succeeded)
+        {
+            IReadOnlyList<Guid> ended = await sessions.EndAllInTransactionAsync(
+                Guid.Parse(user.Id), SessionEndReason.PasswordReset, null, CancellationToken.None);
+            await transaction.CommitAsync();
+            await sessions.StopAccessTokensAsync(ended, CancellationToken.None);
             return (true, [], false);
+        }
 
         bool tokenInvalid = result.Errors.Any(e => e.Code == "InvalidToken");
         return (false, result.Errors.Select(e => e.Description).ToArray(), tokenInvalid);
     }
 
-    public async Task<string> CreateRefreshTokenAsync(string email)
-    {
-        IdentityUser user = (await userManager.FindByEmailAsync(email))!;
-        return await IssueRefreshTokenAsync(user);
-    }
-
-    // One refresh token per user, replaced on every sign-in and renewal. Its issue time is kept
-    // beside it so a token unused for Jwt:RefreshTokenExpiryDays (default 30) is refused; each
-    // renewal starts a new period, so only that long without opening the app signs someone out.
-    private const string RefreshTokenIssuedAtName = "RefreshTokenIssuedAt";
-
-    private async Task<string> IssueRefreshTokenAsync(IdentityUser user)
-    {
-        string randomPart = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        string refreshToken = $"{user.Id}.{randomPart}";
-
-        await userManager.SetAuthenticationTokenAsync(user, "App", "RefreshToken", refreshToken);
-        await userManager.SetAuthenticationTokenAsync(user, "App", RefreshTokenIssuedAtName,
-            DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
-        return refreshToken;
-    }
-
-    private async Task<bool> RefreshTokenExpiredAsync(IdentityUser user)
-    {
-        string? issuedAtRaw = await userManager.GetAuthenticationTokenAsync(user, "App", RefreshTokenIssuedAtName);
-        // Tokens issued before the issue time was recorded have none: accepted once, and the
-        // renewal that follows records one.
-        if (!long.TryParse(issuedAtRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long issuedAt))
-            return false;
-
-        int expiryDays = configuration.GetValue<int?>("Jwt:RefreshTokenExpiryDays") ?? 30;
-        return DateTimeOffset.FromUnixTimeSeconds(issuedAt).AddDays(expiryDays) < DateTimeOffset.UtcNow;
-    }
-
-    public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshTokenAsync(
-        string refreshToken)
-    {
-        int dotIndex = refreshToken.IndexOf('.');
-        if (dotIndex < 0) return (false, null, null, "Invalid refresh token.");
-
-        string userId = refreshToken[..dotIndex];
-        IdentityUser? user = await userManager.FindByIdAsync(userId);
-        if (user is null) return (false, null, null, "Invalid refresh token.");
-
-        string? stored = await userManager.GetAuthenticationTokenAsync(user, "App", "RefreshToken");
-        if (stored != refreshToken) return (false, null, null, "Invalid refresh token.");
-
-        if (await RefreshTokenExpiredAsync(user))
-        {
-            await userManager.RemoveAuthenticationTokenAsync(user, "App", "RefreshToken");
-            return (false, null, null, "Invalid refresh token.");
-        }
-
-        string newRefreshToken = await IssueRefreshTokenAsync(user);
-
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-        string newAccessToken = GenerateJwt(user, roles, userClaims);
-
-        return (true, newAccessToken, newRefreshToken, null);
-    }
-
     public async Task<(bool Success, string[] Errors)> ChangePasswordAsync(
-        Guid userId, string currentPassword, string newPassword, CancellationToken ct)
+        Guid userId, string currentPassword, string newPassword, Guid? keepSessionId, CancellationToken ct)
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, ["User not found."]);
 
+        // One transaction, as in ResetPasswordAsync: a changed password never leaves another device signed in (SE5).
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(ct);
         IdentityResult result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        return result.Succeeded
-            ? (true, [])
-            : (false, result.Errors.Select(e => e.Description).ToArray());
+        if (!result.Succeeded) return (false, result.Errors.Select(e => e.Description).ToArray());
+
+        IReadOnlyList<Guid> ended = await sessions.EndAllInTransactionAsync(
+            userId, SessionEndReason.PasswordChanged, keepSessionId, ct);
+        await transaction.CommitAsync(ct);
+        await sessions.StopAccessTokensAsync(ended, CancellationToken.None);
+        return (true, []);
     }
 
     public async Task<string> GenerateEmailConfirmationTokenAsync(Guid userId)
@@ -209,9 +199,9 @@ public class IdentityService(
         return user?.Email;
     }
 
-    public async Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct)
+    public async Task<Guid?> FindUserIdAsync(string email, CancellationToken ct)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null) return null;
         return Guid.TryParse(user.Id, out Guid id) ? id : null;
     }
@@ -228,7 +218,7 @@ public class IdentityService(
 
     public async Task<string?> GetUserDisplayNameAsync(string email, CancellationToken ct)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindByExactEmailAsync(email);
         if (user is null) return null;
 
         IList<Claim> claims = await userManager.GetClaimsAsync(user);
@@ -266,24 +256,6 @@ public class IdentityService(
             await userManager.ReplaceClaimAsync(user, existing, updated);
     }
 
-    public async Task<(bool Success, string? AccessToken, string? Error)> LoginWithVerifiedEmailAsync(
-        string email)
-    {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
-
-        if (user is null)
-            return (false, null, "No account found with this email. Please register first.");
-
-        // A locked-out account (e.g. after erasure) can't log in via OAuth either.
-        if (await userManager.IsLockedOutAsync(user))
-            return (false, null, "No account found with this email. Please register first.");
-
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-
-        return (true, GenerateJwt(user, roles, userClaims), null);
-    }
-
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(
         string email, string role, string? firstName)
     {
@@ -316,6 +288,41 @@ public class IdentityService(
         // The display name is the provider's own name: never the person's name or email.
         IdentityResult result = await userManager.AddLoginAsync(user, new UserLoginInfo(provider, providerUserId, provider));
         return result.Succeeded;
+    }
+
+    public async Task<bool> TakeOverUnconfirmedAccountAsync(
+        Guid userId, string provider, string providerUserId, CancellationToken ct)
+    {
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(ct);
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || user.EmailConfirmed) return false;
+
+        // Any step that fails leaves here, and the transaction is rolled back. A concurrent change is such a failure:
+        // each of these saves checks the user's concurrency stamp.
+        if (!(await userManager.RemovePasswordAsync(user)).Succeeded) return false;
+        foreach (UserLoginInfo login in await userManager.GetLoginsAsync(user))
+            if (!(await userManager.RemoveLoginAsync(user, login.LoginProvider, login.ProviderKey)).Succeeded) return false;
+        if (!(await userManager.AddLoginAsync(user, new UserLoginInfo(provider, providerUserId, provider))).Succeeded) return false;
+        user.EmailConfirmed = true;
+        // Saves the confirmation too. The new stamp ends every reset and email-change link sent before now.
+        if (!(await userManager.UpdateSecurityStampAsync(user)).Succeeded) return false;
+
+        IReadOnlyList<Guid> ended = await sessions.EndAllInTransactionAsync(userId, SessionEndReason.AccountTakenOver, null, ct);
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        // Written here and not by AuditLogBehavior: only this kind of sign-in is audited, the caller isn't signed in yet,
+        // and the row must hold or fall with the change. The provider's name only, never its account id.
+        db.AuditLogEntries.Add(AuditLogEntry.Create(
+            actorUserId: userId,
+            actorRole: roles.FirstOrDefault() ?? string.Empty,
+            action: TakenOverAuditAction,
+            targetType: "User",
+            targetId: userId,
+            metadata: JsonSerializer.Serialize(new { method = provider })));
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        await sessions.StopAccessTokensAsync(ended, CancellationToken.None);
+        return true;
     }
 
     public async Task<ExternalLoginMatch> GetLoginMatchAsync(
@@ -451,7 +458,7 @@ public class IdentityService(
     }
 
     private string GenerateJwt(
-        IdentityUser user, IList<string> roles, IList<Claim> userClaims)
+        IdentityUser user, Guid sessionId, IList<string> roles, IList<Claim> userClaims)
     {
         string secretKey = configuration["Jwt:SecretKey"]!;
         string issuer = configuration["Jwt:Issuer"]!;
@@ -466,6 +473,8 @@ public class IdentityService(
             new(JwtRegisteredClaimNames.Sub,   user.Id),
             new(JwtRegisteredClaimNames.Email, user.Email!),
             new(JwtRegisteredClaimNames.Jti,   Guid.NewGuid().ToString()),
+            // SE4: which session this token belongs to, so ending the session refuses it at once.
+            new(JwtRegisteredClaimNames.Sid,   sessionId.ToString()),
             new("email_verified", user.EmailConfirmed ? "true" : "false"),
         ];
 
@@ -478,7 +487,7 @@ public class IdentityService(
             issuer: issuer,
             audience: audience,
             claims: tokenClaims,
-            expires: DateTime.UtcNow.AddMinutes(expiryMins),
+            expires: clock.GetUtcNow().UtcDateTime.AddMinutes(expiryMins),
             signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);

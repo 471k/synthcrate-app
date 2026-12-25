@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using SynthCrate.API.Extensions;
 using SynthCrate.Domain.Interfaces;
 using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Infrastructure.Services;
@@ -58,9 +59,27 @@ public sealed class CapturingNotificationService : INotificationService
 }
 
 /// <summary>
+/// Which sessions ended (D68), for a host without Redis. The Redis one is tested in <c>UserSessionEndpointTests</c>.
+/// </summary>
+public sealed class FakeEndedSessionMarks : IEndedSessionMarks
+{
+    private readonly ConcurrentDictionary<Guid, bool> _ended = new();
+
+    public Task MarkAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct)
+    {
+        foreach (Guid id in sessionIds) _ended[id] = true;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> IsEndedAsync(Guid sessionId, CancellationToken ct) => Task.FromResult(_ended.ContainsKey(sessionId));
+}
+
+/// <summary>
 /// D51: the account and sign-in endpoints on a real Identity store (the test database), with the production password
 /// options. Google and Apple are <see cref="FakeOAuthTokenValidator"/>; mail is kept by
-/// <see cref="CapturingNotificationService"/>. Requests are authorized with <see cref="ApiTestHost.Token"/>.
+/// <see cref="CapturingNotificationService"/>. Authentication is the API's own (D68), so an access token from sign-in works
+/// here and stops with its session. It shares <see cref="ApiTestHost"/>'s signing key, so <see cref="ApiTestHost.Token"/>
+/// (no session) works too.
 /// </summary>
 public static class AccountApiHost
 {
@@ -71,8 +90,18 @@ public static class AccountApiHost
         Action<IEndpointRouteBuilder> mapEndpoints,
         FakeOAuthTokenValidator validator,
         Action<IServiceCollection>? more = null,
-        Action<IApplicationBuilder>? pipeline = null) =>
-        ApiTestHost.StartAsync(fixture, mapEndpoints, services =>
+        Action<IApplicationBuilder>? pipeline = null)
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:SecretKey"] = ApiTestHost.SigningKeyValue,
+                ["Jwt:Issuer"] = "iss",
+                ["Jwt:Audience"] = "aud",
+                ["Jwt:AccessTokenExpiryMinutes"] = "15",
+            })
+            .Build();
+        return ApiTestHost.StartAsync(fixture, mapEndpoints, services =>
         {
             services.AddDataProtection();
             // The API's own password options (InfrastructureServiceExtensions).
@@ -86,25 +115,22 @@ public static class AccountApiHost
                 .AddRoles<IdentityRole>()
                 .AddEntityFrameworkStores<AppDbContext>()
                 .AddDefaultTokenProviders();
-            services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    // Generated per host (no keys in tests or fixtures).
-                    ["Jwt:SecretKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)),
-                    ["Jwt:Issuer"] = "iss",
-                    ["Jwt:Audience"] = "aud",
-                    ["Jwt:AccessTokenExpiryMinutes"] = "15",
-                })
-                .Build());
+            services.AddSingleton(configuration);
             // Registered after ApiTestHost's substitute, so this one is resolved.
             services.AddScoped<IIdentityService, IdentityService>();
+            services.AddSingleton<IUserAgentParser, UserAgentParserService>();
+            services.AddScoped<IClientDevice, HttpClientDevice>();
+            services.AddSingleton<IEndedSessionMarks, FakeEndedSessionMarks>();
+            services.AddScoped<IUserSessionService, UserSessionService>();
+            services.AddScoped<SynthCrate.Application.Account.AccountNotices>();
             services.AddSingleton<IOAuthTokenValidator>(validator);
             services.AddSingleton<IEmailRenderer, EmailRenderer>();
             services.AddSingleton<IAppSettings>(new TestAppSettings());
             services.AddSingleton<CapturingNotificationService>();
             services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<CapturingNotificationService>());
             more?.Invoke(services);
-        }, pipeline);
+        }, pipeline, services => services.AddApiAuthentication(configuration));
+    }
 
     /// <summary>A new address nobody else in the test database has.</summary>
     public static string NewEmail() => $"{Guid.NewGuid():N}@test.local";
@@ -128,6 +154,15 @@ public static class AccountApiHost
         (bool ok, Guid userId, string[] errors) = await identity.CreateUserAsync(email, Password, role);
         if (!ok) throw new InvalidOperationException(string.Join("; ", errors));
         return userId;
+    }
+
+    /// <summary>What a press on the link in the confirmation email does, without the email.</summary>
+    public static async Task ConfirmEmailAsync(IHost host, Guid userId)
+    {
+        await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
+        IIdentityService identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        (bool ok, string[] errors) = await identity.ConfirmEmailAsync(userId, await identity.GenerateEmailConfirmationTokenAsync(userId), CancellationToken.None);
+        if (!ok) throw new InvalidOperationException(string.Join("; ", errors));
     }
 
     /// <summary>An account without a password, as Google or Apple sign-up creates one; with that provider's login when a sub is given.</summary>

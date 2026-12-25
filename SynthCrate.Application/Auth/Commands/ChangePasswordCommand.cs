@@ -31,8 +31,10 @@ public class ChangePasswordValidator : AbstractValidator<ChangePasswordCommand>
 /// Changes the caller's password. D53 (A4): the current password is checked first under the account's lockout (AS10:
 /// 5 wrong in 15 minutes lock the account actions for 15 minutes, 429 <c>TOO_MANY_ATTEMPTS</c>), with the same
 /// "Incorrect password." as before; then the new one goes through the password policy.
+/// D68 (SE5): every other device is signed out, this one stays signed in, and the owner is told by email.
 /// </summary>
-public class ChangePasswordHandler(IIdentityService identity, IAccountProofVerifier proofVerifier)
+public class ChangePasswordHandler(
+    IIdentityService identity, IAccountProofVerifier proofVerifier, ICurrentUser currentUser, AccountNotices notices)
     : IRequestHandler<ChangePasswordCommand>
 {
     public async Task Handle(ChangePasswordCommand command, CancellationToken ct)
@@ -42,9 +44,12 @@ public class ChangePasswordHandler(IIdentityService identity, IAccountProofVerif
             command.UserId, c => identity.CheckPasswordAsync(command.UserId, given, c), AccountProofVerifier.IncorrectCredentialMessage, ct);
 
         (bool success, string[] errors) =
-            await identity.ChangePasswordAsync(command.UserId, given, command.NewPassword, ct);
+            await identity.ChangePasswordAsync(command.UserId, given, command.NewPassword, currentUser.SessionId, ct);
 
         if (!success)
             throw new BusinessRuleViolationException(string.Join("; ", errors));
+
+        string? email = await identity.GetUserEmailAsync(command.UserId, CancellationToken.None);
+        if (email is not null) await notices.PasswordChangedAsync(command.UserId, email);
     }
 }

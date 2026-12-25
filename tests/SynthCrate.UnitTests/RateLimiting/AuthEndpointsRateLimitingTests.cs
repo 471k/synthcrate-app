@@ -29,6 +29,8 @@ public class AuthEndpointsRateLimitingTests
     [InlineData("POST", "/api/v1/auth/reset-password")]
     [InlineData("POST", "/api/v1/auth/refresh")]
     [InlineData("GET", "/api/v1/auth/verify-email")]
+    [InlineData("GET", "/api/v1/auth/confirm-change-email")]
+    [InlineData("POST", "/api/v1/auth/logout")]
     [InlineData("POST", "/api/v1/auth/register/creator")]
     public void Endpoint_CarriesAuthRateLimitingPolicy(string method, string pattern)
     {
@@ -40,6 +42,16 @@ public class AuthEndpointsRateLimitingTests
             endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>();
         attribute.Should().NotBeNull();
         attribute!.PolicyName.Should().Be("auth");
+    }
+
+    // D68 (SE11): 5 an hour per signed-in user, not the per-address limit sign-in uses.
+    [Fact]
+    public void SendingTheConfirmationLinkAgain_HasItsOwnLimit()
+    {
+        using WebApplication app = BuildApp();
+
+        FindEndpoint(app, "POST", "/api/v1/auth/resend-verification")
+            .Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName.Should().Be("resend-verification");
     }
 
     private static RouteEndpoint FindEndpoint(WebApplication app, string method, string pattern) =>

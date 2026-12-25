@@ -51,7 +51,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
     {
         RoleManager<IdentityRole> roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole(role));
-        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), JwtConfig);
+        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), scope.ServiceProvider.GetRequiredService<AppDbContext>(), Substitute.For<IUserSessionService>(), JwtConfig, TimeProvider.System);
         (bool ok, Guid userId, string[] errors) = await identity.CreateUserAsync($"{Guid.NewGuid():N}@test.local", Password, role);
         ok.Should().BeTrue(string.Join("; ", errors));
         return userId;
@@ -60,13 +60,13 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
     private static async Task DeleteAsync(AsyncServiceScope scope, Guid userId, string role)
     {
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), JwtConfig);
+        IdentityService identity = new(scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), scope.ServiceProvider.GetRequiredService<AppDbContext>(), Substitute.For<IUserSessionService>(), JwtConfig, TimeProvider.System);
         ICurrentUser caller = Substitute.For<ICurrentUser>();
         caller.UserId.Returns(userId);
         caller.Role.Returns(role);
         // These accounts have a password. Its check runs inside the verifier since D53 (A4); this test is about what
         // the deletion removes and keeps, so a substitute lets the confirmation through.
-        await new DeleteMyAccountHandler(db, caller, identity, Substitute.For<SynthCrate.Application.Account.IAccountProofVerifier>(), TimeProvider.System)
+        await new DeleteMyAccountHandler(db, caller, identity, Substitute.For<SynthCrate.Application.Account.IAccountProofVerifier>(), Substitute.For<IUserSessionService>(), TimeProvider.System)
             .Handle(new DeleteMyAccountCommand(new DeleteMyAccountRequest(Password)), default);
     }
 
@@ -89,7 +89,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
 
         await using (AsyncServiceScope after = sp.CreateAsyncScope())
         {
-            IdentityService identity = new(after.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), JwtConfig);
+            IdentityService identity = new(after.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>(), after.ServiceProvider.GetRequiredService<AppDbContext>(), Substitute.For<IUserSessionService>(), JwtConfig, TimeProvider.System);
             (bool canSignIn, _, _) = await identity.LoginAsync(email, Password);
             canSignIn.Should().BeFalse();
         }
@@ -111,6 +111,13 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
         Guid userId;
         await using (AsyncServiceScope setup = sp.CreateAsyncScope())
             userId = await CreateUserAsync(setup, "listener");
+        await using (AppDbContext db = fixture.CreateDbContext())
+        {
+            // D68: signed in on two devices, and signed out on a third a while ago.
+            for (int i = 0; i < 3; i++)
+                db.UserSessions.Add(UserSession.Start(Guid.NewGuid(), userId, new string('a', 64), "Firefox on Windows", DateTime.UtcNow, TimeSpan.FromDays(30)));
+            await db.SaveChangesAsync();
+        }
         Artist reviewed = await CatalogSeed.ArtistAsync(fixture, Guid.NewGuid());
         await using (AppDbContext db = fixture.CreateDbContext())
         {
@@ -124,6 +131,7 @@ public class AccountDeletionIntegrationTests(DatabaseFixture fixture)
             await DeleteAsync(scope, userId, "listener");
 
         await using AppDbContext check = fixture.CreateDbContext();
+        (await check.UserSessions.AnyAsync(s => s.UserId == userId)).Should().BeFalse();
         (await check.UserOnboardingStates.AnyAsync(o => o.UserId == userId)).Should().BeFalse();
         (await check.HelpSearchLogs.IgnoreQueryFilters().AnyAsync(h => h.UserId == userId)).Should().BeFalse();
         (await check.NotificationLogs.IgnoreQueryFilters().AnyAsync(n => n.RecipientId == userId)).Should().BeFalse();

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, onTestFinished } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -186,19 +186,21 @@ describe("HelpMenu", () => {
 
   it("'Take the tour again' closes the sheet and relaunches the tour even though it was already completed", async () => {
     // Run on the creator (artist) tour: the owner tour is a stub with no steps since the extraction
-    // (2026-11-25). The creator tour's first three steps target nav elements and the notification bell,
-    // which this isolated render doesn't include, so the tour auto-skips them (each skip polls up to
-    // MAX_POLL_ATTEMPTS (20) x POLL_INTERVAL_MS (50) = ~1s, OnboardingTour.tsx) before reaching the last
-    // step, "creator-help-button": the trigger HelpMenu itself renders, which does resolve.
+    // (2026-11-25). The target of its first step is added here, as the sidebar isn't rendered: without it the tour
+    // looks for each missing target for about a second, and six of them took longer than this test waits.
     const user = userEvent.setup();
     renderMenu("creator" as Role);
+    const profileLink = document.createElement("a");
+    profileLink.dataset.tour = "creator-profile-nav";
+    document.body.append(profileLink);
+    onTestFinished(() => profileLink.remove());
 
     await user.click(screen.getByRole("button", { name: /open help menu/i }));
     await user.click(screen.getByRole("button", { name: /take the tour again/i }));
 
     expect(screen.queryByRole("heading", { name: /^help$/i })).not.toBeInTheDocument();
-    expect(await screen.findByRole("dialog", {}, { timeout: 12000 })).toBeInTheDocument();
-  }, 16000);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
 
   it("Contact Support tab shows the request form when there is no open ticket", async () => {
     const user = userEvent.setup();

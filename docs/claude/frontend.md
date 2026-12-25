@@ -177,6 +177,11 @@ interface AuthState {
 
 There is no tenant id: the token carries no tenant claim, and no request sends an `X-Tenant-Id` header.
 
+**Signing out (D68).** Every "Log out" and "Sign out" uses `useSignOut()` (`features/auth/useSignOut.ts`): it clears the
+client at once and tells the server without waiting, so it works offline. Plain `logout()` is only for a session the
+server has ended already (`baseQuery.ts`). `baseQuery` drops a renewal's answer that arrives after a sign-out. The page
+guard sends somebody whose session expired to `/login?reason=session_expired` (`SignInRedirect`).
+
 **Local dev auto sign-in (2026-11-29).** `src/dev/` holds `devAutoSignIn.ts` and `DevRoleSwitcher.tsx`. `main.tsx`
 loads them only when `import.meta.env.DEV && VITE_DEV_AUTO_SIGNIN === "true"` (the run skill's `start.sh` sets it):
 before the first render, with no stored session, it calls `POST /api/v1/dev/sign-in` for the remembered role
@@ -825,6 +830,14 @@ has "Account" first; the listener sidebar's Account section has "Overview".
 - **Signed out:** the guard sends an emailed link to `/login?redirect=…`, token included, and sign-in comes back to
   it (`loginPathFor`).
 - **Delete:** after the 204 the page navigates home, then signs out (D51-C14).
+- **Your devices (D68):** `YourDevicesCard` on `/account`; `accountApi` (`getMySessions`, `endMySession`,
+  `endMyOtherSessions`), tag `Sessions`.
+- **An unconfirmed email (D68):** `useEmailUnconfirmed()` reads `emailConfirmed` from `account/me`, unless the token says
+  the email is confirmed. `ConfirmEmailNotice` shows on `/account` and in the creator layout (`UnconfirmedEmailNotice`,
+  loaded only when it may be needed, as the layout is in the entry chunk). While it shows, it asks again when the person
+  comes back to the tab.
+  `SendConfirmationLink` is its button, also on `VerifyEmailPage`. "Upload audio" and "Publish" stay focusable and say
+  why they don't work. The server decides either way (403 `EMAIL_NOT_CONFIRMED`).
 - **Tests:** Vitest per page (both branches, Google mocked at `GoogleSignInButton`, link states, each refusal);
   `e2e/account-actions.spec.ts` (mock stand-in with single-use nonces and links, `stubGoogleSignIn` and
   `mockMyAccount` in `e2e/helpers.ts`, axe at 1280 and 360); `e2e-csp/enforced.spec.ts` covers the four pages with

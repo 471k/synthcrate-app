@@ -8,6 +8,7 @@ import { z } from "zod";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath } from "@/app/router";
 import { AuthShellFooter } from "@/shared/components/AuthShellFooter";
+import { OAuthButtons } from "@/shared/components/OAuthButtons";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { GuestAuthHeader } from "@/shared/components/GuestAuthHeader";
 import { Button } from "@/shared/components/ui/button";
@@ -18,8 +19,11 @@ import { PasswordInput } from "@/shared/components/ui/password-input";
 import { PasswordMatchIndicator } from "@/shared/components/ui/password-match-indicator";
 import { PasswordStrengthMeter } from "@/shared/components/ui/PasswordStrengthMeter";
 import { decodeToken } from "@/shared/utils/jwt";
+import { safeRedirect } from "@/shared/utils/safeRedirect";
 import { useLoginMutation, useRegisterUserMutation } from "../authApi";
 import { setCredentials } from "../authSlice";
+import { useOAuthSignIn, type OAuthToken } from "../useOAuthSignIn";
+import { SignUpTerms } from "./SignUpTerms";
 import { Wordmark } from "@/shared/components/Wordmark";
 
 const schema = z
@@ -53,12 +57,14 @@ export function ClientRegisterPage() {
 
   // Every new listener lands on Discover unless the link asked for somewhere else. The template also carried a
   // studioId (studio-join plumbing) that went with tenancy (P2).
-  const explicitRedirect = params.get("redirect");
-  const redirectTo = explicitRedirect ?? "/discover";
+  const explicitRedirect = safeRedirect(params.get("redirect"));
+  const redirectTo = explicitRedirect || "/discover";
 
   const [registerUser, { isLoading: isRegistering, error: registerError }] =
     useRegisterUserMutation();
   const [login, { isLoading: isLoggingIn }] = useLoginMutation();
+
+  const oauth = useOAuthSignIn();
 
   const isLoading = isRegistering || isLoggingIn;
 
@@ -110,6 +116,13 @@ export function ClientRegisterPage() {
       toast.error("Account created. Please sign in manually.");
       navigate(`/login?redirect=${encodeURIComponent(redirectTo)}`);
     }
+  }
+
+  // Here the button itself is the request for an account, so nothing is asked first (D68, SE13). Someone who has one
+  // already is simply signed in, and lands where their role does.
+  async function handleOAuthToken(token: OAuthToken) {
+    const role = await oauth.signUp(token);
+    navigate(explicitRedirect || getRoleRedirectPath(role), { replace: true });
   }
 
   const serverError = registerError
@@ -242,18 +255,12 @@ export function ClientRegisterPage() {
                   Create account
                 </Button>
 
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  By creating an account you agree to our{" "}
-                  <Link to="/terms" className="underline underline-offset-2 hover:text-foreground">
-                    Terms of Service
-                  </Link>{" "}
-                  and{" "}
-                  <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">
-                    Privacy Policy
-                  </Link>
-                  .
-                </p>
+                <SignUpTerms />
               </form>
+
+              <div className="mt-4">
+                <OAuthButtons onToken={handleOAuthToken} disabled={isLoading} />
+              </div>
 
               <AuthShellFooter>
                 Already have an account?{" "}

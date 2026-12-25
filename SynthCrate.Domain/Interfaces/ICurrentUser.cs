@@ -7,4 +7,7 @@ public interface ICurrentUser
     string? Email { get; }
     bool IsAuthenticated { get; }
 
+    /// <summary>D68 (SE4): the session the access token belongs to. Null for a token issued before sessions existed.</summary>
+    Guid? SessionId { get; }
+
 }

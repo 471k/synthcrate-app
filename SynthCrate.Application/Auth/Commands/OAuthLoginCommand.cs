@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
+using SynthCrate.Application.Account;
+using SynthCrate.Application.Auth.Sessions;
 using SynthCrate.Contracts.Requests;
 using SynthCrate.Contracts.Responses;
 using SynthCrate.Domain.Exceptions;
@@ -16,12 +18,18 @@ public record OAuthLoginCommand(OAuthLoginRequest Request) : IRequest<AuthRespon
 /// <item>The account is found by its stored provider login (the provider's account id) first, so it still signs in
 /// after its SynthCrate email changed; otherwise by the verified email, and the login is then stored.</item>
 /// <item>An account already linked to another account of the same provider is refused.</item>
+/// <item>D68 (SE7): an account found by its email, and whose email nobody ever confirmed, becomes the person's who has
+/// just proved the address: whoever set it up loses the password, their sessions and their links
+/// (<see cref="IIdentityService.TakeOverUnconfirmedAccountAsync"/>). A confirmed account keeps everything and only gains
+/// the login (SE8). Either way its owner is told by email.</item>
 /// </list>
 /// Logs carry the user id only: never the email, the token or the provider's account id.
 /// </summary>
 public class OAuthLoginHandler(
     IOAuthTokenValidator validator,
     IIdentityService identity,
+    IUserSessionService sessions,
+    AccountNotices notices,
     ILogger<OAuthLoginHandler> logger) : IRequestHandler<OAuthLoginCommand, AuthResponse>
 {
     /// <summary>One message for every refusal that must not say which check failed (AS1, AC3).</summary>
@@ -40,8 +48,8 @@ public class OAuthLoginHandler(
         bool storeLogin = false;
         if (userId is null)
         {
-            userId = await identity.GetUserIdByEmailAsync(info.Email, ct);
-            if (userId is null) throw new BusinessRuleViolationException(NoAccountMessage);
+            userId = await identity.FindUserIdAsync(info.Email, ct);
+            if (userId is null) throw new NoOAuthAccountException(NoAccountMessage);
 
             ExternalLoginMatch match = await identity.GetLoginMatchAsync(userId.Value, provider, info.ProviderUserId, ct);
             if (match == ExternalLoginMatch.Different)
@@ -54,23 +62,34 @@ public class OAuthLoginHandler(
             storeLogin = match == ExternalLoginMatch.None;
         }
 
-        // The account's own address, which is not the token's once the account changed its email (PD112).
-        string? accountEmail = await identity.GetUserEmailAsync(userId.Value, ct);
-        if (accountEmail is null) throw new BusinessRuleViolationException(NoAccountMessage);
+        // A locked-out account (e.g. after erasure) can't sign in with a provider either. The same sentence, without the
+        // code: the page must not offer to create a second account (D68, SE13).
+        if (!await identity.CanSignInAsync(userId.Value, ct)) throw new BusinessRuleViolationException(NoAccountMessage);
 
-        (bool success, string? accessToken, string? error) =
-            await identity.LoginWithVerifiedEmailAsync(accountEmail);
+        // Only for an account that may sign in (AC3), so a locked-out one gains no login.
+        if (storeLogin) await LinkAsync(userId.Value, provider, info, ct);
 
-        if (!success)
-            throw new BusinessRuleViolationException(
-                error ?? "No account found. Please register first.");
+        return await sessions.SignInAsync(identity, userId.Value, ct);
+    }
 
-        // Only after a successful sign-in (AC3), so a locked-out account gains no login.
-        if (storeLogin && !await identity.AddLoginAsync(userId.Value, provider, info.ProviderUserId, ct))
-            logger.LogWarning("Could not store the {Provider} login for user {UserId}", provider, userId.Value);
+    /// <summary>The first sign-in of this account with this provider, found by the verified email.</summary>
+    private async Task LinkAsync(Guid userId, string provider, OAuthUserInfo info, CancellationToken ct)
+    {
+        if (!await identity.IsEmailConfirmedAsync(userId, ct))
+        {
+            if (!await identity.TakeOverUnconfirmedAccountAsync(userId, provider, info.ProviderUserId, ct))
+            {
+                logger.LogWarning("Could not take over the unconfirmed account of user {UserId} with {Provider}", userId, provider);
+                throw new BusinessRuleViolationException(GenericFailureMessage);
+            }
+            await notices.TakenOverAsync(userId, info.Email, provider);
+            return;
+        }
 
-        string refreshToken = await identity.CreateRefreshTokenAsync(accountEmail);
-        return new AuthResponse(accessToken!, refreshToken);
+        if (await identity.AddLoginAsync(userId, provider, info.ProviderUserId, ct))
+            await notices.SignInMethodAddedAsync(userId, info.Email, provider);
+        else
+            logger.LogWarning("Could not store the {Provider} login for user {UserId}", provider, userId);
     }
 
     /// <summary>

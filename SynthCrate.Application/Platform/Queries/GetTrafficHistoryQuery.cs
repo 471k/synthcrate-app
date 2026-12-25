@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
@@ -40,4 +41,9 @@ public class GetTrafficHistoryHandler(IAppDbContext db)
 
         return new TrafficHistoryResponse(days, dataPoints);
     }
+}
+
+public class GetTrafficHistoryValidator : AbstractValidator<GetTrafficHistoryQuery>
+{
+    public GetTrafficHistoryValidator() => RuleFor(x => x.Days).InclusiveBetween(1, 90);
 }

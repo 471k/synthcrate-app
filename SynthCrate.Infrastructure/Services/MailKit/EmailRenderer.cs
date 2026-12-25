@@ -20,7 +20,7 @@ public class EmailRenderer : IEmailRenderer
             Confirm Email
           </a>
           <p style="color:#6b7280;font-size:12px;margin-top:24px">
-            If you did not create an account, you can ignore this email.
+            This link works for 1 hour. If you did not create an account, you can ignore this email.
           </p>
         </body>
         </html>
@@ -91,6 +91,68 @@ public class EmailRenderer : IEmailRenderer
         <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
           <h1 style="color:#7c3aed">A password was added to your account</h1>
           <p>A password was added to your SynthCrate account. You can now sign in with your email and that password, as well as the way you signed in before.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If this wasn't you, contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
+    public string RenderPasswordChangedNotice() =>
+        """
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Your password was changed</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Your password was changed</h1>
+          <p>The password of your SynthCrate account was changed, and your other devices were signed out. Sign in there again with the new password.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If this wasn't you, choose "Forgot password?" on the sign-in page to set a new one, then contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
+    public string RenderSignInBlockedNotice() =>
+        """
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Too many wrong passwords</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Too many wrong passwords</h1>
+          <p>Someone entered a wrong password for your SynthCrate account many times in the last hour. Signing in with a password is off for up to an hour. Nobody got in that way.</p>
+          <p>You can still get in now: choose "Forgot password?" on the sign-in page, and the link we email you sets a new password right away. Google and Apple sign-in work too, and devices that are already signed in stay signed in.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If it was you, there is nothing else to do. If it wasn't, choose a password you use nowhere else.
+          </p>
+        </body>
+        </html>
+        """;
+
+    public string RenderAccountTakenOverNotice(string providerName) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>Your account is now yours alone</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">Your account is now yours alone</h1>
+          <p>You signed in to SynthCrate with {System.Net.WebUtility.HtmlEncode(providerName)}. An account with your address already existed, but nobody had ever confirmed the address. To be sure that only you can use it, we removed its password and signed out every device that was using it.</p>
+          <p>The profile and everything in it stayed. Look through it, and change what you didn't write. To sign in with a password as well, choose "Set a password" on your Account page.</p>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            If you didn't sign in just now, contact us: open Help in SynthCrate and choose Contact support.
+          </p>
+        </body>
+        </html>
+        """;
+
+    public string RenderSignInMethodAddedNotice(string providerName) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>{System.Net.WebUtility.HtmlEncode(providerName)} was added to your account</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#7c3aed">{System.Net.WebUtility.HtmlEncode(providerName)} was added to your account</h1>
+          <p>Someone signed in to your SynthCrate account with {System.Net.WebUtility.HtmlEncode(providerName)}, using this address. You can now sign in that way too. The way you signed in before still works.</p>
           <p style="color:#6b7280;font-size:12px;margin-top:24px">
             If this wasn't you, contact us: open Help in SynthCrate and choose Contact support.
           </p>

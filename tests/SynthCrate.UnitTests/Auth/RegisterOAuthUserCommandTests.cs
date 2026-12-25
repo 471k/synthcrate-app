@@ -109,6 +109,20 @@ public class RegisterOAuthUserCommandTests
         await _identity.Received(1).AddLoginAsync(_userId, "google", "sub-1", Arg.Any<CancellationToken>());
     }
 
+    // D68: Identity's own refusal would repeat the address.
+    [Fact]
+    public async Task Handle_AnAddressThatAlreadyHasAnAccount_IsToldToSignIn_AndNoSecondAccountIsCreated()
+    {
+        ValidatorReturns("listener@example.com");
+        _identity.FindUserIdAsync("listener@example.com", Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        IdentitySucceeds();
+
+        Func<Task> act = SignUpAsync;
+
+        await act.Should().ThrowAsync<AlreadyRegisteredException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
+        await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
+    }
+
     [Fact]
     public async Task Handle_AProviderAccountThatAlreadyHasAnAccount_IsToldToSignIn_AndNoSecondAccountIsCreated()
     {
@@ -118,7 +132,7 @@ public class RegisterOAuthUserCommandTests
 
         Func<Task> act = SignUpAsync;
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
+        await act.Should().ThrowAsync<AlreadyRegisteredException>().WithMessage(RegisterOAuthUserHandler.AlreadyRegisteredMessage);
         await _identity.DidNotReceiveWithAnyArgs().CreateOAuthUserAsync(default!, default!, default);
     }
 }

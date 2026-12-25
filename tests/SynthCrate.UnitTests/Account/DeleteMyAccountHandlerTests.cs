@@ -19,14 +19,15 @@ public class DeleteMyAccountHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly IAccountProofVerifier _verifier = Substitute.For<IAccountProofVerifier>();
+    private readonly IUserSessionService _sessions = Substitute.For<IUserSessionService>();
     private readonly FakeCurrentUser _user = FakeCurrentUser.Artist();
 
     public DeleteMyAccountHandlerTests()
     {
         _identity.GetUserEmailAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(Email);
         _identity.HasPasswordAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(true);
-        _identity.LoginAsync(Email, "right").Returns((true, "jwt", (string?)null));
-        _identity.LoginAsync(Email, "wrong").Returns((false, (string?)null, "Invalid credentials."));
+        _identity.LoginAsync(Email, "right").Returns((true, _user.UserId, (string?)null));
+        _identity.LoginAsync(Email, "wrong").Returns((false, Guid.Empty, "Invalid credentials."));
         // The substitute verifier runs the password check it is given, as the real one does when not locked out (D53, A4).
         _verifier.ConfirmWithPasswordAsync(default, default!, default!, default)
             .ReturnsForAnyArgs(async call =>
@@ -36,7 +37,7 @@ public class DeleteMyAccountHandlerTests
             });
     }
 
-    private DeleteMyAccountHandler CreateSut() => new(_db, _user, _identity, _verifier, TimeProvider.System);
+    private DeleteMyAccountHandler CreateSut() => new(_db, _user, _identity, _verifier, _sessions, TimeProvider.System);
 
     private void AccountHasNoPassword() =>
         _identity.HasPasswordAsync(_user.UserId, Arg.Any<CancellationToken>()).Returns(false);

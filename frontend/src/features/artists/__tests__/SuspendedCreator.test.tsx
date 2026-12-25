@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { accountApi } from "@/features/account/accountApi";
 import authReducer from "@/features/auth/authSlice";
 import { artistsApi, type ArtistResponse } from "@/features/artists/artistsApi";
 import { tracksApi } from "@/features/tracks/tracksApi";
@@ -71,8 +72,9 @@ function renderAt(path: string, role: Role = "creator", userId = "u-maria") {
       [tracksApi.reducerPath]: tracksApi.reducer,
       [filesApi.reducerPath]: filesApi.reducer,
       [socialApi.reducerPath]: socialApi.reducer,
+      [accountApi.reducerPath]: accountApi.reducer,
     },
-    middleware: (gd) => gd().concat(artistsApi.middleware, tracksApi.middleware, filesApi.middleware, socialApi.middleware),
+    middleware: (gd) => gd().concat(artistsApi.middleware, tracksApi.middleware, filesApi.middleware, socialApi.middleware, accountApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: userId, email: "x@example.com" }, token: "t", role } as any,

@@ -50,7 +50,6 @@
 2	SynthCrate.Infrastructure/Jobs/TrafficRollupJob.cs
 1	SynthCrate.Infrastructure/Jobs/TrialExpiryWarningJob.cs
 1	SynthCrate.Infrastructure/Persistence/Seed/StripeDemoSeeder.cs
-3	SynthCrate.Infrastructure/Services/IdentityService.cs
 2	SynthCrate.Infrastructure/Services/PlanLimitService.cs
 2	SynthCrate.Infrastructure/Services/Pok/PokAuthClient.cs
 4	SynthCrate.Infrastructure/Services/R2Service.cs

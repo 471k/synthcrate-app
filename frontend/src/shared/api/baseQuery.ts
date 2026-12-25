@@ -22,9 +22,10 @@ const EXPIRY_MARGIN_SECONDS = 30;
 
 const isAccessTokenExpired = (token: string) => isTokenExpired(token, EXPIRY_MARGIN_SECONDS);
 
-// The backend keeps ONE refresh token per user and replaces it on every renewal, so a second tab
-// renewing with the old one is refused. Before renewing, and again if a renewal is refused, take
-// the session another tab has already renewed (it is in the shared storage) instead of signing out.
+// The backend keeps one refresh token per session (each sign-in is its own, D68) and replaces it on every
+// renewal. The replaced one still works for 60 seconds; used after that it ends the session, because it may have been
+// copied. Tabs of one browser share a session, so before renewing, and again if a renewal is refused, take the tokens
+// another tab has already renewed (they are in the shared storage) instead of sending an old one or signing out.
 function adoptStoredSession(api: BaseQueryApi, refreshTokenUsed: string | null): boolean {
   const stored = readStoredSession();
   if (!stored.token || !stored.refreshToken || stored.refreshToken === refreshTokenUsed) return false;
@@ -81,6 +82,10 @@ async function renewSession(
         extraOptions,
       );
 
+      // Signed out (or in as someone else) while the answer was on its way: these tokens belong to nobody any more.
+      // Sign-out has already ended the session on the server (useSignOut.ts).
+      if ((api.getState() as RootState).auth.refreshToken !== refreshToken) return "unavailable";
+
       if (refreshResult.data) {
         const data = refreshResult.data as { accessToken: string; refreshToken: string; tokenType: string };
         const decoded = decodeToken(data.accessToken);
@@ -115,6 +120,29 @@ async function renewSession(
   }
 }
 
+/**
+ * Renews the session when its access token has run out, outside any request (D68). The API closes a hub connection
+ * together with the token it was opened with. On an idle page nothing else would ask for a new token, and the page would
+ * stop hearing notifications. The new token re-runs the hub hooks, which then connect with it.
+ */
+export function renewExpiredSession() {
+  return async (dispatch: BaseQueryApi["dispatch"], getState: BaseQueryApi["getState"]): Promise<void> => {
+    const { token, refreshToken } = (getState() as RootState).auth;
+    if (!token || !refreshToken || !isAccessTokenExpired(token)) return;
+
+    const controller = new AbortController();
+    await renewSession({
+      signal:   controller.signal,
+      abort:    () => { controller.abort(); },
+      dispatch,
+      getState,
+      extra:    undefined,
+      endpoint: "renewExpiredSession",
+      type:     "mutation",
+    }, {});
+  };
+}
+
 export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   async (args, api, extraOptions) => {
     if (refreshLock) await refreshLock;
@@ -139,6 +167,10 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
         if (result.error?.status === 401) api.dispatch(setSessionExpired());
         return result;
       }
+
+      // Signed out since this request was asked for: the 401 is the ended session, not one that ran out. A renewal the
+      // server refused has already said so itself (renewSession).
+      if (token === null && before.token !== null) return result;
 
       if (!refreshToken) {
         api.dispatch(logout());

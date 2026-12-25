@@ -75,7 +75,7 @@ public class AccountActionCommandsTests
     [Fact]
     public void MyAccountResponse_HasNoFieldForAProviderAccountId()
     {
-        typeof(MyAccountResponse).GetProperties().Select(p => p.Name).Should().BeEquivalentTo("Email", "HasPassword", "SignInMethods");
+        typeof(MyAccountResponse).GetProperties().Select(p => p.Name).Should().BeEquivalentTo("Email", "HasPassword", "SignInMethods", "EmailConfirmed");
         new GetMyAccountValidator().ShouldBeValid(new GetMyAccountQuery());
     }
 

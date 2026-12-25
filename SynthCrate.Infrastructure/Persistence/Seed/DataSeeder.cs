@@ -175,7 +175,8 @@ public static class DataSeeder
 
         if (existing is null)
         {
-            IdentityUser user = new() { Id = userId, UserName = email, Email = email };
+            // Confirmed (D68, PD191): the demo creator uploads and publishes, and no mail reaches these addresses.
+            IdentityUser user = new() { Id = userId, UserName = email, Email = email, EmailConfirmed = true };
             IdentityResult result = await userManager.CreateAsync(user, Password);
 
             if (!result.Succeeded)
@@ -191,6 +192,12 @@ public static class DataSeeder
             {
                 await userManager.RemovePasswordAsync(existing);
                 await userManager.AddPasswordAsync(existing, Password);
+            }
+
+            if (!existing.EmailConfirmed)
+            {
+                existing.EmailConfirmed = true;
+                await userManager.UpdateAsync(existing);
             }
 
             // Sync given_name: add if absent, replace if the seed name changed.

@@ -8,10 +8,10 @@ import { setupServer } from "msw/node";
 
 import { AccountPage } from "@/features/account/components/AccountPage";
 import {
-  API, GOOGLE_ACCOUNT, PASSWORD_ACCOUNT, UNRECORDED_ACCOUNT, makeAccountStore, myAccount, refusal,
+  API, GOOGLE_ACCOUNT, PASSWORD_ACCOUNT, UNRECORDED_ACCOUNT, makeAccountStore, myAccount, onlyThisDevice, refusal,
 } from "./accountTestKit";
 
-const server = setupServer(myAccount(PASSWORD_ACCOUNT));
+const server = setupServer(myAccount(PASSWORD_ACCOUNT), onlyThisDevice());
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
@@ -54,7 +54,7 @@ describe("AccountPage (D51, AS8)", () => {
   });
 
   it("lists every way the account signs in", async () => {
-    server.use(myAccount({ email: "lena@example.com", hasPassword: true, signInMethods: ["password", "google", "apple"] }));
+    server.use(myAccount({ email: "lena@example.com", hasPassword: true, signInMethods: ["password", "google", "apple"], emailConfirmed: true }));
     renderPage();
 
     const methods = within((await screen.findByText("How you sign in")).parentElement as HTMLElement).getAllByRole("listitem");
@@ -73,10 +73,17 @@ describe("AccountPage (D51, AS8)", () => {
   it("shows a loading state, and no actions, until the account arrives", async () => {
     renderPage();
 
-    expect(screen.getByRole("status")).toHaveTextContent(/loading your account/i);
+    expect(screen.getByText(/loading your account/i)).toBeInTheDocument();
     expect(link("Delete account")).not.toBeInTheDocument();
     expect(await screen.findByText("lena@example.com")).toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText(/loading your account/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the devices signed in to the account (D68)", async () => {
+    renderPage();
+
+    expect(await screen.findByText(/Firefox on Windows/)).toBeInTheDocument();
+    expect(screen.getByText("Your devices")).toBeInTheDocument();
   });
 
   it("offers a retry when the account can't be loaded", async () => {
@@ -95,5 +102,19 @@ describe("AccountPage (D51, AS8)", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("lena@example.com")).toBeInTheDocument();
+  });
+
+  // D68 (SE11): everyone sees it here, not only creators.
+  it("shows the notice under an email that isn't confirmed yet", async () => {
+    server.use(myAccount({ ...PASSWORD_ACCOUNT, emailConfirmed: false }));
+    renderPage();
+    expect(await screen.findByRole("region", { name: "Confirm your email" })).toBeInTheDocument();
+  });
+
+  it("shows no notice under a confirmed email", async () => {
+    server.use(myAccount(PASSWORD_ACCOUNT));
+    renderPage();
+    expect(await screen.findByText(PASSWORD_ACCOUNT.email)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Confirm your email" })).not.toBeInTheDocument();
   });
 });

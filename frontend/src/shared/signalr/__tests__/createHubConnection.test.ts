@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Replaces the global SignalR mock from test/setup.ts with one whose withUrl is a spy, so the
 // test can read back exactly which options the factory passes.
-const { withUrl, withAutomaticReconnect, configureLogging, build } = vi.hoisted(() => ({
-  withUrl: vi.fn(),
-  withAutomaticReconnect: vi.fn(),
-  configureLogging: vi.fn(),
-  build: vi.fn(() => ({ fake: "connection" })),
-}));
+const { withUrl, withAutomaticReconnect, configureLogging, onreconnecting, build } = vi.hoisted(() => {
+  const onreconnecting = vi.fn();
+  return {
+    withUrl: vi.fn(),
+    withAutomaticReconnect: vi.fn(),
+    configureLogging: vi.fn(),
+    onreconnecting,
+    build: vi.fn(() => ({ onreconnecting })),
+  };
+});
 
 vi.mock("@microsoft/signalr", () => {
   const builder = {
@@ -24,6 +28,8 @@ vi.mock("@microsoft/signalr", () => {
 });
 
 import { createHubConnection } from "../createHubConnection";
+
+const noRenewal = () => {};
 
 interface HubOptions {
   accessTokenFactory: () => string;
@@ -44,7 +50,7 @@ describe("createHubConnection", () => {
   it("production: connects over WebSockets only and skips negotiate, so any API pod can accept it", () => {
     vi.stubEnv("PROD", true);
 
-    createHubConnection("/hubs/traffic", "tok");
+    createHubConnection("/hubs/traffic", "tok", noRenewal);
 
     const options = optionsPassedToWithUrl();
     expect(options.skipNegotiation).toBe(true);
@@ -54,7 +60,7 @@ describe("createHubConnection", () => {
   it("dev: keeps default negotiation with its fallback transports", () => {
     vi.stubEnv("PROD", false);
 
-    createHubConnection("http://localhost:5078/hubs/traffic", "tok");
+    createHubConnection("http://localhost:5078/hubs/traffic", "tok", noRenewal);
 
     const options = optionsPassedToWithUrl();
     expect(options.skipNegotiation).toBeUndefined();
@@ -62,17 +68,27 @@ describe("createHubConnection", () => {
   });
 
   it("passes the URL and supplies the access token to the hub", () => {
-    createHubConnection("/hubs/chat", "my-token");
+    createHubConnection("/hubs/chat", "my-token", noRenewal);
 
     expect(withUrl.mock.calls[0][0]).toBe("/hubs/chat");
     expect(optionsPassedToWithUrl().accessTokenFactory()).toBe("my-token");
   });
 
   it("enables automatic reconnect and warning-level logging, then builds", () => {
-    createHubConnection("/hubs/chat", "tok");
+    createHubConnection("/hubs/chat", "tok", noRenewal);
 
     expect(withAutomaticReconnect).toHaveBeenCalledTimes(1);
     expect(configureLogging).toHaveBeenCalledWith(1);
     expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a new token when the connection is lost, before SignalR retries with the old one (D68)", () => {
+    const renewSession = vi.fn();
+    createHubConnection("/hubs/notification", "tok", renewSession);
+    expect(renewSession).not.toHaveBeenCalled();
+
+    (onreconnecting.mock.calls[0][0] as () => void)();
+
+    expect(renewSession).toHaveBeenCalledTimes(1);
   });
 });

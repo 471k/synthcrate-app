@@ -3,9 +3,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { accountApi, useGetMyAccountQuery } from "@/features/account/accountApi";
+import { SendConfirmationLink } from "@/features/account/components/SendConfirmationLink";
 import { decodeToken } from "@/shared/utils/jwt";
 import { useRefreshTokenMutation } from "../authApi";
-import { setCredentials } from "../authSlice";
+import { readStoredSession, setCredentials } from "../authSlice";
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -31,6 +33,10 @@ export function VerifyEmailPage() {
   // fresh token. Refresh it here instead, the moment confirmation succeeds.
   const existingRefreshToken = useAppSelector((s) => s.auth.refreshToken);
   const [refreshToken] = useRefreshTokenMutation();
+  const signedIn = useAppSelector((s) => s.auth.token !== null);
+  // A link works once. Opened a second time it fails, though the email is confirmed: say that instead.
+  const { data: account, isLoading: checking } = useGetMyAccountQuery(undefined, { skip: !signedIn || status !== "error" });
+  const confirmed = status === "success" || account?.emailConfirmed === true;
 
   useEffect(() => {
     if (!userId || !token) return;
@@ -41,12 +47,14 @@ export function VerifyEmailPage() {
       .then((res) => {
         if (res.ok || res.redirected) {
           setStatus("success");
+          dispatch(accountApi.util.invalidateTags(["MyAccount"]));
           if (existingRefreshToken) {
             refreshToken({ refreshToken: existingRefreshToken })
               .unwrap()
               .then(({ accessToken, refreshToken: newRefreshToken }) => {
                 const payload = decodeToken(accessToken);
-                dispatch(setCredentials({ ...payload, refreshToken: newRefreshToken }));
+                // Keep the tokens where sign-in put them: "remember me" off means this browser window only (D68, F9).
+                dispatch(setCredentials({ ...payload, refreshToken: newRefreshToken, remember: readStoredSession().remember }));
               })
               .catch(() => {
                 // Best-effort — if this fails the user still gets a correct token
@@ -66,30 +74,41 @@ export function VerifyEmailPage() {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="max-w-sm w-full text-center space-y-4">
-        {status === "loading" && (
+        {(status === "loading" || checking) && (
           <>
             <Loader2 className="h-10 w-10 animate-spin mx-auto text-muted-foreground" />
             <p className="text-sm text-muted-foreground">Verifying your email…</p>
           </>
         )}
-        {status === "success" && (
+        {confirmed && (
           <>
             <CheckCircle2 aria-hidden="true" className="h-10 w-10 mx-auto text-emerald-500" />
             <p className="font-semibold">Email confirmed!</p>
-            <p className="text-sm text-muted-foreground">You can now sign in.</p>
-            <Button onClick={() => navigate("/login")} className="w-full">Sign in</Button>
+            {signedIn ? (
+              // The sign-in page sends someone who is signed in to their own first page.
+              <Button onClick={() => navigate("/login")} className="w-full">Continue</Button>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">You can now sign in.</p>
+                <Button onClick={() => navigate("/login")} className="w-full">Sign in</Button>
+              </>
+            )}
           </>
         )}
-        {status === "error" && (
+        {status === "error" && !confirmed && !checking && (
           <>
             <XCircle className="h-10 w-10 mx-auto text-destructive-text" />
             <p className="font-semibold">Verification failed</p>
             <p className="text-sm text-muted-foreground">
-              The link may have expired. Request a new one from your account settings.
+              The link works for one hour. It may have expired, or not be complete.
             </p>
-            <Button variant="outline" onClick={() => navigate("/login")} className="w-full">
-              Back to login
-            </Button>
+            {signedIn ? (
+              <SendConfirmationLink className="text-sm" buttonClassName="w-full" />
+            ) : (
+              <Button variant="outline" onClick={() => navigate("/login?redirect=%2Faccount")} className="w-full">
+                Sign in to get a new link
+              </Button>
+            )}
           </>
         )}
       </div>

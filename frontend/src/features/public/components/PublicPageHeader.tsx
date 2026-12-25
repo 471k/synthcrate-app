@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
-import { logout }                        from "@/features/auth/authSlice";
+import { useSignOut }                    from "@/features/auth/useSignOut";
 import { Role }                          from "@/shared/types/roles";
 import { USER_MANUAL_HREF }              from "@/shared/constants/help";
 import { ChevronDown, Menu, Search } from "lucide-react";
@@ -51,7 +51,6 @@ interface AuthenticatedNavProps {
 }
 
 export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [open, setOpen]   = useState(false);
   const menuRef           = useRef<HTMLDivElement>(null);
@@ -89,8 +88,9 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
     ? { label: "Account", to: LISTENER_ACCOUNT_PATH }
     : { label: "Dashboard", to: role ? getRoleRedirectPath(role) : "/" };
 
+  const signOut = useSignOut();
   function handleSignOut() {
-    dispatch(logout());
+    signOut();
     setOpen(false);
     navigate("/login");
   }

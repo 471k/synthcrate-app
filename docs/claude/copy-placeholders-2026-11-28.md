@@ -42,6 +42,15 @@ that holds the string. A row is "shipped" once the run that introduces it is mer
 | 29 | Home page, the upload box | "Say how each part was made, choose a genre and publish. Your track then shows its five lines wherever it is listed."; button "Create a creator account" | `HomePage.tsx` | D64 |
 | 30 | Footer groups | "Listen", "Create", "Help and policies" | `frontend/src/shared/components/SiteFooter.tsx` | D64 |
 | 31 | Track page fact names | "Release", "Genre", "Released", "Length" | `frontend/src/features/tracks/components/PublicTrackPage.tsx` | D64 |
+| 32 | Email: password changed | Subject "Your SynthCrate password was changed"; heading "Your password was changed" | `AccountNotices.cs`, `SynthCrate.Infrastructure/Services/MailKit/EmailRenderer.cs` | D68 |
+| 33 | Email: account taken over by a first Google or Apple sign-in | Subject "Your SynthCrate account is now yours alone"; heading "Your account is now yours alone" | the same files | D68 |
+| 34 | Email: Google or Apple added | Subject "Google was added to your SynthCrate account"; heading "Google was added to your account" (or Apple) | the same files | D68 |
+| 35 | Email: too many wrong passwords | Subject "Too many wrong passwords for your SynthCrate account"; heading "Too many wrong passwords" | the same files | D68 |
+| 36 | Email: confirm your address | New sentence: "This link works for 1 hour. If you did not create an account, you can ignore this email." | `SynthCrate.Infrastructure/Services/MailKit/EmailRenderer.cs` | D68 |
+| 37 | Notice for an unconfirmed email | "Confirm your email to upload and publish."; button "Send the link again" | `frontend/src/features/account/useEmailUnconfirmed.ts`, `components/ConfirmEmailNotice.tsx`, `components/SendConfirmationLink.tsx` | D68 |
+| 38 | Sign-in page: no account yet | "There is no SynthCrate account for {address} yet. Create a listener account?"; buttons "Create account", "Cancel" | `frontend/src/features/auth/components/CreateAccountQuestion.tsx` | D68 |
+| 39 | Sign-in page: too many tries | "Too many wrong tries. Wait {minutes} minutes, or reset your password." | `LoginPage.tsx` | D68 |
+| 40 | Account page: Your devices | Card title "Your devices"; "This device"; buttons "Sign out", "Sign out everywhere else" | `frontend/src/features/account/components/YourDevicesCard.tsx` | D68 |
 
 Help text (row 14) is product documentation, not marketing copy. It can stay functional; Marketing may still edit tone.
 

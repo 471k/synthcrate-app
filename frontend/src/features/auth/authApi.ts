@@ -90,6 +90,10 @@ export const authApi = createApi({
     resetPassword: builder.mutation<void, ResetPasswordRequest>({
       query: (body) => ({ url: "auth/reset-password", method: "POST", body }),
     }),
+    /** Ends the session this refresh token belongs to (D68). Used only by useSignOut. Sent even if the page closes. */
+    signOut: builder.mutation<void, RefreshTokenRequest>({
+      query: (body) => ({ url: "auth/logout", method: "POST", body, keepalive: true }),
+    }),
     refreshToken: builder.mutation<AuthResponse, RefreshTokenRequest>({
       query: (body) => ({ url: "auth/refresh", method: "POST", body }),
     }),

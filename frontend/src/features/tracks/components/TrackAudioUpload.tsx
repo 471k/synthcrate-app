@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { FileAudio, Loader2, X } from "lucide-react";
+import { FileAudio, Loader2, Upload, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { CONFIRM_EMAIL_REASON } from "@/features/account/useEmailUnconfirmed";
 import { SUSPENDED_NOTICE_ID } from "@/features/artists/suspendedCreator";
 import { Label } from "@/shared/components/ui/label";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
@@ -25,8 +26,11 @@ function formatMb(bytes: number): string {
  * The track's original audio (risk-areas P3.5): pick a file, see progress, cancel, and read a plain message for
  * every refusal (type, size, quotas, duplicates). The server decides the type from the file itself.
  */
-/** `suspended` (SF4, D29): the owner is suspended, so the file input is disabled and described by the suspended notice. */
-export function TrackAudioUpload({ track, suspended = false }: { track: CreatorTrack; suspended?: boolean }) {
+/**
+ * `suspended` (SF4, D29): the owner is suspended, so the file input is disabled and described by the suspended notice.
+ * `emailUnconfirmed` (D68): a button that says why stands in for the file input, because a disabled input can't be focused.
+ */
+export function TrackAudioUpload({ track, suspended = false, emailUnconfirmed = false }: { track: CreatorTrack; suspended?: boolean; emailUnconfirmed?: boolean }) {
   const [startUpload] = useStartOriginalUploadMutation();
   const [completeUpload] = useCompleteOriginalUploadMutation();
   // Same cached read as the limits summary: a file over the size cap is refused before a start uses a daily upload.
@@ -37,6 +41,8 @@ export function TrackAudioUpload({ track, suspended = false }: { track: CreatorT
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const uploading = progress !== null;
+  // A suspended creator's own reason comes first.
+  const confirmFirst = emailUnconfirmed && !suspended;
   const canUpload = track.status === "Uploaded" || track.status === "Failed";
 
   async function onFile(file: File) {
@@ -93,7 +99,12 @@ export function TrackAudioUpload({ track, suspended = false }: { track: CreatorT
       {track.failureReason && <p className="text-sm text-destructive-text" role="alert">{track.failureReason}</p>}
       {track.publishBlockedReason && <p className="text-sm text-warning-text" role="status">{track.publishBlockedReason}</p>}
 
-      {canUpload && (
+      {canUpload && confirmFirst && (
+        <Button type="button" variant="outline" className="min-h-11" disabledReason={CONFIRM_EMAIL_REASON}>
+          <Upload className="mr-2 h-4 w-4" aria-hidden="true" /> Upload audio
+        </Button>
+      )}
+      {canUpload && !confirmFirst && (
         <div className="space-y-2">
           <Label htmlFor="track-audio-file">{track.originalBytes ? "Replace the audio file" : "Choose an audio file"}</Label>
           <input

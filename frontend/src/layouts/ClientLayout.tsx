@@ -10,8 +10,7 @@ import { AppSidebar } from "@/shared/components/AppSidebar";
 import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
 import type { NavSection } from "@/shared/types/navItem";
-import { useAppDispatch } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { useSignOut } from "@/features/auth/useSignOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
@@ -42,13 +41,13 @@ const NAV_SECTIONS: NavSection[] = [
 ];
 
 export function ClientLayout() {
-  const dispatch  = useAppDispatch();
   const navigate  = useNavigate();
   useSignalR();
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
 
+  const signOut = useSignOut();
   function handleLogout() {
-    dispatch(logout());
+    signOut();
     navigate("/login", { replace: true });
   }
 

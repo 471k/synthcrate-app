@@ -31,6 +31,7 @@ public class AccountProofEndpointTests(DatabaseFixture fixture, RedisContainerFi
     private const string MeUrl = "/api/v1/account/me";
     private const string NonceUrl = "/api/v1/account/reauth/nonce";
     private const string LinksUrl = "/api/v1/account/action-links";
+    private const string OneSessionUrl = "/api/v1/account/sessions/{id:guid}";
 
     private readonly FakeOAuthTokenValidator _validator = new();
 
@@ -97,12 +98,12 @@ public class AccountProofEndpointTests(DatabaseFixture fixture, RedisContainerFi
             string name = endpoint.RoutePattern.RawText!;
             endpoint.Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull(name);
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy).Should().Contain("ListenerAndAbove", name);
-            // No route names a user: each acts on the caller.
-            endpoint.RoutePattern.Parameters.Should().BeEmpty(name);
-            bool isWrite = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("POST");
+            // No route names a user: each acts on the caller. One names a device (D68), and only the caller's own is found.
+            if (name != OneSessionUrl) endpoint.RoutePattern.Parameters.Should().BeEmpty(name);
+            bool isWrite = !endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("GET");
             if (isWrite) endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName.Should().Be("auth", name);
         }
-        account.Select(e => e.RoutePattern.RawText).Should().Contain([MeUrl, NonceUrl, LinksUrl]);
+        account.Select(e => e.RoutePattern.RawText).Should().Contain([MeUrl, NonceUrl, LinksUrl, OneSessionUrl]);
     }
 
     // ── GET account/me (AS7) ────────────────────────────────────────────────────
@@ -138,7 +139,7 @@ public class AccountProofEndpointTests(DatabaseFixture fixture, RedisContainerFi
         string json = await response.Content.ReadAsStringAsync();
         json.Should().NotContain(sub);
         using JsonDocument body = JsonDocument.Parse(json);
-        body.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("email", "hasPassword", "signInMethods");
+        body.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("email", "hasPassword", "signInMethods", "emailConfirmed");
         body.RootElement.GetProperty("email").GetString().Should().Be(email);
         body.RootElement.GetProperty("hasPassword").GetBoolean().Should().BeFalse();
         body.RootElement.GetProperty("signInMethods").EnumerateArray().Select(m => m.GetString()).Should().Equal("google");
@@ -152,6 +153,8 @@ public class AccountProofEndpointTests(DatabaseFixture fixture, RedisContainerFi
         string email = AccountApiHost.NewEmail();
         string sub = NewSub();
         Guid userId = await AccountApiHost.CreatePasswordAccountAsync(host, email);
+        // Otherwise this first Google sign-in takes the account over and removes the password (D68, SE7).
+        await AccountApiHost.ConfirmEmailAsync(host, userId);
         string idToken = _validator.TokenFor(new OAuthUserInfo(email, sub, "Gia", true, DateTime.UtcNow, null));
         (await ApiTestHost.SendAsync(client, HttpMethod.Post, "/api/v1/auth/oauth/login", null, new OAuthLoginRequest("google", idToken)))
             .StatusCode.Should().Be(HttpStatusCode.OK);

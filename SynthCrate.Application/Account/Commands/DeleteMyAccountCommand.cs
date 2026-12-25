@@ -16,8 +16,8 @@ namespace SynthCrate.Application.Account.Commands;
 ///   (same check, same message); Google or an emailed link is refused for it. An account without a password (Google
 ///   or Apple sign-up): a fresh Google re-sign-in or the single-use emailed link (<see cref="IAccountProofVerifier"/>).
 ///   The audit row records which (<c>password</c>, <c>google</c>, <c>email-link</c>), never the proof.
-/// - **Deleted:** the Identity user and the account's private rows: onboarding state, Help search history, in-app
-///   notifications addressed to the account. Traffic events are unlinked from the account and kept for aggregates.
+/// - **Deleted:** the Identity user and the account's private rows: sign-in sessions (D68; every device is signed out),
+///   onboarding state, Help search history, in-app notifications addressed to the account. Traffic events are unlinked from the account and kept for aggregates.
 ///   (Follows, playlists and notification preferences don't exist yet; saved images and reviews went with the
 ///   template portfolio, UX5, 2026-11-28.)
 /// - **Kept, with the person's name dropped:** rows that record what someone else did or that others rely on: content
@@ -44,7 +44,12 @@ public record DeleteMyAccountCommand(DeleteMyAccountRequest Request) : IRequest,
 }
 
 public class DeleteMyAccountHandler(
-    IAppDbContext db, ICurrentUser currentUser, IIdentityService identity, IAccountProofVerifier proofVerifier, TimeProvider clock)
+    IAppDbContext db,
+    ICurrentUser currentUser,
+    IIdentityService identity,
+    IAccountProofVerifier proofVerifier,
+    IUserSessionService sessions,
+    TimeProvider clock)
     : IRequestHandler<DeleteMyAccountCommand>
 {
     public const string WrongPasswordMessage = "That password isn't right, so your account was not deleted.";
@@ -78,6 +83,8 @@ public class DeleteMyAccountHandler(
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
 
+        List<UserSession> devices = await db.UserSessions.Where(s => s.UserId == userId).ToListAsync(ct);
+        db.UserSessions.RemoveRange(devices);
         db.UserOnboardingStates.RemoveRange(await db.UserOnboardingStates.Where(o => o.UserId == userId).ToListAsync(ct));
         // IgnoreQueryFilters: soft-deleted rows hold the same personal data and go too (approved usage, architecture.md).
         db.HelpSearchLogs.RemoveRange(
@@ -96,6 +103,8 @@ public class DeleteMyAccountHandler(
 
         await identity.DeleteUserAsync(userId, ct);
         await db.SaveChangesAsync(ct);
+        // After the save, and not cancelled with the request: the account is gone, so its access tokens stop.
+        await sessions.StopAccessTokensAsync(devices.Select(s => s.Id).ToList(), CancellationToken.None);
     }
 }
 

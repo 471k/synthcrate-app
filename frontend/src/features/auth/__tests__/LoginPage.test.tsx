@@ -31,11 +31,14 @@ function makeFakeJwt(role: string, email = "owner@test.com") {
   return `${header}.${payload}.fake-sig`;
 }
 
+// A Google ID token as the page gets it: readable, so the page can show the address.
+const GOOGLE_TOKEN = `${toBase64Url(JSON.stringify({ alg: "RS256" }))}.${toBase64Url(JSON.stringify({ email: "gia@example.com" }))}.sig`;
+
 // ── Mocked OAuth SDK hooks ─────────────────────────────────────────────────────
 
 vi.mock("@/shared/components/GoogleSignInButton", () => ({
   GoogleSignInButton: ({ onCredential }: { onCredential: (credential: string) => void }) => (
-    <button type="button" onClick={() => onCredential("fake-google-id-token")}>
+    <button type="button" onClick={() => onCredential(GOOGLE_TOKEN)}>
       Continue with Google
     </button>
   ),
@@ -305,6 +308,29 @@ describe("LoginPage", () => {
     ).toBeInTheDocument();
   });
 
+  // D68 (SE10): too many wrong passwords for this account, unlike the request limit above.
+  it("says how long to wait after too many wrong passwords, with a link to reset the password", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/login", () =>
+        HttpResponse.json(
+          { status: 429, code: "TOO_MANY_ATTEMPTS", message: "Too many wrong tries. Wait 12 minutes, or reset your password." },
+          { status: 429, headers: { "Retry-After": "700" } },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText(/email/i), "owner@test.com");
+    await user.type(screen.getByLabelText("Password"), "wrongpass");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Too many wrong tries. Wait 12 minutes, or reset your password.");
+    expect(within(alert).getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
+  });
+
   it("server error is rendered inside an Alert with role=alert", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
@@ -469,6 +495,94 @@ describe("LoginPage", () => {
     const forgotLink = screen.getByRole("link", { name: /forgot password/i });
     expect(forgotLink).toBeInTheDocument();
     expect(forgotLink).toHaveClass("py-2");
+  });
+});
+
+// D68 (SE13): a first Google sign-in has no SynthCrate account behind it. The page asks, then creates one and signs in.
+describe("LoginPage, a Google account without a SynthCrate account", () => {
+  const NO_ACCOUNT = { status: 422, code: "NO_ACCOUNT", message: "No account found with this email. Please register first." };
+  const EXPIRED = { status: 422, message: "We couldn't sign you in with that account. Try again, or sign in another way." };
+  let registered: unknown[] = [];
+
+  beforeEach(() => {
+    registered = [];
+    server.use(
+      http.post("http://localhost/api/v1/auth/oauth/login", () =>
+        registered.length === 0
+          ? HttpResponse.json(NO_ACCOUNT, { status: 422 })
+          : HttpResponse.json({ accessToken: makeFakeJwt("listener", "gia@example.com"), refreshToken: "rt-gia", tokenType: "Bearer" })),
+      http.post("http://localhost/api/v1/auth/oauth/register", async ({ request }) => {
+        registered.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  });
+
+  const question = () => screen.findByRole("region", { name: /there is no synthcrate account for gia@example\.com yet\. create a listener account\?/i });
+
+  async function continueWithGoogle(path?: string) {
+    const user = userEvent.setup();
+    const store = renderPage(path);
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+    return { user, store };
+  }
+
+  it("asks before it creates an account, with the terms, and creates nothing by itself", async () => {
+    await continueWithGoogle();
+
+    const region = await question();
+    expect(within(region).getByRole("heading")).toHaveFocus();
+    expect(within(region).getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+    expect(within(region).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(registered).toEqual([]);
+  });
+
+  it("Create account registers a listener with the same token, signs in and lands on Discover", async () => {
+    const { user, store } = await continueWithGoogle();
+    await user.click(within(await question()).getByRole("button", { name: "Create account" }));
+
+    await screen.findByTestId("client-home");
+    expect(registered).toEqual([{ provider: "google", idToken: GOOGLE_TOKEN, role: "listener" }]);
+    expect(store.getState().auth.refreshToken).toBe("rt-gia");
+  });
+
+  it("Cancel closes the question and changes nothing", async () => {
+    const { user, store } = await continueWithGoogle();
+    await user.click(within(await question()).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(registered).toEqual([]);
+    expect(store.getState().auth.token).toBeNull();
+  });
+
+  it("says so when the token has expired by then, and stays signed out", async () => {
+    server.use(http.post("http://localhost/api/v1/auth/oauth/register", () => HttpResponse.json(EXPIRED, { status: 422 })));
+    const { user, store } = await continueWithGoogle();
+    await user.click(within(await question()).getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(EXPIRED.message);
+    expect(store.getState().auth.token).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+  });
+
+  it("just signs in when the account was created in the meantime", async () => {
+    server.use(http.post("http://localhost/api/v1/auth/oauth/register", () => {
+      registered.push("already");
+      return HttpResponse.json({ status: 422, code: "ALREADY_REGISTERED", message: "You already have an account. Sign in instead." }, { status: 422 });
+    }));
+    const { user } = await continueWithGoogle();
+    await user.click(within(await question()).getByRole("button", { name: "Create account" }));
+
+    await screen.findByTestId("client-home");
+  });
+
+  it("never offers an account when the refusal has no code (a blocked account)", async () => {
+    server.use(http.post("http://localhost/api/v1/auth/oauth/login", () =>
+      HttpResponse.json({ status: 422, message: NO_ACCOUNT.message }, { status: 422 })));
+    await continueWithGoogle();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(NO_ACCOUNT.message);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 });
 

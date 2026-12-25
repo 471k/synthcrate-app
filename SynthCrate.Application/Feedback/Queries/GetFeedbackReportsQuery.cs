@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
@@ -43,5 +44,14 @@ public class GetFeedbackReportsHandler(IAppDbContext db)
             q = q.Where(r => r.Status == status);
 
         return await q.Select(ToResponse).ToListAsync(ct);
+    }
+}
+
+public class GetFeedbackReportsValidator : AbstractValidator<GetFeedbackReportsQuery>
+{
+    public GetFeedbackReportsValidator()
+    {
+        RuleFor(x => x.Type).IsEnumName(typeof(FeedbackType), caseSensitive: false).When(x => !string.IsNullOrEmpty(x.Type));
+        RuleFor(x => x.Status).IsEnumName(typeof(FeedbackStatus), caseSensitive: false).When(x => !string.IsNullOrEmpty(x.Status));
     }
 }

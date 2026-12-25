@@ -42,19 +42,11 @@ public static class RateLimitingExtensions
                     //   auth           |    10    | 1 min   ← login, register, oauth, forgot-password,
                     //                                          reset-password, refresh, verify-email
                     //   public-write   |    30    | 1 min   ← review submit, artist view tracking
-                    //   public-booking |    20    | 5 min   ← guest booking submit + presign — up to
-                    //                                          6 images × 2 categories = 12 presign
-                    //                                          calls + 1 submit is legitimate traffic;
-                    //                                          8 (this policy's original limit) 429'd
-                    //                                          a guest attaching more than ~7 photos —
-                    //                                          found via /code-review, 2026-09-01
                     //   public-read    |   120    | 1 min   ← public catalog reads (tracks, charts, creator pages)
                     //   billing        |    20    | 1 min   ← Stripe-calling billing mutations, per user
-                    //   external-api   |    60    | 1 min   ← third-party integrations, per API key
 
                     AddRedisPolicy(opt, db, logger, "auth", permitLimit: 10, window: TimeSpan.FromMinutes(1));
                     AddRedisPolicy(opt, db, logger, "public-write", permitLimit: 30, window: TimeSpan.FromMinutes(1));
-                    AddRedisPolicy(opt, db, logger, "public-booking", permitLimit: 20, window: TimeSpan.FromMinutes(5));
                     AddRedisPolicy(opt, db, logger, "public-read", permitLimit: 120, window: TimeSpan.FromMinutes(1));
                     AddRedisPolicy(
                         opt, db, logger, "billing", permitLimit: 20, window: TimeSpan.FromMinutes(1),
@@ -71,6 +63,16 @@ public static class RateLimitingExtensions
                     // setting several images in one sitting doesn't use up the audio upload limits above.
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "image-presign", 30, 3600);
                     AddConfiguredUserPolicy(opt, db, logger, configuration, "image-complete", 60, 3600);
+
+                    // D68 (SE11): the link that confirms an email, sent again.
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "resend-verification", 5, 3600);
+
+                    // D68: what a signed-in person can send us, per hour. Screenshots for a support message (up to 3 each),
+                    // new messages, replies, and the searches the Help panel logs.
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "support-attachment", 10, 3600);
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "feedback-create", 10, 3600);
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "feedback-message", 60, 3600);
+                    AddConfiguredUserPolicy(opt, db, logger, configuration, "help-search-log", 120, 3600);
 
                     // D32 (EP1): email preview links, one per opened email. Per signed-in user, 60 an hour by default;
                     // RateLimits:preview-link overrides.
@@ -120,9 +122,15 @@ public static class RateLimitingExtensions
     {
         string? userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId is not null) return "u:" + userId;
-        string address = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return "a:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(address)));
+        return HashedAddressPartitionKey(httpContext);
     }
+
+    /// <summary>
+    /// The default (D68): a SHA-256 of the client address, signed in or not, so these limits stay per address and no address
+    /// in clear is ever in Redis.
+    /// </summary>
+    internal static string HashedAddressPartitionKey(HttpContext httpContext) =>
+        "a:" + SynthCrate.Infrastructure.Services.HttpClientAddress.HashOf(httpContext.Connection.RemoteIpAddress);
 
     /// <summary>A SHA-256 of the client's IP prefix (IPv4 /24, IPv6 /48): no address, nor prefix, in clear in Redis.</summary>
     internal static string HashedIpPrefixPartitionKey(HttpContext httpContext)
@@ -153,12 +161,10 @@ public static class RateLimitingExtensions
     {
         opt.AddPolicy<string>(policyName, httpContext =>
         {
-            // Partition key = client IP by default. X-Forwarded-For is NOT trusted here
+            // Partition key = the hashed client IP by default. X-Forwarded-For is NOT trusted here
             // directly — ForwardedHeadersMiddleware (Program.cs) rewrites RemoteIpAddress to
             // the real client IP before this policy runs.
-            string partitionKey = partitionKeySelector is not null
-                ? partitionKeySelector(httpContext)
-                : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            string partitionKey = (partitionKeySelector ?? HashedAddressPartitionKey)(httpContext);
             string redisKey = $"rl:{policyName}:{partitionKey}";
 
             return RateLimitPartition.Get(

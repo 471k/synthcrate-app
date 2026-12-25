@@ -38,6 +38,7 @@ vi.mock("@microsoft/signalr", () => {
       start:  mockStart,
       invoke: mockInvoke,
       stop:   mockStop,
+      onreconnecting: vi.fn(),
     }));
   }
 

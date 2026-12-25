@@ -32,6 +32,7 @@ vi.mock("@microsoft/signalr", () => {
     this.configureLogging       = vi.fn().mockReturnValue(this);
     this.build                  = vi.fn(() => ({
       on:            mockOn,
+      onreconnecting: vi.fn(),
       onreconnected: mockOnReconnected,
       start:         mockStart,
       invoke:        mockInvoke,

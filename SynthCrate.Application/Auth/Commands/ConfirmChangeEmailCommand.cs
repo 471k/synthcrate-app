@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using SynthCrate.Domain.Exceptions;
@@ -44,5 +45,15 @@ public class ConfirmChangeEmailHandler(
                 logger.LogWarning(ex, "Failed to send email-changed notice for user {@UserId}", command.UserId);
             }
         }
+    }
+}
+
+public class ConfirmChangeEmailValidator : AbstractValidator<ConfirmChangeEmailCommand>
+{
+    public ConfirmChangeEmailValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.NewEmail).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(2000);
     }
 }

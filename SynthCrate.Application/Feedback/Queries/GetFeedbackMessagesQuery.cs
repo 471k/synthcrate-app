@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SynthCrate.Application.Persistence;
@@ -22,4 +23,9 @@ public class GetFeedbackMessagesHandler(IAppDbContext db, ICurrentUser user)
                 m.Id, m.FeedbackReportId, m.AuthorUserId, m.AuthorRole, m.Body, m.CreatedAt))
             .ToListAsync(ct);
     }
+}
+
+public class GetFeedbackMessagesValidator : AbstractValidator<GetFeedbackMessagesQuery>
+{
+    public GetFeedbackMessagesValidator() => RuleFor(x => x.FeedbackReportId).NotEmpty();
 }

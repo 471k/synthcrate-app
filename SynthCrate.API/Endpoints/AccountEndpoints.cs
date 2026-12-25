@@ -37,6 +37,16 @@ public static class AccountEndpoints
              .RequireAuthorization("ListenerAndAbove")
              .RequireRateLimiting("auth");
 
+        // D68 (SE6): the caller's own signed-in devices.
+        group.MapGet("/sessions", GetMySessions)
+             .RequireAuthorization("ListenerAndAbove");
+        group.MapDelete("/sessions/{id:guid}", EndMySession)
+             .RequireAuthorization("ListenerAndAbove")
+             .RequireRateLimiting("auth");
+        group.MapPost("/sessions/end-others", EndMyOtherSessions)
+             .RequireAuthorization("ListenerAndAbove")
+             .RequireRateLimiting("auth");
+
         // PD113: only for an account without a password, confirmed with Google or the emailed link.
         group.MapPost("/set-password", SetPassword)
              .RequireAuthorization("ListenerAndAbove")
@@ -53,6 +63,24 @@ public static class AccountEndpoints
     {
         MyAccountResponse response = await mediator.Send(new GetMyAccountQuery(), ct);
         return Results.Ok(response);
+    }
+
+    private static async Task<IResult> GetMySessions(ISender mediator, CancellationToken ct)
+    {
+        IReadOnlyList<MySessionResponse> response = await mediator.Send(new GetMySessionsQuery(), ct);
+        return Results.Ok(response);
+    }
+
+    private static async Task<IResult> EndMySession(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new EndMySessionCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> EndMyOtherSessions(ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new EndMyOtherSessionsCommand(), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> IssueReauthNonce(ReauthNonceRequest request, ISender mediator, CancellationToken ct)

@@ -89,6 +89,15 @@ export async function mockApiFallback(page: Page) {
   // D51: the account pages read GET account/me and branch on it; the generic `[]` isn't an account. An account with a
   // password is the default; a test about a Google or Apple account registers its own with mockMyAccount.
   await mockMyAccount(page, PASSWORD_ACCOUNT);
+  // D68: the Account page lists the devices signed in to the account. This browser only.
+  await page.route("**/api/v1/account/sessions", async (route) => {
+    const now = new Date().toISOString();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([{ id: "session-1", device: "Chrome on Windows", signedInAt: now, lastUsedAt: now, isCurrent: true }]),
+    });
+  });
 }
 
 /** The caller's account as GET /api/v1/account/me returns it (D51). */
@@ -96,11 +105,12 @@ export interface MockAccount {
   email: string;
   hasPassword: boolean;
   signInMethods: ("password" | "google" | "apple")[];
+  emailConfirmed: boolean;
 }
 
-export const PASSWORD_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: true, signInMethods: ["password"] };
+export const PASSWORD_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: true, signInMethods: ["password"], emailConfirmed: true };
 /** Signed up with Google: no password. */
-export const GOOGLE_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: false, signInMethods: ["google"] };
+export const GOOGLE_ACCOUNT: MockAccount = { email: "lena@example.com", hasPassword: false, signInMethods: ["google"], emailConfirmed: true };
 
 /** Pass a function when the account changes during the test (a password was set). */
 export async function mockMyAccount(page: Page, account: MockAccount | (() => MockAccount)) {

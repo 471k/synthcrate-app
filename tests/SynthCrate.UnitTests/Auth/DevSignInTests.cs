@@ -17,6 +17,7 @@ namespace SynthCrate.UnitTests.Auth;
 public class DevSignInTests
 {
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
+    private readonly IUserSessionService _sessions = Substitute.For<IUserSessionService>();
 
     [Theory]
     [InlineData("listener", DevAccounts.ListenerEmail)]
@@ -24,10 +25,14 @@ public class DevSignInTests
     [InlineData("admin", DevAccounts.AdminEmail)]
     public async Task Handle_SignsInAsTheDemoAccountOfTheRole(string role, string email)
     {
-        _identity.LoginWithVerifiedEmailAsync(email).Returns((true, "access", null));
-        _identity.CreateRefreshTokenAsync(email).Returns("refresh");
+        Guid userId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        _identity.FindUserIdAsync(email, Arg.Any<CancellationToken>()).Returns(userId);
+        _identity.CanSignInAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        _sessions.StartAsync(userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(sessionId, "refresh"));
+        _identity.CreateAccessTokenAsync(userId, sessionId, Arg.Any<CancellationToken>()).Returns("access");
 
-        AuthResponse result = await new DevSignInHandler(_identity).Handle(
+        AuthResponse result = await new DevSignInHandler(_identity, _sessions).Handle(
             new DevSignInCommand(new DevSignInRequest(role)), default);
 
         result.AccessToken.Should().Be("access");
@@ -36,15 +41,15 @@ public class DevSignInTests
     }
 
     [Fact]
-    public async Task Handle_DemoAccountMissing_ThrowsAndIssuesNoRefreshToken()
+    public async Task Handle_DemoAccountMissing_ThrowsAndStartsNoSession()
     {
-        _identity.LoginWithVerifiedEmailAsync(Arg.Any<string>()).Returns((false, null, "No account"));
+        _identity.FindUserIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
 
-        Func<Task> act = () => new DevSignInHandler(_identity).Handle(
+        Func<Task> act = () => new DevSignInHandler(_identity, _sessions).Handle(
             new DevSignInCommand(new DevSignInRequest("creator")), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage(DevSignInHandler.MissingAccountMessage);
-        await _identity.DidNotReceiveWithAnyArgs().CreateRefreshTokenAsync(default!);
+        await _sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
     }
 
     [Theory]

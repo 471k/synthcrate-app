@@ -3,9 +3,9 @@ import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import authReducer from "@/features/auth/authSlice";
+import authReducer, { logout } from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
-import { baseQuery } from "../baseQuery";
+import { baseQuery, renewExpiredSession } from "../baseQuery";
 
 const server = setupServer(
   http.get("http://localhost/api/v1/ok", () => HttpResponse.json({ hello: "world" })),
@@ -257,5 +257,66 @@ describe("baseQuery — session renewal", () => {
 
     expect(result.data).toEqual({ ok: true });
     expect(refreshCalls).toBe(1);
+  });
+
+  // D68: sign-out clears the tokens at once, while a renewal may still be waiting for its answer.
+  it("drops a renewal's answer that arrives after sign-out", async () => {
+    let answer: () => void = () => {};
+    const waiting = new Promise<void>((resolve) => { answer = resolve; });
+    useRenewalHandlers("rt-old");
+    server.use(http.post("http://localhost/api/v1/auth/refresh", async () => {
+      refreshCalls++;
+      await waiting;
+      return HttpResponse.json({ accessToken: RENEWED, refreshToken: "rt-new", tokenType: "Bearer" });
+    }));
+    localStorage.setItem("auth_token", EXPIRED);
+    localStorage.setItem("auth_refresh_token", "rt-old");
+    const store = makeSignedInStore(EXPIRED, "rt-old");
+
+    const request = baseQuery("protected", makeFakeApi(store), {});
+    await expect.poll(() => refreshCalls).toBe(1);
+    store.dispatch(logout());
+    answer();
+    await request;
+
+    expect(store.getState().auth.token).toBeNull();
+    expect(localStorage.getItem("auth_refresh_token")).toBeNull();
+    expect(store.getState().ui.sessionExpired).toBe(false);
+  });
+
+  it("a 401 that arrives after sign-out doesn't say the session expired", async () => {
+    const store = makeSignedInStore(RENEWED, "rt-old");
+    server.use(http.get("http://localhost/api/v1/protected", () => {
+      store.dispatch(logout());
+      return HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }));
+
+    const result = await baseQuery("protected", makeFakeApi(store), {});
+
+    expect(result.error?.status).toBe(401);
+    expect(store.getState().ui.sessionExpired).toBe(false);
+  });
+
+  // D68: the API closes a hub connection with its token, and an idle page has no request that would renew it.
+  it("renewExpiredSession renews an expired session without any request", async () => {
+    useRenewalHandlers("rt-old");
+    localStorage.setItem("auth_token", EXPIRED);
+    localStorage.setItem("auth_refresh_token", "rt-old");
+    const store = makeSignedInStore(EXPIRED, "rt-old");
+
+    await store.dispatch(renewExpiredSession());
+
+    expect(refreshCalls).toBe(1);
+    expect(store.getState().auth.token).toBe(RENEWED);
+  });
+
+  it("renewExpiredSession does nothing while the token is still valid, or when signed out", async () => {
+    useRenewalHandlers("rt-old");
+    const signedIn = makeSignedInStore(RENEWED, "rt-old");
+    await signedIn.dispatch(renewExpiredSession());
+    await makeStore().dispatch(renewExpiredSession());
+
+    expect(refreshCalls).toBe(0);
+    expect(signedIn.getState().auth.token).toBe(RENEWED);
   });
 });

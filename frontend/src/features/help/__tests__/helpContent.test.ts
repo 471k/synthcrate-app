@@ -96,13 +96,17 @@ describe("account Help covers accounts without a password (D51)", () => {
   });
 
   // D53 (A1, A4): the notice after Set a password, and the lockout, in the app and in the manual.
-  it("says a password added is emailed about, and how long a lockout lasts", () => {
+  // D68 (SE10): signing in has a limit of its own now, so both are explained, each with what still works.
+  it("says a password added is emailed about, and how long each of the two lockouts lasts", () => {
     expect((article("account-change-password").tips ?? []).join(" ")).toContain("We'll email you to say a password was added.");
     expect(userManualHtml).toContain("We&#39;ll email you to say a password was added.");
     const faq = FAQ_ITEMS.find((f) => f.id === "faq-too-many-attempts");
-    expect(faq?.answer).toMatch(/^Wait 15 minutes/);
-    expect((article("account-overview").tips ?? []).join(" ")).toContain("for 15 minutes. Wait 15 minutes, then try again.");
-    expect(userManualHtml).toContain("for 15 minutes. Wait 15 minutes, then try again. Signing in still works.");
+    expect(faq?.answer).toMatch(/^There are two limits\./);
+    expect(faq?.answer).toContain("are locked for 15 minutes; signing in still works.");
+    expect(faq?.answer).toContain("after 5 wrong passwords within 15 minutes from one place, or 20 within an hour in all");
+    const signIn = "Signing in has a limit of its own: 5 wrong passwords within 15 minutes from one place, or 20 within an hour in all";
+    expect((article("account-overview").tips ?? []).join(" ")).toContain(`for 15 minutes. Wait 15 minutes, then try again. ${signIn}`);
+    expect(userManualHtml).toContain(`for 15 minutes. Wait 15 minutes, then try again. ${signIn}`);
   });
 
   // AC2 (D51 P5): the admin genre rule.

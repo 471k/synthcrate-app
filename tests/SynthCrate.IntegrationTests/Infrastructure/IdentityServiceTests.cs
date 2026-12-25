@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using SynthCrate.Domain.Enums;
+using SynthCrate.Domain.Interfaces;
 using SynthCrate.Infrastructure.Persistence;
 using SynthCrate.Infrastructure.Services;
 
@@ -13,6 +16,8 @@ namespace SynthCrate.IntegrationTests.Infrastructure;
 [Collection("Database")]
 public class IdentityServiceTests(DatabaseFixture fixture)
 {
+    private readonly IUserSessionService _sessions = Substitute.For<IUserSessionService>();
+
     private static readonly IConfiguration Config = new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -24,7 +29,15 @@ public class IdentityServiceTests(DatabaseFixture fixture)
         .Build();
 
     private IdentityService CreateSut(UserManager<IdentityUser> userManager) =>
-        new(userManager, Config);
+        new(userManager, fixture.CreateDbContext(), _sessions, Config, TimeProvider.System);
+
+    /// <summary>A verified sign-in, then the access token its session gets.</summary>
+    private static async Task<string?> SignInAsync(IdentityService sut, string email)
+    {
+        (bool success, Guid userId, string? _) = await sut.LoginAsync(email, "Password1!");
+        success.Should().BeTrue();
+        return await sut.CreateAccessTokenAsync(userId, Guid.NewGuid(), default);
+    }
 
     private async Task<UserManager<IdentityUser>> BuildUserManagerAsync()
     {
@@ -133,17 +146,17 @@ public class IdentityServiceTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_ReturnsToken()
+    public async Task LoginAsync_ValidCredentials_ReturnsTheUsersId()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
         string email = UniqueEmail();
         await sut.CreateUserAsync(email, "Password1!", "listener");
 
-        (bool success, string? token, string? error) = await sut.LoginAsync(email, "Password1!");
+        (bool success, Guid userId, string? error) = await sut.LoginAsync(email, "Password1!");
 
         success.Should().BeTrue();
-        token.Should().NotBeNullOrEmpty();
+        userId.Should().Be(Guid.Parse((await um.FindByEmailAsync(email))!.Id));
         error.Should().BeNull();
     }
 
@@ -173,28 +186,28 @@ public class IdentityServiceTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_TokenContainsSubClaim()
+    public async Task CreateAccessTokenAsync_TokenContainsSubClaim()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
         string email = UniqueEmail();
         await sut.CreateUserAsync(email, "Password1!", "label_manager");
 
-        (_, string? token, _) = await sut.LoginAsync(email, "Password1!");
+        string? token = await SignInAsync(sut, email);
 
         JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
         jwt.Claims.Should().Contain(c => c.Type == JwtRegisteredClaimNames.Sub);
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_TokenContainsEmailClaim()
+    public async Task CreateAccessTokenAsync_TokenContainsEmailClaim()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
         string email = UniqueEmail();
         await sut.CreateUserAsync(email, "Password1!", "label_manager");
 
-        (_, string? token, _) = await sut.LoginAsync(email, "Password1!");
+        string? token = await SignInAsync(sut, email);
 
         JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
         jwt.Claims.Should().Contain(c =>
@@ -202,21 +215,21 @@ public class IdentityServiceTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_TokenContainsRoleClaim()
+    public async Task CreateAccessTokenAsync_TokenContainsRoleClaim()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
         string email = UniqueEmail();
         await sut.CreateUserAsync(email, "Password1!", "creator");
 
-        (_, string? token, _) = await sut.LoginAsync(email, "Password1!");
+        string? token = await SignInAsync(sut, email);
 
         JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
         jwt.Claims.Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == "creator");
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_TokenCarriesNoTenantIdClaim()
+    public async Task CreateAccessTokenAsync_TokenCarriesNoTenantIdClaim()
     {
         // The template issued a tenant_id claim for the caller's studio; SynthCrate has one global catalog (P2.3).
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
@@ -224,84 +237,65 @@ public class IdentityServiceTests(DatabaseFixture fixture)
         string email = UniqueEmail();
         await sut.CreateUserAsync(email, "Password1!", "creator");
 
-        (_, string? token, _) = await sut.LoginAsync(email, "Password1!");
+        string? token = await SignInAsync(sut, email);
 
         JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
         jwt.Claims.Should().NotContain(c => c.Type == "tenant_id");
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_TokenExpiryIsCorrect()
+    public async Task CreateAccessTokenAsync_TokenExpiryIsCorrect()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
         string email = UniqueEmail();
         await sut.CreateUserAsync(email, "Password1!", "listener");
 
-        (_, string? token, _) = await sut.LoginAsync(email, "Password1!");
+        string? token = await SignInAsync(sut, email);
 
         JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
         jwt.ValidTo.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(15), TimeSpan.FromSeconds(10));
     }
 
     [Fact]
-    public async Task RefreshTokenAsync_WithinExpiry_RenewsAndStartsANewPeriod()
+    public async Task CreateAccessTokenAsync_CarriesTheSessionsId()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
-        string email = UniqueEmail();
-        await sut.CreateUserAsync(email, "Password1!", "label_manager");
-        string refreshToken = await sut.CreateRefreshTokenAsync(email);
-        IdentityUser user = (await um.FindByEmailAsync(email))!;
-        await SetRefreshTokenIssuedAtAsync(um, user, DateTimeOffset.UtcNow.AddDays(-29));
+        (string _, Guid userId) = await CreateAndFetchUserAsync(sut, um, UniqueEmail());
+        Guid sessionId = Guid.NewGuid();
 
-        (bool success, _, string? newRefreshToken, _) = await sut.RefreshTokenAsync(refreshToken);
+        string? token = await sut.CreateAccessTokenAsync(userId, sessionId, default);
 
-        success.Should().BeTrue();
-        newRefreshToken.Should().NotBe(refreshToken);
-        long issuedAt = long.Parse((await um.GetAuthenticationTokenAsync(user, "App", "RefreshTokenIssuedAt"))!);
-        DateTimeOffset.FromUnixTimeSeconds(issuedAt).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        JwtSecurityToken jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        jwt.Claims.Should().ContainSingle(c => c.Type == JwtRegisteredClaimNames.Sid).Which.Value.Should().Be(sessionId.ToString());
     }
 
     [Fact]
-    public async Task RefreshTokenAsync_OlderThanExpiry_IsRefusedAndRemoved()
+    public async Task CreateAccessTokenAsync_ABlockedOrMissingAccount_GetsNone()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
-        string email = UniqueEmail();
-        await sut.CreateUserAsync(email, "Password1!", "label_manager");
-        string refreshToken = await sut.CreateRefreshTokenAsync(email);
-        IdentityUser user = (await um.FindByEmailAsync(email))!;
-        await SetRefreshTokenIssuedAtAsync(um, user, DateTimeOffset.UtcNow.AddDays(-31));
+        (string _, Guid userId) = await CreateAndFetchUserAsync(sut, um, UniqueEmail());
+        await sut.DisableLoginAsync(userId, default);
 
-        (bool success, string? accessToken, _, string? error) = await sut.RefreshTokenAsync(refreshToken);
-
-        success.Should().BeFalse();
-        accessToken.Should().BeNull();
-        error.Should().Be("Invalid refresh token.");
-        (await um.GetAuthenticationTokenAsync(user, "App", "RefreshToken")).Should().BeNull();
+        (await sut.CreateAccessTokenAsync(userId, Guid.NewGuid(), default)).Should().BeNull();
+        (await sut.CanSignInAsync(userId, default)).Should().BeFalse();
+        (await sut.CreateAccessTokenAsync(Guid.NewGuid(), Guid.NewGuid(), default)).Should().BeNull();
+        (await sut.CanSignInAsync(Guid.NewGuid(), default)).Should().BeFalse();
     }
 
     [Fact]
-    public async Task RefreshTokenAsync_TokenIssuedBeforeIssueTimesWereRecorded_IsAcceptedAndGetsOne()
+    public async Task DisableLoginAsync_EndsEverySession()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
         IdentityService sut = CreateSut(um);
-        string email = UniqueEmail();
-        await sut.CreateUserAsync(email, "Password1!", "label_manager");
-        string refreshToken = await sut.CreateRefreshTokenAsync(email);
-        IdentityUser user = (await um.FindByEmailAsync(email))!;
-        await um.RemoveAuthenticationTokenAsync(user, "App", "RefreshTokenIssuedAt");
+        (string _, Guid userId) = await CreateAndFetchUserAsync(sut, um, UniqueEmail());
 
-        (bool success, _, _, _) = await sut.RefreshTokenAsync(refreshToken);
+        await sut.DisableLoginAsync(userId, default);
 
-        success.Should().BeTrue();
-        (await um.GetAuthenticationTokenAsync(user, "App", "RefreshTokenIssuedAt")).Should().NotBeNull();
+        await _sessions.Received(1).EndAllAsync(userId, SessionEndReason.AccountBlocked, null, Arg.Any<CancellationToken>());
     }
-
-    private static Task SetRefreshTokenIssuedAtAsync(UserManager<IdentityUser> um, IdentityUser user, DateTimeOffset at) =>
-        um.SetAuthenticationTokenAsync(user, "App", "RefreshTokenIssuedAt",
-            at.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     [Fact]
     public async Task GenerateChangeEmailTokenAsync_CorrectPassword_ReturnsToken()
@@ -385,10 +379,10 @@ public class IdentityServiceTests(DatabaseFixture fixture)
         (_, string? token, _, _) = await sut.GenerateChangeEmailTokenAsync(userId, "Password1!", newEmail, default);
         await sut.ConfirmChangeEmailAsync(userId, newEmail, token!, default);
 
-        (bool success, string? loginToken, string? error) = await sut.LoginAsync(newEmail, "Password1!");
+        (bool success, Guid signedIn, string? error) = await sut.LoginAsync(newEmail, "Password1!");
 
         success.Should().BeTrue();
-        loginToken.Should().NotBeNullOrEmpty();
+        signedIn.Should().Be(userId);
         error.Should().BeNull();
     }
 

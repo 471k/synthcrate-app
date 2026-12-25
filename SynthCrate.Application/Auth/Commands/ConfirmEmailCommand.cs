@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using SynthCrate.Domain.Exceptions;
 using SynthCrate.Domain.Interfaces;
@@ -16,5 +17,14 @@ public class ConfirmEmailHandler(IIdentityService identity)
 
         if (!success)
             throw new BusinessRuleViolationException(string.Join("; ", errors));
+    }
+}
+
+public class ConfirmEmailValidator : AbstractValidator<ConfirmEmailCommand>
+{
+    public ConfirmEmailValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(2000);
     }
 }

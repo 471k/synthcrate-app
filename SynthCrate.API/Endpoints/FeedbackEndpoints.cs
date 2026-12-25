@@ -11,14 +11,15 @@ public static class FeedbackEndpoints
     public static void MapFeedbackEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/feedback", SubmitFeedback)
-            .RequireAuthorization("ListenerAndAbove");
+            .RequireAuthorization("ListenerAndAbove")
+            .RequireRateLimiting("feedback-create");
 
         RouteGroupBuilder mine = app.MapGroup("/api/v1/feedback")
             .RequireAuthorization("ListenerAndAbove");
 
         mine.MapGet("mine", GetMyFeedbackReports);
         mine.MapGet("{id:guid}/messages", GetFeedbackMessages);
-        mine.MapPost("{id:guid}/messages", PostFeedbackMessage);
+        mine.MapPost("{id:guid}/messages", PostFeedbackMessage).RequireRateLimiting("feedback-message");
 
         RouteGroupBuilder group = app.MapGroup("/api/v1/platform/feedback")
             .RequireAuthorization("AdminOnly");

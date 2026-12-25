@@ -14,9 +14,13 @@ import { Label } from "@/shared/components/ui/label";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { OAuthButtons } from "@/shared/components/OAuthButtons";
 import { GuestAuthHeader } from "@/shared/components/GuestAuthHeader";
+import { hasErrorCode } from "@/shared/utils/hasErrorCode";
 import { decodeToken } from "@/shared/utils/jwt";
-import { useLoginMutation, useOauthLoginMutation } from "../authApi";
+import { safeRedirect } from "@/shared/utils/safeRedirect";
+import { useLoginMutation } from "../authApi";
 import { setCredentials } from "../authSlice";
+import { isNoAccount, useOAuthSignIn, type OAuthToken } from "../useOAuthSignIn";
+import { CreateAccountQuestion } from "./CreateAccountQuestion";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { Wordmark } from "@/shared/components/Wordmark";
 import { contactHref } from "@/shared/constants/contact";
@@ -27,6 +31,21 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
+
+const RESET_PHRASE = "reset your password";
+
+/** The server's own sentence for too many wrong passwords (D68, SE10), with the reset page behind its last words. */
+function BlockedMessage({ message }: { message: string }) {
+  const at = message.indexOf(RESET_PHRASE);
+  if (at < 0) return <>{message}</>;
+  return (
+    <>
+      {message.slice(0, at)}
+      <Link to="/forgot-password" className="underline underline-offset-4">{RESET_PHRASE}</Link>
+      {message.slice(at + RESET_PHRASE.length)}
+    </>
+  );
+}
 
 export function LoginPage() {
   useDocumentMeta({
@@ -41,13 +60,12 @@ export function LoginPage() {
   const existingRole = useAppSelector((s) => s.auth.role);
   const [remember, setRemember] = useState(true);
   const [login, { isLoading, error }] = useLoginMutation();
-  const [oauthLogin] = useOauthLoginMutation();
+  const oauth = useOAuthSignIn(remember);
+  // The Google or Apple account that signed in but has no SynthCrate account yet: the page asks before creating one.
+  const [withoutAccount, setWithoutAccount] = useState<OAuthToken | null>(null);
 
   const sessionExpired  = searchParams.get("reason") === "session_expired";
-  const redirectRaw     = searchParams.get("redirect") ?? "";
-  // Only accept same-origin relative paths — a redirect param must never be handed
-  // straight to navigate() as an absolute/external URL (open-redirect).
-  const redirectParam   = redirectRaw.startsWith("/") && !redirectRaw.startsWith("//") ? redirectRaw : "";
+  const redirectParam   = safeRedirect(searchParams.get("redirect"));
   const redirectPath    = existingRole
     ? (redirectParam || getRoleRedirectPath(existingRole))
     : null;
@@ -79,22 +97,21 @@ export function LoginPage() {
     }
   }
 
-  async function handleOAuthToken({
-    provider,
-    idToken,
-  }: {
-    provider: "google" | "apple";
-    idToken: string;
-  }) {
-    const { accessToken, refreshToken } = await oauthLogin({ provider, idToken }).unwrap();
-    const payload = decodeToken(accessToken);
-    dispatch(setCredentials({ ...payload, refreshToken, remember }));
-    // Navigation handled by the useEffect above once Redux re-renders with the new role
+  // Navigation is handled by the useEffect above once Redux re-renders with the new role.
+  async function handleOAuthToken(token: OAuthToken) {
+    setWithoutAccount(null);
+    try {
+      await oauth.signIn(token);
+    } catch (err) {
+      if (!isNoAccount(err)) throw err;
+      setWithoutAccount(token);
+    }
   }
 
+  const blocked = hasErrorCode(error, "TOO_MANY_ATTEMPTS");
   const serverError = error
     ? "data" in error
-      ? error.status === 429
+      ? error.status === 429 && !blocked
         ? "Too many sign-in attempts. Please try again in a few minutes."
         : (error.data as { message?: string; detail?: string })?.message ??
           (error.data as { message?: string; detail?: string })?.detail ??
@@ -201,7 +218,9 @@ export function LoginPage() {
                 {serverError && (
                   <Alert variant="destructive" role="alert">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{serverError}</AlertDescription>
+                    <AlertDescription>
+                      {blocked ? <BlockedMessage message={serverError} /> : serverError}
+                    </AlertDescription>
                   </Alert>
                 )}
 
@@ -218,6 +237,14 @@ export function LoginPage() {
               <div className="mt-4">
                 <OAuthButtons onToken={handleOAuthToken} disabled={isLoading} />
               </div>
+              {withoutAccount && (
+                <CreateAccountQuestion
+                  key={withoutAccount.idToken}
+                  token={withoutAccount}
+                  onCreate={() => oauth.signUp(withoutAccount)}
+                  onCancel={() => { setWithoutAccount(null); }}
+                />
+              )}
 
               <div className="mt-4 text-center text-sm text-foreground/65">
                 Don't have an account?{" "}

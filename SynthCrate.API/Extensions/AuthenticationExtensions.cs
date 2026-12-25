@@ -1,6 +1,8 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using SynthCrate.Domain.Interfaces;
+using SynthCrate.Infrastructure.Services;
 
 namespace SynthCrate.API.Extensions;
 
@@ -55,6 +57,16 @@ public static class AuthenticationExtensions
                         if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
                             ctx.Token = accessToken;
                         return Task.CompletedTask;
+                    },
+                    // D68 (SE4): a token whose session has ended is refused at once, not at its expiry. A token without
+                    // sid was issued before sessions existed and is accepted until it expires.
+                    OnTokenValidated = async ctx =>
+                    {
+                        Guid? sessionId = CurrentUserService.SessionIdOf(ctx.Principal);
+                        if (sessionId is null) return;
+                        IEndedSessionMarks marks = ctx.HttpContext.RequestServices.GetRequiredService<IEndedSessionMarks>();
+                        if (await marks.IsEndedAsync(sessionId.Value, ctx.HttpContext.RequestAborted))
+                            ctx.Fail("The session has ended.");
                     }
                 };
             });

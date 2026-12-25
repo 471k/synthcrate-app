@@ -22,7 +22,7 @@ namespace SynthCrate.Application.Uploads;
 /// upload a track's original; the server checks ownership, suspension and the quotas, builds the incoming key from
 /// ids only, records the start and returns a presigned PUT. The request names nothing but the track.
 /// </summary>
-public record StartOriginalUploadCommand(Guid TrackId) : IRequest<StartOriginalUploadResponse>;
+public record StartOriginalUploadCommand(Guid TrackId) : IRequest<StartOriginalUploadResponse>, IRequiresConfirmedEmail;
 
 public class StartOriginalUploadHandler(
     IAppDbContext db,
@@ -74,7 +74,7 @@ public class StartOriginalUploadValidator : AbstractValidator<StartOriginalUploa
 /// is deleted and refused. An accepted file is copied to its permanent key, the incoming object deleted, the track
 /// updated and <c>HashOriginalJob</c> enqueued (identical-file rules, then processing).
 /// </summary>
-public record CompleteOriginalUploadCommand(Guid TrackId) : IRequest<CreatorTrackResponse>;
+public record CompleteOriginalUploadCommand(Guid TrackId) : IRequest<CreatorTrackResponse>, IRequiresConfirmedEmail;
 
 public class CompleteOriginalUploadHandler(
     IAppDbContext db,

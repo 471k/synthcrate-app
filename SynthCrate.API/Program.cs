@@ -51,9 +51,7 @@ try
     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
     builder.Services.AddValidatorsFromAssembly(applicationAssembly);
-    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(PlanLimitBehavior<,>));
-    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
+    builder.Services.AddApplicationPipeline();
 
     builder.Services.AddApiAuthentication(builder.Configuration);
     builder.Services.AddApiAuthorization();
@@ -229,6 +227,12 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 3, minute: 45));
 
+        // D68: rows of sessions that ended or expired more than Sessions:KeepEndedDays (30) days ago are deleted daily.
+        recurringJobs.AddOrUpdate<UserSessionCleanupJob>(
+            "user-session-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 5, minute: 15));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
@@ -283,10 +287,14 @@ try
         builder.Configuration["Hangfire:DashboardPath"] ?? "/hangfire",
         new DashboardOptions { Authorization = [new HangfireDashboardAuthFilter(builder.Configuration)] });
 
-    app.MapHub<ScheduleHub>("/hubs/schedule");
-    app.MapHub<NotificationHub>("/hubs/notification");
-    app.MapHub<SupportHub>("/hubs/support");
-    app.MapHub<TrafficHub>("/hubs/traffic");
+    // D68: a hub connection ends with the access token it was opened with, so an ended session can't keep listening.
+    // The web client then renews the token and connects again (createHubConnection.ts).
+    static void CloseWithTheToken(Microsoft.AspNetCore.Http.Connections.HttpConnectionDispatcherOptions options) =>
+        options.CloseOnAuthenticationExpiration = true;
+    app.MapHub<ScheduleHub>("/hubs/schedule", CloseWithTheToken);
+    app.MapHub<NotificationHub>("/hubs/notification", CloseWithTheToken);
+    app.MapHub<SupportHub>("/hubs/support", CloseWithTheToken);
+    app.MapHub<TrafficHub>("/hubs/traffic", CloseWithTheToken);
     app.MapHealthChecks("/health");
     app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
     {

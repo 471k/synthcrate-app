@@ -12,7 +12,8 @@ public static class HelpEndpoints
     public static void MapHelpEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/help/search-log", LogHelpSearch)
-            .RequireAuthorization("ListenerAndAbove");
+            .RequireAuthorization("ListenerAndAbove")
+            .RequireRateLimiting("help-search-log");
 
         app.MapGet("/api/v1/onboarding/tour-status", GetOnboardingTourStatus)
             .RequireAuthorization("ListenerAndAbove");

@@ -31,10 +31,15 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
     public async Task SignIn_Anonymous_ReturnsTheDemoAccountsTokens()
     {
         IIdentityService identity = Substitute.For<IIdentityService>();
-        identity.LoginWithVerifiedEmailAsync(DevAccounts.CreatorEmail).Returns((true, "access", null));
-        identity.CreateRefreshTokenAsync(DevAccounts.CreatorEmail).Returns("refresh");
+        IUserSessionService sessions = Substitute.For<IUserSessionService>();
+        Guid userId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        identity.FindUserIdAsync(DevAccounts.CreatorEmail, Arg.Any<CancellationToken>()).Returns(userId);
+        identity.CanSignInAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        sessions.StartAsync(userId, Arg.Any<CancellationToken>()).Returns(new StartedSession(sessionId, "refresh"));
+        identity.CreateAccessTokenAsync(userId, sessionId, Arg.Any<CancellationToken>()).Returns("access");
         using IHost host = await ApiTestHost.StartAsync(fixture, e => e.MapDevAuthEndpoints(),
-            services => services.AddSingleton(identity));
+            services => services.AddSingleton(identity).AddSingleton(sessions));
         using HttpClient client = host.GetTestServer().CreateClient();
 
         HttpResponseMessage response = await ApiTestHost.SendAsync(
@@ -50,15 +55,16 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
     public async Task SignIn_UnknownRole_Is422AndSignsNobodyIn()
     {
         IIdentityService identity = Substitute.For<IIdentityService>();
+        IUserSessionService sessions = Substitute.For<IUserSessionService>();
         using IHost host = await ApiTestHost.StartAsync(fixture, e => e.MapDevAuthEndpoints(),
-            services => services.AddSingleton(identity));
+            services => services.AddSingleton(identity).AddSingleton(sessions));
         using HttpClient client = host.GetTestServer().CreateClient();
 
         HttpResponseMessage response = await ApiTestHost.SendAsync(
             client, HttpMethod.Post, "/api/v1/dev/sign-in", token: null, new { role = "label_manager" });
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        await identity.DidNotReceiveWithAnyArgs().LoginWithVerifiedEmailAsync(default!);
+        await sessions.DidNotReceiveWithAnyArgs().StartAsync(default, default);
     }
 
     [Fact]
@@ -67,6 +73,17 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
         await using ServiceProvider sp = await BuildSeederProviderAsync();
 
         await DataSeeder.SeedAsync(sp);
+        // An account seeded before D68 has an unconfirmed email; the next start confirms it.
+        using (IServiceScope older = sp.CreateScope())
+        {
+            UserManager<IdentityUser> seeded = older.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            foreach (string email in DevAccounts.EmailByRole.Values)
+            {
+                IdentityUser account = (await seeded.FindByEmailAsync(email))!;
+                account.EmailConfirmed = false;
+                await seeded.UpdateAsync(account);
+            }
+        }
         await DataSeeder.SeedAsync(sp);
 
         using IServiceScope scope = sp.CreateScope();
@@ -76,6 +93,7 @@ public class DevAuthEndpointTests(DatabaseFixture fixture)
             IdentityUser? user = await users.FindByEmailAsync(email);
             user.Should().NotBeNull(email);
             (await users.GetRolesAsync(user!)).Should().Equal(role);
+            user!.EmailConfirmed.Should().BeTrue("the demo creator uploads and publishes (D68)");
         }
 
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

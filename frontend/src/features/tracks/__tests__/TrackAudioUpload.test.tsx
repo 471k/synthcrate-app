@@ -87,6 +87,22 @@ describe("TrackAudioUpload", () => {
     expect(screen.getByText(/0 of 3 uploads being processed/)).toBeInTheDocument();
   });
 
+  // D68 (PD191): a button that can be focused and says why, instead of a file input that can't.
+  it("says to confirm the email first, on an Upload audio button that stays focusable", async () => {
+    renderWithStore(<TrackAudioUpload track={TRACK} emailUnconfirmed />);
+    const upload = screen.getByRole("button", { name: "Upload audio" });
+    expect(upload).toHaveAccessibleDescription("Confirm your email to upload and publish.");
+    upload.focus();
+    expect(upload).toHaveFocus();
+    expect(screen.queryByLabelText("Choose an audio file")).not.toBeInTheDocument();
+  });
+
+  it("gives a suspended creator the suspension as the reason, whatever their email", () => {
+    renderWithStore(<TrackAudioUpload track={TRACK} emailUnconfirmed suspended />);
+    expect(screen.getByLabelText("Choose an audio file")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Upload audio" })).not.toBeInTheDocument();
+  });
+
   it("shows an error state when the quota can't load", async () => {
     server.use(http.get(`${API}/creator/upload-quota`, () => new HttpResponse(null, { status: 500 })));
     renderWithStore(<TrackAudioUpload track={TRACK} />);

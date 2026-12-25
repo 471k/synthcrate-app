@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -13,6 +13,14 @@ import { authApi } from "@/features/auth/authApi";
 import { ClientRegisterPage } from "@/features/auth/components/ClientRegisterPage";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+
+vi.mock("@/shared/components/GoogleSignInButton", () => ({
+  GoogleSignInButton: ({ onCredential }: { onCredential: (credential: string) => void }) => (
+    <button type="button" onClick={() => onCredential("fake-google-id-token")}>
+      Continue with Google
+    </button>
+  ),
+}));
 
 // ── Fake JWT ───────────────────────────────────────────────────────────────────
 
@@ -285,5 +293,70 @@ describe("ClientRegisterPage", () => {
   it("'Already have an account' keeps an explicit redirect for after sign-in", () => {
     renderPage("/client-register?redirect=%2Fartist%2Fmaria-silva");
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login?redirect=%2Fartist%2Fmaria-silva");
+  });
+});
+
+// D68 (SE13): the button on the sign-up page is the request itself, so nothing is asked first.
+describe("ClientRegisterPage, sign-up with Google", () => {
+  let calls: string[] = [];
+
+  beforeEach(() => {
+    calls = [];
+    server.use(
+      http.post("http://localhost/api/v1/auth/oauth/register", async ({ request }) => {
+        const body = (await request.json()) as { role: string; idToken: string };
+        calls.push(`register ${body.role} ${body.idToken}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("http://localhost/api/v1/auth/oauth/login", async ({ request }) => {
+        const body = (await request.json()) as { idToken: string };
+        calls.push(`login ${body.idToken}`);
+        return HttpResponse.json({ accessToken: makeFakeJwt(), refreshToken: "rt-gia", tokenType: "Bearer" });
+      }),
+    );
+  });
+
+  async function continueWithGoogle(path: string) {
+    const user = userEvent.setup();
+    const store = renderPage(path);
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+    return store;
+  }
+
+  it("creates a listener, signs in with the same token and lands on Discover", async () => {
+    const store = await continueWithGoogle("/client-register");
+
+    await screen.findByTestId("discover-page");
+    expect(calls).toEqual(["register listener fake-google-id-token", "login fake-google-id-token"]);
+    expect(store.getState().auth.refreshToken).toBe("rt-gia");
+  });
+
+  it("keeps ?redirect=", async () => {
+    await continueWithGoogle("/client-register?redirect=%2Fartist%2Fmaria-silva");
+    await screen.findByTestId("redirect-target");
+  });
+
+  it("ignores a ?redirect= to another site", async () => {
+    await continueWithGoogle("/client-register?redirect=%2F%2Fevil.example%2Fx");
+    await screen.findByTestId("discover-page");
+  });
+
+  it("just signs in when the account exists already", async () => {
+    server.use(http.post("http://localhost/api/v1/auth/oauth/register", () =>
+      HttpResponse.json({ status: 422, code: "ALREADY_REGISTERED", message: "You already have an account. Sign in instead." }, { status: 422 })));
+    await continueWithGoogle("/client-register");
+
+    await screen.findByTestId("discover-page");
+    expect(calls).toEqual(["login fake-google-id-token"]);
+  });
+
+  it("shows the server's sentence for an expired token and creates nothing", async () => {
+    server.use(http.post("http://localhost/api/v1/auth/oauth/register", () =>
+      HttpResponse.json({ status: 422, message: "We couldn't sign you in with that account. Try again, or sign in another way." }, { status: 422 })));
+    const store = await continueWithGoogle("/client-register");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't sign you in with that account/i);
+    expect(calls).toEqual([]);
+    expect(store.getState().auth.token).toBeNull();
   });
 });

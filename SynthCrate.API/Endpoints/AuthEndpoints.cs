@@ -21,12 +21,14 @@ public static class AuthEndpoints
         group.MapPost("/forgot-password", ForgotPassword).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/reset-password", ResetPassword).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting("auth");
+        // D68 (SE5): anonymous, because the access token may have expired; the refresh token is the proof.
+        group.MapPost("/logout", Logout).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPatch("/change-password", ChangePassword).RequireAuthorization("ListenerAndAbove");
         // D53 (A4): the auth limiter too, beside the per-account lockout on a wrong password.
         group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ListenerAndAbove").RequireRateLimiting("auth");
-        group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous();
+        group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous().RequireRateLimiting("auth");
         group.MapGet("/verify-email", VerifyEmail).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ListenerAndAbove");
+        group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ListenerAndAbove").RequireRateLimiting("resend-verification");
 
     }
 
@@ -102,6 +104,16 @@ public static class AuthEndpoints
     {
         AuthResponse response = await mediator.Send(new RefreshTokenCommand(request), ct);
         return Results.Ok(response);
+    }
+
+    private static async Task<IResult> Logout(
+        LogoutRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        await mediator.Send(new LogoutCommand(request), ct);
+        // The same answer whether or not the token was known.
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ChangePassword(

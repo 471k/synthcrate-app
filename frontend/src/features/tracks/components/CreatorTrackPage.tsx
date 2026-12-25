@@ -14,6 +14,7 @@ import { TrackStatsPanel } from "@/features/plays/components/TrackStatsPanel";
 import { TrackDeleteSection } from "./CatalogDeleteControls";
 import { SuspendedCreatorBanner } from "@/features/artists/components/SuspendedCreatorBanner";
 import { suspendedButtonProps } from "@/features/artists/suspendedCreator";
+import { CONFIRM_EMAIL_REASON, useEmailUnconfirmed } from "@/features/account/useEmailUnconfirmed";
 import { useCreatorSuspended } from "@/features/artists/hooks/useCreatorSuspended";
 import { TakenDownNotice } from "./TakenDownNotice";
 import { PlayButton } from "@/features/player/components/PlayButton";
@@ -29,7 +30,8 @@ const GENRE_NEEDED = "Choose a genre to publish.";
  * PD75: when the track or its release is taken down, the page is read-only: the provenance shows disabled, and the
  * audio upload and publishing aren't offered.
  * D50: "Track details" holds the genre and the sub-genre. A track needs a genre to be published; the server decides
- * (422), and the Publish button says so beforehand.
+ * (422), and the Publish button says so beforehand. D68: the same for an email that isn't confirmed yet, here and on
+ * "Upload audio"; the notice that sends the link again is at the top of the layout.
  */
 export function CreatorTrackPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -37,6 +39,7 @@ export function CreatorTrackPage() {
   const [publish, publishState] = usePublishTrackMutation();
   const [announcement, setAnnouncement] = useState("");
   const suspended = useCreatorSuspended();
+  const emailUnconfirmed = useEmailUnconfirmed();
 
   if (isLoading) return <p className="px-4 py-8 text-sm text-muted-foreground" role="status">Loading the track…</p>;
   if (isError || !track) {
@@ -103,7 +106,7 @@ export function CreatorTrackPage() {
       {!locked && (
           <Card>
             <CardContent className="pt-6">
-              <TrackAudioUpload track={track} suspended={suspended} />
+              <TrackAudioUpload track={track} suspended={suspended} emailUnconfirmed={emailUnconfirmed} />
             </CardContent>
           </Card>
         )}
@@ -136,6 +139,7 @@ export function CreatorTrackPage() {
             )}
             <Button className="min-h-11" onClick={onPublish} disabled={publishState.isLoading || track.status !== "Processed"}
               {...(needsGenre ? { disabledReason: GENRE_NEEDED } : {})}
+              {...(emailUnconfirmed ? { disabledReason: CONFIRM_EMAIL_REASON } : {})}
               {...suspendedButtonProps(suspended)}>
               {publishState.isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               Publish track
